@@ -8,8 +8,10 @@ extends Control
 var _team_a: Array = []   # Array[AIPlayer] — home (blue)
 var _team_b: Array = []   # Array[AIPlayer] — away (red)
 var _ball: Node2D = null
-var _half_length := 900.0
-var _half_width  := 560.0
+# Defaults from the single source of truth; HUD.setup_minimap overrides them with the
+# live match values via configure().
+var _half_length := PitchGeometry.HALF_LENGTH
+var _half_width  := PitchGeometry.HALF_WIDTH
 
 const C_PANEL := Color(0.04, 0.10, 0.05, 0.78)
 const C_BORDER := Color(1.0, 1.0, 1.0, 0.35)

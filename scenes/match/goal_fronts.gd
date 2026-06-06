@@ -13,9 +13,9 @@ extends Node2D
 ## front of it, so the existing order is right there). Presentation only — these
 ## values mirror pitch.gd. Sits at z_index 6 (above the ball at 5) — see MatchScene.tscn.
 
-# Must match pitch.gd.
-const HALF_LENGTH := 900.0
-const GOAL_HW     := 58.0     # +y side is the touchline nearest the camera (the near post)
+# Pitch geometry — single source of truth in PitchGeometry.
+const HALF_LENGTH := PitchGeometry.HALF_LENGTH
+const GOAL_HW     := PitchGeometry.GOAL_HW   # +y side is the touchline nearest the camera (the near post)
 const POST_TOP_Z  := 170.0
 const POST_R      := 6.0
 const LINE_W      := 3.0

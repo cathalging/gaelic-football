@@ -5,9 +5,9 @@ extends Node2D
 ## high, the near stand large and low. Sits behind the pitch (z_index -2) so the
 ## surface and its markings always draw on top. Static: drawn once.
 
-# Pitch half-extents (must match pitch.gd / match_scene.gd).
-const HALF_LENGTH := 900.0
-const HALF_WIDTH  := 560.0
+# Pitch half-extents — single source of truth in PitchGeometry.
+const HALF_LENGTH := PitchGeometry.HALF_LENGTH
+const HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 
 const STAND_DEPTH := 150.0   # how far the terraces extend out from the pitch
 const STAND_GAP   := 26.0    # bare strip (sideline/track) between pitch and stand

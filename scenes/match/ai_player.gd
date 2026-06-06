@@ -37,10 +37,10 @@ const STEP_DISTANCE := 125.0   # px of carry per "step" — lower = counter fill
 const SOLO_SLOW_DURATION := 0.20
 const SOLO_SLOW_SPEED    := 92.0
 
-# Pitch half-extents (must match match_scene / pitch). Used so AI carriers steer
-# away from the touchline instead of dribbling out of bounds.
-const PITCH_HALF_LENGTH := 900.0
-const PITCH_HALF_WIDTH  := 560.0
+# Pitch half-extents — single source of truth in PitchGeometry. Used so AI carriers
+# steer away from the touchline instead of dribbling out of bounds.
+const PITCH_HALF_LENGTH := PitchGeometry.HALF_LENGTH
+const PITCH_HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 const EDGE_MARGIN        := 70.0   # start steering back in once this close to a line
 
 # Dash — a short burst of speed available to any controlled player (trial: not
@@ -189,6 +189,16 @@ const C_ENGAGE_FIL := Color(1.00, 0.55, 0.10, 0.95) # tackle engagement filling
 const C_ENGAGE_RDY := Color(1.00, 0.20, 0.20, 0.98) # engaged — tackle ready (press F)
 const C_ENGAGE_CD  := Color(0.55, 0.30, 0.28, 0.55) # post-tackle recovery (can't yet)
 
+# Attribute scaling (Group: PlayerData). Each PlayerData attribute (0–100) maps to a
+# multiplier centred on its midpoint via _attr_mult, where 50 → exactly 1.0 so a
+# default/placeholder squad reproduces the pre-attribute feel. These spreads set how
+# far the multiplier swings at the extremes (attribute 0 / 100). Kept deliberately
+# modest so player quality is felt without making weak players unplayable.
+const PACE_SPREAD          := 0.18   # ±18% running/chase/carry speed at the extremes
+const SHOOT_ACCURACY_SPREAD := 0.30  # better shooters spray less; worse ones more
+const TACKLE_SKILL_SPREAD  := 0.30   # widens/narrows tackle success odds (read in match_scene)
+const STAMINA_SPREAD       := 0.30   # higher = drains slower and recovers faster
+
 # ── Configuration (set by match_scene before add_child) ──────────────────────
 
 ## 0 = home (blue, attacks +x).  1 = away (red, attacks −x).
@@ -204,6 +214,18 @@ var enemies:   Array = []  # all players on the opposing team
 ## constant, so a club's tactics can vary behaviour without touching this script.
 ## Falls back to baseline values when null (see _tactics).
 var tactics: TacticsData = null
+
+## This player's persistent attributes (pace, shooting, tackling, stamina, …). Set by
+## match_scene on spawn from the team's squad. Every attribute is 0–100 with 50 as the
+## neutral midpoint: the attribute→behaviour mapping (see _attr_mult) is centred so a
+## squad of all-50 players plays *identically* to the pre-attribute build. Quality only
+## changes the match once a career supplies real, varied squads. null = treat as 50.
+var data: PlayerData = null
+
+## This match's deterministic seed (see MatchConfig.match_seed), mixed into this
+## player's shot-spread RNG so a fixture is reproducible across peers while differing
+## from match to match. 0 (Quick Play) leaves the original per-player seed unchanged.
+var match_seed: int = 0
 
 ## Upright billboard texture drawn in the 2.5D view. Left null, a generated
 ## placeholder kit is built in _ready (see MatchSprites); assign a real Texture2D
@@ -321,14 +343,14 @@ var _shot_rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	if team == 0:
-		_goal_centre = Vector2( 900.0, 0.0)
+		_goal_centre = Vector2( PITCH_HALF_LENGTH, 0.0)
 		_attack_dir  = Vector2.RIGHT
 		_c_body      = Color(0.22, 0.42, 0.78)
 		_c_outline   = Color(0.10, 0.20, 0.44)
 		aim_dir      = Vector2.RIGHT
 		facing       = Vector2.RIGHT
 	else:
-		_goal_centre = Vector2(-900.0, 0.0)
+		_goal_centre = Vector2(-PITCH_HALF_LENGTH, 0.0)
 		_attack_dir  = Vector2.LEFT
 		_c_body      = Color(0.78, 0.22, 0.22)
 		_c_outline   = Color(0.44, 0.10, 0.10)
@@ -338,7 +360,9 @@ func _ready() -> void:
 		_c_body = C_KEEPER_BODY   # clashing kit so the keeper reads at a glance
 	if sprite == null:
 		sprite = MatchSprites.player(_c_body, _c_outline)   # generated placeholder kit
-	_shot_rng.seed = hash(Vector2i(team, jersey))
+	# Mix the match seed in so shot spread differs match-to-match yet reproduces for a
+	# given seed; XOR with 0 (Quick Play) keeps the original per-player sequence.
+	_shot_rng.seed = hash(Vector2i(team, jersey)) ^ match_seed
 
 
 ## Shared fallback profile so the node is runnable even if match_scene never wired
@@ -353,6 +377,32 @@ func _tactics() -> TacticsData:
 	if _default_tactics == null:
 		_default_tactics = TacticsData.new()
 	return _default_tactics
+
+
+# ── Attribute scaling ─────────────────────────────────────────────────────────--
+
+## Map a 0–100 attribute to a multiplier centred on 1.0: value 50 → 1.0 (so a default
+## squad is unchanged), 100 → 1 + spread, 0 → 1 − spread. A negative `spread` inverts
+## the sense (used where a *higher* attribute should mean a *smaller* number, e.g.
+## shot spread). The one place attributes turn into behaviour, so it is consistent.
+func _attr_mult(value: int, spread: float) -> float:
+	return 1.0 + (clampf(float(value), 0.0, 100.0) - 50.0) / 50.0 * spread
+
+
+## Pace multiplier on running/chase/carry speed (1.0 for an average or null player).
+func _pace_mult() -> float:
+	return _attr_mult(data.pace if data != null else 50, PACE_SPREAD)
+
+
+## Walking/off-ball running speed, scaled by pace.
+func _run_speed() -> float:
+	return WALK_SPEED * _pace_mult()
+
+
+## Tackle-skill multiplier (>1 = better) read by match_scene to widen this defender's
+## tackle success bands (AI roll) and the human timing meter's sweet spot.
+func tackle_skill() -> float:
+	return _attr_mult(data.tackling if data != null else 50, TACKLE_SKILL_SPREAD)
 
 
 func _physics_process(delta: float) -> void:
@@ -434,10 +484,12 @@ func _update_tackle_engagement(delta: float) -> void:
 func _update_stamina(delta: float) -> void:
 	if _dash_time > 0.0:
 		return
+	# A fitter player (higher stamina attribute) drains slower and recovers faster.
+	var endurance := _attr_mult(data.stamina if data != null else 50, STAMINA_SPREAD)
 	if velocity.length() > WALK_SPEED * 0.9:
-		stamina = maxf(0.0, stamina - STAMINA_RUN_DRAIN * delta)
+		stamina = maxf(0.0, stamina - STAMINA_RUN_DRAIN * delta / endurance)
 	else:
-		stamina = minf(1.0, stamina + STAMINA_REGEN * delta)
+		stamina = minf(1.0, stamina + STAMINA_REGEN * delta * endurance)
 
 
 # ── Tackling outcomes ───────────────────────────────────────────────────────--
@@ -539,7 +591,7 @@ func _update_state() -> void:
 func _run_state(delta: float) -> void:
 	match state:
 		State.IDLE:
-			_move_toward(_off_ball_target(), WALK_SPEED, delta)
+			_move_toward(_off_ball_target(), _run_speed(), delta)
 		State.MOVE_TO_BALL:
 			if is_carrying:
 				_run_with_ball(delta)
@@ -574,14 +626,14 @@ func _chase_speed() -> float:
 	if ball != null and ball.ball_state == Ball.State.CARRIED and ball.carrier != null:
 		var c := ball.carrier as AIPlayer
 		if c != null and c.team != team:
-			return PRESS_SPEED
-	return CHASE_SPEED
+			return PRESS_SPEED * _pace_mult()
+	return CHASE_SPEED * _pace_mult()
 
 
 ## Carrier running speed — full pace normally, dropping to a crawl for the brief
 ## window right after a solo (see _solo_slow). Used by both human and AI carriers.
 func _carry_speed() -> float:
-	return SOLO_SLOW_SPEED if _solo_slow > 0.0 else WALK_SPEED
+	return (SOLO_SLOW_SPEED if _solo_slow > 0.0 else WALK_SPEED) * _pace_mult()
 
 
 ## Trigger a dash burst toward `dir` if one is available (off cooldown, enough
@@ -958,7 +1010,9 @@ func _shot_spread(power: float) -> float:
 	var pressure := 1.0 - clampf(_nearest_enemy_distance() / _tactics().press_trigger_distance, 0.0, 1.0)
 	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
 	var overcharge := clampf((power - OVERCHARGE_KNEE) / (1.0 - OVERCHARGE_KNEE), 0.0, 1.0)
-	return difficulty * MAX_SHOT_SPREAD + overcharge * OVERCHARGE_SPREAD
+	# A better shooter sprays less (negative spread → higher attribute = smaller mult).
+	var accuracy := _attr_mult(data.shooting if data != null else 50, -SHOOT_ACCURACY_SPREAD)
+	return (difficulty * MAX_SHOT_SPREAD + overcharge * OVERCHARGE_SPREAD) * accuracy
 
 
 ## The opposing goalkeeper, if any — used to place goal shots away from them.
@@ -974,12 +1028,12 @@ func _enemy_keeper() -> AIPlayer:
 ## away from the keeper, so a well-placed shot beats their reach (see the save
 ## roll in match_scene).
 func _goal_aim_point() -> Vector2:
-	const POST_INSET := 14.0   # keep just inside the posts (GOAL_HW ≈ 58)
+	const POST_INSET := 14.0   # keep just inside the posts
 	var side := 1.0 if global_position.y <= 0.0 else -1.0
 	var keeper := _enemy_keeper()
 	if keeper != null and absf(keeper.global_position.y) > 1.0:
 		side = -signf(keeper.global_position.y)   # opposite side to the keeper
-	return Vector2(_goal_centre.x, side * (58.0 - POST_INSET))
+	return Vector2(_goal_centre.x, side * (PitchGeometry.GOAL_HW - POST_INSET))
 
 
 ## True if the lane from here to the goal aim point is clear enough to drive a goal
@@ -1185,7 +1239,7 @@ func _process_human_movement(delta: float) -> void:
 		facing   = _dash_dir
 		velocity = velocity.lerp(_dash_dir * DASH_SPEED, DASH_ACCEL * delta)
 	elif dir != Vector2.ZERO:
-		var spd := WALK_SPEED
+		var spd := _run_speed()
 		if is_carrying:
 			spd = _carry_speed()        # carriers dip for a moment after a solo
 		elif _jockeying:

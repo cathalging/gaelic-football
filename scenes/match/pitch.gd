@@ -6,12 +6,13 @@ extends Node2D
 ## trapezoid and the goals stand up as true verticals. Scale ~13 px/m.
 ## Drawing order matters: surface → stripes → markings → rectangles → goals.
 
-# Pitch half-extents, centred on origin. (~140 m × 86 m at 13 px/m.)
-const HALF_LENGTH := 900.0   # goal-to-goal
-const HALF_WIDTH  := 560.0   # sideline-to-sideline
+# Pitch half-extents, centred on origin (~140 m × 86 m at 13 px/m) — single source
+# of truth in PitchGeometry.
+const HALF_LENGTH := PitchGeometry.HALF_LENGTH   # goal-to-goal
+const HALF_WIDTH  := PitchGeometry.HALF_WIDTH    # sideline-to-sideline
 
 # GAA goal: 6.5 m wide (±42 px from centre) and ~2.2 m net depth behind end line.
-const GOAL_HW    := 58.0
+const GOAL_HW    := PitchGeometry.GOAL_HW
 const GOAL_DEPTH := 28.0
 
 # Distances (px) from each end line where cross-lines are drawn:
@@ -34,7 +35,7 @@ const POST_R     := 6.0
 # the uprights continue above it like real posts.
 # Tall uprights: a floated point can sail well above the bar, so the posts must rise
 # high enough that you can read whether the ball passed between them.
-const CROSSBAR_Z := 30.0     # == Ball.CROSSBAR_HEIGHT
+const CROSSBAR_Z := PitchGeometry.CROSSBAR_HEIGHT
 const POST_TOP_Z := 170.0
 
 const C_GRASS    := Color(0.161, 0.502, 0.196)

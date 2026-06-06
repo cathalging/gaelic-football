@@ -1,0 +1,29 @@
+class_name PitchGeometry
+extends RefCounted
+## Single source of truth for the match pitch's flat-plane geometry (world px).
+##
+## The whole simulation runs on a flat top-down plane (see PitchProjection for how
+## that plane is *drawn* in 2.5D). These half-extents and goal dimensions were
+## previously copied — by hand, kept in sync via "# must match pitch.gd" comments —
+## across pitch.gd, match_scene.gd, ai_player.gd, crowd.gd, goal_fronts.gd and
+## pitch_projection.gd. That is fragile: a fourth or fifth copy drifts silently.
+##
+## Every consumer now sources its own constants from here, e.g.
+##   const HALF_LENGTH := PitchGeometry.HALF_LENGTH
+## so each file keeps the short local name its body already uses while there is
+## exactly one place to change the numbers. Const-only and node-free, referenced
+## as `PitchGeometry.HALF_LENGTH` without instantiation (the same pattern as
+## PitchProjection and Ball.CROSSBAR_HEIGHT).
+
+# Pitch half-extents, centred on origin (~140 m × 86 m at ~13 px/m).
+const HALF_LENGTH := 900.0   # goal-to-goal      (−HALF_LENGTH … HALF_LENGTH)
+const HALF_WIDTH  := 560.0   # sideline-to-sideline (−HALF_WIDTH … HALF_WIDTH)
+
+# GAA goal mouth half-width (post centre to pitch centre). Widened a touch above the
+# real 6.5 m so low shots can score in the tilted view — see pitch.gd / match_scene.gd.
+const GOAL_HW := 58.0
+
+# Arc height (world px) of the crossbar. A shot crossing the goal line ABOVE this is
+# a point (over the bar); AT or BELOW it is a goal. The ball and pitch both draw
+# relative to this, and match_scene scores against it.
+const CROSSBAR_HEIGHT := 30.0

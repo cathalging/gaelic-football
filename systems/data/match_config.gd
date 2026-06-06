@@ -16,6 +16,19 @@ enum Mode { SINGLE, MULTI }
 ## power bar / stamina readout follows.
 @export var slots: Array[MatchPlayerSlot] = []
 
+## The two teams contesting this match. The match scene reads each club's squad to
+## build the on-pitch players and their PlayerData attributes. Left null for Quick
+## Play with no career context — the scene then synthesises placeholder squads so it
+## stays runnable standalone (see match_scene._resolve_squad). team 0 = home (blue,
+## attacks +x); team 1 = away (red, attacks −x).
+@export var home_club: ClubData = null
+@export var away_club: ClubData = null
+
+## Seed for this match's deterministic simulation rolls (tackle/save outcomes, wind,
+## per-player shot spread). The same seed reproduces the same match on every peer —
+## see CLAUDE.md "Deterministic simulation". 0 is the default Quick Play seed.
+@export var match_seed: int = 0
+
 
 ## A plain single-player setup: one keyboard human on the home team. Used by the
 ## Quick Play "Single Player" shortcut and as a safe default if the match scene

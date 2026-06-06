@@ -22,9 +22,9 @@ extends RefCounted
 ## line. That means the pitch projects to a clean trapezoid and the goalposts to
 ## true verticals — no curve subdivision anywhere.
 
-# Must match pitch.gd / match_scene.gd.
-const HALF_LENGTH := 900.0
-const HALF_WIDTH  := 560.0
+# Pitch half-extents — single source of truth in PitchGeometry.
+const HALF_LENGTH := PitchGeometry.HALF_LENGTH
+const HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 
 # ── Tunables (this is the "strong arcade tilt" preset) ──────────────────────────
 ## Depth scale at the near touchline (foreground) and far touchline (background).

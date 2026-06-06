@@ -8,9 +8,9 @@ extends Node2D
 @onready var _ball: Ball = $Ball
 @onready var _hud:  HUD  = $HUD
 
-const HALF_LENGTH   := 900.0     # must match pitch.gd
-const HALF_WIDTH    := 560.0     # must match pitch.gd
-const GOAL_HW       := 58.0      # must match pitch.gd (widened so low shots can score)
+const HALF_LENGTH   := PitchGeometry.HALF_LENGTH   # single source of truth: PitchGeometry
+const HALF_WIDTH    := PitchGeometry.HALF_WIDTH
+const GOAL_HW       := PitchGeometry.GOAL_HW       # widened so low shots can score
 const SCORE_MARGIN  := 8.0       # px of leeway outside the posts that still counts a score
 const HALF_DURATION := 30.0 * 60.0  # 30 game-minutes in game-seconds
 
@@ -226,6 +226,15 @@ var _last_pass_team := -1
 var _tactics_a: TacticsData = TacticsData.new()
 var _tactics_b: TacticsData = TacticsData.new()
 
+# The two clubs contesting this match (from GameManager.match_config). null in Quick
+# Play with no career context — placeholder squads are synthesised (see _resolve_squad).
+var _home_club: ClubData = null
+var _away_club: ClubData = null
+## Seed for this match's deterministic rolls (tackle/save outcomes, wind, shot
+## spread). From MatchConfig.match_seed; 0 = the default Quick Play seed. Mixed into
+## the sim RNGs so a given seed reproduces the match (see CLAUDE.md determinism).
+var _match_seed := 0
+
 # Player switching. switch_player takes the seat's teammate nearest the ball (or
 # the opposition carrier), skipping any player another human already controls;
 # repeated presses within SWITCH_CYCLE_TIME step out to the next-nearest. A
@@ -237,8 +246,17 @@ const RS_FLICK_OFF := 0.3       # must fall below this before another flick fire
 
 
 func _ready() -> void:
-	_spawn_team(0, _TEAM_A_POSITIONS, _team_a)
-	_spawn_team(1, _TEAM_B_POSITIONS, _team_b)
+	var cfg: MatchConfig = GameManager.match_config
+	if cfg == null:
+		cfg = MatchConfig.single_player()
+	_home_club  = cfg.home_club
+	_away_club  = cfg.away_club
+	_match_seed = cfg.match_seed
+	if _home_club != null and _away_club != null:
+		_hud.set_team_names(_home_club.club_name, _away_club.club_name)
+
+	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0))
+	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1))
 
 	for ai in _team_a:
 		(ai as AIPlayer).enemies = _team_b
@@ -253,7 +271,9 @@ func _ready() -> void:
 
 	# Seeded RNG for AI tackle resolution — avoids global randf() so the live
 	# scene stays reproducible from a fixed seed (see CLAUDE.md determinism rules).
-	_rng.seed = 0x6AA11
+	# The match seed is mixed in so different fixtures differ while a given seed
+	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
+	_rng.seed = 0x6AA11 ^ _match_seed
 	# A separate, randomised RNG for purely cosmetic effects (camera shake) so it
 	# never perturbs the seeded simulation rolls above.
 	_fx_rng.randomize()
@@ -346,7 +366,7 @@ func _process(delta: float) -> void:
 
 # ── Spawning ───────────────────────────────────────────────────────────────────
 
-func _spawn_team(team_id: int, positions: Array, roster: Array) -> void:
+func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array) -> void:
 	for i in positions.size():
 		var pos: Vector2 = positions[i]
 		var ai     := AIPlayer.new()
@@ -355,6 +375,8 @@ func _spawn_team(team_id: int, positions: Array, roster: Array) -> void:
 		ai.is_keeper = i == 0   # roster index 0 is the goalkeeper
 		ai.ball    = _ball
 		ai.tactics = _tactics_a if team_id == 0 else _tactics_b
+		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
+		ai.match_seed = _match_seed
 		var shape  := CollisionShape2D.new()
 		var circle := CircleShape2D.new()
 		circle.radius = AIPlayer.PLAYER_RADIUS
@@ -366,6 +388,39 @@ func _spawn_team(team_id: int, positions: Array, roster: Array) -> void:
 		roster.append(ai)
 	for ai in roster:
 		(ai as AIPlayer).teammates = roster
+
+
+## Build the 15-man squad (Array[PlayerData]) for a team, indexed to match the
+## formation arrays: 0 = GK, 1–6 backs, 7–8 midfield, 9–14 forwards. A career match
+## passes a ClubData whose squad supplies each player's attributes; Quick Play has no
+## club, so we synthesise baseline players (every attribute 50). The AIPlayer
+## attribute mapping treats 50 as "play exactly as the pre-attribute build did", so a
+## placeholder squad reproduces today's feel — quality only matters once a career
+## supplies real, varied squads. A partial club squad is padded with placeholders.
+func _resolve_squad(club: ClubData, team_id: int) -> Array:
+	var src: Array = club.squad if club != null else []
+	var out: Array = []
+	for i in _TEAM_A_POSITIONS.size():
+		if i < src.size() and src[i] != null:
+			out.append(src[i])
+		else:
+			var pd := PlayerData.new()
+			pd.position     = _placeholder_position(i)
+			pd.display_name = "%s %d" % ["Home" if team_id == 0 else "Away", i + 1]
+			out.append(pd)
+	return out
+
+
+## The on-pitch position string for formation index `i` (see the formation arrays),
+## used when synthesising a placeholder squad.
+func _placeholder_position(i: int) -> String:
+	if i == 0:
+		return "GK"
+	if i <= 6:
+		return "DEF"
+	if i <= 8:
+		return "MID"
+	return "FWD"
 
 
 # ── Man-marking assignments ──────────────────────────────────────────────────────
@@ -709,7 +764,9 @@ func _tick_human_contest(delta: float) -> void:
 	elif _contest_cursor <= 0.0:
 		_contest_cursor = 0.0
 		_contest_dir    = 1.0
-	_hud.show_tackle_meter(_contest_cursor, CONTEST_GOOD_HW, CONTEST_PERFECT_HW)
+	# A better defender (higher tackling) gets a wider sweet spot; 50 = the base widths.
+	var skill := _contest_defender.tackle_skill()
+	_hud.show_tackle_meter(_contest_cursor, CONTEST_GOOD_HW * skill, CONTEST_PERFECT_HW * skill)
 
 	var v := _contest_victim
 	# Carrier was dispossessed some other way (steps, another tackler) → call it off.
@@ -734,11 +791,16 @@ func _resolve_human_contest() -> void:
 	var vic := _contest_victim
 	var foul := false
 	if vic != null and vic.is_carrying:
+		# Scale the sweet-spot widths by the defender's tackling (matches the meter
+		# drawn in _tick_human_contest); 50 = the base widths.
+		var skill := def.tackle_skill()
+		var perfect_hw := CONTEST_PERFECT_HW * skill
+		var good_hw := CONTEST_GOOD_HW * skill
 		var foul_off := CONTEST_FOUL_OFF_BEHIND if not def.is_legal_tackle_angle(vic) else CONTEST_FOUL_OFF
-		if off <= CONTEST_PERFECT_HW:
+		if off <= perfect_hw:
 			def.steal_from(vic)
 			_hud.show_event("Clean tackle!", 1.0)
-		elif off <= CONTEST_GOOD_HW:
+		elif off <= good_hw:
 			def.knock_loose(vic, _loose_dir(vic), KNOCK_LOOSE_SPEED)
 			_hud.show_event("Ball loose!", 1.0)
 		elif off >= foul_off:
@@ -789,9 +851,14 @@ func _ai_tackles() -> void:
 
 func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
-	if roll < AI_PERFECT_CHANCE:
+	# A better tackler (higher tackling attribute) widens both success bands; 50 = the
+	# original constants, so a default squad rolls exactly as before.
+	var skill := defender.tackle_skill()
+	var perfect := AI_PERFECT_CHANCE * skill
+	var success := minf(AI_SUCCESS_CHANCE * skill, 1.0)
+	if roll < perfect:
 		defender.steal_from(victim)
-	elif roll < AI_SUCCESS_CHANCE:
+	elif roll < success:
 		defender.knock_loose(victim, _loose_dir(victim), KNOCK_LOOSE_SPEED)
 	else:
 		# Failed tackle — usually just a missed challenge, only occasionally a foul
@@ -1183,6 +1250,10 @@ func _on_half_over() -> void:
 		_hud.show_scoreboard(
 			_home_goals, _home_points, _away_goals, _away_points, _top_scorers()
 		)
+		# Deliver the played result in MatchEngine's canonical shape, so career
+		# systems treat a played and a simulated fixture identically. Quick Play has
+		# no listener; career flow will connect to match_finished to record it.
+		MatchEngine.report_play_result(_build_result())
 		await get_tree().create_timer(9.0).timeout
 		GameManager.return_to_main_menu()
 
@@ -1749,6 +1820,20 @@ func _finish_replay() -> void:
 	_replay_frames.clear()
 	_hud.clear_status()
 	_award_kickout(_pending_kickout_team)
+
+
+# ── Result ───────────────────────────────────────────────────────────────────────
+
+## The played match result in MatchEngine's canonical shape (see
+## MatchEngine._empty_result): goals and points per team, reported separately so the
+## UI can show "1-12" lines. A simulated fixture returns the same shape, so leagues,
+## stats and (later) multiplayer never care which path ran.
+func _build_result() -> Dictionary:
+	return {
+		"home_score": {"goals": _home_goals, "points": _home_points},
+		"away_score": {"goals": _away_goals, "points": _away_points},
+		"events": [],  # TODO: emit a scoring/card timeline once events are modelled
+	}
 
 
 # ── Full-time top scorers ────────────────────────────────────────────────────────

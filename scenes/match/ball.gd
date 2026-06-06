@@ -37,8 +37,8 @@ const GRAVITY       := 560.0  # px / s² (gentler = longer hang time so shots ca
 ## Arc height (px) of the crossbar. A shot crossing the goal line ABOVE this is a
 ## point (over the bar); AT or BELOW it is a goal (driven in under the bar).
 ## match_scene reads this to score, and _draw rings the ball once it clears this
-## height so "over the bar" reads at a glance.
-const CROSSBAR_HEIGHT := 30.0
+## height so "over the bar" reads at a glance. Single source of truth in PitchGeometry.
+const CROSSBAR_HEIGHT := PitchGeometry.CROSSBAR_HEIGHT
 
 ## Steady lateral push (px/s²) applied to a ball in flight, set once per match by
 ## match_scene. Long kicks drift with it; short hand passes barely feel it.
@@ -102,7 +102,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## Called by Player when they pick the ball up.
+## Called by a player node when it picks the ball up.
 func pick_up(new_carrier: Node2D) -> void:
 	ball_state   = State.CARRIED
 	carrier      = new_carrier
