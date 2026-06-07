@@ -82,9 +82,8 @@ const STUN_KNOCK_LOOSE := 0.6    # carrier stun after the ball is knocked loose
 const STUN_MISS        := 1.0    # tackler stun after a failed tackle
 
 # Team shape / spacing — keeps players in distinct lanes instead of clumping. The
-# off-ball spacing nudge (SEP_RADIUS / SEP_PUSH_MAX) lives in AIBrain.separation.
-const SHIFT_X_MAX  := 200.0   # how far the block slides toward the ball (x)
-const SHIFT_Y_MAX  := 110.0   # …and (y)
+# off-ball spacing nudge (SEP_RADIUS / SEP_PUSH_MAX) and the zonal block's slide toward
+# the ball (SHIFT_X/Y_MAX) live in AIBrain (separation / tactical_position).
 
 # Steering / avoidance — players arc around bodies in their path instead of
 # jamming into them. A general lateral nudge handles off-ball movers and chasers;
@@ -101,13 +100,8 @@ const AVOID_STRENGTH := 1.3    # base lateral weight (× tactics.avoidance_stren
 # find. The tunables for this — mark tightness, support push, pass lead, runner
 # count, attacking width — now live on TacticsData and are read via _tactics().
 const KICK_PASS_RANGE := 330.0 # passes longer than this are delivered as a kick pass
-# Off-the-ball runs — a chosen runner samples receiving spots (a fan goalside of
-# itself) and moves to the most open one that sits in a clear passing lane, so the
-# carrier always has a forward option instead of a static line. See _run_into_space.
-const RECEIVE_ANGLES : Array[float] = [-1.0, -0.55, -0.25, 0.0, 0.25, 0.55, 1.0]
-const RECEIVE_DISTS  : Array[float] = [85.0, 160.0]
-const MAX_RECEIVE_DIST := 540.0          # ignore a run needing an unrealistically long pass
-const RECEIVE_LANE_PENALTY := 100000.0   # a blocked passing lane all but rules a spot out
+# Off-the-ball runs — the receiving-spot fan and its scoring live in AIBrain
+# (run_into_space / receive_spot_score); _run_into_space gathers the perception.
 # Sidestep — dashing while carrying beats a close defender: a lateral kink around
 # them plus a brief window where their tackle can't land.
 const SIDESTEP_IMMUNITY := 0.35
@@ -794,11 +788,8 @@ func _should_mark() -> bool:
 ## Stand goalside of the marked man — between him and our goal — so he has to beat
 ## us to get a clean shot or receive in space.
 func _marking_position() -> Vector2:
-	var own_goal := Vector2(-_goal_centre.x, 0.0)
-	var to_goal := (own_goal - mark_target.global_position)
-	if to_goal.length() > 0.01:
-		to_goal = to_goal.normalized()
-	return mark_target.global_position + to_goal * _tactics().mark_goalside + _separation()
+	return AIBrain.marking_position(mark_target.global_position, Vector2(-_goal_centre.x, 0.0),
+			_tactics().mark_goalside) + _separation()
 
 
 ## Off-the-ball destination when our team has the ball: the chosen runners break
@@ -848,43 +839,12 @@ func _is_active_runner(carrier: AIPlayer) -> bool:
 	return ahead < rc
 
 
-## Pick a spot to run onto: sample a fan of points goalside of ourselves and choose
-## the one that is most open AND sits in a clear passing lane from the carrier, with a
-## bias toward getting in behind (stronger the more `directness` the tactics carry).
-## Deterministic — geometric scoring, no RNG. Separation keeps multiple runners apart.
+## Pick a spot to run onto — sample a fan goalside of ourselves and choose the most
+## open one in a clear passing lane from the carrier (geometry in AIBrain). Separation
+## keeps multiple runners apart.
 func _run_into_space(carrier: AIPlayer) -> Vector2:
-	var goal_dir := _goal_centre - global_position
-	goal_dir = goal_dir.normalized() if goal_dir.length() > 0.01 else _attack_dir
-	var w_goal := 0.4 + _tactics().directness * 0.6   # direct sides favour the run in behind
-	var best := global_position
-	var best_score := -INF
-	for ang in RECEIVE_ANGLES:
-		var dir := goal_dir.rotated(ang)
-		for dist in RECEIVE_DISTS:
-			var spot := global_position + dir * dist
-			if absf(spot.x) > PITCH_HALF_LENGTH - AIBrain.EDGE_MARGIN \
-					or absf(spot.y) > PITCH_HALF_WIDTH - AIBrain.EDGE_MARGIN:
-				continue   # would run off the pitch
-			var score := _receive_spot_score(spot, carrier, w_goal)
-			if score > best_score:
-				best_score = score
-				best       = spot
-	return best + _separation()
-
-
-## Score a candidate receiving spot: reward open space and getting goalside of the
-## carrier; all but rule out a spot whose passing lane is already cut, or one so far
-## the pass would be unrealistic.
-func _receive_spot_score(spot: Vector2, carrier: AIPlayer, w_goal: float) -> float:
-	var openness := _nearest_enemy_to(spot)
-	var goal_gain := carrier.global_position.distance_to(_goal_centre) \
-			- spot.distance_to(_goal_centre)
-	var score := openness + maxf(0.0, goal_gain) * w_goal
-	if _pass_lane_blocked(carrier.global_position, spot):
-		score -= RECEIVE_LANE_PENALTY
-	if carrier.global_position.distance_to(spot) > MAX_RECEIVE_DIST:
-		score -= RECEIVE_LANE_PENALTY
-	return score
+	return AIBrain.run_into_space(global_position, _goal_centre, _attack_dir,
+			carrier.global_position, _tactics().directness, _enemy_positions()) + _separation()
 
 
 ## A supporting attacking shape for non-runners: the zonal slot (widened by the
@@ -905,11 +865,7 @@ func _support_shape_position() -> Vector2:
 ## centre — the attacking shape widens it (see _support_shape_position); defaults to
 ## 1.0 so every other caller is unchanged.
 func _tactical_position(width: float = 1.0) -> Vector2:
-	var shift_x := clampf(ball.global_position.x * 0.40, -SHIFT_X_MAX, SHIFT_X_MAX)
-	var shift_y := clampf(ball.global_position.y * 0.30, -SHIFT_Y_MAX, SHIFT_Y_MAX)
-	var tx := clampf(home_position.x + shift_x, -860.0, 860.0)
-	var ty := clampf(home_position.y * width + shift_y, -540.0, 540.0)
-	return Vector2(tx, ty) + _separation()
+	return AIBrain.tactical_position(home_position, ball.global_position, width) + _separation()
 
 
 func _separation() -> Vector2:

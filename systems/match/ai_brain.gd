@@ -34,6 +34,15 @@ const SEP_PUSH_MAX := 90.0   # cap on the separation steering offset
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 
+# Off-ball positioning — the zonal block's slide toward the ball, and the off-ball
+# runner's receiving-spot fan.
+const SHIFT_X_MAX := 200.0   # how far the zonal block slides toward the ball (x)
+const SHIFT_Y_MAX := 110.0   # …and (y)
+const RECEIVE_ANGLES : Array[float] = [-1.0, -0.55, -0.25, 0.0, 0.25, 0.55, 1.0]
+const RECEIVE_DISTS  : Array[float] = [85.0, 160.0]
+const MAX_RECEIVE_DIST     := 540.0      # ignore a run needing an unrealistically long pass
+const RECEIVE_LANE_PENALTY := 100000.0   # a blocked passing lane all but rules a spot out
+
 
 ## The carrier's desired heading before avoidance: toward the goal mouth when in range
 ## (so an off-centre carrier converges on a shooting position instead of running along
@@ -162,3 +171,64 @@ static func goal_lane_clear(pos: Vector2, aim: Vector2, outfield_enemy_positions
 		if lateral < GOAL_LANE_CLEARANCE:
 			return false
 	return true
+
+
+## Goalside marking spot — stand between the marked man (`mark_target_pos`) and our
+## goal (`own_goal`) so he must beat us to receive or shoot. Separation is added by
+## the caller.
+static func marking_position(mark_target_pos: Vector2, own_goal: Vector2, mark_goalside: float) -> Vector2:
+	var to_goal := own_goal - mark_target_pos
+	if to_goal.length() > 0.01:
+		to_goal = to_goal.normalized()
+	return mark_target_pos + to_goal * mark_goalside
+
+
+## The zonal slot for a player whose formation home is `home_position`, with the whole
+## block sliding toward the ball so each player keeps their lane instead of converging.
+## `width` scales the lane's spread off centre. Separation is added by the caller.
+static func tactical_position(home_position: Vector2, ball_pos: Vector2, width: float) -> Vector2:
+	var shift_x := clampf(ball_pos.x * 0.40, -SHIFT_X_MAX, SHIFT_X_MAX)
+	var shift_y := clampf(ball_pos.y * 0.30, -SHIFT_Y_MAX, SHIFT_Y_MAX)
+	var tx := clampf(home_position.x + shift_x, -860.0, 860.0)
+	var ty := clampf(home_position.y * width + shift_y, -540.0, 540.0)
+	return Vector2(tx, ty)
+
+
+## Score a candidate receiving spot for a runner: reward open space and getting
+## goalside of the carrier; all but rule out a spot whose passing lane from the carrier
+## is cut, or one so far the pass would be unrealistic. `enemy_positions` are all opponents.
+static func receive_spot_score(spot: Vector2, carrier_pos: Vector2, goal_centre: Vector2,
+		w_goal: float, enemy_positions: Array) -> float:
+	var openness := nearest_distance(spot, enemy_positions)
+	var goal_gain := carrier_pos.distance_to(goal_centre) - spot.distance_to(goal_centre)
+	var score := openness + maxf(0.0, goal_gain) * w_goal
+	if pass_lane_blocked(carrier_pos, spot, enemy_positions):
+		score -= RECEIVE_LANE_PENALTY
+	if carrier_pos.distance_to(spot) > MAX_RECEIVE_DIST:
+		score -= RECEIVE_LANE_PENALTY
+	return score
+
+
+## Pick a spot for an off-ball runner at `pos` to break onto: sample a fan of points
+## goalside of itself and choose the most open one in a clear passing lane from the
+## carrier, biased toward getting in behind (stronger with `directness`). Deterministic
+## — geometric scoring, no RNG. Separation is added by the caller.
+static func run_into_space(pos: Vector2, goal_centre: Vector2, attack_dir: Vector2,
+		carrier_pos: Vector2, directness: float, enemy_positions: Array) -> Vector2:
+	var goal_dir := goal_centre - pos
+	goal_dir = goal_dir.normalized() if goal_dir.length() > 0.01 else attack_dir
+	var w_goal := 0.4 + directness * 0.6   # direct sides favour the run in behind
+	var best := pos
+	var best_score := -INF
+	for ang in RECEIVE_ANGLES:
+		var dir := goal_dir.rotated(ang)
+		for dist in RECEIVE_DISTS:
+			var spot := pos + dir * dist
+			if absf(spot.x) > PitchGeometry.HALF_LENGTH - EDGE_MARGIN \
+					or absf(spot.y) > PitchGeometry.HALF_WIDTH - EDGE_MARGIN:
+				continue   # would run off the pitch
+			var score := receive_spot_score(spot, carrier_pos, goal_centre, w_goal, enemy_positions)
+			if score > best_score:
+				best_score = score
+				best       = spot
+	return best
