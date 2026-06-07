@@ -1,12 +1,13 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
-[ext_resource type="Script" path="res://scenes/match/match_scene.gd"  id="1_root"]
-[ext_resource type="Script" path="res://scenes/match/pitch.gd"        id="2_pitch"]
-[ext_resource type="Script" path="res://scenes/match/ball.gd"         id="3_ball"]
-[ext_resource type="Script" path="res://scenes/match/crowd.gd"        id="4_crowd"]
-[ext_resource type="Script" path="res://scenes/match/hud.gd"          id="5_hud"]
-[ext_resource type="Script" path="res://scenes/match/crowd_audio.gd"  id="6_audio"]
-[ext_resource type="Script" path="res://scenes/match/goal_fronts.gd"  id="7_goalfronts"]
+[ext_resource type="Script" path="res://scenes/match/match_scene.gd"      id="1_root"]
+[ext_resource type="Script" path="res://scenes/match/pitch.gd"            id="2_pitch"]
+[ext_resource type="Script" path="res://scenes/match/ball.gd"             id="3_ball"]
+[ext_resource type="Script" path="res://scenes/match/crowd.gd"            id="4_crowd"]
+[ext_resource type="Script" path="res://scenes/match/hud.gd"              id="5_hud"]
+[ext_resource type="Script" path="res://scenes/match/crowd_audio.gd"      id="6_audio"]
+[ext_resource type="Script" path="res://scenes/match/goal_fronts.gd"      id="7_goalfronts"]
+[ext_resource type="Script" path="res://scenes/match/broadcast_camera.gd" id="8_camera"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ball"]
 radius = 10.0
@@ -52,6 +53,7 @@ script = ExtResource("7_goalfronts")
 ; pan: it mostly turns to follow play left↔right with a loose, smoothed follow.
 [node name="BroadcastCamera" type="Camera2D" parent="."]
 zoom = Vector2(1.85, 1.85)
+script = ExtResource("8_camera")
 
 ; ── HUD ───────────────────────────────────────────────────────────────────────
 [node name="HUD" type="CanvasLayer" parent="."]

@@ -1,0 +1,175 @@
+class_name PlayerVisual
+extends Node2D
+## PlayerVisual — the 2.5D billboard rendering for one AIPlayer.
+##
+## Split out of ai_player.gd so the player script holds logic and this holds
+## presentation (the "simulation ≠ presentation" split — see CLAUDE.md). An AIPlayer
+## builds one of these as a child in _ready and refreshes it via AIPlayer.redraw();
+## the player node itself no longer draws. All drawing reads the parent player's
+## state through `_p`.
+##
+## Anchored at the parent's origin (local 0,0): every transform is hung off the
+## player's projected ground point exactly as before the split, so y-sorting and the
+## broadcast 2.5D look are unchanged (the parent CharacterBody2D is what gets sorted;
+## this child renders within that sorted slot).
+
+# Upright billboard sizing (presentation only). Indicators anchor relative to this.
+const SPRITE_HEIGHT := 56.0
+const SEL_Y   := -SPRITE_HEIGHT - 2.0     # selection-triangle tip, just above the head
+const DOTS_Y  := -SPRITE_HEIGHT - 18.0    # step dots / stun stars, above the head
+const CHEST_Y := -SPRITE_HEIGHT * 0.5     # aim-arrow origin, mid-figure
+
+const C_CHEVRON    := Color(1.0, 1.0, 1.0, 0.5)      # ground facing chevron
+const C_AIM        := Color(1.0, 0.88, 0.1, 0.90)
+const C_DASH_RDY   := Color(0.30, 1.00, 0.55, 0.95)  # dash ready ring
+const C_DASH_CD    := Color(0.45, 0.45, 0.50, 0.55)  # dash cooling ring (track)
+const C_DASH_FILL  := Color(0.30, 0.80, 1.00, 0.90)  # dash cooldown progress arc
+const C_STUN       := Color(1.0, 0.85, 0.2, 0.95)    # stun indicator
+const C_ENGAGE_TRK := Color(0.55, 0.50, 0.45, 0.45)  # tackle engagement track
+const C_ENGAGE_FIL := Color(1.00, 0.55, 0.10, 0.95)  # tackle engagement filling
+const C_ENGAGE_RDY := Color(1.00, 0.20, 0.20, 0.98)  # engaged — tackle ready (press F)
+const C_ENGAGE_CD  := Color(0.55, 0.30, 0.28, 0.55)  # post-tackle recovery (can't yet)
+const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
+
+## The player this renders. Set by AIPlayer right after add_child; also resolved from
+## the parent as a fallback so the node still works if added without explicit wiring.
+var _p: AIPlayer = null
+
+
+func _ready() -> void:
+	if _p == null:
+		_p = get_parent() as AIPlayer
+
+
+func _draw() -> void:
+	if _p == null:
+		return
+	# 2.5D sprite billboard (see PitchProjection / MatchSprites). Drawing happens in
+	# three layered transforms, all hung off the projected ground point of the (never
+	# moved) physics body:
+	#   • the GROUND plane (flattened ellipse) — shadow, facing chevron and the status
+	#     rings, which read best lying flat around the feet like a broadcast overlay;
+	#   • the UPRIGHT figure — the depth-scaled sprite standing feet-on-ground;
+	#   • the UPRIGHT labels — selection marker, step dots, stun, aim arrow, anchored
+	#     above the head / at the chest.
+	var gp   := _p.global_position
+	var s    := PitchProjection.scale_at(gp.y)
+	var base := PitchProjection.ground(gp) - gp   # node origin → projected ground
+
+	# ── Ground plane ────────────────────────────────────────────────────────────
+	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
+	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
+	_draw_facing_chevron()
+	if _p._stun_timer > 0.0:
+		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 6.0, 0.0, TAU, 28, C_STUN, 2.0, true)
+	if _p.is_human_controlled:
+		_draw_dash_ring()   # dash is available to any controlled player (trial)
+		if not _p.is_carrying:
+			if _p._jockeying:
+				_draw_jockey()
+			# Tackle engagement — the dwell filling while pressing a carrier, then a
+			# solid ring the instant a tackle can be committed (see can_tackle).
+			if _p._engage_time > 0.0 or _p._tackle_cd > 0.0:
+				_draw_engage_ring()
+
+	# ── Upright billboard ───────────────────────────────────────────────────────
+	draw_set_transform(base, 0.0, Vector2(s, s))
+	if _p.sprite != null:
+		var ts := _p.sprite.get_size()
+		var h  := SPRITE_HEIGHT
+		var w  := h * ts.x / ts.y
+		draw_texture_rect(_p.sprite, Rect2(-w * 0.5, -h, w, h), false)
+	else:
+		# Fallback if no texture was built — a plain upright disc.
+		draw_circle(Vector2(0.0, -AIPlayer.PLAYER_RADIUS), AIPlayer.PLAYER_RADIUS, _p._c_body)
+
+	# ── Upright labels (above the head / at the chest) ──────────────────────────
+	if _p.is_selected:
+		var tip   := Vector2(0.0, SEL_Y)
+		var left  := tip + Vector2(-7.0, -13.0)
+		var right := tip + Vector2( 7.0, -13.0)
+		draw_colored_polygon(PackedVector2Array([left, right, tip]), _p.marker_color)
+	if _p._stun_timer > 0.0:
+		_draw_stun_stars()
+	if _p.is_human_controlled:
+		if _p.is_set_piece_taker or _p._pass_phase != 0 or _p._shoot_phase != 0:
+			_draw_aim_arrow()
+		if _p.is_carrying:
+			_draw_step_dots()
+
+
+## A small ground-plane arrow at the feet pointing where the player faces — the
+## billboard sprite is front-on, so this is what reads facing/aim in the tilted view.
+func _draw_facing_chevron() -> void:
+	if _p.facing.length() < 0.01:
+		return
+	var f    := _p.facing.normalized()
+	var perp := Vector2(-f.y, f.x)
+	var tip  := f * (AIPlayer.PLAYER_RADIUS + 7.0)
+	var bl   := f * (AIPlayer.PLAYER_RADIUS - 1.0) + perp * 5.0
+	var br   := f * (AIPlayer.PLAYER_RADIUS - 1.0) - perp * 5.0
+	draw_colored_polygon(PackedVector2Array([bl, br, tip]), C_CHEVRON)
+
+
+## Ring around the human carrier showing dash availability: solid green when
+## ready, otherwise a dim track with a blue arc filling as the cooldown recovers.
+func _draw_dash_ring() -> void:
+	var r := AIPlayer.PLAYER_RADIUS + 6.0
+	if _p._dash_cd > 0.0:
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_DASH_CD, 2.0, true)
+		var frac  := clampf(1.0 - _p._dash_cd / AIPlayer.DASH_COOLDOWN, 0.0, 1.0)
+		var start := -PI * 0.5
+		draw_arc(Vector2.ZERO, r, start, start + TAU * frac, 32, C_DASH_FILL, 2.5, true)
+	else:
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_DASH_RDY, 2.5, true)
+
+
+## Ring (just outside the dash ring) showing tackle readiness while defending:
+##  • recovering from a tackle → a dim red ring (can't challenge yet);
+##  • building engagement      → an orange arc filling toward a full ring;
+##  • engaged & ready          → a solid red ring (a tackle will land — press F).
+func _draw_engage_ring() -> void:
+	var r := AIPlayer.PLAYER_RADIUS + 10.0
+	if _p._tackle_cd > 0.0:
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_CD, 2.0, true)
+		return
+	if _p._engage_time >= AIPlayer.TACKLE_ENGAGE_TIME:
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_RDY, 2.5, true)
+	else:
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_TRK, 1.5, true)
+		var frac  := clampf(_p._engage_time / AIPlayer.TACKLE_ENGAGE_TIME, 0.0, 1.0)
+		var start := -PI * 0.5
+		draw_arc(Vector2.ZERO, r, start, start + TAU * frac, 32, C_ENGAGE_FIL, 2.5, true)
+
+
+## Stun "stars" above the head (the matching ground ring is drawn in _draw).
+func _draw_stun_stars() -> void:
+	for i in 3:
+		draw_circle(Vector2((i - 1) * 8.0, DOTS_Y), 2.5, C_STUN)
+
+
+## A short arc in the facing direction while containing — a read on who you're
+## jockeying and which way you're shepherding them.
+func _draw_jockey() -> void:
+	var a := _p.facing.angle()
+	draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 6.0, a - 0.7, a + 0.7, 16, C_JOCKEY, 2.5, true)
+
+
+func _draw_aim_arrow() -> void:
+	var o    := Vector2(0.0, CHEST_Y)   # springs from the chest, not the feet
+	var tip  := o + _p.aim_dir * 52.0
+	var perp := Vector2(-_p.aim_dir.y, _p.aim_dir.x)
+	draw_line(o, tip,                                            C_AIM, 2.0)
+	draw_line(tip, tip - _p.aim_dir * 11.0 + perp * 7.0,        C_AIM, 2.0)
+	draw_line(tip, tip - _p.aim_dir * 11.0 - perp * 7.0,        C_AIM, 2.0)
+
+
+func _draw_step_dots() -> void:
+	var spacing    := 11.0
+	var total_w    := (AIPlayer.MAX_STEPS - 1.0) * spacing
+	var y_off      := DOTS_Y
+	var steps_used := int(_p.steps_taken)
+	for i in int(AIPlayer.MAX_STEPS):
+		var cx  := -total_w * 0.5 + i * spacing
+		var col := Color.RED if i < steps_used else Color(1.0, 1.0, 1.0, 0.45)
+		draw_circle(Vector2(cx, y_off), 4.5, col)

@@ -152,7 +152,6 @@ const KICKOUT_SHORT_RANGE := 360.0 # keeper plays it short to an open man inside
 # carrier at a controlled, slower speed, staying square to them to line up a clean
 # tackle. Defending becomes positioning, not out-and-out pace.
 const JOCKEY_SPEED := 150.0
-const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 
 # Human input timing
 const TAP_THRESHOLD    := 0.20  # seconds — tap vs hold for pass and shoot
@@ -169,25 +168,12 @@ const OVERCHARGE_SPREAD := 0.12  # extra radians of aim error at full (overcharg
 const FIST_RANGE       := 150.0  # within this, a hand pass at goal is a fisted finish
 const FIRST_TIME_RANGE := 62.0   # strike a loose / incoming ball first-time within this
 
-# Visual
-const C_DOT       := Color(1.0, 1.0, 1.0)
-## World px the upright billboard sprite stands tall (feet on the ground shadow, head
-## at the top). Indicators anchor relative to this — see _draw and SEL_Y / DOTS_Y.
-const SPRITE_HEIGHT := 56.0
-const SEL_Y       := -SPRITE_HEIGHT - 2.0    # selection-triangle tip, just above the head
-const DOTS_Y      := -SPRITE_HEIGHT - 18.0   # step dots / stun stars, above the head
-const CHEST_Y     := -SPRITE_HEIGHT * 0.5    # aim-arrow origin, mid-figure
-const C_MARKER    := Color(1.0, 0.88, 0.1)   # yellow selection triangle
-const C_CHEVRON   := Color(1.0, 1.0, 1.0, 0.5)  # ground facing chevron
-const C_AIM       := Color(1.0, 0.88, 0.1, 0.90)
-const C_DASH_RDY  := Color(0.30, 1.00, 0.55, 0.95)  # dash ready ring
-const C_DASH_CD   := Color(0.45, 0.45, 0.50, 0.55)  # dash cooling ring (track)
-const C_DASH_FILL := Color(0.30, 0.80, 1.00, 0.90)  # dash cooldown progress arc
-const C_STUN      := Color(1.0, 0.85, 0.2, 0.95)    # stun indicator
-const C_ENGAGE_TRK := Color(0.55, 0.50, 0.45, 0.45) # tackle engagement track
-const C_ENGAGE_FIL := Color(1.00, 0.55, 0.10, 0.95) # tackle engagement filling
-const C_ENGAGE_RDY := Color(1.00, 0.20, 0.20, 0.98) # engaged — tackle ready (press F)
-const C_ENGAGE_CD  := Color(0.55, 0.30, 0.28, 0.55) # post-tackle recovery (can't yet)
+# Visual — only the selection-marker default colour lives here now. The 2.5D
+# billboard rendering (sprite, facing chevron, dash/engage rings, aim arrow, step
+# dots, stun) is in the child PlayerVisual node (see _render). This colour stays
+# because marker_color defaults to it and match_scene reads AIPlayer.C_MARKER when a
+# player reverts to AI control.
+const C_MARKER := Color(1.0, 0.88, 0.1)   # yellow selection triangle
 
 # Attribute scaling (Group: PlayerData). Each PlayerData attribute (0–100) maps to a
 # multiplier centred on its midpoint via _attr_mult, where 50 → exactly 1.0 so a
@@ -340,6 +326,10 @@ var _c_outline:   Color
 # reproducible rather than using global randf() (see CLAUDE.md determinism rules).
 var _shot_rng := RandomNumberGenerator.new()
 
+## The child node that renders this player (billboard, indicators, status rings). The
+## player node itself no longer draws — it asks this to refresh via redraw().
+var _render: PlayerVisual = null
+
 
 func _ready() -> void:
 	if team == 0:
@@ -363,6 +353,11 @@ func _ready() -> void:
 	# Mix the match seed in so shot spread differs match-to-match yet reproduces for a
 	# given seed; XOR with 0 (Quick Play) keeps the original per-player sequence.
 	_shot_rng.seed = hash(Vector2i(team, jersey)) ^ match_seed
+
+	# The billboard renderer is a child node (presentation split out of this script).
+	_render = PlayerVisual.new()
+	_render._p = self
+	add_child(_render)
 
 	var sfx_solo := AudioStreamPlayer.new()
 	sfx_solo.name = "SfxSolo"
@@ -421,7 +416,7 @@ func _physics_process(delta: float) -> void:
 	if replay:
 		# Goal replay — match_scene drives our position/facing from the recorded
 		# buffer; we do nothing but redraw at whatever pose we've been placed in.
-		queue_redraw()
+		redraw()
 		return
 	if frozen:
 		# Set-piece — stand still (a carried ball follows us in place). The taker
@@ -434,7 +429,7 @@ func _physics_process(delta: float) -> void:
 			_update_aim()
 			if not set_piece_locked:
 				_process_human_actions(delta)
-		queue_redraw()
+		redraw()
 		return
 	_tackle_immunity = maxf(0.0, _tackle_immunity - delta)
 	_tackle_cd       = maxf(0.0, _tackle_cd - delta)
@@ -449,7 +444,7 @@ func _physics_process(delta: float) -> void:
 	if _stun_timer > 0.0:
 		velocity = velocity.lerp(Vector2.ZERO, DECEL * delta)
 		move_and_slide()
-		queue_redraw()
+		redraw()
 		return
 
 	if is_human_controlled:
@@ -471,7 +466,7 @@ func _physics_process(delta: float) -> void:
 	_update_tackle_engagement(delta)
 	_update_stamina(delta)
 	move_and_slide()
-	queue_redraw()
+	redraw()
 
 
 ## Build up "engagement" while shadowing the enemy carrier: the timer climbs only
@@ -1655,134 +1650,14 @@ func _avoid_offset(desired_dir: Vector2, max_along: float = INF) -> Vector2:
 
 
 # ── Rendering ─────────────────────────────────────────────────────────────────
+# The billboard, indicators and status rings are drawn by the child PlayerVisual node
+# (built in _ready). The player node itself no longer draws; it just asks the renderer
+# to refresh whenever its pose or state changes.
 
-func _draw() -> void:
-	# 2.5D sprite billboard (see PitchProjection / MatchSprites). Drawing happens in
-	# three layered transforms, all hung off the projected ground point of the (never
-	# moved) physics body:
-	#   • the GROUND plane (flattened ellipse) — shadow, facing chevron and the status
-	#     rings, which read best lying flat around the feet like a broadcast overlay;
-	#   • the UPRIGHT figure — the depth-scaled sprite standing feet-on-ground;
-	#   • the UPRIGHT labels — selection marker, step dots, stun, aim arrow, anchored
-	#     above the head / at the chest.
-	var gp   := global_position
-	var s    := PitchProjection.scale_at(gp.y)
-	var base := PitchProjection.ground(gp) - gp   # node origin → projected ground
-
-	# ── Ground plane ────────────────────────────────────────────────────────────
-	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
-	draw_circle(Vector2.ZERO, PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
-	_draw_facing_chevron()
-	if _stun_timer > 0.0:
-		draw_arc(Vector2.ZERO, PLAYER_RADIUS + 6.0, 0.0, TAU, 28, C_STUN, 2.0, true)
-	if is_human_controlled:
-		_draw_dash_ring()   # dash is available to any controlled player (trial)
-		if not is_carrying:
-			if _jockeying:
-				_draw_jockey()
-			# Tackle engagement — the dwell filling while pressing a carrier, then a
-			# solid ring the instant a tackle can be committed (see can_tackle).
-			if _engage_time > 0.0 or _tackle_cd > 0.0:
-				_draw_engage_ring()
-
-	# ── Upright billboard ───────────────────────────────────────────────────────
-	draw_set_transform(base, 0.0, Vector2(s, s))
-	if sprite != null:
-		var ts := sprite.get_size()
-		var h  := SPRITE_HEIGHT
-		var w  := h * ts.x / ts.y
-		draw_texture_rect(sprite, Rect2(-w * 0.5, -h, w, h), false)
-	else:
-		# Fallback if no texture was built — a plain upright disc.
-		draw_circle(Vector2(0.0, -PLAYER_RADIUS), PLAYER_RADIUS, _c_body)
-
-	# ── Upright labels (above the head / at the chest) ──────────────────────────
-	if is_selected:
-		var tip   := Vector2(0.0, SEL_Y)
-		var left  := tip + Vector2(-7.0, -13.0)
-		var right := tip + Vector2( 7.0, -13.0)
-		draw_colored_polygon(PackedVector2Array([left, right, tip]), marker_color)
-	if _stun_timer > 0.0:
-		_draw_stun_stars()
-	if is_human_controlled:
-		if is_set_piece_taker or _pass_phase != 0 or _shoot_phase != 0:
-			_draw_aim_arrow()
-		if is_carrying:
-			_draw_step_dots()
+## Refresh the billboard child. Called each physics frame and by match_scene while it
+## drives the slow-motion replay (it repositions players directly, then redraws them).
+func redraw() -> void:
+	if _render != null:
+		_render.queue_redraw()
 
 
-## A small ground-plane arrow at the feet pointing where the player faces — the
-## billboard sprite is front-on, so this is what reads facing/aim in the tilted view.
-func _draw_facing_chevron() -> void:
-	if facing.length() < 0.01:
-		return
-	var f    := facing.normalized()
-	var perp := Vector2(-f.y, f.x)
-	var tip  := f * (PLAYER_RADIUS + 7.0)
-	var bl   := f * (PLAYER_RADIUS - 1.0) + perp * 5.0
-	var br   := f * (PLAYER_RADIUS - 1.0) - perp * 5.0
-	draw_colored_polygon(PackedVector2Array([bl, br, tip]), C_CHEVRON)
-
-
-## Ring around the human carrier showing dash availability: solid green when
-## ready, otherwise a dim track with a blue arc filling as the cooldown recovers.
-func _draw_dash_ring() -> void:
-	var r := PLAYER_RADIUS + 6.0
-	if _dash_cd > 0.0:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_DASH_CD, 2.0, true)
-		var frac  := clampf(1.0 - _dash_cd / DASH_COOLDOWN, 0.0, 1.0)
-		var start := -PI * 0.5
-		draw_arc(Vector2.ZERO, r, start, start + TAU * frac, 32, C_DASH_FILL, 2.5, true)
-	else:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_DASH_RDY, 2.5, true)
-
-
-## Ring (just outside the dash ring) showing tackle readiness while defending:
-##  • recovering from a tackle → a dim red ring (can't challenge yet);
-##  • building engagement      → an orange arc filling toward a full ring;
-##  • engaged & ready          → a solid red ring (a tackle will land — press F).
-func _draw_engage_ring() -> void:
-	var r := PLAYER_RADIUS + 10.0
-	if _tackle_cd > 0.0:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_CD, 2.0, true)
-		return
-	if _engage_time >= TACKLE_ENGAGE_TIME:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_RDY, 2.5, true)
-	else:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_TRK, 1.5, true)
-		var frac  := clampf(_engage_time / TACKLE_ENGAGE_TIME, 0.0, 1.0)
-		var start := -PI * 0.5
-		draw_arc(Vector2.ZERO, r, start, start + TAU * frac, 32, C_ENGAGE_FIL, 2.5, true)
-
-
-## Stun "stars" above the head (the matching ground ring is drawn in _draw).
-func _draw_stun_stars() -> void:
-	for i in 3:
-		draw_circle(Vector2((i - 1) * 8.0, DOTS_Y), 2.5, C_STUN)
-
-
-## A short arc in the facing direction while containing — a read on who you're
-## jockeying and which way you're shepherding them.
-func _draw_jockey() -> void:
-	var a := facing.angle()
-	draw_arc(Vector2.ZERO, PLAYER_RADIUS + 6.0, a - 0.7, a + 0.7, 16, C_JOCKEY, 2.5, true)
-
-
-func _draw_aim_arrow() -> void:
-	var o    := Vector2(0.0, CHEST_Y)   # springs from the chest, not the feet
-	var tip  := o + aim_dir * 52.0
-	var perp := Vector2(-aim_dir.y, aim_dir.x)
-	draw_line(o, tip,                                         C_AIM, 2.0)
-	draw_line(tip, tip - aim_dir * 11.0 + perp * 7.0,         C_AIM, 2.0)
-	draw_line(tip, tip - aim_dir * 11.0 - perp * 7.0,         C_AIM, 2.0)
-
-
-func _draw_step_dots() -> void:
-	var spacing    := 11.0
-	var total_w    := (MAX_STEPS - 1.0) * spacing
-	var y_off      := DOTS_Y
-	var steps_used := int(steps_taken)
-	for i in int(MAX_STEPS):
-		var cx  := -total_w * 0.5 + i * spacing
-		var col := Color.RED if i < steps_used else Color(1.0, 1.0, 1.0, 0.45)
-		draw_circle(Vector2(cx, y_off), 4.5, col)

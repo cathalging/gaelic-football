@@ -48,14 +48,13 @@ var _settle_timer        := 0.0
 var _settle_kickout_team := 0
 
 # ── Goal feel: screen shake + slow-motion replay ─────────────────────────────────
-const GOAL_SHAKE     := 16.0    # camera shake magnitude (px) on a goal
+const GOAL_SHAKE     := 16.0    # camera shake magnitude (px) on a goal — see BroadcastCamera
 const FOUL_SHAKE     := 6.0     # smaller jolt when a card is shown
-const SHAKE_DECAY    := 34.0    # px/sec the shake magnitude bleeds off
 const REPLAY_SECONDS := 2.0     # how much footage to replay after a goal
 const REPLAY_SPEED   := 0.3     # 0.3× = slow motion
 const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 
-@onready var _camera: Camera2D = $BroadcastCamera
+@onready var _camera: BroadcastCamera = $BroadcastCamera
 @onready var _crowd_audio: Node = $CrowdAudio
 
 var _sfx: AudioStreamPlayer = null
@@ -64,18 +63,9 @@ const _SFX_TACKLE   := "res://assets/audio/tackle.wav"
 const _SFX_SAVE     := "res://assets/audio/save.wav"
 const _SFX_BLOCK    := "res://assets/audio/block.wav"
 
-# ── Broadcast camera ──────────────────────────────────────────────────────────--
-# A TV-style camera over the projected (2.5D) scene: it mostly *turns* to follow
-# play left↔right with a loose, smoothed positional follow, staying near the
-# pitch's vertical centre rather than glued to the ball. See _update_camera.
-const CAM_FOLLOW_X  := 5.0    # horizontal follow responsiveness (loose, smoothed)
-const CAM_FOLLOW_Y  := 2.0    # vertical follow responsiveness (gentler)
-const CAM_VERT_BIAS := 0.30   # only drift this fraction toward the ball's screen y
-const CAM_MAX_ROT   := 0.06   # rad of pan/turn at the extremes of the pitch
-const CAM_ROT_LERP  := 2.5    # how quickly the pan eases toward its target angle
-
-var _fx_rng := RandomNumberGenerator.new()   # presentation-only (shake) — not the sim RNG
-var _shake_mag := 0.0
+# The TV-style broadcast camera (follow + screen-shake) lives in its own node now —
+# see scenes/match/broadcast_camera.gd. match_scene wires the ball into it on spawn
+# and requests jolts via _camera.add_shake().
 
 # Replay ring buffer of per-frame snapshots and playback cursor.
 var _replay_frames: Array = []
@@ -280,9 +270,6 @@ func _ready() -> void:
 	# The match seed is mixed in so different fixtures differ while a given seed
 	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
 	_rng.seed = 0x6AA11 ^ _match_seed
-	# A separate, randomised RNG for purely cosmetic effects (camera shake) so it
-	# never perturbs the seeded simulation rolls above.
-	_fx_rng.randomize()
 
 	_sfx = AudioStreamPlayer.new()
 	_sfx.bus = "Master"
@@ -296,7 +283,9 @@ func _ready() -> void:
 	_hud.set_clock("H1  00:00")
 	_hud.setup_minimap(_team_a, _team_b, _ball, HALF_LENGTH, HALF_WIDTH)
 
-	# Snap the broadcast camera onto the projected ball so it doesn't swoop in.
+	# Wire the ball into the broadcast camera and snap it onto the projected ball so it
+	# doesn't swoop in. The camera then drives its own follow + shake each frame.
+	_camera.ball = _ball
 	_camera.make_current()
 	_camera.global_position = PitchProjection.ground(_ball.global_position)
 
@@ -369,8 +358,6 @@ func _process(delta: float) -> void:
 	for s in _slots:
 		var slot := s as PlayerInput
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
-	_update_shake(delta)
-	_update_camera(delta)
 	if _play_state == Play.REPLAY:
 		_tick_replay(delta)
 		return
@@ -978,7 +965,7 @@ func _check_shot_block(delta: float) -> void:
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
 		_play_sfx(_SFX_BLOCK)
-		_add_shake(FOUL_SHAKE)
+		_camera.add_shake(FOUL_SHAKE)
 		_hud.show_event("Blocked!", 1.0)
 		return
 
@@ -1033,7 +1020,7 @@ func _check_keeper_save() -> void:
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
 	_play_sfx(_SFX_SAVE)
-	_add_shake(FOUL_SHAKE)
+	_camera.add_shake(FOUL_SHAKE)
 	_hud.show_event("Save!", 1.0)
 
 
@@ -1125,7 +1112,7 @@ func _score_for_away(is_goal: bool) -> void:
 ## A goal: jolt the camera, cheer the crowd, then roll the slow-motion replay.
 ## The kickout to `kickout_team` is awarded once the replay finishes.
 func _celebrate_goal(kickout_team: int) -> void:
-	_add_shake(GOAL_SHAKE)
+	_camera.add_shake(GOAL_SHAKE)
 	if _crowd_audio:
 		_crowd_audio.react_score(true)
 	_start_replay(kickout_team)
@@ -1360,7 +1347,7 @@ func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
 	if _in_large_square(pos, attack_sign):
 		# A cynical foul denying a goal chance in the square — straight red.
 		_hud.show_card(true)
-		_add_shake(FOUL_SHAKE)
+		_camera.add_shake(FOUL_SHAKE)
 		_award_penalty(fouled_team)
 	else:
 		# A clumsy illegal challenge — yellow card and a free (advantage permitting).
@@ -1738,46 +1725,6 @@ func _update_hud_indicators() -> void:
 			_hud.set_player_stamina(i, c.stamina)
 
 
-# ── Camera shake ────────────────────────────────────────────────────────────────
-
-## Request a shake of at least `mag` pixels (the strongest pending request wins).
-func _add_shake(mag: float) -> void:
-	_shake_mag = maxf(_shake_mag, mag)
-
-
-## Bleed the shake off each frame, jittering the camera offset while it lasts.
-func _update_shake(delta: float) -> void:
-	if _camera == null:
-		return
-	if _shake_mag <= 0.0:
-		_camera.offset = Vector2.ZERO
-		return
-	_shake_mag = maxf(0.0, _shake_mag - SHAKE_DECAY * delta)
-	_camera.offset = Vector2(
-		_fx_rng.randf_range(-_shake_mag, _shake_mag),
-		_fx_rng.randf_range(-_shake_mag, _shake_mag)
-	)
-
-
-# ── Broadcast camera ──────────────────────────────────────────────────────────--
-
-## Drive the camera over the projected scene like a TV broadcast: a loose, smoothed
-## follow that mostly turns (rotates) to track play left↔right while staying close
-## to the pitch's vertical centre, rather than locking onto the ball.
-func _update_camera(delta: float) -> void:
-	if _camera == null:
-		return
-	var target := PitchProjection.ground(_ball.global_position)
-	var cam := _camera.global_position
-	var fx := lerpf(cam.x, target.x,                   clampf(CAM_FOLLOW_X * delta, 0.0, 1.0))
-	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS,   clampf(CAM_FOLLOW_Y * delta, 0.0, 1.0))
-	_camera.global_position = Vector2(fx, fy)
-	# Pan/turn slightly toward whichever end the play is at — the broadcast "the
-	# camera swings to follow the ball downfield" feel.
-	var pan := clampf(_ball.global_position.x / HALF_LENGTH, -1.0, 1.0)
-	_camera.rotation = lerpf(_camera.rotation, pan * CAM_MAX_ROT, clampf(CAM_ROT_LERP * delta, 0.0, 1.0))
-
-
 # ── Slow-motion goal replay ──────────────────────────────────────────────────────
 
 ## Each LIVE physics frame, snapshot the ball + every player into a ring buffer so
@@ -1835,7 +1782,7 @@ func _apply_replay_frame(frame: Dictionary) -> void:
 		var ai := players[i] as AIPlayer
 		ai.global_position = positions[i]
 		ai.facing          = facings[i]
-		ai.queue_redraw()
+		ai.redraw()
 
 
 func _finish_replay() -> void:
