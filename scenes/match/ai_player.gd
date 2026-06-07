@@ -364,6 +364,18 @@ func _ready() -> void:
 	# given seed; XOR with 0 (Quick Play) keeps the original per-player sequence.
 	_shot_rng.seed = hash(Vector2i(team, jersey)) ^ match_seed
 
+	var sfx_solo := AudioStreamPlayer.new()
+	sfx_solo.name = "SfxSolo"
+	sfx_solo.stream = load("res://assets/audio/solo.wav")
+	sfx_solo.volume_db = -6.0
+	add_child(sfx_solo)
+
+	var sfx_bounce := AudioStreamPlayer.new()
+	sfx_bounce.name = "SfxBounce"
+	sfx_bounce.stream = load("res://assets/audio/bounce_hop.wav")
+	sfx_bounce.volume_db = -6.0
+	add_child(sfx_bounce)
+
 
 ## Shared fallback profile so the node is runnable even if match_scene never wired
 ## one (isolated scene, tests). Construct lazily — every default plays as the old
@@ -1313,12 +1325,18 @@ func _process_human_actions(delta: float) -> void:
 	if input != null and input.just_pressed("solo") and is_carrying:
 		steps_taken = 0.0
 		_solo_slow  = SOLO_SLOW_DURATION
+		var s := get_node_or_null("SfxSolo") as AudioStreamPlayer
+		if s:
+			s.play()
 
 	# BOUNCE / hop — resets step counter (once per possession), no speed cost, so
 	# running and hopping keeps you gliding past a chaser.
 	if input != null and input.just_pressed("bounce") and is_carrying and not has_bounced:
 		has_bounced = true
 		steps_taken = 0.0
+		var s := get_node_or_null("SfxBounce") as AudioStreamPlayer
+		if s:
+			s.play()
 
 
 func _human_hand_pass() -> void:

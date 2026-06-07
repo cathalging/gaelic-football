@@ -22,6 +22,13 @@ var _ambient: AudioStreamPlayer = null
 
 
 func _ready() -> void:
+	if cheer_goal == null:
+		cheer_goal = load("res://assets/audio/score_goal.wav")
+	if cheer_point == null:
+		cheer_point = load("res://assets/audio/score_point.wav")
+	if groan == null:
+		groan = load("res://assets/audio/groan.wav")
+
 	_sfx = AudioStreamPlayer.new()
 	_sfx.bus = "Master"
 	add_child(_sfx)

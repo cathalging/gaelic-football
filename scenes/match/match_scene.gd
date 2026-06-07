@@ -58,6 +58,12 @@ const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 @onready var _camera: Camera2D = $BroadcastCamera
 @onready var _crowd_audio: Node = $CrowdAudio
 
+var _sfx: AudioStreamPlayer = null
+const _SFX_WHISTLE  := "res://assets/audio/whistle.wav"
+const _SFX_TACKLE   := "res://assets/audio/tackle.wav"
+const _SFX_SAVE     := "res://assets/audio/save.wav"
+const _SFX_BLOCK    := "res://assets/audio/block.wav"
+
 # ── Broadcast camera ──────────────────────────────────────────────────────────--
 # A TV-style camera over the projected (2.5D) scene: it mostly *turns* to follow
 # play left↔right with a loose, smoothed positional follow, staying near the
@@ -240,7 +246,7 @@ var _match_seed := 0
 # repeated presses within SWITCH_CYCLE_TIME step out to the next-nearest. A
 # right-stick flick instead grabs the nearest player in that direction. The cycle
 # state lives per seat on the PlayerInput.
-const SWITCH_CYCLE_TIME := 1.3
+const SWITCH_CYCLE_TIME := 0.3
 const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
@@ -278,6 +284,10 @@ func _ready() -> void:
 	# never perturbs the seeded simulation rolls above.
 	_fx_rng.randomize()
 
+	_sfx = AudioStreamPlayer.new()
+	_sfx.bus = "Master"
+	add_child(_sfx)
+
 	_setup_slots()
 
 	_setup_wind()
@@ -289,6 +299,14 @@ func _ready() -> void:
 	# Snap the broadcast camera onto the projected ball so it doesn't swoop in.
 	_camera.make_current()
 	_camera.global_position = PitchProjection.ground(_ball.global_position)
+
+
+func _play_sfx(path: String, vol_db: float = 0.0) -> void:
+	if _sfx == null:
+		return
+	_sfx.stream = load(path)
+	_sfx.volume_db = vol_db
+	_sfx.play()
 
 
 ## Pick a steady match wind from the seeded RNG and tell the ball about it. Drawn
@@ -798,9 +816,11 @@ func _resolve_human_contest() -> void:
 		var good_hw := CONTEST_GOOD_HW * skill
 		var foul_off := CONTEST_FOUL_OFF_BEHIND if not def.is_legal_tackle_angle(vic) else CONTEST_FOUL_OFF
 		if off <= perfect_hw:
+			_play_sfx(_SFX_TACKLE)
 			def.steal_from(vic)
 			_hud.show_event("Clean tackle!", 1.0)
 		elif off <= good_hw:
+			_play_sfx(_SFX_TACKLE, -4.0)
 			def.knock_loose(vic, _loose_dir(vic), KNOCK_LOOSE_SPEED)
 			_hud.show_event("Ball loose!", 1.0)
 		elif off >= foul_off:
@@ -957,6 +977,7 @@ func _check_shot_block(delta: float) -> void:
 		_ball.last_touch_team = ai.team
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
+		_play_sfx(_SFX_BLOCK)
 		_add_shake(FOUL_SHAKE)
 		_hud.show_event("Blocked!", 1.0)
 		return
@@ -1011,6 +1032,7 @@ func _check_keeper_save() -> void:
 	_ball.last_touch_team = keeper.team
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
+	_play_sfx(_SFX_SAVE)
 	_add_shake(FOUL_SHAKE)
 	_hud.show_event("Save!", 1.0)
 
@@ -1236,6 +1258,7 @@ func _on_half_over() -> void:
 		_ball.global_position = Vector2.ZERO   # park it safely in-bounds for the break
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
+		_play_sfx(_SFX_WHISTLE, 2.0)
 		_hud.show_event("HALF TIME", 3.0)
 		await get_tree().create_timer(3.5).timeout
 		_half       = 2
@@ -1246,6 +1269,7 @@ func _on_half_over() -> void:
 		_halftime_pause = false
 		_clock_frozen = false
 	else:
+		_play_sfx(_SFX_WHISTLE, 2.0)
 		_hud.show_event("FULL TIME", 3.0)
 		_hud.show_scoreboard(
 			_home_goals, _home_points, _away_goals, _away_points, _top_scorers()
@@ -1453,6 +1477,7 @@ func _award_square_ball(defending_team: int) -> void:
 ## Pass `reset_home` (kickouts) to snap both teams back to their formation spots
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
+	_play_sfx(_SFX_WHISTLE, -4.0)
 	if _contest_active:
 		_end_human_contest()   # a whistle ends any in-progress tackle contest
 	# Any whistle ends a running advantage and clears a pending mark.

@@ -65,10 +65,23 @@ const CARRY_SIDE   := 5.0    # screen px the held ball sits to the carrier's fac
 ## Texture2D before the first draw and nothing else changes.
 var sprite: Texture2D = null
 
+var _sfx_kick: AudioStreamPlayer = null
+var _sfx_pass: AudioStreamPlayer = null
+
 
 func _ready() -> void:
 	if sprite == null:
 		sprite = MatchSprites.ball()
+
+	_sfx_kick = AudioStreamPlayer.new()
+	_sfx_kick.stream = load("res://assets/audio/kick.wav")
+	_sfx_kick.volume_db = -4.0
+	add_child(_sfx_kick)
+
+	_sfx_pass = AudioStreamPlayer.new()
+	_sfx_pass.stream = load("res://assets/audio/hand_pass.wav")
+	_sfx_pass.volume_db = -6.0
+	add_child(_sfx_pass)
 
 
 func _physics_process(delta: float) -> void:
@@ -124,6 +137,8 @@ const HAND_PASS_MAX := 560.0
 
 ## Hand pass — punched along `direction`; distance scaled by `power` (0..1).
 func release_hand_pass(direction: Vector2, power: float = 1.0) -> void:
+	if _sfx_pass:
+		_sfx_pass.play()
 	carrier      = null
 	ball_state   = State.FLYING
 	velocity     = direction * lerpf(HAND_PASS_MIN, HAND_PASS_MAX, power)
@@ -136,6 +151,8 @@ func release_hand_pass(direction: Vector2, power: float = 1.0) -> void:
 ## Kicked pass — flatter than a shot, but with far more range than a hand pass: a
 ## full-power kick pass is a long, raking ball downfield. power 0..1 from the hold.
 func release_kick_pass(direction: Vector2, power: float) -> void:
+	if _sfx_kick:
+		_sfx_kick.play()
 	carrier        = null
 	ball_state     = State.FLYING
 	is_goal_attempt = false
@@ -149,6 +166,9 @@ func release_kick_pass(direction: Vector2, power: float) -> void:
 ## A point attempt is lofted so it clears the bar; a goal attempt is driven in
 ## low and hard, so a defender standing in front can block it (see match_scene).
 func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
+	if _sfx_kick:
+		_sfx_kick.volume_db = lerpf(-10.0, 0.0, power)
+		_sfx_kick.play()
 	carrier      = null
 	ball_state   = State.FLYING
 	is_goal_attempt = is_goal
