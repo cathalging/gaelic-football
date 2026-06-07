@@ -129,7 +129,6 @@ const KEEPER_CLAIM_DIST := 120.0   # rush out to gather a loose ball this close
 const C_KEEPER_BODY     := Color(0.95, 0.78, 0.16)  # amber — keepers wear a clashing kit
 const STUCK_WINDOW     := 0.6     # window over which carry progress is measured
 const STUCK_DISTANCE   := 26.0    # less ground than this made in the window = stuck
-const MARKED_RADIUS    := 56.0    # a receiver with an opponent this close is too marked
 const KICKOUT_SHORT_RANGE := 360.0 # keeper plays it short to an open man inside this
 
 # Jockey / contain — a defender (without the ball) holds `jockey` to shadow the
@@ -1015,7 +1014,7 @@ func _take_kickout() -> void:
 ## possession with), or null if everyone short is marked — then we go long.
 func _open_short_kickout_target() -> AIPlayer:
 	var best: AIPlayer = null
-	var best_open := MARKED_RADIUS * 1.4   # must be clearly open to risk a short one
+	var best_open := AIBrain.MARKED_RADIUS * 1.4   # must be clearly open to risk a short one
 	for t in teammates:
 		var tm := t as AIPlayer
 		if tm == self or tm.is_keeper:
@@ -1039,23 +1038,13 @@ func _open_short_kickout_target() -> AIPlayer:
 func _best_pass_target() -> AIPlayer:
 	var best: AIPlayer = null
 	var best_score := -INF
+	var enemy_pos := _enemy_positions()
 	for t in teammates:
 		var tm := t as AIPlayer
 		if tm == self or tm.is_carrying or tm.is_human_controlled:
-			continue
-		var advance := (tm.global_position - global_position).dot(_attack_dir)
-		if advance < -60.0:
-			continue   # don't pass deep backwards into our own danger zone
-		if _pass_lane_blocked(global_position, tm.global_position):
-			continue   # an opponent would cut it out
-		var openness := _nearest_enemy_to(tm.global_position)
-		if openness < MARKED_RADIUS:
-			continue   # too tightly marked — the receiver gets tackled at once
-		# Reward forwards who have run closer to goal than the carrier — the through
-		# ball to a runner in behind, not the safe square pass.
-		var goal_gain := global_position.distance_to(_goal_centre) \
-				- tm.global_position.distance_to(_goal_centre)
-		var score := advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5
+			continue   # node-state eligibility stays here; the geometry is in AIBrain
+		var score := AIBrain.pass_target_score(tm.global_position, global_position,
+				_goal_centre, _attack_dir, enemy_pos)
 		if score > best_score:
 			best_score = score
 			best       = tm

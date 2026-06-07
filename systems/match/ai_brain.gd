@@ -42,6 +42,7 @@ const RECEIVE_ANGLES : Array[float] = [-1.0, -0.55, -0.25, 0.0, 0.25, 0.55, 1.0]
 const RECEIVE_DISTS  : Array[float] = [85.0, 160.0]
 const MAX_RECEIVE_DIST     := 540.0      # ignore a run needing an unrealistically long pass
 const RECEIVE_LANE_PENALTY := 100000.0   # a blocked passing lane all but rules a spot out
+const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
 
 ## The carrier's desired heading before avoidance: toward the goal mouth when in range
@@ -232,3 +233,23 @@ static func run_into_space(pos: Vector2, goal_centre: Vector2, attack_dir: Vecto
 				best_score = score
 				best       = spot
 	return best
+
+
+## Score a team-mate at `candidate` as a pass option for a carrier at `from`: rewards
+## forward progress (along `attack_dir`), an open receiver, and a through ball nearer
+## goal. Returns -INF for an ineligible option — a pass too far backwards, a lane an
+## opponent would cut out, or a too-tightly-marked receiver — so the caller skips it.
+static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Vector2,
+		attack_dir: Vector2, enemy_positions: Array) -> float:
+	var advance := (candidate - from).dot(attack_dir)
+	if advance < -60.0:
+		return -INF   # don't pass deep backwards into our own danger zone
+	if pass_lane_blocked(from, candidate, enemy_positions):
+		return -INF   # an opponent would cut it out
+	var openness := nearest_distance(candidate, enemy_positions)
+	if openness < MARKED_RADIUS:
+		return -INF   # too tightly marked — the receiver gets tackled at once
+	# Reward forwards who have run closer to goal than the carrier — the through ball to
+	# a runner in behind, not the safe square pass.
+	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
+	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5
