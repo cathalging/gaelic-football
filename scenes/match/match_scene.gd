@@ -11,17 +11,11 @@ extends Node2D
 const HALF_LENGTH   := PitchGeometry.HALF_LENGTH   # single source of truth: PitchGeometry
 const HALF_WIDTH    := PitchGeometry.HALF_WIDTH
 const GOAL_HW       := PitchGeometry.GOAL_HW       # widened so low shots can score
-const SCORE_MARGIN  := 8.0       # px of leeway outside the posts that still counts a score
 const HALF_DURATION := 30.0 * 60.0  # 30 game-minutes in game-seconds
 
-# ── Referee geometry (px from the relevant goal/end line; ~13 px/m) ─────────────
-const SMALL_SQ_DEPTH := 58.0     # small rectangle — kickouts & square-ball checks
-const SMALL_SQ_HW    := 91.0
-const LARGE_SQ_DEPTH := 170.0    # large rectangle (13 m line) — penalty area
-const LARGE_SQ_HW    := 124.0
-const FORTY_FIVE_X   := 315.0    # |x| of the 45 m line (900 − 585; see pitch.gd)
-const PENALTY_DIST   := 143.0    # penalty spot, 11 m out from goal
-const SET_PIECE_RETREAT := 170.0 # opposition must stand 13 m back from the ball
+# Referee geometry (squares, 45 m line, penalty spot, set-piece retreat) and the
+# scoring + keeper-save odds now live in systems/match/referee.gd (Referee) as pure,
+# node-free rules the headless sim can reuse. Reference them as Referee.<NAME>.
 # A player taking a set piece / kickout has no countdown — they take it in their
 # own time. An AI taker instead waits this long before kicking, so the human gets
 # a beat to read the restart and react rather than being caught by an instant kick.
@@ -977,9 +971,7 @@ func _check_shot_block(delta: float) -> void:
 # keeper is nearly always saved, one placed into the far corner usually beats them.
 # This is what makes placement (and the keeper's positioning) decide goals.
 const KEEPER_SAVE_TRIGGER := 70.0   # ball within this of the goal line → resolve the save
-const KEEPER_SAVE_SPAN    := 95.0   # keeper-to-ball gap over which save odds fall to the floor
-const KEEPER_SAVE_MAX     := 0.85   # best save chance (shot right at the keeper)
-const KEEPER_SAVE_MIN     := 0.08   # floor save chance (perfectly placed corner)
+# Save odds (span/max/min) are Referee.keeper_save_chance — see systems/match/referee.gd.
 
 var _save_rolled := false   # at most one save attempt per shot
 
@@ -1006,8 +998,7 @@ func _check_keeper_save() -> void:
 	# The keeper defending the goal the ball is heading toward.
 	var keeper := (_team_a if goal_sign < 0.0 else _team_b)[0] as AIPlayer
 	var gap := absf(keeper.global_position.y - by)
-	var closeness := clampf(1.0 - gap / KEEPER_SAVE_SPAN, 0.0, 1.0)
-	var chance := lerpf(KEEPER_SAVE_MIN, KEEPER_SAVE_MAX, closeness)
+	var chance := Referee.keeper_save_chance(gap)
 	_save_rolled = true
 	if _rng.randf() >= chance:
 		return   # beaten — the ball runs on to _check_scoring for the goal
@@ -1044,27 +1035,15 @@ func _check_scoring() -> void:
 	if _ball.ball_state != Ball.State.FLYING and prev_h <= 0.0:
 		return
 
-	# Which goal line, if any, did the path cross this frame?
-	var goal_sign := 0.0
-	if prev.x < HALF_LENGTH and cur.x >= HALF_LENGTH:
-		goal_sign = 1.0
-	elif prev.x > -HALF_LENGTH and cur.x <= -HALF_LENGTH:
-		goal_sign = -1.0
-	else:
-		return
+	# Did the ball's path cross a goal line on target this frame? The swept crossing
+	# point and arc height are judged in Referee (pure rules); we just apply the verdict.
+	var verdict := Referee.scoring_verdict(prev, prev_h, cur, _ball.height)
+	if not verdict["scored"]:
+		return   # no crossing, or wide — _check_out_of_bounds handles the restart
 
-	var line_x := goal_sign * HALF_LENGTH
-	var denom := cur.x - prev.x
-	var t := clampf((line_x - prev.x) / denom, 0.0, 1.0) if absf(denom) > 0.001 else 1.0
-	var cross_y := lerpf(prev.y, cur.y, t)
-	if absf(cross_y) > GOAL_HW + SCORE_MARGIN:
-		return   # wide — _check_out_of_bounds will award the kickout / 45
-
-	var attacking := 0 if goal_sign > 0.0 else 1
+	var attacking: int = verdict["attacking"]
 	var defending := _other_team(attacking)
-	# Over the bar (or a lofted point) = point; driven in under the bar = goal.
-	var cross_h := lerpf(prev_h, _ball.height, t)
-	var is_goal := cross_h <= Ball.CROSSBAR_HEIGHT
+	var is_goal: bool = verdict["is_goal"]   # under the bar = goal, over the bar = point
 	# Square ball only disallows a goal (an attacker fouling the small square).
 	if is_goal and _square_ball(attacking):
 		_award_square_ball(defending)
@@ -1344,7 +1323,7 @@ func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
 	if _crowd_audio:
 		_crowd_audio.react_foul()
 	var attack_sign := signf(_attack_goal_x(fouled_team))
-	if _in_large_square(pos, attack_sign):
+	if Referee.in_large_square(pos, attack_sign):
 		# A cynical foul denying a goal chance in the square — straight red.
 		_hud.show_card(true)
 		_camera.add_shake(FOUL_SHAKE)
@@ -1404,7 +1383,7 @@ func _check_mark() -> void:
 	_kickout_pending = false
 	if catcher.team != _kickout_team or catcher.is_keeper:
 		return   # opposition broke it up, or the keeper kept it short — no mark
-	if absf(catcher.global_position.x) <= FORTY_FIVE_X + 40.0:
+	if absf(catcher.global_position.x) <= Referee.FORTY_FIVE_X + 40.0:
 		# Caught out around midfield, beyond the 45 — that's a mark.
 		_hud.show_event("Mark!", 1.5)
 		_award_free(catcher.team, catcher.global_position)
@@ -1419,12 +1398,12 @@ func _award_free(team: int, pos: Vector2) -> void:
 
 func _award_penalty(team: int) -> void:
 	var goal_x := _attack_goal_x(team)
-	var spot   := Vector2(goal_x - signf(goal_x) * PENALTY_DIST, 0.0)
+	var spot   := Vector2(goal_x - signf(goal_x) * Referee.PENALTY_DIST, 0.0)
 	_award_set_piece("Penalty!", spot, _nearest_player(team, spot))
 
 
 func _award_45(team: int, end_sign: float, y: float) -> void:
-	var spot := Vector2(end_sign * FORTY_FIVE_X, clampf(y, -HALF_WIDTH + 40.0, HALF_WIDTH - 40.0))
+	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X, clampf(y, -HALF_WIDTH + 40.0, HALF_WIDTH - 40.0))
 	_award_set_piece("45", spot, _nearest_player(team, spot))
 
 
@@ -1609,16 +1588,17 @@ func _reset_to_home_positions() -> void:
 		ai._dash_time      = 0.0   # kill any in-flight dash burst so they hold the spot
 
 
-## Shove every opponent of `taker_team` out to SET_PIECE_RETREAT from the ball.
+## Shove every opponent of `taker_team` out to Referee.SET_PIECE_RETREAT from the ball.
 func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
 	var opp: Array = _team_b if taker_team == 0 else _team_a
+	var retreat := Referee.SET_PIECE_RETREAT
 	for t in opp:
 		var ai := t as AIPlayer
 		var off := ai.global_position - spot
 		var d := off.length()
-		if d < SET_PIECE_RETREAT:
+		if d < retreat:
 			var dir := off.normalized() if d > 0.01 else Vector2.UP
-			ai.global_position = _clamp_to_pitch(spot + dir * SET_PIECE_RETREAT)
+			ai.global_position = _clamp_to_pitch(spot + dir * retreat)
 
 
 ## Push any player overlapping the taker out to a clear gap, so a teammate (or the
@@ -1656,19 +1636,22 @@ func _give_ball_to(taker: AIPlayer, spot: Vector2) -> void:
 
 
 # ── Referee geometry helpers ────────────────────────────────────────────────--
+# Thin delegators to the node-free rules in systems/match/referee.gd (Referee), kept
+# so the many in-scene call sites read unchanged while the logic lives in one reusable
+# place. The squares/45/penalty geometry and the scoring + keeper-save odds are there.
 
 func _other_team(team: int) -> int:
-	return 0 if team == 1 else 1
+	return Referee.other_team(team)
 
 
 ## Goal x-coordinate the given team attacks.
 func _attack_goal_x(team: int) -> float:
-	return HALF_LENGTH if team == 0 else -HALF_LENGTH
+	return Referee.attack_goal_x(team)
 
 
 ## Goal x-coordinate the given team defends.
 func _defend_goal_x(team: int) -> float:
-	return -HALF_LENGTH if team == 0 else HALF_LENGTH
+	return Referee.defend_goal_x(team)
 
 
 ## True if any player of `attacking_team` is inside the small square they attack
@@ -1677,24 +1660,13 @@ func _square_ball(attacking_team: int) -> bool:
 	var s: float    = signf(_attack_goal_x(attacking_team))
 	var roster: Array = _team_a if attacking_team == 0 else _team_b
 	for t in roster:
-		if _in_small_square((t as AIPlayer).global_position, s):
+		if Referee.in_small_square((t as AIPlayer).global_position, s):
 			return true
 	return false
 
 
-func _in_small_square(pos: Vector2, goal_sign: float) -> bool:
-	return pos.x * goal_sign >= HALF_LENGTH - SMALL_SQ_DEPTH and absf(pos.y) <= SMALL_SQ_HW
-
-
-func _in_large_square(pos: Vector2, goal_sign: float) -> bool:
-	return pos.x * goal_sign >= HALF_LENGTH - LARGE_SQ_DEPTH and absf(pos.y) <= LARGE_SQ_HW
-
-
 func _clamp_to_pitch(pos: Vector2) -> Vector2:
-	return Vector2(
-		clampf(pos.x, -HALF_LENGTH + 20.0, HALF_LENGTH - 20.0),
-		clampf(pos.y, -HALF_WIDTH + 20.0, HALF_WIDTH - 20.0)
-	)
+	return Referee.clamp_to_pitch(pos)
 
 
 func _nearest_player(team: int, spot: Vector2) -> AIPlayer:
