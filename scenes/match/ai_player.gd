@@ -81,9 +81,8 @@ const STUN_LOSE_BALL   := 1.0    # carrier stun after a clean steal
 const STUN_KNOCK_LOOSE := 0.6    # carrier stun after the ball is knocked loose
 const STUN_MISS        := 1.0    # tackler stun after a failed tackle
 
-# Team shape / spacing — keeps players in distinct lanes instead of clumping.
-const SEP_RADIUS   := 64.0    # teammates closer than this gently push apart
-const SEP_PUSH_MAX := 90.0    # cap on the separation steering offset
+# Team shape / spacing — keeps players in distinct lanes instead of clumping. The
+# off-ball spacing nudge (SEP_RADIUS / SEP_PUSH_MAX) lives in AIBrain.separation.
 const SHIFT_X_MAX  := 200.0   # how far the block slides toward the ball (x)
 const SHIFT_Y_MAX  := 110.0   # …and (y)
 
@@ -125,7 +124,6 @@ const DECISION_DELAY := 0.5     # seconds after pickup before pass/shoot decisio
 # instant you close in.
 const PASS_COOLDOWN    := 0.8     # min seconds between AI passes (no ping-pong)
 const POINT_RANGE      := 430.0   # will take a point from out to here (GAA long range)
-const GOAL_LANE_CLEARANCE := 30.0 # an opponent nearer than this to the shot line blocks a goal attempt
 
 # Goalkeeper — holds the goal line, tracks the ball's y within the posts, and
 # edges out to narrow the angle. The save itself is a seeded roll in match_scene;
@@ -915,18 +913,16 @@ func _tactical_position(width: float = 1.0) -> Vector2:
 
 
 func _separation() -> Vector2:
-	# Steer away from any teammate who has crept too close, so players spread
-	# out and never stack on top of each other.
-	var push := Vector2.ZERO
+	return AIBrain.separation(global_position, _teammate_positions())
+
+
+## Positions of every team-mate (including self, which separation skips by distance) —
+## the perception the node-free AIBrain off-ball spacing reads.
+func _teammate_positions() -> Array:
+	var out: Array = []
 	for t in teammates:
-		var mate := t as AIPlayer
-		if mate == self:
-			continue
-		var off := global_position - mate.global_position
-		var d := off.length()
-		if d > 0.01 and d < SEP_RADIUS:
-			push += off / d * (SEP_RADIUS - d)
-	return push.limit_length(SEP_PUSH_MAX)
+		out.append((t as AIPlayer).global_position)
+	return out
 
 
 # ── AI actions ────────────────────────────────────────────────────────────────
@@ -984,36 +980,28 @@ func _enemy_keeper() -> AIPlayer:
 ## away from the keeper, so a well-placed shot beats their reach (see the save
 ## roll in match_scene).
 func _goal_aim_point() -> Vector2:
-	const POST_INSET := 14.0   # keep just inside the posts
-	var side := 1.0 if global_position.y <= 0.0 else -1.0
 	var keeper := _enemy_keeper()
-	if keeper != null and absf(keeper.global_position.y) > 1.0:
-		side = -signf(keeper.global_position.y)   # opposite side to the keeper
-	return Vector2(_goal_centre.x, side * (PitchGeometry.GOAL_HW - POST_INSET))
+	var keeper_y := keeper.global_position.y if keeper != null else NAN
+	return AIBrain.goal_aim_point(global_position, _goal_centre, keeper_y)
 
 
 ## True if the lane from here to the goal aim point is clear enough to drive a goal
 ## shot through — no outfield opponent sits across its first stretch. The keeper is
 ## ignored (beating them is the save roll's job). A blocked lane → take the point.
 func _goal_lane_clear() -> bool:
-	var aim := _goal_aim_point()
-	var to_goal := aim - global_position
-	var dist := to_goal.length()
-	if dist < 1.0:
-		return true
-	var dir := to_goal / dist
+	return AIBrain.goal_lane_clear(global_position, _goal_aim_point(), _outfield_enemy_positions())
+
+
+## Positions of every outfield opponent (keeper excluded) — perception for the shot-lane
+## check, which ignores the keeper (beating them is the save roll's job).
+func _outfield_enemy_positions() -> Array:
+	var out: Array = []
 	for e in enemies:
 		var a := e as AIPlayer
 		if a.is_keeper:
 			continue
-		var rel := a.global_position - global_position
-		var along := rel.dot(dir)
-		if along <= 0.0 or along > dist:
-			continue   # behind the shooter or beyond the goal
-		var lateral := (rel - dir * along).length()
-		if lateral < GOAL_LANE_CLEARANCE:
-			return false
-	return true
+		out.append(a.global_position)
+	return out
 
 
 func _ai_pass_to(target: AIPlayer) -> void:

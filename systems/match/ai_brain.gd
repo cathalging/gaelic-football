@@ -26,6 +26,14 @@ const GOAL_MOUTH_RANGE := 380.0   # inside this, funnel the carry toward the goa
 const EDGE_MARGIN       := 70.0    # start steering back in once this close to a line
 const PASS_LANE_RADIUS  := 36.0    # an opponent this close to the pass line cuts it out
 
+# Team shape — off-ball spacing so players never stack on top of each other.
+const SEP_RADIUS   := 64.0   # teammates closer than this gently push apart
+const SEP_PUSH_MAX := 90.0   # cap on the separation steering offset
+
+# Shot geometry.
+const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
+const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
+
 
 ## The carrier's desired heading before avoidance: toward the goal mouth when in range
 ## (so an off-centre carrier converges on a shooting position instead of running along
@@ -109,3 +117,48 @@ static func pass_lane_blocked(from: Vector2, to: Vector2, enemy_positions: Array
 		if e.distance_to(from + seg * t) < PASS_LANE_RADIUS:
 			return true
 	return false
+
+
+## Off-ball spacing nudge: steer away from any team-mate who has crept within
+## SEP_RADIUS, so players spread into distinct lanes instead of stacking. `pos` is the
+## mover; `teammate_positions` may include `pos` itself (it is skipped by distance).
+static func separation(pos: Vector2, teammate_positions: Array) -> Vector2:
+	var push := Vector2.ZERO
+	for tp in teammate_positions:
+		var m: Vector2 = tp
+		var off := pos - m
+		var d := off.length()
+		if d > 0.01 and d < SEP_RADIUS:
+			push += off / d * (SEP_RADIUS - d)
+	return push.limit_length(SEP_PUSH_MAX)
+
+
+## Aim point inside the goal for a goal attempt: a spot near the post on the side away
+## from the keeper, so a well-placed shot beats their reach. `keeper_y` is the enemy
+## keeper's y, or NAN when there is no keeper to read.
+static func goal_aim_point(pos: Vector2, goal_centre: Vector2, keeper_y: float) -> Vector2:
+	var side := 1.0 if pos.y <= 0.0 else -1.0
+	if not is_nan(keeper_y) and absf(keeper_y) > 1.0:
+		side = -signf(keeper_y)   # opposite side to the keeper
+	return Vector2(goal_centre.x, side * (PitchGeometry.GOAL_HW - POST_INSET))
+
+
+## True if the lane from `pos` to `aim` is clear enough to drive a goal shot through —
+## no outfield opponent sits across its first stretch. Pass only OUTFIELD opponents;
+## the keeper is ignored here (beating them is the save roll's job). Blocked → take the point.
+static func goal_lane_clear(pos: Vector2, aim: Vector2, outfield_enemy_positions: Array) -> bool:
+	var to_goal := aim - pos
+	var dist := to_goal.length()
+	if dist < 1.0:
+		return true
+	var dir := to_goal / dist
+	for ep in outfield_enemy_positions:
+		var e: Vector2 = ep
+		var rel := e - pos
+		var along := rel.dot(dir)
+		if along <= 0.0 or along > dist:
+			continue   # behind the shooter or beyond the goal
+		var lateral := (rel - dir * along).length()
+		if lateral < GOAL_LANE_CLEARANCE:
+			return false
+	return true
