@@ -41,7 +41,6 @@ const SOLO_SLOW_SPEED    := 92.0
 # steer away from the touchline instead of dribbling out of bounds.
 const PITCH_HALF_LENGTH := PitchGeometry.HALF_LENGTH
 const PITCH_HALF_WIDTH  := PitchGeometry.HALF_WIDTH
-const EDGE_MARGIN        := 70.0   # start steering back in once this close to a line
 
 # Dash — a short burst of speed available to any controlled player (trial: not
 # just the carrier), then a cooldown. A colour ring around the player shows when
@@ -94,13 +93,8 @@ const SHIFT_Y_MAX  := 110.0   # …and (y)
 # `tactics.avoidance_strength` (0 = barge straight through).
 const AVOID_RADIUS   := 46.0   # a body within this, ahead of our heading, is steered around
 const AVOID_STRENGTH := 1.3    # base lateral weight (× tactics.avoidance_strength)
-# Carrier context-steering — each frame a fan of candidate headings is scored by
-# forward progress minus the danger of bodies in that lane, and the best lane is
-# driven. This is what makes a carrier veer around a defender toward open ground
-# rather than running into them and stalling. Fully geometric → deterministic.
-const CARRY_LANES      : Array[float] = [-1.05, -0.7, -0.35, 0.0, 0.35, 0.7, 1.05]
-const CARRY_LOOKAHEAD  := 160.0   # px ahead a candidate lane is scanned for blockers
-const CARRY_LANE_WIDTH := 42.0    # px either side of a lane within which a body blocks it
+# Carrier context-steering (the candidate-lane fan, lookahead and lane width) now lives
+# in AIBrain.carry_steer_dir — see systems/match/ai_brain.gd.
 
 # Man-marking & off-the-ball movement (Group A). Backs/mids track their man when
 # defending, which pulls them out of the goalmouth when a forward roams; forwards
@@ -131,7 +125,6 @@ const DECISION_DELAY := 0.5     # seconds after pickup before pass/shoot decisio
 # instant you close in.
 const PASS_COOLDOWN    := 0.8     # min seconds between AI passes (no ping-pong)
 const POINT_RANGE      := 430.0   # will take a point from out to here (GAA long range)
-const GOAL_MOUTH_RANGE := 380.0   # inside this, funnel the carry toward the goal mouth
 const GOAL_LANE_CLEARANCE := 30.0 # an opponent nearer than this to the shot line blocks a goal attempt
 
 # Goalkeeper — holds the goal line, tracks the ball's y within the posts, and
@@ -144,7 +137,6 @@ const KEEPER_CLAIM_DIST := 120.0   # rush out to gather a loose ball this close
 const C_KEEPER_BODY     := Color(0.95, 0.78, 0.16)  # amber — keepers wear a clashing kit
 const STUCK_WINDOW     := 0.6     # window over which carry progress is measured
 const STUCK_DISTANCE   := 26.0    # less ground than this made in the window = stuck
-const PASS_LANE_RADIUS := 36.0    # an opponent this close to the pass line cuts it out
 const MARKED_RADIUS    := 56.0    # a receiver with an opponent this close is too marked
 const KICKOUT_SHORT_RANGE := 360.0 # keeper plays it short to an open man inside this
 
@@ -723,12 +715,15 @@ func _run_with_ball(delta: float) -> void:
 
 ## Closest opponent distance — used to decide if the carrier is under pressure.
 func _nearest_enemy_distance() -> float:
-	var best := INF
+	return AIBrain.nearest_distance(global_position, _enemy_positions())
+
+
+## Positions of every opponent — the perception the node-free AIBrain reads.
+func _enemy_positions() -> Array:
+	var out: Array = []
 	for e in enemies:
-		var d := (e as AIPlayer).global_position.distance_to(global_position)
-		if d < best:
-			best = d
-	return best
+		out.append((e as AIPlayer).global_position)
+	return out
 
 
 ## True if the carrier has made almost no ground over the last STUCK_WINDOW — e.g.
@@ -752,59 +747,13 @@ func _current_enemy_carrier() -> AIPlayer:
 	return null
 
 
-## The carrier's *desired* heading before avoidance: toward the goal mouth when in
-## range (so an off-centre carrier converges on a shooting position instead of
-## running along the end line), otherwise downfield — steered back infield near a
-## touchline or end line so it doesn't dribble out of bounds and force a restart.
-func _carry_heading() -> Vector2:
-	if global_position.distance_to(_goal_centre) < GOAL_MOUTH_RANGE:
-		var to_goal := _goal_centre - global_position
-		return to_goal.normalized() if to_goal.length() > 0.01 else _attack_dir
-	var drive := _attack_dir
-	if absf(global_position.y) > PITCH_HALF_WIDTH - EDGE_MARGIN:
-		drive.y -= signf(global_position.y) * 1.3
-	if absf(global_position.x) > PITCH_HALF_LENGTH - EDGE_MARGIN:
-		drive.x -= signf(global_position.x) * 1.3
-	return drive.normalized()
-
-
-## Context-steering: choose the carry heading that best trades forward progress for
-## a clear lane, so the carrier arcs around defenders toward open ground instead of
-## dribbling into them and grinding to a halt. Samples a fan of headings around the
-## goal-seeking direction, scores each by progress minus the danger of bodies in
-## that lane, and returns the winner. Deterministic — no RNG.
+## The carrier's context-steered heading — toward the goal mouth in range, else
+## downfield and arced around defenders into open ground. The geometry lives in
+## AIBrain (node-free, so the sim can drive a carrier the same way); this gathers the
+## perception (our position + opponent positions) and delegates.
 func _carry_steer_dir() -> Vector2:
-	var goal_dir := _carry_heading()
-	var avoid := _tactics().avoidance_strength
-	var best_dir := goal_dir
-	var best_score := -INF
-	for off in CARRY_LANES:
-		var cand := goal_dir.rotated(off)
-		var progress := cand.dot(goal_dir)   # 1 dead ahead … less to the sides
-		var score := progress - _lane_danger(cand) * avoid
-		if score > best_score:
-			best_score = score
-			best_dir   = cand
-	return best_dir
-
-
-## How blocked a candidate carry lane is: opponents standing ahead within
-## CARRY_LOOKAHEAD and close to the lane add danger, weighted by how central and how
-## near they are. 0 = a clear run. Used only by _carry_steer_dir.
-func _lane_danger(dir: Vector2) -> float:
-	var danger := 0.0
-	for e in enemies:
-		var rel := (e as AIPlayer).global_position - global_position
-		var along := rel.dot(dir)
-		if along <= 0.0 or along > CARRY_LOOKAHEAD:
-			continue   # behind us, or beyond how far we look ahead
-		var lateral := (rel - dir * along).length()
-		if lateral > CARRY_LANE_WIDTH:
-			continue   # not in this lane
-		var lat_w  := 1.0 - lateral / CARRY_LANE_WIDTH   # central blockers are worse
-		var near_w := 1.0 - along / CARRY_LOOKAHEAD       # closer blockers are worse
-		danger += lat_w * near_w
-	return danger
+	return AIBrain.carry_steer_dir(global_position, _goal_centre, _attack_dir,
+			_enemy_positions(), _tactics().avoidance_strength)
 
 
 # ── Team shape ───────────────────────────────────────────────────────────────
@@ -915,8 +864,8 @@ func _run_into_space(carrier: AIPlayer) -> Vector2:
 		var dir := goal_dir.rotated(ang)
 		for dist in RECEIVE_DISTS:
 			var spot := global_position + dir * dist
-			if absf(spot.x) > PITCH_HALF_LENGTH - EDGE_MARGIN \
-					or absf(spot.y) > PITCH_HALF_WIDTH - EDGE_MARGIN:
+			if absf(spot.x) > PITCH_HALF_LENGTH - AIBrain.EDGE_MARGIN \
+					or absf(spot.y) > PITCH_HALF_WIDTH - AIBrain.EDGE_MARGIN:
 				continue   # would run off the pitch
 			var score := _receive_spot_score(spot, carrier, w_goal)
 			if score > best_score:
@@ -947,7 +896,7 @@ func _support_shape_position() -> Vector2:
 	var base := _tactical_position(_tactics().attacking_width)
 	if _is_attacker():
 		var to_goal := _goal_centre - global_position
-		if to_goal.length() > GOAL_MOUTH_RANGE:
+		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
 			base += to_goal.normalized() * _tactics().support_distance
 	return base
 
@@ -1073,7 +1022,7 @@ func _ai_pass_to(target: AIPlayer) -> void:
 	var spot := target.global_position
 	if target._is_attacker():
 		var to_goal := _goal_centre - target.global_position
-		if to_goal.length() > GOAL_MOUTH_RANGE:
+		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
 			spot += to_goal.normalized() * _tactics().pass_lead
 	var dir := (spot - global_position).normalized()
 	is_carrying  = false
@@ -1171,28 +1120,12 @@ func _best_pass_target() -> AIPlayer:
 
 ## True if an opponent stands close enough to the line from→to to intercept a pass.
 func _pass_lane_blocked(from: Vector2, to: Vector2) -> bool:
-	var seg := to - from
-	var len2 := seg.length_squared()
-	if len2 < 1.0:
-		return false
-	for e in enemies:
-		var ep := (e as AIPlayer).global_position
-		var t := (ep - from).dot(seg) / len2
-		if t <= 0.05 or t >= 1.0:
-			continue   # only opponents *between* passer and target block the lane
-		if ep.distance_to(from + seg * t) < PASS_LANE_RADIUS:
-			return true
-	return false
+	return AIBrain.pass_lane_blocked(from, to, _enemy_positions())
 
 
 ## Distance from `pos` to the nearest opponent — a read on how open a spot is.
 func _nearest_enemy_to(pos: Vector2) -> float:
-	var best := INF
-	for e in enemies:
-		var d := (e as AIPlayer).global_position.distance_to(pos)
-		if d < best:
-			best = d
-	return best
+	return AIBrain.nearest_distance(pos, _enemy_positions())
 
 
 # ── Human-controlled input ────────────────────────────────────────────────────
