@@ -35,7 +35,7 @@ const THINK_INTERVAL := 4
 
 # ── Mirrored match_scene constants (that file has no class_name to reference) ──────--
 const TACKLE_REACH        := 45.0    # px from carrier needed to start a tackle
-const KNOCK_LOOSE_SPEED   := 270.0   # speed the ball spills at when knocked loose
+const KNOCK_LOOSE_SPEED   := 270.0   # speed the ball spills at off a block or a save
 const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
 const WIND_MAX            := 36.0    # px/s² lateral push at full strength
 const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockable goal shot
@@ -257,7 +257,6 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 	p.tackle_immunity = maxf(0.0, p.tackle_immunity - dt)
 	p.tackle_cd       = maxf(0.0, p.tackle_cd - dt)
 	p.stun_timer      = maxf(0.0, p.stun_timer - dt)
-	p.spill_time      = maxf(0.0, p.spill_time - dt)
 	p.dash_cd         = maxf(0.0, p.dash_cd - dt)
 	p.dash_time       = maxf(0.0, p.dash_time - dt)
 	p.pass_cd         = maxf(0.0, p.pass_cd - dt)
@@ -829,6 +828,7 @@ func _resolve_player_collisions() -> void:
 
 func _integrate_ball(dt: float) -> void:
 	var b := _st.ball
+	b.skid_time = maxf(0.0, b.skid_time - dt)
 	match b.state:
 		SimBall.State.CARRIED:
 			if b.carrier != null:
@@ -852,12 +852,12 @@ func _integrate_ball(dt: float) -> void:
 ## A loose ball is gathered by the nearest eligible player within pick-up range.
 func _resolve_pickups() -> void:
 	var b := _st.ball
-	if b.state != SimBall.State.FREE:
+	if b.state != SimBall.State.FREE or b.skid_time > 0.0:
 		return
 	var taker: SimPlayer = null
 	var best := AIPlayer.PICK_RADIUS
 	for p in _acting:
-		if p.is_carrying or p.stun_timer > 0.0 or p.spill_time > 0.0:
+		if p.is_carrying or p.stun_timer > 0.0:
 			continue
 		var d := p.pos.distance_to(b.pos)
 		if d < best:
@@ -880,6 +880,7 @@ func _pick_up(p: SimPlayer) -> void:
 	b.state   = SimBall.State.CARRIED
 	b.carrier = p
 	b.carried_for = 0.0
+	b.skid_time = 0.0
 	b.shooter = null
 	b.intended_receiver = null
 	b.height  = 0.0
@@ -942,10 +943,11 @@ func _knock_loose(defender: SimPlayer, victim: SimPlayer) -> void:
 	var b := _st.ball
 	b.carrier = null
 	b.state   = SimBall.State.FREE
-	b.vel     = _loose_dir(victim) * KNOCK_LOOSE_SPEED
+	b.vel     = TackleRules.spill_direction(defender.pos, victim.pos, _st.rng) * TackleRules.SPILL_SPEED
 	b.height  = 0.0
 	b.vertical_speed = 0.0
-	defender.spill_time = AIPlayer.SPILL_TIME
+	b.skid_time = TackleRules.SKID_TIME
+	defender.stun_timer = maxf(defender.stun_timer, TackleRules.OFF_BALANCE_TIME)
 	defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
 
 
@@ -962,14 +964,7 @@ func _drop_carry(p: SimPlayer) -> void:
 
 
 func _legal_tackle_angle(tackler: SimPlayer, victim: SimPlayer) -> bool:
-	var to_tackler := tackler.pos - victim.pos
-	if to_tackler.length() < 0.01:
-		return true
-	return victim.facing.dot(to_tackler.normalized()) > -0.25
-
-
-func _loose_dir(victim: SimPlayer) -> Vector2:
-	return victim.facing.rotated(_st.rng.randf_range(-0.9, 0.9))
+	return not TackleRules.is_from_behind(TackleRules.degrees_off(victim.facing, tackler.pos - victim.pos))
 
 
 func _enemy_carrier_of(p: SimPlayer) -> SimPlayer:
@@ -1312,7 +1307,6 @@ func _reset_player(p: SimPlayer) -> void:
 	p.tackle_cd = 0.0
 	p.tackle_immunity = 0.0
 	p.engage_time = 0.0
-	p.spill_time = 0.0
 	p.dash_time = 0.0
 	p.dash_cd = 0.0
 	p.pass_cd = 0.0

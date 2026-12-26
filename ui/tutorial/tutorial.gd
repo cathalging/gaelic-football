@@ -44,7 +44,7 @@ const MECHANICS := [
 	],
 	[
 		"Tackling",
-		"Get near the carrier and a ring on them starts to fill. When it is full and they are in reach, they flash [b]white[/b]: press [b]tackle[/b] then to win the ball. Press early and you stumble and lose the ring. Press late, on [color=#FFB81A]gold[/color], and you only knock the ball loose. The ring fills fastest when you are in front of them, slower from the side and slowest from behind, where you can only knock it loose. [b]Jockey[/b] (hold) helps you stay close and square.",
+		"Get near the carrier and a ring on them starts to fill. When it is full and they are in reach, they flash [b]white[/b]: press [b]tackle[/b] then to win the ball. Press early and you stumble and lose the ring. Press late, on [color=#FFB81A]gold[/color], and you only knock the ball loose. The ring is fastest when you are straight in front of them, and gets slower with a shorter white the further round you are. From behind you can only knock it loose. A loose ball skids away from you while you get your balance back, so it is a race. [b]Jockey[/b] (hold) helps you stay close and square.",
 	],
 	[
 		"Beating a tackle",

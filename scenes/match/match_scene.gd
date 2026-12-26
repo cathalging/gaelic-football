@@ -102,7 +102,7 @@ const WIND_MAX := 36.0   # px/s² lateral push at full strength; set once per ma
 # sim), after a visible wind-up if the carrier is a person.
 const TACKLE_REACH        := 45.0   # px from carrier an AI needs to tackle. Kept a
 									# little above AIPlayer.TACKLE_ENGAGE_RADIUS.
-const KNOCK_LOOSE_SPEED   := 270.0  # speed the ball spills at when knocked loose
+const KNOCK_LOOSE_SPEED   := 270.0  # speed the ball spills at off a block or a save
 
 var _rng := RandomNumberGenerator.new()
 
@@ -800,7 +800,8 @@ func _tick_lunge() -> void:
 		_hud.show_event("Clean tackle!", 1.0)
 	else:
 		_play_sfx(_SFX_TACKLE, -4.0)
-		defender.knock_loose(victim, _loose_dir(victim), KNOCK_LOOSE_SPEED)
+		defender.knock_loose(victim, TackleRules.spill_direction(
+				defender.global_position, victim.global_position, _rng))
 		_hud.show_event("Ball loose!", 1.0)
 
 
@@ -919,7 +920,8 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	if roll < perfect:
 		defender.steal_from(victim)
 	elif roll < success:
-		defender.knock_loose(victim, _loose_dir(victim), KNOCK_LOOSE_SPEED)
+		defender.knock_loose(victim, TackleRules.spill_direction(
+				defender.global_position, victim.global_position, _rng))
 	else:
 		# Failed tackle — usually just a missed challenge, only occasionally a foul
 		# (and a little more often when coming from behind).
@@ -933,11 +935,6 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 func _is_foul(defender: AIPlayer, victim: AIPlayer) -> bool:
 	var from_front := defender.is_legal_tackle_angle(victim)
 	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND)
-
-
-## A spilled-ball direction: forward of the carrier with a little seeded scatter.
-func _loose_dir(victim: AIPlayer) -> Vector2:
-	return victim.facing.rotated(_rng.randf_range(-0.9, 0.9))
 
 
 # ── Pickups ───────────────────────────────────────────────────────────────────

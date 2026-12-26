@@ -268,7 +268,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `sprint`    | Shift            | Right trigger                  | Dash burst (any player), then a cooldown. The cooldown is per-player and recovers in the background regardless of who you're controlling; it starts full and is topped up when you take control of a player, so a switched-to player's dash is always ready. Availability shown by the ring around the controlled player |
 | `solo`      | C                | X button                       | Resets carry step counter (unlimited)      |
 | `bounce`    | V                | Y button                       | Resets carry step counter (once/possession)|
-| `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from in front and slowest from behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. Separate from charging down a shot from the front |
+| `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. Separate from charging down a shot from the front |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball |
 | `pause`     | Esc              | Start                          |                                            |
@@ -335,10 +335,14 @@ tunables, with their home file:
   order would pick the winner. Player bodies use floating motion mode; the default is for
   side-on games and treats up and down differently.
 - **Tackling is real time.** `TackleRules` (`systems/match/tackle_rules.gd`) holds the
-  reach, the ring's timing for each angle and the AI wind-up, for tackles involving a person;
+  reach, the ring's timing and the AI wind-up, for tackles involving a person;
   reach and lunge speed scale with the `AIPlayer` constants. Pressing before the ring is
-  full must never pay off, and an AI fills a slower ring (`AI_FILL_TIME`) to tackle a person. The ring starts at
-  `FILL_RANGE`, out of reach, so that it is full as a carrier running at you arrives. `match_scene.gd` resolves them. AI-on-AI tackles use
+  full must never pay off, and an AI fills a slower ring (`AI_FILL_TIME_*`) to tackle a person. Timing runs smoothly from the `*_AHEAD` to the
+  `*_BEHIND` values by `difficulty()` of the angle off dead ahead (`ANGLE_CURVE` below 1 narrows the
+  head-on advantage); past `LOOSE_ONLY_DEGREES` a tackle only knocks the ball loose. A ball
+  knocked loose must stay a race: `SPILL_SPEED`, `SKID_TIME` (nobody can gather it) and
+  `OFF_BALANCE_TIME` (the tackler) apply to every tackle, simulator included. The ring starts at
+  `fill_range()`, out of reach, so that it is full as a carrier running at you arrives. `match_scene.gd` resolves them. AI-on-AI tackles use
   the odds in `Referee`, shared with `MatchRunner`. An AI tackling a person must always show
   its wind-up first. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
