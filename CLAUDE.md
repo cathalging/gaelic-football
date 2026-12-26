@@ -319,6 +319,11 @@ tunables, with their home file:
   out of the goalmouth. They take turns to run (`RUN_ORDER`, `RUN_TIME`), timed from the
   possession clock. `TacticsData.runner_count` sets how often runs start and
   `directness` how many go in behind. The played match and `MatchRunner` share it.
+- **Neither side goes first.** Anything both teams can contest, such as a loose ball, is
+  decided once in `match_scene.gd` (`_resolve_pickups()`: nearest player wins, dead heats
+  are a seeded coin flip), never in each player's own `_physics_process`, where scene-tree
+  order would pick the winner. Player bodies use floating motion mode; the default is for
+  side-on games and treats up and down differently.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
   step counter fills (lower = fills faster, forcing a solo/bounce sooner).
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms

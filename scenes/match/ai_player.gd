@@ -322,6 +322,9 @@ var _render: PlayerVisual = null
 
 
 func _ready() -> void:
+	# Top-down movement. The default (grounded) mode treats bodies below as floor and
+	# above as ceiling, so contact played out differently depending on its direction.
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	if team == 0:
 		_goal_centre = Vector2( PITCH_HALF_LENGTH, 0.0)
 		_attack_dir  = Vector2.RIGHT
@@ -436,7 +439,6 @@ func _physics_process(delta: float) -> void:
 	if is_human_controlled:
 		_update_aim()
 		_process_human_movement(delta)
-		_process_pickup()
 		_process_human_actions(delta)
 		if is_carrying:
 			_process_carry(delta)
@@ -446,7 +448,6 @@ func _physics_process(delta: float) -> void:
 		else:
 			_update_state()
 			_run_state(delta)
-		_process_pickup()
 		if is_carrying:
 			_process_carry(delta)
 	_update_tackle_engagement(delta)
@@ -531,7 +532,7 @@ func refill_dash() -> void:
 func steal_from(victim: AIPlayer) -> void:
 	victim._drop_carry()
 	victim.apply_stun(STUN_LOSE_BALL)
-	_pick_up()
+	pick_up_ball()
 	begin_tackle_cooldown(TACKLE_COOLDOWN)
 
 
@@ -1430,15 +1431,14 @@ func reset_for_restart(pos: Vector2) -> void:
 
 # ── Shared pickup / carry ─────────────────────────────────────────────────────
 
-func _process_pickup() -> void:
-	if is_carrying or ball == null:
-		return
-	if ball.ball_state == Ball.State.FREE:
-		if global_position.distance_to(ball.global_position) < PICK_RADIUS:
-			_pick_up()
+## True if this player could gather a loose ball right now. Who actually gets it is
+## decided once for both teams in match_scene._resolve_pickups.
+func can_pick_up() -> bool:
+	return not is_carrying and not frozen and _stun_timer <= 0.0
 
 
-func _pick_up() -> void:
+## Take possession of the ball.
+func pick_up_ball() -> void:
 	is_carrying      = true
 	steps_taken      = 0.0
 	has_bounced      = false

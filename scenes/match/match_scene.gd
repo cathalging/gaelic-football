@@ -333,6 +333,7 @@ func _physics_process(delta: float) -> void:
 		_update_hud_indicators()
 		return
 	_record_frame()
+	_resolve_pickups()
 	_update_team_phases(delta)
 	_update_ball_chasers()
 	_update_human_assignment()
@@ -902,6 +903,32 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 ## A spilled-ball direction: forward of the carrier with a little seeded scatter.
 func _loose_dir(victim: AIPlayer) -> Vector2:
 	return victim.facing.rotated(_rng.randf_range(-0.9, 0.9))
+
+
+# ── Pickups ───────────────────────────────────────────────────────────────────
+
+## Give a loose ball to the nearest eligible player in reach. This is decided here for
+## both teams at once: when each player grabbed the ball in its own update, whichever
+## team came first in the scene tree won every contested ball. A dead heat is a coin
+## flip from the match RNG.
+func _resolve_pickups() -> void:
+	if _ball.ball_state != Ball.State.FREE:
+		return
+	var taker: AIPlayer = null
+	var best := AIPlayer.PICK_RADIUS
+	for t in _all_players():
+		var ai := t as AIPlayer
+		if not ai.can_pick_up():
+			continue
+		var d := ai.global_position.distance_to(_ball.global_position)
+		if d >= AIPlayer.PICK_RADIUS:
+			continue
+		var tied := taker != null and is_equal_approx(d, best)
+		if (tied and _rng.randf() < 0.5) or (not tied and d < best):
+			best  = d
+			taker = ai
+	if taker != null:
+		taker.pick_up_ball()
 
 
 # ── Ball chaser assignment ────────────────────────────────────────────────────
