@@ -23,7 +23,9 @@ func _run() -> void:
 	await _check_watching()
 	await _check_speed_changes_nothing()
 	await _check_report()
-	_check("every part ran to the end", _finished == 3)
+	await _check_managing()
+	_check_assistants()
+	_check("every part ran to the end", _finished == 5)
 	DirAccess.remove_absolute(SAVE)
 	print("Matchday checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -109,7 +111,9 @@ func _check_report() -> void:
 		var score: Dictionary = fixture.result["home_score" if team == 0 else "away_score"]
 		_check("scorers add up to the score", report.total(team, &"goals") == score["goals"]
 				and report.total(team, &"points") == score["points"])
-	_check("a timeline of every score", report.events.size()
+	var scores := report.events.filter(func(e: MatchEvent) -> bool:
+		return e.kind != MatchEvent.Kind.SUBSTITUTION)
+	_check("a timeline of every score", scores.size()
 			== report.total(0, &"goals") + report.total(0, &"points")
 			+ report.total(1, &"goals") + report.total(1, &"points"))
 	_check("players passed the ball", report.total(0, &"passes_completed") > 3
@@ -123,6 +127,81 @@ func _check_report() -> void:
 	menu.get_node("%LeaveButton").pressed.emit()
 	await _frames(3)
 	_check("Continue goes to the hub", current_scene.name == "CareerHub")
+	_finished += 1
+
+
+## Change the team and the tactics from the match menu of a watched match.
+func _check_managing() -> void:
+	await _open_hub()
+	_careers.watch_match()
+	await _frames(3)
+	var scene := current_scene
+	var side: int = scene._managed_team
+	var squad: MatchSquad = scene._squads[side]
+	var roster: Array = scene._team_a if side == 0 else scene._team_b
+	var club: ClubData = _careers.active_career.managed_club
+	var usual := club.squad.duplicate()
+	scene._play_state = scene.Play.LIVE
+	await _press("pause")
+	var menu: Node = scene.get_node("%MatchMenu")
+	menu.get_node("%BenchButton").pressed.emit()
+	var page: Node = menu.get_node("%Bench")
+	var off := squad.players[10]
+	var on := squad.bench[2]
+	page._buttons[off.id].pressed.emit()
+	page._buttons[on.id].pressed.emit()
+	_check("a substitution waits for the ball to be dead", squad.waiting.size() == 1
+			and roster[10].data == off)
+	page._buttons[squad.players[12].id].pressed.emit()
+	page._buttons[squad.players[14].id].pressed.emit()
+	_check("so do two players switching", squad.waiting.size() == 2)
+	_check("nobody can be in two changes", not squad.order(ManagerDecision.make(
+			MatchSquad.SUBSTITUTE, club, [off.id, squad.bench[0].id]), 5))
+	_check("or come on without being on the bench", not squad.order(ManagerDecision.make(
+			MatchSquad.SUBSTITUTE, club, [squad.players[3].id, 999999]), 5))
+	menu.get_node("%Tactics")._send(TacticsEdits.SET_FORMATION, [4])
+	_check("a new formation counts at once", roster[8].brief.line == Formation.Line.HALF_FORWARD
+			and Formation.name_of(club.tactics) != "All-out attack")
+	await _press("pause")
+	var right := squad.players[14]
+	scene._award_kickout(side)
+	await _frames(2)
+	_check("the changes are made at the next kickout", roster[10].data == on
+			and roster[10].shirt == squad.shirt_of(on) and roster[12].data == right
+			and squad.waiting.is_empty() and squad.subs_left == 4)
+	_check("someone who went off can't come back", not squad.order(ManagerDecision.make(
+			MatchSquad.SUBSTITUTE, club, [on.id, off.id]), 5))
+	var report: MatchReport = scene._report()
+	var noted := report.events.any(func(e: MatchEvent) -> bool:
+		return e.player_id == on.id and e.other_id == off.id)
+	_check("the report has the substitution and the orders", noted and report.orders.size() == 3)
+	_check("the club's own line-up is left alone", club.squad == usual)
+	var text := CareerStore.to_text(_careers.active_career)
+	_check("the career still saves", CareerStore.from_text(text) != null)
+	scene._leave()
+	await _frames(3)
+	_finished += 1
+
+
+## In a simulated career match both teams tire, and their assistants change the team.
+func _check_assistants() -> void:
+	var career := CareerFactory.create("Kerry", 7)
+	var f := career.fixtures[0]
+	f.home.squad[15].injury_weeks = 2
+	var hurt := f.home.squad[15].id
+	var result := MatchRunner.simulate(f.home, f.away, 5)
+	var report: MatchReport = result["report"]
+	for team: int in [0, 1]:
+		var subs := report.of_team(team).size() - 15
+		_check("team %d brings on substitutes (%d)" % [team, subs], subs >= 2 and subs <= 5)
+		_check("fifteen are on throughout", report.total(team, &"minutes") == 15 * 60)
+	var played := report.players.map(func(s: PlayerMatchStats) -> int: return s.player_id)
+	_check("nobody injured comes on", hurt not in played)
+	_check("the same seed gives the same match", MatchReport.same_result(result,
+			MatchRunner.simulate(f.home, f.away, 5)))
+	var squad := MatchSquad.of(f.home, 0, f.home.squad.slice(0, 15))
+	_check("players tire", squad.energy(5, 60) < squad.energy(5, 1)
+			and squad.ability(5, 60) < squad.ability(5, 1) - 0.03 and squad.ability(5, 60) > 0.8)
 	_finished += 1
 
 

@@ -71,6 +71,11 @@ static func match_factor(p: PlayerData) -> float:
 			- maxi(FRESH - p.condition, 0) * 0.002
 
 
+## Condition a whole match takes out of a player.
+static func match_drain(p: PlayerData) -> float:
+	return lerpf(_MATCH_DRAIN.x, _MATCH_DRAIN.y, p.stamina / 100.0)
+
+
 static func is_available(p: PlayerData) -> bool:
 	return p.injury_weeks == 0
 
@@ -159,7 +164,7 @@ static func _train(club: ClubData, p: PlayerData, share: float, season_weeks: in
 static func _tire_and_recover(club: ClubData, p: PlayerData, share: float,
 		rng: RandomNumberGenerator) -> void:
 	var condition := p.condition - share * rng.randf_range(0.85, 1.15) \
-			* lerpf(_MATCH_DRAIN.x, _MATCH_DRAIN.y, p.stamina / 100.0)
+			* match_drain(p)
 	var recovery := _RECOVERY[club.training_intensity] - maxi(p.age - 30, 0) * 0.02
 	p.condition = clampi(roundi(condition + (100.0 - condition) * recovery), 1, 100)
 
