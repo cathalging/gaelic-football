@@ -20,10 +20,10 @@ const MAX_SEATS := 4
 @export var slots: Array[MatchPlayerSlot] = []
 
 ## The two teams contesting this match. The match scene reads each club's squad to
-## build the on-pitch players and their PlayerData attributes. Left null for Quick
-## Play with no career context — the scene then synthesises placeholder squads so it
-## stays runnable standalone (see match_scene._resolve_squad). team 0 = home (blue,
-## attacks +x); team 1 = away (red, attacks −x).
+## build the on-pitch players and their PlayerData attributes, looks and kits. If null
+## (Quick Play has no career context), GameManager.start_match picks two exhibition sides,
+## and the scene has its own defaults so that it stays runnable standalone. team 0 = home
+## (attacks +x); team 1 = away (attacks −x).
 @export var home_club: ClubData = null
 @export var away_club: ClubData = null
 

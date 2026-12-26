@@ -9,6 +9,8 @@ class_name PlayerData
 @export var display_name: String = ""
 @export var age: int = 18
 @export_enum("GK", "DEF", "MID", "FWD") var position: String = "MID"
+## What they look like. Appearance.assign() fills this in; null = worked out from the name.
+@export var look: LookData = null
 
 # Core attributes (0–100). Expand as the gameplay/tactics layer grows.
 @export var pace: int = 50

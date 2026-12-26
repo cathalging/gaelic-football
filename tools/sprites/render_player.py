@@ -166,13 +166,13 @@ def ellipsoid(shapes, centre, radii, rot, part, cloth=None):
 
 # These say where on the garment points are, for the kit patterns: across and up, 0..1.
 
-def on_limb(a, b):
-    """How far up a limb from a to b."""
+def on_limb(a, b, side):
+    """How far up a limb from a to b; across is 0 on the player's right, 1 on their left."""
     a, axis = np.array(a), np.array(Vector(b) - Vector(a))
 
     def cloth(points):
         up = (points - a) @ axis / (axis @ axis)
-        return np.column_stack([np.full_like(up, 0.5), up, np.zeros_like(up)]).clip(0, 1)
+        return np.column_stack([np.full_like(up, (side + 1) / 2), up, np.zeros_like(up)]).clip(0, 1)
     return cloth
 
 
@@ -236,7 +236,7 @@ def build(pose, body, hair=()):
         capsule(shapes, hip, hip.lerp(knee, 0.55), 0.098 * limb, 0.092 * limb, SHORTS)
         capsule(shapes, knee, ankle, 0.054 * limb, 0.040 * limb, SKIN)
         sock_top = knee.lerp(ankle, 0.32)
-        capsule(shapes, sock_top, ankle, 0.060 * limb, 0.046 * limb, SOCK, on_limb(ankle, sock_top))
+        capsule(shapes, sock_top, ankle, 0.060 * limb, 0.046 * limb, SOCK, on_limb(ankle, sock_top, side))
         sole = Matrix.Rotation(toe, 3, "Y")
         capsule(shapes, ankle + sole @ Vector((-0.045, 0, -0.045)), ankle + sole @ Vector((0.15, 0, -0.055)),
                 0.046, 0.038, BOOT)
@@ -247,7 +247,7 @@ def build(pose, body, hair=()):
         capsule(shapes, chest + turn @ Vector((0, side * 0.10, -0.03)), shoulder,
                 0.070 * limb, 0.066 * limb, JERSEY, jersey)
         cuff = shoulder.lerp(elbow, 0.62)
-        capsule(shapes, shoulder, cuff, 0.067 * limb, 0.062 * limb, SLEEVE, on_limb(cuff, shoulder))
+        capsule(shapes, shoulder, cuff, 0.067 * limb, 0.062 * limb, SLEEVE, on_limb(cuff, shoulder, side))
         capsule(shapes, elbow, wrist, 0.042 * limb, 0.032 * limb, SKIN)
         ellipsoid(shapes, wrist, (0.050, 0.044, 0.050), Matrix.Identity(3), HAND)
 
@@ -508,7 +508,8 @@ def number_anchor(pose, direction):
     pelvis, _torso, spine, _chest, turned = frame_of(pose)
     turn = facing(direction).to_3x3()
     outward = turn @ turned @ Vector((-1, 0, 0))
-    at = turn @ (pelvis + spine * 0.33 + turned @ Vector((-0.12, 0, 0)))
+    # Not quite out at the back, so that at an angle it stays clear of the body's edge.
+    at = turn @ (pelvis + spine * 0.33 + turned @ Vector((-0.05, 0, 0)))
     on_show = outward.dot(-VIEW) > 0.5 and (turn @ spine).dot(UP) > 0.75
     return round(at.dot(RIGHT) * PX_PER_M), round(-at.dot(UP) * PX_PER_M), int(on_show)
 

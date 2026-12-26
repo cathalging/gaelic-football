@@ -2,8 +2,8 @@ class_name AIPlayer
 extends CharacterBody2D
 ## AIPlayer — unified player node for both teams.
 ##
-## team 0 = home (blue, attacks +x toward x=+700).
-## team 1 = away (red, attacks −x toward x=−700).
+## team 0 = home (attacks +x toward x=+700).
+## team 1 = away (attacks −x toward x=−700).
 ##
 ## States: Idle (hold team shape), MoveToBall (dribble), Chase (press the ball).
 ## When is_human_controlled: reads input instead of running the state machine.
@@ -126,7 +126,6 @@ const POINT_RANGE      := 430.0   # will take a point from out to here (GAA long
 
 # Goalkeeper — positioning, dives and saves are in Goalkeeping.
 const KEEPER_CLAIM_DIST := 120.0   # rush out to gather a loose ball this close
-const C_KEEPER_BODY     := Color(0.95, 0.78, 0.16)  # amber — keepers wear a clashing kit
 const STUCK_WINDOW     := 0.6     # window over which carry progress is measured
 const STUCK_DISTANCE   := 18.0    # less ground than this made in the window = stuck
 const KICKOUT_SHORT_RANGE := 360.0 # keeper plays it short to an open man inside this
@@ -180,7 +179,7 @@ const STAMINA_SPREAD       := 0.30   # higher = drains slower and recovers faste
 
 # ── Configuration (set by match_scene before add_child) ──────────────────────
 
-## 0 = home (blue, attacks +x).  1 = away (red, attacks −x).
+## 0 = home (attacks +x).  1 = away (red, attacks −x).
 var team: int = 1
 
 ## Wired by match_scene after instantiation.
@@ -250,6 +249,10 @@ var set_piece_locked := false
 
 ## Squad number (1..15), assigned on spawn. Used to credit/display scorers.
 var jersey := 0
+
+## What they look like and wear, for PlayerVisual only. Set on spawn.
+var look := LookData.new()
+var kit := KitData.new()
 
 ## True for the goalkeeper (roster index 0). The keeper holds its goal line and
 ## makes saves instead of chasing upfield (see _run_keeper and the keeper save
@@ -346,7 +349,6 @@ var _dash_dir  := Vector2.RIGHT   # locked direction for the current dash
 # Team-derived values — computed in _ready.
 var _goal_centre: Vector2
 var _attack_dir:  Vector2
-var _c_body:      Color
 
 # Per-player shot RNG, seeded from team+jersey so shot spread is deterministic and
 # reproducible rather than using global randf() (see CLAUDE.md determinism rules).
@@ -364,17 +366,13 @@ func _ready() -> void:
 	if team == 0:
 		_goal_centre = Vector2( PITCH_HALF_LENGTH, 0.0)
 		_attack_dir  = Vector2.RIGHT
-		_c_body      = Color(0.22, 0.42, 0.78)
 		aim_dir      = Vector2.RIGHT
 		facing       = Vector2.RIGHT
 	else:
 		_goal_centre = Vector2(-PITCH_HALF_LENGTH, 0.0)
 		_attack_dir  = Vector2.LEFT
-		_c_body      = Color(0.78, 0.22, 0.22)
 		aim_dir      = Vector2.LEFT
 		facing       = Vector2.LEFT
-	if is_keeper:
-		_c_body = C_KEEPER_BODY   # clashing kit so the keeper reads at a glance
 	# Mix the match seed in so shot spread differs match-to-match yet reproduces for a
 	# given seed; XOR with 0 (Quick Play) keeps the original per-player sequence.
 	_shot_rng.seed = hash(Vector2i(team, jersey)) ^ match_seed
