@@ -330,9 +330,10 @@ tunables, with their home file:
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
-  must never write to it. `PlayerFrames` holds the sheet layout (128 px frames, 8 frames,
-  8 directions, separate tinted kit layer), so new art that keeps the layout needs no
-  code. `SPRITE_HEIGHT` in `player_visual.gd` sets the player size. While the ball is
+  must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8
+  frames, 8 directions, separate tinted kit layer), so new art that keeps the layout
+  needs no code. Draw pixel art through `MatchSprites.pixel_art_material()`, which keeps
+  it crisp at any scale; the art style Cathal chose is pixel art. `SPRITE_HEIGHT` in `player_visual.gd` sets the player size. While the ball is
   held, `PlayerVisual` draws it, not `ball.gd`. To re-render the sheets:
   `pip install bpy`, then `python tools/sprites/render_player.py [animation ...]`.
 - **Visual reads.** The crossbar is drawn in a warm colour (`pitch.gd`); the ball

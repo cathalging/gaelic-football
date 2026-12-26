@@ -1,12 +1,17 @@
-"""Render the match player's sprite sheets with Blender, without a window.
+"""Render the match player's pixel-art sprite sheets with Blender, without a window.
 
     pip install bpy        # needs the Python version that the bpy wheel was built for
     python tools/sprites/render_player.py [animation ...]
 
 Writes, for every animation in player_poses.py:
-    assets/sprites/player/<animation>.png      skin, hair, shorts and boots
-    assets/sprites/player/<animation>_kit.png  jersey and socks in white, tinted in game
+    assets/sprites/player/<animation>.png      outline, skin, hair, shorts and boots
+    assets/sprites/player/<animation>_kit.png  jersey and socks in greys, tinted in game
 and scenes/match/player_ball_anchors.gd, which says where the held ball is in each frame.
+
+The 3D figure is rendered SUPER times too large as flat data (which part, how lit, how
+deep). Each block of that is then reduced to one pixel from a small fixed palette, so the
+result has hard edges and no blended colours, as if drawn by hand. The sheets are real
+pixel size and can be touched up in any pixel editor.
 
 THE FRAME CONTRACT. scenes/match/player_frames.gd relies on it, so replacement art from
 any tool must keep it:
@@ -15,11 +20,13 @@ any tool must keep it:
     at pixel ORIGIN of every frame.
 """
 import sys
+import tempfile
 from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy                        # must come first: it makes bmesh and mathutils importable
 import bmesh
+import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -29,9 +36,10 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/sprites/player"
 ANCHORS = ROOT / "scenes/match/player_ball_anchors.gd"
 
-FRAME = 128
+FRAME = 48
+SUPER = 6                         # rendered pixels across one finished pixel
 DIRECTIONS = 8
-ORIGIN = (64, 100)
+ORIGIN = (24, 37)
 METRES = 2.6                      # what one frame spans
 PX_PER_M = FRAME / METRES
 ELEVATION = radians(30)           # matches the 0.5 ground flattening in player_visual.gd
@@ -39,12 +47,23 @@ ELEVATION = radians(30)           # matches the 0.5 ground flattening in player_
 VIEW = Vector((0, cos(ELEVATION), -sin(ELEVATION)))
 UP = Vector((0, sin(ELEVATION), cos(ELEVATION)))
 RIGHT = Vector((1, 0, 0))
+LIGHT = Vector((-0.55, -0.55, 0.9)).normalized()
 
+# Body parts, and their colours in shadow, mid tone and highlight.
 SKIN, HAIR, JERSEY, SHORTS, SOCK, BOOT = range(6)
-COLOURS = [(0.80, 0.50, 0.34), (0.07, 0.035, 0.02), (0.9, 0.9, 0.9),
-           (0.85, 0.85, 0.88), (0.9, 0.9, 0.9), (0.025, 0.025, 0.03)]
-KIT = {JERSEY, SOCK}
-KIT_UNDERLAY = (0.10, 0.10, 0.12)  # base layer under the kit, so edges darken, not glow
+PALETTE = np.array([
+    [(176, 110, 78), (226, 160, 118), (244, 190, 148)],
+    [(52, 32, 24), (84, 52, 34), (112, 72, 46)],
+    [(158, 158, 172), (222, 222, 226), (255, 255, 255)],
+    [(168, 176, 196), (228, 232, 240), (255, 255, 255)],
+    [(158, 158, 172), (222, 222, 226), (255, 255, 255)],
+    [(30, 30, 40), (48, 48, 60), (74, 74, 88)],
+], dtype=np.uint8)
+KIT = (JERSEY, SOCK)
+OUTLINE = (22, 20, 30)
+SHADOW_BELOW, HIGHLIGHT_ABOVE = 0.10, 0.72   # light on the surface, 0..1
+CREASE = 0.10                     # metres of depth between a limb and what it overlaps
+MIN_COVER = 0.45                  # share of a block the figure must fill to make a pixel
 
 
 # -- Body ----------------------------------------------------------------------
@@ -148,18 +167,39 @@ def material(name):
     return mat
 
 
-def shade(mat, colour):
-    """Matte surface in `colour`, or a cut-out if colour is None."""
-    nodes = mat.node_tree.nodes
-    nodes.clear()
-    out = nodes.new("ShaderNodeOutputMaterial")
-    if colour is None:
-        node = nodes.new("ShaderNodeHoldout")
-        mat.node_tree.links.new(node.outputs[0], out.inputs[0])
-        return
-    node = nodes.new("ShaderNodeBsdfDiffuse")
-    node.inputs["Color"].default_value = (*colour, 1)
-    mat.node_tree.links.new(node.outputs[0], out.inputs[0])
+def data_material(part):
+    """Emits data instead of colour: R = body part, G = light, B = depth in the frame."""
+    mat = material(f"part{part}")
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+
+    def dot(source, vector):
+        node = nodes.new("ShaderNodeVectorMath")
+        node.operation = "DOT_PRODUCT"
+        links.new(source, node.inputs[0])
+        node.inputs[1].default_value = vector
+        return node.outputs["Value"]
+
+    surface = nodes.new("ShaderNodeNewGeometry")
+    offset = nodes.new("ShaderNodeVectorMath")
+    offset.operation = "SUBTRACT"
+    links.new(surface.outputs["Position"], offset.inputs[0])
+    links.new(nodes.new("ShaderNodeObjectInfo").outputs["Location"], offset.inputs[1])
+    lit = nodes.new("ShaderNodeMath")
+    lit.operation = "MAXIMUM"
+    links.new(dot(surface.outputs["Normal"], LIGHT), lit.inputs[0])
+    lit.inputs[1].default_value = 0.0
+    depth = nodes.new("ShaderNodeMath")
+    links.new(dot(offset.outputs[0], VIEW), depth.inputs[0])
+    depth.inputs[1].default_value = 5.0      # keep it positive
+
+    data = nodes.new("ShaderNodeCombineXYZ")
+    data.inputs[0].default_value = part + 1
+    links.new(lit.outputs[0], data.inputs[1])
+    links.new(depth.outputs[0], data.inputs[2])
+    emit = nodes.new("ShaderNodeEmission")
+    links.new(data.outputs[0], emit.inputs["Color"])
+    links.new(emit.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
+    return mat
 
 
 def setup():
@@ -167,34 +207,17 @@ def setup():
     scene = bpy.context.scene
     r = scene.render
     r.engine = "CYCLES"
-    r.resolution_x = FRAME * P.FRAMES
-    r.resolution_y = FRAME * DIRECTIONS
+    r.resolution_x = FRAME * P.FRAMES * SUPER
+    r.resolution_y = FRAME * DIRECTIONS * SUPER
     r.film_transparent = True
-    r.image_settings.file_format = "PNG"
+    r.image_settings.file_format = "OPEN_EXR"
     r.image_settings.color_mode = "RGBA"
+    r.image_settings.color_depth = "32"
+    r.filter_size = 0.01          # one sample per pixel, never blended with its neighbours
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 48
-    scene.cycles.max_bounces = 2
-    scene.view_settings.view_transform = "Standard"
-
-    world = bpy.data.worlds.new("sky")
-    scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nodes = world.node_tree.nodes
-    background = nodes.get("Background")
-    if background is None:
-        background = nodes.new("ShaderNodeBackground")
-        out = nodes.new("ShaderNodeOutputWorld")
-        world.node_tree.links.new(background.outputs[0], out.inputs[0])
-    background.inputs[0].default_value = (0.75, 0.85, 1.0, 1)
-    background.inputs[1].default_value = 0.55
-
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 3.0
-    sun.data.angle = radians(6)
-    sun.rotation_euler = Vector((0.75, 0.55, -1.0)).to_track_quat("-Z", "Y").to_euler()
-    scene.collection.objects.link(sun)
+    scene.cycles.samples = 1
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = 0
 
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type = "ORTHO"
@@ -208,36 +231,89 @@ def setup():
 
 
 def render(scene, materials, name):
-    poses = [P.ANIMATIONS[name](i) for i in range(P.FRAMES)]
-    placed = []
     drop = (ORIGIN[1] - FRAME / 2) / PX_PER_M
-    for col, pose in enumerate(poses):
-        mesh = build(pose)
+    placed = []
+    for col in range(P.FRAMES):
+        mesh = build(P.ANIMATIONS[name](col))
         for m in materials:
             mesh.materials.append(m)
         for row in range(DIRECTIONS):
             ob = bpy.data.objects.new("player", mesh)
             # One render holds the whole sheet. The camera is orthographic, so pushing
-            # each copy to its own depth is invisible and stops them shading each other.
+            # each copy to its own depth is invisible and keeps them from overlapping.
             at = (RIGHT * (col - (P.FRAMES - 1) / 2) * METRES
                   + UP * (((DIRECTIONS - 1) / 2 - row) * METRES - drop)
                   + VIEW * 60 * (row * P.FRAMES + col))
             ob.matrix_world = Matrix.Translation(at) @ facing(row)
             scene.collection.objects.link(ob)
             placed.append(ob)
-    for suffix, kit in (("", False), ("_kit", True)):
-        for slot, mat in enumerate(materials):
-            if slot in KIT:
-                shade(mat, COLOURS[slot] if kit else KIT_UNDERLAY)
-            else:
-                shade(mat, None if kit else COLOURS[slot])
-        scene.render.filepath = str(OUT / f"{name}{suffix}.png")
+    with tempfile.TemporaryDirectory() as tmp:
+        scene.render.filepath = str(Path(tmp) / "data.exr")
         bpy.ops.render.render(write_still=True)
+        image = bpy.data.images.load(scene.render.filepath)
+        image.colorspace_settings.name = "Non-Color"
+        data = np.empty(len(image.pixels), dtype=np.float32)
+        image.pixels.foreach_get(data)
+        data = data.reshape(image.size[1], image.size[0], 4)[::-1]
+        bpy.data.images.remove(image)
     meshes = {ob.data for ob in placed}
     for ob in placed:
         bpy.data.objects.remove(ob)
     for mesh in meshes:
         bpy.data.meshes.remove(mesh)
+    body, kit = pixelate(data)
+    save(body, OUT / f"{name}.png")
+    save(kit, OUT / f"{name}_kit.png")
+
+
+# -- Pixels --------------------------------------------------------------------
+
+def pixelate(data):
+    """Reduce each SUPER x SUPER block of render data to one palette pixel."""
+    h, w = data.shape[0] // SUPER, data.shape[1] // SUPER
+    blocks = data.reshape(h, SUPER, w, SUPER, 4).swapaxes(1, 2).reshape(h, w, -1, 4)
+    part = np.where(blocks[..., 3] > 0.5, np.rint(blocks[..., 0]).astype(int) - 1, -1)
+    solid = (part >= 0).mean(-1) >= MIN_COVER
+
+    votes = np.stack([(part == p).sum(-1) for p in range(len(PALETTE))], -1)
+    winner = votes.argmax(-1)
+    chosen = part == winner[..., None]
+    count = np.maximum(chosen.sum(-1), 1)
+    light = (blocks[..., 1] * chosen).sum(-1) / count
+    depth = (blocks[..., 2] * chosen).sum(-1) / count
+
+    tone = 1 + (light > HIGHLIGHT_ABOVE).astype(int) - (light < SHADOW_BELOW)
+    # Where a limb crosses in front of something, darken what is behind it. This is what
+    # separates a sleeve from the jersey, or one leg from the other.
+    behind = np.zeros_like(solid)
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        behind |= shifted(solid, dy, dx) & (depth - shifted(depth, dy, dx) > CREASE)
+    tone = np.where(behind, 0, tone)
+
+    colour = PALETTE[winner, tone]
+    is_kit = solid & np.isin(winner, KIT)
+    edge = ~solid & (shifted(solid, 0, 1) | shifted(solid, 0, -1) | shifted(solid, 1, 0) | shifted(solid, -1, 0))
+    body = np.zeros((h, w, 4), dtype=np.uint8)
+    body[solid & ~is_kit] = np.dstack([colour, np.full((h, w), 255, np.uint8)])[solid & ~is_kit]
+    body[edge] = (*OUTLINE, 255)
+    kit = np.zeros_like(body)
+    kit[is_kit] = np.dstack([colour, np.full((h, w), 255, np.uint8)])[is_kit]
+    return body, kit
+
+
+def shifted(a, dy, dx):
+    return np.roll(a, (dy, dx), (0, 1))
+
+
+def save(pixels, path):
+    h, w = pixels.shape[:2]
+    image = bpy.data.images.new("sheet", w, h, alpha=True)
+    image.alpha_mode = "STRAIGHT"
+    image.pixels.foreach_set((pixels[::-1].astype(np.float32) / 255).ravel())
+    image.filepath_raw = str(path)
+    image.file_format = "PNG"
+    image.save()
+    bpy.data.images.remove(image)
 
 
 # -- Ball anchors ----------------------------------------------------------------
@@ -248,7 +324,7 @@ def anchor(pose, direction):
     ball = turn @ Vector(pose.ball)
     body = turn @ (Vector(pose.pelvis) + Matrix.Rotation(pose.lean, 3, "Y") @ Vector((0, 0, 0.3)))
     front = (ball - body).dot(Vector((0, -1, 0))) > -0.05
-    return round(ball.dot(RIGHT) * PX_PER_M, 1), round(-ball.dot(UP) * PX_PER_M, 1), int(front)
+    return round(ball.dot(RIGHT) * PX_PER_M), round(-ball.dot(UP) * PX_PER_M), int(front)
 
 
 def write_anchors():
@@ -276,7 +352,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     write_anchors()
     scene = setup()
-    materials = [material(n) for n in ("skin", "hair", "jersey", "shorts", "sock", "boot")]
+    materials = [data_material(part) for part in range(len(PALETTE))]
     for name in names:
         render(scene, materials, name)
 

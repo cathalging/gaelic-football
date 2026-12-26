@@ -5,18 +5,20 @@ extends RefCounted
 ## THE FRAME CONTRACT. Replacement art from any tool drops in with no code changes as long
 ## as it keeps this layout (tools/sprites/render_player.py renders the current sheets):
 ##   • one pair of sheets per animation in assets/sprites/player/: `<name>.png` for the
-##     body, `<name>_kit.png` for the jersey and socks in white, tinted per team here;
+##     body, `<name>_kit.png` for the jersey and socks in greys, tinted per team here;
 ##   • FRAME × FRAME px a frame, columns = frames 0..FRAME_COUNT-1;
 ##   • rows = the DIRECTIONS facings, clockwise on screen from facing right;
 ##   • the ground point between the feet at pixel ORIGIN of every frame.
+## The art is pixel art at its real size, so draw it through pixel_art.gdshader, which keeps
+## the pixels crisp while the camera scales and turns them.
 ## Where the held ball sits in each frame comes from PlayerBallAnchors.
 
-const FRAME       := 128
+const FRAME       := 48
 const FRAME_COUNT := 8
 const DIRECTIONS  := 8
-const ORIGIN      := Vector2(64.0, 100.0)
+const ORIGIN      := Vector2(24.0, 37.0)
 ## Height of a standing player inside a frame, in frame px.
-const FIGURE_HEIGHT := 81.0
+const FIGURE_HEIGHT := 31.0
 ## World px drawn per frame px. To resize players, change PlayerVisual.SPRITE_HEIGHT.
 const DRAW_SCALE  := PlayerVisual.SPRITE_HEIGHT / FIGURE_HEIGHT
 
