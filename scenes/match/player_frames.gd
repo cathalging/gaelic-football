@@ -42,6 +42,14 @@ static func draw(canvas: CanvasItem, anim: StringName, direction: int, frame: in
 	canvas.draw_texture_rect_region(sheets[1], target, source, kit)
 
 
+## Draw one frame's shape in a single colour, for a canvas item using silhouette.gdshader.
+static func draw_silhouette(canvas: CanvasItem, anim: StringName, direction: int, frame: int, color: Color) -> void:
+	var source := Rect2(frame * FRAME, direction * FRAME, FRAME, FRAME)
+	var target := Rect2(-ORIGIN * DRAW_SCALE, Vector2(FRAME, FRAME) * DRAW_SCALE)
+	for sheet in _sheets_for(anim):
+		canvas.draw_texture_rect_region(sheet, target, source, color)
+
+
 ## Where the held ball sits in a frame: x/y in world px from the feet, z = 1 if it is in
 ## front of the body and 0 if the body hides it. An animation drawn without a ball, such as
 ## the tackle that has just won it, uses the plain carrying position.

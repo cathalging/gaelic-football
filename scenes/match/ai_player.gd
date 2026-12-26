@@ -57,19 +57,16 @@ const STAMINA_RUN_DRAIN   := 0.06   # per second while moving near full speed
 const STAMINA_REGEN       := 0.20   # per second while walking slowly / idle
 const DASH_MIN_STAMINA    := 0.20   # can't start a dash below this reserve
 
-# Tackling — a defender must press `tackle` near a carrier to start a timing
-# contest (resolved in match_scene). These tune reach, recovery and the stun
-# applied on each outcome.
-# Engagement dwell — before a tackle can be started, the defender must first close
+# Tackling — resolved in match_scene. These tune reach, recovery and the stun applied on
+# each outcome. A person's reach and timing are in TackleRules.
+# Engagement dwell — before an AI defender can tackle, it must first close
 # to within TACKLE_ENGAGE_RADIUS of the carrier and *stay* there for
-# TACKLE_ENGAGE_TIME. This stops "touch-and-steal": you have to get alongside and
-# harry your man before you can challenge. It gates only the tackle (can_tackle) —
+# TACKLE_ENGAGE_TIME. This stops "touch-and-steal". It gates only the AI's tackle (can_tackle) —
 # charging down a shot from the front is a separate front-on block (see
 # match_scene._check_shot_block) and is unaffected.
 #
 # The charge radius is kept a touch *below* match_scene.TACKLE_REACH (the distance
-# at which a tackle can actually be struck), so a full ring always means you are in
-# range to tackle — never "bar full but the tackle is refused". Keep this invariant
+# at which a tackle can actually be struck). Keep this invariant
 # (TACKLE_ENGAGE_RADIUS < match_scene.TACKLE_REACH) if you retune either value.
 const TACKLE_ENGAGE_RADIUS := 54.0   # px the defender must be within to build engagement
 const TACKLE_ENGAGE_TIME   := 0.38   # seconds of close pressure needed before a tackle
@@ -78,6 +75,8 @@ const TACKLE_COOLDOWN  := 1.6    # seconds before a defender can tackle again
 const TACKLE_CD_MISS   := 2.2    # longer cooldown after a mistimed (failed) tackle
 const STUN_LOSE_BALL   := 1.0    # carrier stun after a clean steal
 const STUN_KNOCK_LOOSE := 0.6    # carrier stun after the ball is knocked loose
+const SPILL_TIME       := 0.25   # after knocking the ball loose, the tackler can't gather it
+								# for this long, or it would never get clear of their hands
 const STUN_MISS        := 1.0    # tackler stun after a failed tackle
 
 # Team shape / spacing — keeps players in distinct lanes instead of clumping. The
@@ -227,7 +226,7 @@ var marker_color: Color = C_MARKER
 var input: PlayerInput = null
 
 ## Set by match_scene to hold a player still: the taker of a set piece (holding the
-## ball on the spot until they kick) and everyone during a tackle contest. Other
+## ball on the spot until they kick) and everyone at half-time. Other
 ## players are left unfrozen during a set piece so they can move and make runs.
 var frozen := false
 
@@ -285,6 +284,17 @@ var _stun_timer      := 0.0  # >0 while stunned (can't move, act, pick up or tac
 var _tackle_cd       := 0.0  # >0 while this player can't start another tackle
 var _tackle_immunity := 0.0  # >0 while this carrier can't be tackled
 var _engage_time     := 0.0  # seconds spent within engage radius of the enemy carrier
+var _spill_time      := 0.0  # >0 just after knocking the ball loose (can't gather it yet)
+var _reach_time      := 0.0  # seconds spent within a person's reach of the enemy carrier
+var _lunge_time      := 0.0  # >0 while lunging into a tackle
+var _lunge_target: AIPlayer = null
+
+## Seconds until this AI's tackle on a person lands; 0 when it isn't making one. Set by
+## match_scene, and shown as a warning.
+var tackle_windup := 0.0
+
+## The tackle a person could make on this carrier right now, for the glow. Set by match_scene.
+var tackle_glow := TackleRules.Chance.NONE
 
 # Wind-up for human pass / shoot
 var _pass_held_t  := 0.0
@@ -396,7 +406,7 @@ func _run_speed() -> float:
 
 
 ## Tackle-skill multiplier (>1 = better) read by match_scene to widen this defender's
-## tackle success bands (AI roll) and the human timing meter's sweet spot.
+## tackle success bands (AI roll) or how long a person's clean chance lasts.
 func tackle_skill() -> float:
 	return _attr_mult(data.tackling if data != null else 50, TACKLE_SKILL_SPREAD)
 
@@ -422,11 +432,22 @@ func _physics_process(delta: float) -> void:
 		return
 	_tackle_immunity = maxf(0.0, _tackle_immunity - delta)
 	_tackle_cd       = maxf(0.0, _tackle_cd - delta)
+	_spill_time      = maxf(0.0, _spill_time - delta)
 	_stun_timer      = maxf(0.0, _stun_timer - delta)
 	_dash_cd         = maxf(0.0, _dash_cd - delta)
 	_dash_time       = maxf(0.0, _dash_time - delta)
 	_pass_cd         = maxf(0.0, _pass_cd - delta)
 	_solo_slow       = maxf(0.0, _solo_slow - delta)
+
+	# Lunging into a tackle — committed until match_scene lands it.
+	if _lunge_time > 0.0:
+		_lunge_time -= delta
+		var gap := _lunge_target.global_position - global_position
+		facing   = gap.normalized() if gap.length() > 0.01 else facing
+		velocity = facing * TackleRules.LUNGE_SPEED if gap.length() > PLAYER_RADIUS * 2.2 else Vector2.ZERO
+		move_and_slide()
+		redraw()
+		return
 
 	# Stunned — frozen in place for a moment (after losing the ball or a missed
 	# tackle). No movement, no actions; a carried ball would already be gone.
@@ -458,13 +479,19 @@ func _physics_process(delta: float) -> void:
 
 ## Build up "engagement" while shadowing the enemy carrier: the timer climbs only
 ## while within TACKLE_ENGAGE_RADIUS of them and resets the moment they break away
-## (or we win the ball). A defender can only start a tackle once it has reached
-## TACKLE_ENGAGE_TIME — see can_tackle. Both the human and AI tackle paths share it.
+## (or we win the ball). An AI can only start a tackle once it has reached
+## TACKLE_ENGAGE_TIME (see can_tackle). A person's chance is timed by _reach_time.
 func _update_tackle_engagement(delta: float) -> void:
 	if is_carrying:
 		_engage_time = 0.0
+		_reach_time  = 0.0
 		return
 	var carrier := _current_enemy_carrier()
+	if carrier != null and not carrier.is_shielded() \
+			and global_position.distance_to(carrier.global_position) <= TackleRules.REACH:
+		_reach_time += delta
+	else:
+		_reach_time = 0.0
 	if carrier != null \
 			and global_position.distance_to(carrier.global_position) <= TACKLE_ENGAGE_RADIUS:
 		_engage_time += delta
@@ -487,16 +514,52 @@ func _update_stamina(delta: float) -> void:
 
 
 # ── Tackling outcomes ───────────────────────────────────────────────────────--
-# Tackles are *initiated* and *resolved* by match_scene (a timing minigame for
-# the human, a seeded roll for AI). These methods just apply the agreed outcome
+# Tackles are *initiated* and *resolved* by match_scene (a timed press for a
+# person, a seeded roll for AI). These methods just apply the agreed outcome
 # so both paths share one implementation.
 
-## True if this defender may start a tackle right now: not carrying, not stunned,
+## True if this AI defender may start a tackle right now: not carrying, not stunned,
 ## off cooldown, and having spent enough time pressing the carrier up close (see
 ## _update_tackle_engagement). The proximity dwell is what stops instant steals.
 func can_tackle() -> bool:
 	return not is_carrying and _stun_timer <= 0.0 and _tackle_cd <= 0.0 \
 			and _engage_time >= TACKLE_ENGAGE_TIME
+
+
+## The tackle open to a person controlling this defender against `carrier`.
+func tackle_chance(carrier: AIPlayer) -> TackleRules.Chance:
+	if not is_ready_to_tackle():
+		return TackleRules.Chance.NONE
+	return TackleRules.chance(_reach_time, is_legal_tackle_angle(carrier), tackle_skill())
+
+
+## True if a person controlling this player could tackle, were a chance on.
+func is_ready_to_tackle() -> bool:
+	return not is_carrying and not frozen and _stun_timer <= 0.0 \
+			and _tackle_cd <= 0.0 and _lunge_time <= 0.0
+
+
+## True while a person's carrier can't be tackled: just after winning the ball or
+## sidestepping. AI carriers get no such protection from people, who need time to react.
+func is_shielded() -> bool:
+	return is_human_controlled and _tackle_immunity > 0.0
+
+
+## Commit to a tackle on `victim`: dart at them until match_scene lands it.
+func lunge_at(victim: AIPlayer) -> void:
+	_lunge_target = victim
+	_lunge_time   = TackleRules.LUNGE_TIME
+
+
+func end_lunge() -> void:
+	_lunge_target = null
+	_lunge_time   = 0.0
+
+
+## Start the count for a tackle chance afresh. Called when a person takes this player over,
+## so they see the whole chance and not the tail of one the AI had earned.
+func reset_tackle_chance() -> void:
+	_reach_time = 0.0
 
 
 ## True when a defender meets the carrier from the front or side. A tackle from
@@ -547,6 +610,7 @@ func knock_loose(victim: AIPlayer, dir: Vector2, speed: float) -> void:
 		ball.velocity   = dir * speed
 		ball.height     = 0.0
 		ball.vertical_speed = 0.0
+	_spill_time = SPILL_TIME
 	begin_tackle_cooldown(TACKLE_COOLDOWN)
 
 
@@ -554,6 +618,13 @@ func knock_loose(victim: AIPlayer, dir: Vector2, speed: float) -> void:
 func miss_tackle() -> void:
 	apply_stun(STUN_MISS)
 	begin_tackle_cooldown(TACKLE_CD_MISS)
+
+
+## Outcome: a person pressed with no chance on. A stumble, shorter than an AI's miss.
+func mistime_tackle() -> void:
+	apply_stun(TackleRules.MISTIME_STUN)
+	begin_tackle_cooldown(TackleRules.MISTIME_COOLDOWN)
+	_reach_time = 0.0
 
 
 ## Drop possession without any award (used by the tackle outcomes above).
@@ -1422,6 +1493,10 @@ func reset_for_restart(pos: Vector2) -> void:
 	_tackle_cd       = 0.0
 	_tackle_immunity = 0.0
 	_engage_time     = 0.0
+	_spill_time      = 0.0
+	_reach_time      = 0.0
+	tackle_windup    = 0.0
+	end_lunge()
 	_dash_time       = 0.0
 	_dash_cd         = 0.0
 	_pass_cd         = 0.0
@@ -1434,7 +1509,7 @@ func reset_for_restart(pos: Vector2) -> void:
 ## True if this player could gather a loose ball right now. Who actually gets it is
 ## decided once for both teams in match_scene._resolve_pickups.
 func can_pick_up() -> bool:
-	return not is_carrying and not frozen and _stun_timer <= 0.0
+	return not is_carrying and not frozen and _stun_timer <= 0.0 and _spill_time <= 0.0
 
 
 ## Take possession of the ball.

@@ -19,16 +19,18 @@ const SEL_Y   := -SPRITE_HEIGHT - 2.0     # selection-triangle tip, just above t
 const DOTS_Y  := -SPRITE_HEIGHT - 18.0    # step dots / stun stars, above the head
 const CHEST_Y := -SPRITE_HEIGHT * 0.5     # aim-arrow origin, mid-figure
 
+const GLOW_WIDTH := 2.0                   # outline thickness, in art pixels
+
 const C_CHEVRON    := Color(1.0, 1.0, 1.0, 0.5)      # ground facing chevron
 const C_AIM        := Color(1.0, 0.88, 0.1, 0.90)
 const C_DASH_RDY   := Color(0.30, 1.00, 0.55, 0.95)  # dash ready ring
 const C_DASH_CD    := Color(0.45, 0.45, 0.50, 0.55)  # dash cooling ring (track)
 const C_DASH_FILL  := Color(0.30, 0.80, 1.00, 0.90)  # dash cooldown progress arc
 const C_STUN       := Color(1.0, 0.85, 0.2, 0.95)    # stun indicator
-const C_ENGAGE_TRK := Color(0.55, 0.50, 0.45, 0.45)  # tackle engagement track
-const C_ENGAGE_FIL := Color(1.00, 0.55, 0.10, 0.95)  # tackle engagement filling
-const C_ENGAGE_RDY := Color(1.00, 0.20, 0.20, 0.98)  # engaged — tackle ready (press F)
-const C_ENGAGE_CD  := Color(0.55, 0.30, 0.28, 0.55)  # post-tackle recovery (can't yet)
+const C_TACKLE_CD  := Color(0.55, 0.30, 0.28, 0.55)  # post-tackle recovery (can't yet)
+const C_GLOW_CLEAN := Color(1.00, 1.00, 1.00)        # carrier: tackle now to win the ball
+const C_GLOW_LOOSE := Color(1.00, 0.72, 0.10)        # carrier: tackle now to knock it loose
+const C_GLOW_WARN  := Color(1.00, 0.15, 0.15)        # AI about to tackle a person
 const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 
 ## The player this renders. Set by AIPlayer right after add_child; also resolved from
@@ -38,11 +40,14 @@ var _p: AIPlayer = null
 ## Chooses the animation frame. Reads the player, never changes it.
 var animator := PlayerAnimator.new()
 
+var _glow := PlayerGlow.new()
+
 
 func _ready() -> void:
 	if _p == null:
 		_p = get_parent() as AIPlayer
 	material = MatchSprites.pixel_art_material()
+	add_child(_glow)
 	if _p.ball != null:
 		_p.ball.released.connect(_on_ball_released)
 
@@ -85,13 +90,16 @@ func _draw() -> void:
 		if not _p.is_carrying:
 			if _p._jockeying:
 				_draw_jockey()
-			# Tackle engagement — the dwell filling while pressing a carrier, then a
-			# solid ring the instant a tackle can be committed (see can_tackle).
-			if _p._engage_time > 0.0 or _p._tackle_cd > 0.0:
-				_draw_engage_ring()
+			if _p._tackle_cd > 0.0:
+				draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 10.0, 0.0, TAU, 32, C_TACKLE_CD, 2.0, true)
+	var glow := _glow_color()
+	if glow.a > 0.0:
+		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 8.0, 0.0, TAU, 32, glow, 4.0, true)
 
 	# ── Upright billboard ───────────────────────────────────────────────────────
 	draw_set_transform(base, 0.0, Vector2(s, s))
+	_glow.transform = Transform2D(0.0, Vector2(s, s), 0.0, base)
+	_glow.show_frame(glow, GLOW_WIDTH, animator.anim, animator.direction, animator.frame)
 	_draw_figure()
 
 	# ── Upright labels (above the head / at the chest) ──────────────────────────
@@ -102,11 +110,26 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([left, right, tip]), _p.marker_color)
 	if _p._stun_timer > 0.0:
 		_draw_stun_stars()
+	if _p.tackle_windup > 0.0 and not _p.replay:
+		_draw_warning()
 	if _p.is_human_controlled:
 		if _p.is_set_piece_taker or _p._pass_phase != 0 or _p._shoot_phase != 0:
 			_draw_aim_arrow()
 		if _p.is_carrying:
 			_draw_step_dots()
+
+
+## The outline and ring that mark a tackle: on the carrier when a person can make one, on an
+## AI about to make one on a person. Transparent when there is none.
+func _glow_color() -> Color:
+	if _p.replay:
+		return Color.TRANSPARENT
+	if _p.tackle_windup > 0.0:
+		return C_GLOW_WARN
+	match _p.tackle_glow:
+		TackleRules.Chance.CLEAN: return C_GLOW_CLEAN
+		TackleRules.Chance.LOOSE: return C_GLOW_LOOSE
+	return Color.TRANSPARENT
 
 
 ## The animated figure, with the ball in front of or behind it while it is held.
@@ -154,28 +177,19 @@ func _draw_dash_ring() -> void:
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_DASH_RDY, 2.5, true)
 
 
-## Ring (just outside the dash ring) showing tackle readiness while defending:
-##  • recovering from a tackle → a dim red ring (can't challenge yet);
-##  • building engagement      → an orange arc filling toward a full ring;
-##  • engaged & ready          → a solid red ring (a tackle will land — press F).
-func _draw_engage_ring() -> void:
-	var r := AIPlayer.PLAYER_RADIUS + 10.0
-	if _p._tackle_cd > 0.0:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_CD, 2.0, true)
-		return
-	if _p._engage_time >= AIPlayer.TACKLE_ENGAGE_TIME:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_RDY, 2.5, true)
-	else:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_ENGAGE_TRK, 1.5, true)
-		var frac  := clampf(_p._engage_time / AIPlayer.TACKLE_ENGAGE_TIME, 0.0, 1.0)
-		var start := -PI * 0.5
-		draw_arc(Vector2.ZERO, r, start, start + TAU * frac, 32, C_ENGAGE_FIL, 2.5, true)
-
-
 ## Stun "stars" above the head (the matching ground ring is drawn in _draw).
 func _draw_stun_stars() -> void:
 	for i in 3:
 		draw_circle(Vector2((i - 1) * 8.0, DOTS_Y), 2.5, C_STUN)
+
+
+## An exclamation mark above an AI about to tackle a person. The red outline alone is easy
+## to miss on a red jersey.
+func _draw_warning() -> void:
+	for pass_color: Color in [MatchSprites.OUTLINE, C_GLOW_WARN]:
+		var edge := 2.0 if pass_color == MatchSprites.OUTLINE else 0.0
+		draw_rect(Rect2(-2.5, SEL_Y - 24.0, 5.0, 13.0).grow(edge), pass_color)
+		draw_rect(Rect2(-2.5, SEL_Y - 8.0, 5.0, 5.0).grow(edge), pass_color)
 
 
 ## A short arc in the facing direction while containing — a read on who you're
