@@ -21,21 +21,21 @@ extends RefCounted
 
 # ── Match shape ────────────────────────────────────────────────────────────────--
 ## Attacks each team mounts across the match. Drives the scoreline's overall volume;
-## ~45 lands in the GAA ballpark (mid-teens points, a goal or two) for even teams.
-const ATTACKS_PER_TEAM := 45
+## 58 gives even teams about 25 points each, as MatchRunner does.
+const ATTACKS_PER_TEAM := 58
 ## Game-minutes the match spans, for stamping events on a timeline (GAA = 2 × 35).
 const MATCH_MINUTES := 70
 
 # ── Chance model (probabilities; *_DOM terms scale with squad dominance) ──────────
 ## Base chance an attack becomes a shot, and how much a dominant side adds/loses.
 const BASE_SHOT_CHANCE := 0.55
-const DOM_SHOT_SWING   := 0.60
+const DOM_SHOT_SWING   := 1.10
 ## Of shots taken, the share gone for goal rather than a point (the rest are points).
 const GOAL_ATTEMPT_RATE := 0.14
 ## Base conversion of a point attempt / a goal attempt, plus the dominance swing.
 const POINT_CONVERSION := 0.62
 const GOAL_CONVERSION  := 0.38
-const DOM_CONVERSION_SWING := 0.50
+const DOM_CONVERSION_SWING := 0.90
 
 # ── Attribute weighting (how PlayerData rolls up into team ratings) ───────────────
 ## Position-group weightings. Each produces a 0–100 rating; a missing group defaults

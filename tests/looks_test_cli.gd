@@ -22,6 +22,7 @@ func _check_match_kits() -> void:
 	var clubs: Array[ClubData] = []
 	for i in Appearance.EXHIBITION_KITS.size():
 		clubs.append(Appearance.exhibition_club(i))
+	clubs.append_array(CareerFactory.create("Kerry", 1).clubs)
 	for i in CLUBS:
 		clubs.append(_club("Club %d" % i, i))
 	var worst := {"teams": INF, "keepers": INF, "referee": INF, "HUD": INF}
@@ -47,6 +48,8 @@ func _check_match_kits() -> void:
 
 
 func _check_same_every_time() -> void:
+	for row in CareerFactory.COUNTIES:
+		_check("%s has its own colours" % row[0], Appearance.COUNTY_KITS.has(row[0]))
 	for i in 3:
 		_check("exhibition side %d is always the same" % i,
 				_all_fields(Appearance.exhibition_club(i)) == _all_fields(Appearance.exhibition_club(i)))

@@ -28,12 +28,15 @@ func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
 
 
 ## Hand off to the interactive match scene to be played by hand. Builds a single-
-## player MatchConfig for the two teams and routes to the match scene via
+## player MatchConfig for the two teams, with the human in `seat` (default: the keyboard,
+## playing for the home team), and routes to the match scene via
 ## GameManager (the one place scene changes live). The result is delivered later via
 ## the match_finished signal — the match scene calls report_play_result() at full
 ## time. `seed` makes the match's deterministic rolls reproducible across peers.
-func play(home: ClubData, away: ClubData, seed: int = 0) -> void:
+func play(home: ClubData, away: ClubData, seed: int = 0, seat: MatchPlayerSlot = null) -> void:
 	var cfg := MatchConfig.single_player()
+	if seat != null:
+		cfg.slots = [seat]
 	cfg.home_club  = home
 	cfg.away_club  = away
 	cfg.match_seed = seed

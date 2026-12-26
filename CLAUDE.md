@@ -4,8 +4,8 @@ A 2D Gaelic football game built in **Godot 4** with **GDScript**. Two career mod
 sit on top of one shared simulation core.
 
 > **Status: early development.** Structure, autoloads, input map, menu flow,
-> and the playable match scene exist. Career modes are stubbed (push_warning).
-> Quick Play is the current entry point for testing the match. Stubs are marked
+> the playable match scene and Manager Career seasons exist. Player Career is stubbed
+> (push_warning). Quick Play is the quickest way to test the match. Stubs are marked
 > with `TODO` and emit a `push_warning` so unfinished paths are obvious at runtime.
 
 ---
@@ -46,12 +46,14 @@ res://
 │   ├── theme/             #   menu_theme.tres, the look of every menu
 │   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
+│   ├── career_start/      #   pick a county, or continue a career
+│   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
 │   └── settings/          #   difficulty, display, volume
 ├── systems/               # Career/data systems — NON-visual logic & data
 │   ├── appearance/        #   invents looks and kits, picks kits for a match
-│   ├── career/            #   Career root save object
+│   ├── career/            #   Career root save object, league rules, saving
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
 │   └── audio/             #   SoundTakes: loads sounds with several takes
@@ -132,6 +134,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `KitData`      | `systems/data/kit_data.gd`      | One jersey, shorts and socks design    |
 | `LookData`     | `systems/data/look_data.gd`     | What a player looks like               |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
+| `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
 (`match_player_slot.gd`) also live in `systems/data/`. They describe one match's
@@ -285,6 +288,31 @@ initialised with the fixture seed and pass it explicitly through the call chain.
 
 ---
 
+## Manager Career
+
+`GameManager.start_manager_career()` opens `ui/career_start/` (pick a county, or continue),
+then `ui/career_hub/`, whose panels are handed the `Career` and report presses as signals.
+
+- **Rules** are pure functions in `systems/career/`: `LeagueRules` (fixtures, tables, finals,
+  promotion), `CareerFactory` (new careers and new seasons), `SquadRules` (ratings and
+  picking a team). League tables are always worked out from the fixtures, never stored.
+- **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
+  are substitutes.
+- **Saving.** `CareerStore` writes every exported field of every resource it can reach, so
+  new fields need no work. Renaming a field or class loses it from existing saves. The
+  career is saved after every round and every change, to `user://careers/manager.json`.
+- **A round.** `CareerManager` simulates the division's other matches with `RoundSimulator`
+  on one background thread, in menus only: GDScript on two threads runs at well under half
+  speed, so it is paused during a played match. Other divisions use the instant
+  `MatchSimulator`.
+- **Player quality.** 50 is neutral everywhere, and evenly matched teams play as the constants
+  say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
+  `PACE_SPREAD`: twelve rating points are worth about five points a match.
+
+Check with `godot --headless --path . -s tests/career_test_cli.gd`.
+
+---
+
 ## Input map
 
 Actions are defined in `project.godot` and edited via *Project Settings → Input
@@ -418,7 +446,8 @@ tunables, with their home file:
   both are saved on `PlayerData` and `ClubData`. `Appearance.assign(club, rng)` fills them in
   when a career makes a club, and leaves alone what is already set. `KitRules.choose()` says
   who wears what in a match, HUD team colours included, so never hard-code a team as blue or
-  red. All designs are invented: no real crests or sponsors. Check with
+  red. Counties keep their traditional colours in invented designs: no real crests, sponsors or
+  jerseys. Check with
   `godot --headless --path . -s tests/looks_test_cli.gd`.
 - **Pixel-art scenery.** The pitch, goals (`goal_art.gd`) and stands (`crowd.gd`) are
   drawn by code from `PitchGeometry` and `PitchProjection`, once at load, into a

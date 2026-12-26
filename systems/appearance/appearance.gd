@@ -1,6 +1,7 @@
 class_name Appearance
 extends RefCounted
-## Appearance — makes up what players and clubs look like. Every design is invented.
+## Appearance — makes up what players and clubs look like. Every design is invented; counties
+## keep their traditional colours, but not their crests, sponsors or real jerseys.
 ##
 ## Career code calls assign() once a club has its squad, and the result is saved with the
 ## club. Anyone never given a look still gets the same one every time, from their name.
@@ -19,6 +20,7 @@ const ORANGE := Color8(240, 122, 28)
 const GOLD   := Color8(250, 192, 36)
 const GREEN  := Color8(12, 92, 52)
 const PURPLE := Color8(104, 56, 160)
+const SILVER := Color8(176, 180, 192)
 const KIT_COLORS: Array[Color] = [
 	WHITE, BLACK, NAVY, ROYAL, SKY, TEAL, RED, MAROON, ORANGE, GOLD, GREEN, PURPLE]
 
@@ -38,6 +40,43 @@ const EXHIBITION_KITS: Array[Array] = [
 	[KitData.Pattern.HOOPS, NAVY, GOLD, NAVY, NAVY],
 	[KitData.Pattern.STRIPES, TEAL, WHITE, WHITE, TEAL],
 ]
+
+## Kits for the counties, by club name: pattern, main colour, second colour, shorts. The
+## socks are the main colour.
+const COUNTY_KITS := {
+	"Kerry": [KitData.Pattern.BAND, GREEN, GOLD, WHITE],
+	"Donegal": [KitData.Pattern.YOKE, GOLD, GREEN, GREEN],
+	"Mayo": [KitData.Pattern.YOKE, GREEN, RED, WHITE],
+	"Galway": [KitData.Pattern.PLAIN, MAROON, WHITE, WHITE],
+	"Armagh": [KitData.Pattern.CHEVRON, ORANGE, WHITE, WHITE],
+	"Roscommon": [KitData.Pattern.SLEEVES, GOLD, ROYAL, ROYAL],
+	"Cork": [KitData.Pattern.PLAIN, RED, WHITE, WHITE],
+	"Meath": [KitData.Pattern.PLAIN, GREEN, GOLD, WHITE],
+	"Dublin": [KitData.Pattern.SLEEVES, SKY, NAVY, NAVY],
+	"Tyrone": [KitData.Pattern.CHEVRON, WHITE, RED, RED],
+	"Derry": [KitData.Pattern.BAND, WHITE, RED, WHITE],
+	"Monaghan": [KitData.Pattern.SLEEVES, WHITE, ROYAL, ROYAL],
+	"Louth": [KitData.Pattern.SASH, RED, WHITE, WHITE],
+	"Down": [KitData.Pattern.SLEEVES, RED, BLACK, BLACK],
+	"Cavan": [KitData.Pattern.PLAIN, ROYAL, WHITE, WHITE],
+	"Wexford": [KitData.Pattern.YOKE, GOLD, PURPLE, PURPLE],
+	"Kildare": [KitData.Pattern.PLAIN, WHITE, SILVER, WHITE],
+	"Westmeath": [KitData.Pattern.BAND, MAROON, WHITE, WHITE],
+	"Offaly": [KitData.Pattern.HOOPS, GREEN, GOLD, WHITE],
+	"Laois": [KitData.Pattern.BAND, ROYAL, WHITE, WHITE],
+	"Clare": [KitData.Pattern.BAND, GOLD, ROYAL, ROYAL],
+	"Sligo": [KitData.Pattern.SASH, BLACK, WHITE, BLACK],
+	"Longford": [KitData.Pattern.CHEVRON, ROYAL, GOLD, ROYAL],
+	"Carlow": [KitData.Pattern.STRIPES, RED, GOLD, GREEN],
+	"Fermanagh": [KitData.Pattern.SLEEVES, GREEN, WHITE, WHITE],
+	"Limerick": [KitData.Pattern.PLAIN, GREEN, WHITE, WHITE],
+	"Antrim": [KitData.Pattern.PLAIN, GOLD, WHITE, WHITE],
+	"Wicklow": [KitData.Pattern.HALVES, ROYAL, GOLD, ROYAL],
+	"Tipperary": [KitData.Pattern.BAND, ROYAL, GOLD, WHITE],
+	"Leitrim": [KitData.Pattern.SASH, GREEN, GOLD, GREEN],
+	"London": [KitData.Pattern.CHEVRON, GREEN, WHITE, WHITE],
+	"Waterford": [KitData.Pattern.HOOPS, WHITE, ROYAL, WHITE],
+}
 
 # Skin tones, each with how common it is and whether the hair that goes with it is dark.
 const _SKINS: Array[Array] = [
@@ -74,7 +113,7 @@ static func assign(club: ClubData, rng: RandomNumberGenerator) -> void:
 	var own := RandomNumberGenerator.new()
 	own.seed = rng.randi()
 	if club.home_kit == null:
-		club.home_kit = _home_kit(own)
+		club.home_kit = _home_kit(club, own)
 	if club.away_kit == null:
 		club.away_kit = _away_kit(club.home_kit, own)
 	for player in club.squad:
@@ -91,7 +130,7 @@ static func look_of(player: PlayerData) -> LookData:
 
 ## The club's own kit for home games, or the one that goes with its name.
 static func home_kit_of(club: ClubData) -> KitData:
-	return club.home_kit if club.home_kit != null else _home_kit(_seeded("kit " + club.club_name))
+	return club.home_kit if club.home_kit != null else _home_kit(club, _seeded("kit " + club.club_name))
 
 
 ## The club's own second kit, or one that goes with its name and home kit.
@@ -109,7 +148,7 @@ static func make_look(rng: RandomNumberGenerator) -> LookData:
 	look.hair       = _pick(_HAIR_STYLES, rng)[0]
 	look.has_beard  = rng.randf() < (0.6 if look.hair == LookData.Hair.BALD else 0.25)
 	look.build      = _pick(_BUILDS, rng)[0]
-	look.height     = snappedf(rng.randf_range(0.94, 1.06), 0.01)
+	look.height     = 1.0 + rng.randi_range(-4, 4) / 64.0   # exact in binary, so it saves exactly
 	look.boots      = _pick(_BOOTS, rng)[0]
 	look.has_gloves = rng.randf() < 0.45
 	look.gloves     = _pick(_GLOVES, rng)[0]
@@ -141,7 +180,10 @@ static func make_kit(pattern: KitData.Pattern, primary: Color, secondary: Color,
 	return kit
 
 
-static func _home_kit(rng: RandomNumberGenerator) -> KitData:
+static func _home_kit(club: ClubData, rng: RandomNumberGenerator) -> KitData:
+	if club.is_county and COUNTY_KITS.has(club.club_name):
+		var design: Array = COUNTY_KITS[club.club_name]
+		return make_kit(design[0], design[1], design[2], design[3], design[1])
 	var primary: Color = KIT_COLORS[rng.randi() % KIT_COLORS.size()]
 	var secondary := _color_unlike(primary, rng)
 	var shorts: Color = [WHITE, primary, secondary][rng.randi() % 3]
