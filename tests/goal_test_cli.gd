@@ -10,6 +10,7 @@ const AWAY := Vector2(-200.0, 300.0)   # out of the way of every shot
 var _match: Node = null
 var _ball: Ball = null
 var _failures := 0
+var _shown_wide := false   # the ring turned red during the last _outcome()
 
 
 func _initialize() -> void:
@@ -22,12 +23,27 @@ func _run() -> void:
 	root.add_child(_match)
 	await _frames(3)
 	_ball = _match._ball
+	_check_drawing_order()
 	await _check_walls()
 	await _check_scoring()
 	await _check_other_balls()
 	await _check_keeper()
 	print("Goal checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## The goals are depth-sorted with everything that moves, and a ball changes sides of a post
+## exactly where the score does.
+func _check_drawing_order() -> void:
+	var goals: Node2D = _match.get_node("Goals")
+	var moving: Array = _match._all_players() + [_ball, _match._official]
+	_check("goals, players, referee and ball share one depth order", _match.y_sort_enabled
+			and goals.y_sort_enabled and goals.z_index == 0
+			and moving.all(func(n: Node2D) -> bool: return n.get_parent() == _match and n.z_index == 0))
+	var depths := goals.get_children().map(func(part: Node2D) -> float: return part.global_position.y)
+	_check("near post sorts at the edge of a score", is_equal_approx(depths.max(), GoalArt.POST_DEPTH)
+			and Referee.between_posts(depths.max() - 0.01) and not Referee.between_posts(depths.max() + 0.01))
+	_check("far post too", is_equal_approx(depths.min(), -GoalArt.POST_DEPTH))
 
 
 ## Nobody gets into a goal, from any side.
@@ -59,6 +75,7 @@ func _check_walls() -> void:
 func _check_scoring() -> void:
 	var wrong := 0
 	var disagreed := 0
+	var misled := 0
 	var shots := 0
 	var outside := Referee.SCORE_MARGIN + PitchGeometry.GOAL_HW
 	for team in 2:
@@ -81,10 +98,12 @@ func _check_scoring() -> void:
 						shots += 1
 						wrong += int(given != expected)
 						disagreed += int(given != forecast.result)
+						misled += int(_shown_wide != (expected == KickForecast.WIDE))
 						if given != expected and wrong <= 5:
 							print("      %s from %s at y=%.0f z=%.0f: %s, not %s" % [team, spot, y, z, given, expected])
 	_check("%d shots around the posts and bar are given right (%d wrong)" % [shots, wrong], wrong == 0)
 	_check("and the preview agrees (%d don't)" % disagreed, disagreed == 0)
+	_check("and the ring in flight is red for wides only (%d aren't)" % misled, misled == 0)
 
 
 func _check_other_balls() -> void:
@@ -197,9 +216,14 @@ func _release(player: AIPlayer) -> void:
 ## What the match gives for the shot in flight: GOAL, POINT, WIDE or &"saved".
 func _outcome(player: AIPlayer, kept: Array = []) -> StringName:
 	var before := _tally()
+	_match._update_kick_preview()
+	_shown_wide = _match._kick_preview._lost
 	for i in 200:
 		_clear(player, kept)
 		await physics_frame
+		if _match._play_state == LIVE:
+			_match._update_kick_preview()
+			_shown_wide = _shown_wide or _match._kick_preview._lost
 		var now := _tally()
 		if now.x > before.x:
 			return KickForecast.GOAL

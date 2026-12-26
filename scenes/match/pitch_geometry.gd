@@ -5,7 +5,7 @@ extends RefCounted
 ## The whole simulation runs on a flat top-down plane (see PitchProjection for how
 ## that plane is *drawn* in 2.5D). These half-extents and goal dimensions were
 ## previously copied — by hand, kept in sync via "# must match pitch.gd" comments —
-## across pitch.gd, match_scene.gd, ai_player.gd, crowd.gd, goal_fronts.gd and
+## across pitch.gd, match_scene.gd, ai_player.gd, crowd.gd, goals.gd and
 ## pitch_projection.gd. That is fragile: a fourth or fifth copy drifts silently.
 ##
 ## Every consumer now sources its own constants from here, e.g.

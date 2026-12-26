@@ -1,5 +1,5 @@
 extends Node2D
-## Pitch — the GAA pitch surface, its markings and the goals, as pixel art in the tilted
+## Pitch — the GAA pitch surface and its markings (the goals are in goals.gd), as pixel art in the tilted
 ## "broadcast" perspective (see PitchProjection). The geometry is defined in the flat world
 ## plane exactly as the simulation sees it and projected when it is painted, so the surface
 ## becomes a trapezoid and the goals stand up as true verticals. Scale ~13 px/m.
@@ -49,7 +49,7 @@ func _ready() -> void:
 	add_child(PixelLayer.new(area, _paint_grass))
 	add_child(PixelLayer.new(area, _paint_lines))
 	for end_x: float in [-HALF_LENGTH, HALF_LENGTH]:
-		add_child(PixelLayer.new(GoalArt.area(end_x), GoalArt.paint_back.bind(end_x)))
+		add_child(PixelLayer.new(GoalArt.ground_area(end_x), GoalArt.paint_ground.bind(end_x)))
 
 
 func _g(world: Vector2) -> Vector2:

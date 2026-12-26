@@ -19,7 +19,8 @@ const IDLE_ALPHA := 0.7                      # the hand pass on offer before pas
 const DOT_SPACING := 26.0   # world px between dots, so more dots means farther
 const DOT_SIZE    := 3      # art px
 const ROLL_DOT    := 2      # art px
-const AIR_Z       := 5      # over the players, under the near goalposts
+const DROP_SPACING := 9.0   # world px between the dots below a shot's ring
+const AIR_Z       := 5      # over the players and goals
 
 # Rings on the grass, in art pixels.
 const LANDING_RING  := Vector2i(31, 17)
@@ -83,9 +84,10 @@ func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: 
 	modulate.a = 1.0 if committed else IDLE_ALPHA
 
 
-## Show where a ball already in the air will come down.
+## Show where a ball already in the air will come down. Red if it is a shot going wide.
 func show_flight(forecast: KickForecast) -> void:
-	_set_marks(forecast, C_FLIGHT, null, false, 0.0)
+	var wide := forecast.result == KickForecast.WIDE
+	_set_marks(forecast, C_LOST if wide else C_FLIGHT, null, wide, 0.0)
 	_show_path = false
 	modulate.a = 1.0
 
@@ -153,8 +155,14 @@ func _draw_air() -> void:
 			if p.distance_to(last) >= DOT_SPACING and p.distance_to(_forecast.landing) > DOT_SPACING:
 				last = p
 				_dot(_air, PitchProjection.at_height(p, step.z), PitchProjection.scale_at(p.y), DOT_SIZE)
-	# A shot that reaches the end line is marked at the height it crosses, against the posts.
-	if _forecast.landing_height > 0.0 and not _lost:
+	# A shot that reaches the end line is marked at the height it crosses. In a tilted view that
+	# alone can look inside the posts when it isn't, so dots drop to the spot below it.
+	if _forecast.landing_height > 0.0 and (not _lost or _forecast.result != &""):
+		var z := DROP_SPACING * 0.5
+		while _forecast.result != &"" and z < _forecast.landing_height - DROP_SPACING:
+			_dot(_air, PitchProjection.at_height(_forecast.landing, z),
+					PitchProjection.scale_at(_forecast.landing.y), ROLL_DOT)
+			z += DROP_SPACING
 		_stamp(_air, &"landing", _forecast.landing, _forecast.landing_height * PitchProjection.Z_GAIN)
 	if _receiver != null:
 		_stamp(_air, &"arrow", _receiver.global_position, PlayerVisual.SPRITE_HEIGHT + 10.0)
