@@ -101,6 +101,7 @@ static func start_next_season(career: Career) -> void:
 		Managers.each_in_turn(career, JobRules.start_season.bind(career))
 	else:
 		PlayerDeals.start_season(career)
+		SeriesRules.start_season(career)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
 

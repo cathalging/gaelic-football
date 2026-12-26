@@ -90,10 +90,15 @@ const AVOID_STRENGTH := 1.3    # base lateral weight (× tactics.avoidance_stren
 # A full-power hand pass lands at about 147 px (see BallPhysics), so longer AI
 # options must be kicked rather than falling well short of their target.
 const HAND_PASS_RANGE := 145.0
-const CALL_TIME       := 1.5     # seconds a call for the ball lasts
+const CALL_TIME       := 2.5     # seconds a call for the ball lasts
 const LEFT_ALONE_TIME := 0.6     # …and without steering before a person's own player follows the play
 const CALLED_FOR      := 400.0   # pass score that calling for it is worth
 const OWN_PLAYER_BONUS := 150.0   # …and that being the person's own player is, so they stay involved
+const _INSIDE := Vector2(PitchGeometry.HALF_LENGTH, PitchGeometry.HALF_WIDTH) - Vector2(30.0, 30.0)
+const GAVE_IT_TIME := 4.0        # seconds after a person's player passes in which …
+const RETURN_AHEAD := 40.0       # … they get it back only this far ahead of the ball: a one-two
+const BACK_PASS    := 60.0       # otherwise a call brings it back this far at most
+const DROPS_FROM := 0.7          # share of a kick after which it is low enough to cut out
 const RECEIVE_RANGE := 200.0   # a team-mate this close to where a human's pass lands goes to meet it
 # Off-the-ball runs — holding positions, whose turn it is to run and where to all live
 # in TeamPlanner (attack_target).
@@ -224,6 +229,10 @@ var is_human_controlled := false
 var is_own_player := false
 ## >0 while they call for the ball.
 var calling := 0.0
+## A team-mate has the ball and could find them with it now, so a call would bring it.
+var is_open := false
+var _only_asking := false   # working out where to be, without acting on it (see place_to_be)
+var _gave_it := 0.0       # >0 just after they passed it on
 var _left_alone := 0.0   # seconds since the person last steered them
 var is_selected         := false  # draw the selection marker
 ## Colour of this player's selection marker — set per human seat so two players on
@@ -922,7 +931,7 @@ func _carry_speed() -> float:
 ## also dash when tired; the AI waits. Deterministic — no RNG — so the sim stays reproducible.
 ## The burst itself is applied in _move_toward while _dash_time > 0.
 func _maybe_dash(dir: Vector2) -> void:
-	if _dash_cd > 0.0 or _dash_time > 0.0 or _solo_slow > 0.0:
+	if _only_asking or _dash_cd > 0.0 or _dash_time > 0.0 or _solo_slow > 0.0:
 		return
 	if stamina < DashRules.COST or dir.length() < 0.01:
 		return
@@ -1370,6 +1379,9 @@ func _pass_spot(target: AIPlayer) -> Vector2:
 	if restart_runs != null and restart_runs.has_run(target.team, target.jersey):
 		return restart_runs.meeting_point(target.jersey, target.global_position, target._run_speed())
 	var spot := target.global_position
+	if target.is_own_player:   # a person runs where they like, so meet them there
+		spot += target.velocity * BallPhysics.pass_time(global_position.distance_to(spot))
+		return spot.clamp(-_INSIDE, _INSIDE)
 	if target._is_attacker():
 		var to_goal := _goal_centre - target.global_position
 		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
@@ -1451,17 +1463,29 @@ func _best_pass_target() -> AIPlayer:
 	return best
 
 
-## The team-mate calling for the ball, if a pass would reach them: near enough, and nobody in the
-## way. How closely they are marked is their own business. Null if nobody is.
+## The team-mate calling for the ball, if a pass would reach them. Null if nobody is.
 func _caller() -> AIPlayer:
 	for t in teammates:
 		var tm := t as AIPlayer
-		if tm.calling > 0.0 and tm != self and not tm.is_down():
-			var spot := _pass_spot(tm)
-			if global_position.distance_to(spot) <= BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
-					and not _pass_lane_blocked(global_position, spot):
-				return tm
+		if tm.calling > 0.0 and tm != self and _can_find(tm):
+			return tm
 	return null
+
+
+## True if a pass would get to a person's own player: they are near enough and not behind the play,
+## and nobody is in the way where the ball is low. A kick goes over heads until it drops. How
+## closely they are marked is their own business. To get it straight back they have to run on.
+func _can_find(target: AIPlayer) -> bool:
+	if target.is_down():
+		return false
+	var spot := _pass_spot(target)
+	var dist := global_position.distance_to(spot)
+	var ahead := (spot - global_position).dot(_attack_dir)
+	if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
+			or ahead < (RETURN_AHEAD if target._gave_it > 0.0 else -BACK_PASS):
+		return false
+	var low_from := global_position if dist <= HAND_PASS_RANGE else global_position.lerp(spot, DROPS_FROM)
+	return not _pass_lane_blocked(low_from, spot)
 
 
 ## True if an opponent stands close enough to the line from→to to intercept a pass.
@@ -1508,11 +1532,16 @@ func _aim_in_place() -> void:
 ## or go for a loose ball by themselves. Returns false when the person is steering.
 func _follow_play(delta: float) -> bool:
 	calling = maxf(0.0, calling - delta)
+	_gave_it = maxf(0.0, _gave_it - delta)
+	is_open = false
 	if not is_own_player or input == null:
 		return false
+	var carrier := ball.carrier as AIPlayer
+	is_open = not is_carrying and carrier != null and carrier.team == team and carrier._can_find(self)
 	if is_carrying:
 		calling = 0.0
-	elif input.just_pressed("pass") and ball.carrier != null and (ball.carrier as AIPlayer).team == team:
+		_gave_it = GAVE_IT_TIME
+	elif input.just_pressed("pass") and carrier != null and carrier.team == team:
 		calling = CALL_TIME
 	var is_steered := input.move_vector() != Vector2.ZERO or input.pressed("jockey") \
 			or input.just_pressed("sprint") or _dash_time > 0.0 or is_carrying
@@ -1526,6 +1555,18 @@ func _follow_play(delta: float) -> bool:
 	_jockeying = false
 	_move_toward(_off_ball_target(), _run_speed(), delta)
 	return true
+
+
+## Where a person's own player is needed, for them to see. Vector2.INF when that is no help:
+## they are there because they were left alone, or have the ball or one on its way.
+func place_to_be() -> Vector2:
+	if is_carrying or is_down() or _left_alone >= LEFT_ALONE_TIME \
+			or (ball.ball_state == Ball.State.FLYING and ball.intended_receiver == self):
+		return Vector2.INF
+	_only_asking = true
+	var spot := _off_ball_target()
+	_only_asking = false
+	return spot
 
 
 func _process_human_movement(delta: float) -> void:
