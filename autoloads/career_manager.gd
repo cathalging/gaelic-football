@@ -205,7 +205,16 @@ func pause_background() -> void:
 func decide(decision: ManagerDecision) -> bool:
 	decision.season = active_career.season
 	decision.week = active_career.current_round
-	if not DecisionRules.apply(active_career, decision):
+	var club := active_career.managed_club
+	var is_answer := decision.kind == DecisionRules.ANSWER   # which may be to take another job
+	if is_answer and _simulator != null:
+		_simulator.pause()   # a new club's players may be in a match it is working on
+	var is_done := DecisionRules.apply(active_career, decision)
+	if active_career.managed_club != club:
+		_prepare_round()
+	if is_answer:
+		resume_background()
+	if not is_done:
 		return false
 	active_career.decisions.append(decision)
 	_unsaved = true

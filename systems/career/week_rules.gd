@@ -22,9 +22,9 @@ static func finish_week(career: Career) -> void:
 	Managers.each_in_turn(career, Inbox.after_week.bind(career))
 	SquadLife.after_week(career, appearances)
 	var is_managed := not career.is_player_career()
+	var confidence := career.managers.map(func(m: ManagerData) -> int:
+		return m.club.board_confidence)
 	if career.world == Career.PRO:
-		var confidence := career.managers.map(func(m: ManagerData) -> int:
-			return m.club.board_confidence)
 		Finance.after_week(career)
 		if TransferRules.is_window_open(career):
 			ClubAI.do_business(career, "week",
@@ -33,9 +33,13 @@ static func finish_week(career: Career) -> void:
 			TransferRules.after_week(career)
 			ProSeason.after_week(career)
 			if is_managed:
-				Scouting.after_week(career)
-				JobRules.after_week(career, confidence[career.seat]))
-	if career.is_player_career():
+				Scouting.after_week(career))
+	else:
+		CountyBoard.after_week(career)
+	if is_managed:
+		Managers.each_in_turn(career, func() -> void:
+			JobRules.after_week(career, confidence[career.seat]))
+	else:
 		PlayerLife.after_week(career, appearances)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	Managers.each_in_turn(career, WorldNews.after_week.bind(career))

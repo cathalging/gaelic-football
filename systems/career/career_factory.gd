@@ -44,6 +44,8 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 	LeagueRules.build_fixtures(career, rng)
 	if world == Career.PRO:
 		Finance.set_up(career)
+	else:
+		CountyBoard.set_up(career)
 	return career
 
 
@@ -62,12 +64,14 @@ static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
 	var is_pro := career.world == Career.PRO
 	var is_managed := not career.is_player_career()
+	var reputations := career.managers.map(func(m: ManagerData) -> int: return m.club.reputation)
 	if is_pro:
-		var reputations := career.managers.map(func(m: ManagerData) -> int: return m.club.reputation)
 		Finance.end_season(career)
-		if is_managed:
-			Managers.each_in_turn(career, func() -> void:
-				JobRules.judge_season(career, reputations[career.seat]))
+	else:
+		CountyBoard.end_season(career)
+	if is_managed:
+		Managers.each_in_turn(career, func() -> void:
+			JobRules.judge_season(career, reputations[career.seat]))
 	var next := LeagueRules.next_divisions(career)
 	career.season += 1
 	career.current_round = 1
@@ -87,12 +91,12 @@ static func start_next_season(career: Career) -> void:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
 	else:
 		_turn_counties_over(career, rng)
+		CountyBoard.start_season(career)
 	Managers.new_week(career)
 	if is_managed:
 		for m in career.managers:
 			SquadRules.replace_unavailable(m.club)
-		if is_pro:
-			Managers.each_in_turn(career, JobRules.start_season.bind(career))
+		Managers.each_in_turn(career, JobRules.start_season.bind(career))
 	else:
 		PlayerDeals.start_season(career)
 	_dress(career)
@@ -147,6 +151,7 @@ static func _season_record(career: Career) -> SeasonRecord:
 	for number in range(1, career.leagues.size() + 1):
 		record.champions.append(LeagueRules.champion(career, number))
 	if career.world == Career.COUNTY:
+		record.managed_championship = CountyBoard.reached(career, career.managed_club)
 		record.cup_winner = ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND)
 		record.second_cup_winner = ChampionshipRules.winner(career, ChampionshipRules.TAILTEANN)
 		for province: String in CountyWorld.PROVINCES:

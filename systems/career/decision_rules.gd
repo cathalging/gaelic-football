@@ -26,6 +26,8 @@ const READY := "ready"
 
 const MAX_SAVED := 8
 const LONGEST_NAME := 24
+## 1 if the board may sack the manager, or 0 for a career without that.
+const SET_SACKING := "set_sacking"
 
 # Dealings, in professional careers. Each starts with a player id.
 const BID := "bid"                    ## and the fee
@@ -36,8 +38,6 @@ const LOAN_IN := "loan_in"
 ## To the club that suits the player best.
 const LOAN_OUT := "loan_out"
 const SCOUT := "scout"                ## and 1 to have them watched, or 0 to stop
-## 1 if the board may sack the manager, or 0 for a career without that.
-const SET_SACKING := "set_sacking"
 ## Nothing with it: build the academy up a level.
 const BUILD_ACADEMY := "build_academy"
 
@@ -74,6 +74,11 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 		ANSWER:
 			return d.numbers.size() == 2 and club == career.managed_club \
 					and Inbox.answer(career, d.numbers[0], d.numbers[1])
+		SET_SACKING:
+			if d.numbers.size() != 1 or club != career.managed_club:
+				return false
+			career.can_be_sacked = d.numbers[0] == 1
+			return true
 		READY:
 			return d.numbers.size() == 1 and _set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)
@@ -92,9 +97,6 @@ static func _deal(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 		return Finance.build_academy(club)
 	if d.numbers.is_empty():
 		return false
-	if d.kind == SET_SACKING:
-		career.can_be_sacked = d.numbers[0] == 1
-		return true
 	var p := TransferRules.player_by_id(career, d.numbers[0])
 	if p == null:
 		return false

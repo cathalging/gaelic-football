@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_dealings()
 	_test_scouting()
 	_test_jobs()
+	_test_county_board()
 	_test_loans()
 	_test_old_saves()
 	_test_decisions(career)
@@ -56,6 +57,14 @@ func _test_old_saves() -> void:
 	career = CareerStore.from_text(file.get_as_text())
 	_check(career != null and career.current_round == 9 and not LeagueRules.is_season_over(career)
 			and career.fixtures[-1].cup != "", "a finished version 3 season goes on to the championship")
+	_play_season(career)
+
+	file = FileAccess.open_compressed("res://tests/saves/county_v4.sav", FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	career = CareerStore.from_text(file.get_as_text())
+	_check(career != null and career.current_round == 13 and career.managed_club.aim_championship > 0
+			and career.managed_club.board_confidence == Finance.START_CONFIDENCE
+			and career.managed_club.reputation > 0, "a version 4 county gets a board")
 	_play_season(career)
 
 
@@ -254,6 +263,38 @@ func _test_jobs() -> void:
 	var stayed := career.managed_club
 	_check(_decide(career, DecisionRules.ANSWER, [offers[0].id, 2]) and career.managed_club == stayed,
 			"offers can be turned down")
+
+
+## A county board's targets, the sack, and moving to another county.
+func _test_county_board() -> void:
+	var career := CareerFactory.create("Kerry", 12)
+	var kerry := career.managed_club
+	_check(kerry.aim_championship == CountyBoard.Reached.FINAL and kerry.aim_position == 1
+			and career.inbox[0].title.begins_with("What the board wants"), "the best are asked for most")
+	for club in career.clubs:
+		_check(club.aim_position in range(1, 8) and club.aim_championship > 0, "every county has targets")
+	_check(_decide(career, DecisionRules.SET_SACKING, [0]) and not career.can_be_sacked, "no sacking")
+	kerry.board_confidence = 0
+	WeekRules.finish_week(career)
+	_check(not career.is_sacked, "no county sacks where that is turned off")
+	_decide(career, DecisionRules.SET_SACKING, [1])
+	kerry.board_confidence = 0
+	WeekRules.finish_week(career)
+	var m := career.inbox[0]
+	_check(career.is_sacked and m.kind == Inbox.SACKED and "€" not in m.text, "a county board acts")
+	_check(_decide(career, DecisionRules.ANSWER, [m.id, 0]) and career.managed_club != kerry
+			and not career.is_sacked and "€" not in career.inbox[0].text, "another county takes them")
+	while not LeagueRules.is_season_over(career):
+		career.managed_club.board_confidence = 70
+		WeekRules.finish_week(career)
+	for club in career.clubs:
+		var got := CountyBoard.reached(career, club)
+		_check((got == CountyBoard.Reached.WON) == (ChampionshipRules.winner(career,
+				ChampionshipRules.ALL_IRELAND) == club), "only the champions win")
+		_check((got == CountyBoard.Reached.TAILTEANN_WON) == (ChampionshipRules.winner(career,
+				ChampionshipRules.TAILTEANN) == club), "only the Tailteann Cup winners win it")
+	CareerFactory.start_next_season(career)
+	_check(career.history[-1].managed_club == career.managed_club or career.is_sacked, "in the record")
 
 
 func _test_loans() -> void:
