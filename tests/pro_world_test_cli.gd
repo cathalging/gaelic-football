@@ -69,6 +69,12 @@ func _play_season(career: Career) -> void:
 			and CupRules.fixtures(career, 2).size() == 1, "three cup rounds")
 	_check(CupRules.winner(career) in seeds, "the cup has a winner")
 	_check(career.current_round == 22, "21 weeks")
+	var on_loan := 0
+	var agreed := 0
+	for club in career.clubs:
+		on_loan += LoanRules.borrowed(club).size()
+		agreed += club.squad.filter(func(p: PlayerData) -> bool: return p.next_club != 0).size()
+	print("%d: %d on loan, %d agreed to move" % [career.season, on_loan, agreed])
 
 
 func _count_squad_life(career: Career) -> void:

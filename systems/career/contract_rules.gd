@@ -43,8 +43,13 @@ static func problem(career: Career, p: PlayerData, club: ClubData, wage: int, un
 		return "%s has broken off talks until the next transfer window." % p.display_name
 	if p.loan_from != 0:
 		return "They are only on loan from %s." % LoanRules.owner_of(career, p).club_name
+	if p.next_club != 0:
+		return "They have agreed to join %s when the season ends." % (
+				"you" if p.next_club == club.id else DecisionRules.club_by_id(career, p.next_club).club_name)
 	if wage < PlayerMarket.MIN_WAGE or until < career.season or until >= career.season + LONGEST:
 		return "That is not a contract."
+	if EarlyDeals.can_approach(career, p, club, home):
+		return EarlyDeals.problem(career, club, wage, until)
 	if wage - (p.wage if home == club else 0) > Finance.wage_room(club):
 		return "That would break your wage budget."
 	if home == club:
@@ -76,6 +81,10 @@ static func offer(career: Career, p: PlayerData, club: ClubData, wage: int, unti
 	var demand := wage_demand(career, p, club, until - career.season + 1, home)
 	if wage < demand:
 		_turn_down(talk, p, wage >= demand * 0.88)
+		return true
+	if EarlyDeals.can_approach(career, p, club, home):
+		EarlyDeals.agree(career, p, home, club, wage, until)
+		talk.answer = "%s will join you when the season ends." % p.display_name
 		return true
 	sign_player(p, wage, until)
 	if home == club:
@@ -145,6 +154,7 @@ static func let_go(career: Career, p: PlayerData, club: ClubData) -> void:
 	p.is_listed = false
 	p.wage = 0
 	p.contract_until = 0
+	EarlyDeals.forget(p)
 	career.free_agents.append(p)
 
 

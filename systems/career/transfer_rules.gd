@@ -65,7 +65,7 @@ static func window_text(career: Career) -> String:
 			if career.current_round < w[0]:
 				return "The transfer window opens before round %d." % w[0]
 			return "The transfer window is open until round %d is played." % w[1]
-	return "The transfer window is closed until next season."
+	return "The window is closed. Look for contracts ending."
 
 
 # ── Bids ───────────────────────────────────────────────────────────────────────
@@ -88,7 +88,7 @@ static func asking_price(career: Career, p: PlayerData, club: ClubData) -> int:
 
 
 static func can_spare(club: ClubData, p: PlayerData) -> bool:
-	if club.squad.size() <= FEWEST_PLAYERS or p.loan_from != 0:
+	if club.squad.size() <= FEWEST_PLAYERS or p.loan_from != 0 or p.next_club != 0:
 		return false
 	var same := club.squad.filter(func(o: PlayerData) -> bool: return o.position == p.position)
 	return same.size() > FEWEST_OF[p.position]

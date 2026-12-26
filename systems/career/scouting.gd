@@ -179,8 +179,9 @@ static func _suggest(career: Career) -> void:
 ## Whether the managed club could sign a player with the money it has, and they would come.
 static func can_afford(career: Career, p: PlayerData, home: ClubData) -> bool:
 	var club := career.managed_club
-	return p.loan_from == 0 and ContractRules.is_interested(p, club, home) \
-			and TransferRules.asking_price(career, p, home) <= club.transfer_budget \
+	return p.loan_from == 0 and p.next_club == 0 and ContractRules.is_interested(p, club, home) \
+			and (EarlyDeals.can_approach(career, p, club, home) \
+			or TransferRules.asking_price(career, p, home) <= club.transfer_budget) \
 			and ContractRules.wage_demand(career, p, club, 3, home) <= Finance.wage_room(club)
 
 

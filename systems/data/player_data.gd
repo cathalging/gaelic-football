@@ -59,3 +59,8 @@ class_name PlayerData
 @export var is_listed: bool = false
 ## ClubData.id of the club they are on loan from. 0 = not on loan (see LoanRules).
 @export var loan_from: int = 0
+## ClubData.id of the club they have agreed to join when this season ends, for what wage and
+## until when. 0 = none (see EarlyDeals).
+@export var next_club: int = 0
+@export var next_wage: int = 0
+@export var next_until: int = 0

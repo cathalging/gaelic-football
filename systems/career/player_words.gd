@@ -22,6 +22,8 @@ static func status(p: PlayerData) -> String:
 		return "Out %d wk" % p.injury_weeks
 	if p.loan_from != 0:
 		return "On loan"
+	if p.next_club != 0:
+		return "Leaving"
 	if p.is_listed:
 		return "For sale"
 	if p.promise_weeks > 0:

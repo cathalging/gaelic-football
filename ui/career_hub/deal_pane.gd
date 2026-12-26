@@ -47,7 +47,9 @@ func _refresh() -> void:
 	var club := _career.managed_club
 	var talk := TransferRules.talk_with(_career, _player.id)
 	var is_ours := _home == club
-	var must_bid := _home != null and not is_ours and (talk == null or talk.fee < 0)
+	var is_early := EarlyDeals.can_approach(_career, _player, club, _home)
+	var must_bid := _home != null and not is_ours and (talk == null or talk.fee < 0) \
+			and not is_early and _player.next_club == 0
 	_fill_in(must_bid)
 
 	%BidRow.visible = must_bid
@@ -75,8 +77,10 @@ func _refresh() -> void:
 	%Bid.disabled = problem != ""
 	%Offer.disabled = problem != ""
 	var said := talk.answer if talk != null else ""
-	if _player.loan_from != 0:
+	if _player.loan_from != 0 or _player.next_club != 0:
 		said = problem
+	elif said == "" and is_early:
+		said = "Their contract is ending, so they can agree to join you next season for no fee."
 	elif said == "":
 		said = _opening(must_bid, is_ours)
 	%Status.text = said if problem == "" or problem in said else "%s %s" % [said, problem]
