@@ -128,8 +128,7 @@ confidence, and running out of confidence loses the job. A club in debt can't bu
 
 `MatchRunner` plays a full match and takes seconds. `MatchSimulator` is instant. In Pro World
 only the managed club's own match uses `MatchRunner`, and all 34 others in a week are instant.
-The two must give similar scores and care about ratings about as much, which
-`tests/pro_world_test_cli.gd` checks. When there are scorers and player ratings,
+The two give similar scores and care about ratings about as much; keep them that way. When there are scorers and player ratings,
 both must report them in the same form.
 
 ## Build order
@@ -139,10 +138,11 @@ Each step should be several small pull requests that leave the game playable.
 ### 1. Foundations — in progress
 
 - [x] Design (this file)
-- [ ] Leagues as data, saves with versions, several save slots, decisions as instructions
-- [ ] Pro World: clubs, players, contracts, values, a season to play or simulate
+- [x] Leagues as data, saves with versions, several save slots, decisions as instructions
+- [x] Pro World: clubs, players, contracts, values, a season to play or simulate
 - [ ] World Club Cup
-- [ ] Ageing and development towards a player's potential, youth intake, contracts renewing
+- [x] Ageing and development towards a player's potential, contracts renewing (a proper youth intake
+  comes with step 4; until then a youngster replaces each player who retires)
 
 ### 2. Matchday as a manager
 

@@ -1,0 +1,37 @@
+class_name SaveSummary
+extends RefCounted
+## What a list of saved careers shows about one. It is the first line of the save file, so a
+## list can be drawn without reading whole careers.
+
+var path := ""
+var club := ""
+var world := Career.COUNTY
+## The year, the league and how far the season has got, e.g. "2027, Division 1, round 4".
+var progress := ""
+## False if the file is damaged, or was saved by a newer version of the game.
+var is_readable := true
+## When it was last saved, in Unix time.
+var saved_at := 0
+
+
+static func of(career: Career) -> SaveSummary:
+	var s := SaveSummary.new()
+	s.club = career.managed_club.club_name
+	s.world = career.world
+	s.progress = "%d, %s, %s" % [career.season,
+			LeagueRules.league_of(career, career.managed_club).league_name,
+			"season over" if LeagueRules.is_season_over(career) \
+			else LeagueRules.round_name(career, career.current_round).to_lower()]
+	return s
+
+
+func to_data() -> Dictionary:
+	return {"club": club, "world": world, "progress": progress}
+
+
+static func from_data(data: Dictionary) -> SaveSummary:
+	var s := SaveSummary.new()
+	s.club = str(data.get("club", ""))
+	s.world = str(data.get("world", Career.COUNTY))
+	s.progress = str(data.get("progress", ""))
+	return s

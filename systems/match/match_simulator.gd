@@ -21,21 +21,21 @@ extends RefCounted
 
 # ── Match shape ────────────────────────────────────────────────────────────────--
 ## Attacks each team mounts across the match. Drives the scoreline's overall volume;
-## 58 gives even teams about 25 points each, as MatchRunner does.
-const ATTACKS_PER_TEAM := 58
+## 64 gives even teams about 25 points each, as MatchRunner does.
+const ATTACKS_PER_TEAM := 64
 ## Game-minutes the match spans, for stamping events on a timeline (GAA = 2 × 35).
 const MATCH_MINUTES := 70
 
 # ── Chance model (probabilities; *_DOM terms scale with squad dominance) ──────────
 ## Base chance an attack becomes a shot, and how much a dominant side adds/loses.
 const BASE_SHOT_CHANCE := 0.55
-const DOM_SHOT_SWING   := 1.10
+const DOM_SHOT_SWING   := 0.62
 ## Of shots taken, the share gone for goal rather than a point (the rest are points).
 const GOAL_ATTEMPT_RATE := 0.14
 ## Base conversion of a point attempt / a goal attempt, plus the dominance swing.
 const POINT_CONVERSION := 0.62
 const GOAL_CONVERSION  := 0.38
-const DOM_CONVERSION_SWING := 0.90
+const DOM_CONVERSION_SWING := 0.50
 
 # ── Attribute weighting (how PlayerData rolls up into team ratings) ───────────────
 ## Position-group weightings. Each produces a 0–100 rating; a missing group defaults
@@ -161,29 +161,27 @@ static func _scorer_name(pd: PlayerData, index: int) -> String:
 	return "#%d" % (index + 1)
 
 
-## Roll a squad up into {attack, defense, midfield} ratings (each 0–100). Averages the
-## relevant attributes over each position group; an empty group defaults to 50 so any
-## squad — even a sparse or malformed one — still produces a sane match.
+## Roll the starting fifteen up into {attack, defense, midfield} ratings (each 0–100), each
+## player rated in the place they are picked. A line with nobody in it defaults to 50, so any
+## squad still produces a sane match.
 static func _team_strength(club: ClubData) -> Dictionary:
 	var fwd: Array[float] = []
 	var def: Array[float] = []
 	var mid: Array[float] = []
 	if club != null:
-		for p in club.squad:
-			var pd := p as PlayerData
+		for i in mini(club.squad.size(), SquadRules.STARTERS):
+			var pd := club.squad[i]
 			if pd == null:
 				continue
-			match pd.position:
+			match SquadRules.LINE_UP[i]:
 				"FWD":
 					fwd.append(pd.shooting * ATTACK_SHOOTING_W + pd.pace * ATTACK_PACE_W)
-				"DEF":
-					def.append(pd.tackling * DEFENCE_TACKLING_W + pd.pace * DEFENCE_PACE_W \
-							+ pd.stamina * DEFENCE_STAMINA_W)
 				"MID":
 					mid.append(pd.passing * MIDFIELD_PASSING_W + pd.stamina * MIDFIELD_STAMINA_W \
 							+ pd.pace * MIDFIELD_PACE_W)
-				_:
-					pass   # GK has no separate rating yet — defence stands in for it
+				_:   # the keeper counts as one more back
+					def.append(pd.tackling * DEFENCE_TACKLING_W + pd.pace * DEFENCE_PACE_W \
+							+ pd.stamina * DEFENCE_STAMINA_W)
 	return {
 		"attack":   _average(fwd),
 		"defense":  _average(def),

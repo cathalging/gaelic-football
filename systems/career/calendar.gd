@@ -1,0 +1,34 @@
+class_name Calendar
+extends RefCounted
+## Calendar — turns a career's day numbers into dates. A career moves a week at a time:
+## Career.current_round is the week being played, and week 1 is day 0.
+
+const DAYS_PER_ROUND := 7
+const _DAY_SECONDS := 86400
+const _SATURDAY := 6
+## The first match day is the first Saturday on or after this month and day.
+const _SEASON_START := {
+	Career.COUNTY: [1, 24],
+	Career.PRO: [3, 1],
+}
+const _MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+		"Oct", "Nov", "Dec"]
+
+
+static func day_of_round(round_number: int) -> int:
+	return (round_number - 1) * DAYS_PER_ROUND
+
+
+## "Sat 6 Mar" for a day of this season.
+static func date_text(career: Career, day: int) -> String:
+	var date := Time.get_date_dict_from_unix_time(_first_match_day(career) + day * _DAY_SECONDS)
+	return "%s %d %s" % [["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date["weekday"]],
+			date["day"], _MONTHS[date["month"] - 1]]
+
+
+static func _first_match_day(career: Career) -> int:
+	var start: Array = _SEASON_START[career.world]
+	var unix := Time.get_unix_time_from_datetime_dict(
+			{"year": career.season, "month": start[0], "day": start[1]})
+	var weekday: int = Time.get_date_dict_from_unix_time(unix)["weekday"]
+	return unix + wrapi(_SATURDAY - weekday, 0, 7) * _DAY_SECONDS

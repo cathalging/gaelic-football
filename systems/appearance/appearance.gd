@@ -110,15 +110,22 @@ const _GLOVES: Array[Array] = [[Color8(48, 48, 60), 40], [Color8(236, 236, 242),
 ## Give `club` its kits and everyone in its squad a look. Leaves alone anything already
 ## set, so it can be called again when players join. Takes one number from `rng`.
 static func assign(club: ClubData, rng: RandomNumberGenerator) -> void:
+	var own := assign_kits(club, rng)
+	for player in club.squad:
+		if player != null and player.look == null:
+			player.look = make_look(own)
+
+
+## Give `club` its kits, unless it has them. Takes one number from `rng`, and returns the
+## generator it used so that assign() can carry on with it.
+static func assign_kits(club: ClubData, rng: RandomNumberGenerator) -> RandomNumberGenerator:
 	var own := RandomNumberGenerator.new()
 	own.seed = rng.randi()
 	if club.home_kit == null:
 		club.home_kit = _home_kit(club, own)
 	if club.away_kit == null:
 		club.away_kit = _away_kit(club.home_kit, own)
-	for player in club.squad:
-		if player != null and player.look == null:
-			player.look = make_look(own)
+	return own
 
 
 ## The player's own look, or the one that goes with their name if they were never given one.

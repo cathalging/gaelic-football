@@ -16,14 +16,53 @@ func _initialize() -> void:
 	for club in career.clubs:
 		_check(_line_up_is_valid(club), "%s line-up" % club.club_name)
 	_test_tactics()
+	_test_old_saves()
+	_test_decisions(career)
 	for _season in 2:
 		_play_season(career)
 	_check(career.history.size() == 2 and career.season == CareerFactory.FIRST_SEASON + 2, "history")
-	_check(CareerStore.from_text("{") == null and CareerStore.from_text("{\"version\":1}") == null,
+	_check(CareerStore.from_text("{") == null and CareerStore.from_text("{\"version\":1}") == null
+			and CareerStore.from_text("{\"version\":2}\n{}") == null and CareerStore.from_text("{\"version\":99}\n{}") == null,
 			"a damaged save is refused")
 	_test_round_simulator(career)
 	print("career test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+## A career saved by every earlier version must still load, with nothing lost.
+func _test_old_saves() -> void:
+	var file := FileAccess.open_compressed("res://tests/saves/county_v1.sav", FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	var career := CareerStore.from_text(file.get_as_text())
+	_check(career != null, "a version 1 save loads")
+	if career == null:
+		return
+	_check(career.current_round == 4 and career.managed_club.club_name == "Kerry"
+			and career.managed_club.squad[3].display_name == "Keeper Of Saves", "its progress is kept")
+	_check(career.world == Career.COUNTY and career.leagues.size() == 4
+			and career.managed_club.id == 1 and career.next_club_id == 33, "leagues and ids are added")
+	_check(LeagueRules.table(career, 1)[0].played == 3, "its results still count")
+	for p in career.managed_club.squad:
+		_check(p.potential >= SquadRules.natural_rating(p), "players get a potential")
+	_play_season(career)
+
+
+func _test_decisions(career: Career) -> void:
+	var club := career.managed_club
+	var a := club.squad[2]
+	var b := club.squad[20]
+	_check(DecisionRules.apply(career, ManagerDecision.make(DecisionRules.SWAP_PLAYERS, club,
+			[a.id, b.id])) and club.squad[2] == b and club.squad[20] == a, "a swap decision")
+	var before := CareerStore.to_text(career)
+	for bad: ManagerDecision in [
+		ManagerDecision.make(DecisionRules.SWAP_PLAYERS, club, [a.id, 999999]),
+		ManagerDecision.make(DecisionRules.SWAP_PLAYERS, club, [a.id]),
+		ManagerDecision.make(DecisionRules.SET_TACTIC, club, [0, 7]),
+		ManagerDecision.make("nonsense", club),
+	]:
+		_check(not DecisionRules.apply(career, bad), "a bad %s decision is refused" % bad.kind)
+	_check(CareerStore.to_text(career) == before, "and changes nothing")
+	DecisionRules.apply(career, ManagerDecision.make(DecisionRules.PICK_BEST, club))
 
 
 func _test_tactics() -> void:
@@ -39,14 +78,14 @@ func _test_tactics() -> void:
 
 
 func _play_season(career: Career) -> void:
-	_check_fixtures(career)
+	if career.current_round == 1:
+		_check_fixtures(career)
 	while not LeagueRules.is_season_over(career):
 		for f in career.fixtures:
 			if f.round_number == career.current_round:
 				f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
 				f.played = true
-		if career.current_round == LeagueRules.LEAGUE_ROUNDS:
-			LeagueRules.add_finals(career, RandomNumberGenerator.new())
+		LeagueRules.add_fixtures_after(career, career.current_round)
 		career.current_round += 1
 	for division in range(1, 5):
 		var rows := LeagueRules.table(career, division)

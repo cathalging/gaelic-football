@@ -1,79 +1,111 @@
 extends Control
-## Career start — carry on with the saved career, or pick a county and start a new one.
+## Career start — carry on with a saved career, or pick a club and start a new one.
 ##
-## The counties are laid out by division, a column each. There is one save, so starting a
-## new career over an old one takes a second press.
+## There are two views: the saved careers beside the kinds of career to start, and then the
+## clubs to choose from. Deleting a career takes a second press.
 
-const START_TEXT := "Start career"
-const REPLACE_TEXT := "Press again to replace your saved career"
+const WORLD_NAMES := {Career.PRO: "Pro World", Career.COUNTY: "County"}
+const DELETE_TEXT := "Delete"
+const CONFIRM_TEXT := "Really delete?"
 
-var _chosen := ""
-var _replace_confirmed := false
+var _world := Career.PRO
 
 
 func _ready() -> void:
-	_build_counties()
-	%Continue.visible = CareerManager.has_save()
-	if %Continue.visible:
-		%Hint.text = "Continue your saved career, or pick a county to start a new one"
-		%Continue.grab_focus()
-	else:
-		(%Divisions.get_child(0).get_child(1) as Button).grab_focus()
+	_show_saves()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		GameManager.return_to_main_menu()
+		_on_back_pressed()
 
 
-func _build_counties() -> void:
-	var group := ButtonGroup.new()
-	for division in LeagueRules.DIVISIONS:
-		var column := VBoxContainer.new()
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		%Divisions.add_child(column)
-		var heading := Label.new()
-		heading.theme_type_variation = &"HeadingLabel"
-		heading.text = "Division %d" % (division + 1)
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(heading)
-		for i in LeagueRules.TEAMS_PER_DIVISION:
-			var county := CareerFactory.COUNTIES[division * LeagueRules.TEAMS_PER_DIVISION + i]
-			var button := Button.new()
-			button.text = "%s  %d" % [county[0], county[2]]
-			button.tooltip_text = "Team rating %d" % county[2]
-			button.toggle_mode = true
-			button.button_group = group
-			button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			button.pressed.connect(_on_county_pressed.bind(county[0]))
-			column.add_child(button)
+func _show_saves() -> void:
+	%SavesView.visible = true
+	%ClubsView.visible = false
+	for row in %SaveList.get_children():
+		%SaveList.remove_child(row)
+		row.queue_free()
+	var saves := CareerManager.saves()
+	for save in saves:
+		%SaveList.add_child(_save_row(save))
+	%SavedHeading.text = "Saved careers" if not saves.is_empty() else "No saved careers yet"
+	for row in %SaveList.get_children():
+		var button: Button = row.get_child(0)
+		if not button.disabled:
+			button.grab_focus()
+			return
+	%NewPro.grab_focus()
 
 
-func _on_county_pressed(county: String) -> void:
-	_chosen = county
-	_replace_confirmed = false
+func _save_row(save: SaveSummary) -> Control:
+	var row := HBoxContainer.new()
+	var open := Button.new()
+	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	open.custom_minimum_size.y = 88
+	open.clip_text = true
+	open.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if save.is_readable:
+		open.text = "%s\n%s, %s" % [save.club, WORLD_NAMES.get(save.world, ""), save.progress]
+	else:
+		open.text = "%s\nThis save can't be read by this version of the game" % save.path.get_file()
+		open.disabled = true
+	open.pressed.connect(_on_save_pressed.bind(save.path, open))
+	row.add_child(open)
+	var delete := Button.new()
+	delete.text = DELETE_TEXT
+	delete.custom_minimum_size.x = 220
+	delete.pressed.connect(_on_delete_pressed.bind(save.path, delete))
+	delete.focus_exited.connect(func() -> void: delete.text = DELETE_TEXT)
+	row.add_child(delete)
+	return row
+
+
+func _on_save_pressed(path: String, button: Button) -> void:
+	if CareerManager.load_career(path):
+		GameManager.open_career_hub()
+	else:
+		button.text = "This save could not be read"
+
+
+func _on_delete_pressed(path: String, button: Button) -> void:
+	if button.text == DELETE_TEXT:
+		button.text = CONFIRM_TEXT
+		return
+	CareerManager.delete_save(path)
+	_show_saves()
+
+
+func _show_clubs(world: String) -> void:
+	_world = world
+	%SavesView.visible = false
+	%ClubsView.visible = true
+	%Start.disabled = true
+	%Start.text = "Start career"
+	%ClubPicker.show_world(world)
+
+
+func _on_new_pro_pressed() -> void:
+	_show_clubs(Career.PRO)
+
+
+func _on_new_county_pressed() -> void:
+	_show_clubs(Career.COUNTY)
+
+
+func _on_club_picked(club_name: String) -> void:
 	%Start.disabled = false
-	%Start.text = "%s as %s" % [START_TEXT, county]
+	%Start.text = "Start career as %s" % club_name
 	%Start.grab_focus()
 
 
 func _on_start_pressed() -> void:
-	if CareerManager.has_save() and not _replace_confirmed:
-		_replace_confirmed = true
-		%Start.text = REPLACE_TEXT
-		return
-	CareerManager.new_career(_chosen, randi())
+	CareerManager.new_career(%ClubPicker.picked, randi(), _world)
 	GameManager.open_career_hub()
 
 
-func _on_continue_pressed() -> void:
-	if CareerManager.load_career():
-		GameManager.open_career_hub()
-	else:
-		%Continue.visible = false
-		%Hint.text = "Your saved career could not be read. Pick a county to start a new one"
-		(%Divisions.get_child(0).get_child(1) as Button).grab_focus()
-
-
 func _on_back_pressed() -> void:
-	GameManager.return_to_main_menu()
+	if %ClubsView.visible:
+		_show_saves()
+	else:
+		GameManager.return_to_main_menu()

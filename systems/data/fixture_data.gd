@@ -5,9 +5,9 @@ class_name FixtureData
 @export var home: ClubData
 @export var away: ClubData
 @export var day: int = 0              ## calendar day index within the career
-@export var round_number: int = 0     ## 1-based round of the season
-@export var division: int = 0         ## league division, or 0 outside the league
-@export var is_final: bool = false    ## a final must have a winner (see LeagueRules.winner)
+@export var round_number: int = 0     ## week of the season, 1-based
+@export var division: int = 0         ## number of the league, or 0 outside the leagues
+@export var is_final: bool = false    ## a knockout match, which must have a winner (see LeagueRules.winner)
 @export var match_seed: int = 0       ## seed for MatchEngine, so a result can be reproduced
 @export var competition: String = "" ## e.g. "Club Championship", "All-Ireland"
 @export var played: bool = false

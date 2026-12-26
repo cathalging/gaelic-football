@@ -98,7 +98,7 @@ attaching a second script to the same tree.
 **Menu look.** `ui/theme/menu_theme.tres` is the theme for the whole project, so plain
 Godot controls are already in pixel art: don't set fonts, colours or styleboxes on nodes.
 Set `theme_type_variation` instead: `TitleLabel`, `HeadingLabel` and `SmallLabel` for text,
-`HighlightPanel` for a selected row, `WellPanel` for a sunken area. Make
+`SmallButton` for a button in a crowded list, `HighlightPanel` for a selected row, `WellPanel` for a sunken area. Make
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
 for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
@@ -138,6 +138,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `LookData`     | `systems/data/look_data.gd`     | What a player looks like               |
 | `RestartRun`   | `systems/data/restart_run.gd`   | One player's run at a kickout or free  |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
+| `LeagueData`   | `systems/data/league_data.gd`   | One league's name and shape            |
+| `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
@@ -298,29 +300,41 @@ initialised with the fixture seed and pass it explicitly through the call chain.
 `docs/career-design.md`. Read it before building anything for careers, and update it when a step
 is done.
 
-`GameManager.start_manager_career()` opens `ui/career_start/` (pick a county, or continue),
+`GameManager.start_manager_career()` opens `ui/career_start/` (continue a career, or pick a club),
 then `ui/career_hub/`, whose panels are handed the `Career` and report presses as signals.
 
+- **Two worlds.** `Career.world` is `COUNTY` (`CountyWorld`: 32 counties) or `PRO` (`ProWorld`: 70
+  made-up clubs in seven leagues, with contracts and wages). A rule that differs between them goes in
+  `systems/career/`, never in a screen.
+- **Leagues are data.** `Career.leagues` holds `LeagueData`; a league's number is its place there,
+  from 1, and is `ClubData.division` and `FixtureData.division`. `Career.current_round` is the week
+  being played, the same for every league. `Calendar` turns weeks into dates.
 - **Rules** are pure functions in `systems/career/`: `LeagueRules` (fixtures, tables, finals,
-  promotion), `CareerFactory` (new careers and new seasons), `SquadRules` (ratings and
-  picking a team). League tables are always worked out from the fixtures, never stored.
+  promotion), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
+  up and ageing players), `PlayerMarket` (value and wages), `SquadRules` (ratings and picking a team).
+  Tables and values are always worked out, never stored.
+- **Decisions.** Everything a manager does is a `ManagerDecision` passed to `CareerManager.decide()`
+  and carried out by `DecisionRules`, which must refuse anything not allowed. Name players and clubs
+  by `id`. This is what multiplayer careers will send to each other.
 - **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
   are substitutes.
 - **Tactics.** `TacticsChoices` turns the three-way choices on the tactics screen into
-  `TacticsData` values. The middle option must match the `TacticsData` defaults. AI counties
+  `TacticsData` values. The middle option must match the `TacticsData` defaults. AI clubs
   get a random style when a career starts.
 - **Saving.** `CareerStore` writes every exported field of every resource it can reach, so
-  new fields need no work. Renaming a field or class loses it from existing saves. The
-  career is saved after every round and every change, to `user://careers/manager.json`.
-- **A round.** `CareerManager` simulates the division's other matches with `RoundSimulator`
-  on one background thread, in menus only: GDScript on two threads runs at well under half
-  speed, so it is paused during a played match. Other divisions use the instant
-  `MatchSimulator`.
+  new fields need no work. Renaming a field or class loses it from existing saves. If old saves need
+  changing, raise `CareerStore.VERSION` and add a step to `CareerUpgrade`; `tests/saves/` keeps a save
+  from each version to test with. Careers are saved after every round and every change, each in its own
+  file in `user://careers/`.
+- **A round.** The managed match uses `MatchRunner`, on one background thread. In a county career so
+  do the division's other matches; it runs in menus only: GDScript on two threads runs at well under half
+  speed, so it is paused during a played match. Every other match uses the instant
+  `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
 - **Player quality.** 50 is neutral everywhere, and evenly matched teams play as the constants
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
   `PACE_SPREAD`: twelve rating points are worth about five points a match.
 
-Check with `godot --headless --path . -s tests/career_test_cli.gd`.
+Check with `godot --headless --path . -s tests/career_test_cli.gd` and `tests/pro_world_test_cli.gd`.
 
 ---
 
