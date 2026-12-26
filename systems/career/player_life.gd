@@ -52,7 +52,7 @@ enum Helper { COACH, PHYSIO, AGENT }
 const HELPER_NAMES: Array[String] = ["Skills coach", "Physio", "Agent"]
 const HELPER_HELP: Array[String] = [
 	"Faster progress in training.",
-	"More energy each week, and quicker back from injury.",
+	"More energy, and quicker back from injury.",
 	"Better wages, and more clubs in touch.",
 ]
 const HELPER_LEVELS: Array[String] = ["None", "Part-time", "Full-time", "The best"]
