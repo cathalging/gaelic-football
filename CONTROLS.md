@@ -60,18 +60,24 @@ bottom-left bar) and can't be started once your reserve runs low — sustained s
 drains it, walking/idling recovers it.
 
 ### Tackling
-Play never stops for a tackle. Get close to the ball carrier and watch for them to **glow**,
-then press **Tackle** once and your player lunges in:
+Play never stops for a tackle. Get close to the ball carrier and a ring on them starts to
+fill. When it is full they flash **white**: press **Tackle** once and your player lunges in.
 
-- **White glow** → you win the ball cleanly. It lasts a little under half a second after you get close.
-- **Gold glow** → you knock the ball loose for either side to chase. You left it late, or you
-  are behind the carrier.
-- **No glow** → mistimed. You stumble briefly and must recover before tackling again. The
-  carrier shields the ball for a moment after each chance, then glows again.
+| Where you are | Ring fills in | White lasts | A tackle on white |
+|---------------|---------------|-------------|-------------------|
+| In front, with them facing you | 0.25 s | 0.4 s | Wins the ball |
+| Beside them   | 0.5 s         | 0.3 s       | Wins the ball     |
+| Behind them   | 0.9 s         | 0.2 s       | Knocks it loose   |
 
-Better tacklers get a longer white glow. Fouls are rare, and come from mistimed tackles in
+- **Ring still filling** → too early. You stumble, the ring empties and you can't tackle for
+  about a second, so spamming the button never works.
+- **Gold** → you left it late, and only knock the ball loose. Then the ring starts again.
+- The ring changes speed as you move around the carrier, so get between them and the goal.
+
+Better tacklers get a longer white flash. Fouls are rare, and come from mistimed tackles in
 contact, more often from behind.
 
+AI players have to fill the same ring to tackle you, so turning your back shields the ball.
 When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
 them. **Dash**, pass or shoot in that half second and you beat the tackle.
 

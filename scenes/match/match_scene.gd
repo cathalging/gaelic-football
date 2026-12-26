@@ -97,7 +97,7 @@ var _kickout_team    := 0       # the team that kicked it out
 const WIND_MAX := 36.0   # px/s² lateral push at full strength; set once per match
 
 # ── Tackling ──────────────────────────────────────────────────────────────────--
-# Play never stops for a tackle. A person presses `tackle` while the carrier glows (see
+# Play never stops for a tackle. A person presses `tackle` when the ring on the carrier is full (see
 # TackleRules); the AI rolls a seeded outcome (odds in Referee, shared with the headless
 # sim), after a visible wind-up if the carrier is a person.
 const TACKLE_REACH        := 45.0   # px from carrier an AI needs to tackle. Kept a
@@ -110,6 +110,7 @@ var _rng := RandomNumberGenerator.new()
 var _lunger: AIPlayer = null
 var _lunge_victim: AIPlayer = null
 var _lunge_outcome := TackleRules.Chance.NONE
+var _lunge_phase := TackleRules.Phase.NONE
 
 # The AI now winding up a tackle on a person.
 var _windup_defender: AIPlayer = null
@@ -335,7 +336,7 @@ func _physics_process(delta: float) -> void:
 	_update_human_assignment()
 	_tick_lunge()
 	_ai_tackles(delta)
-	_update_tackle_glow()
+	_update_tackle_ring()
 	_check_shot_block(delta)
 	_check_keeper_save()
 	_check_scoring()
@@ -744,7 +745,7 @@ func _current_carrier() -> AIPlayer:
 	return null
 
 
-## A seat pressed `tackle`. With a chance on, the defender lunges and the carrier is caught
+## A seat pressed `tackle`. With a chance on (see TackleRules), the defender lunges and the carrier is caught
 ## until it lands, so a pass can't slip away after a good press. Pressed near the carrier
 ## with no chance on, it is mistimed. Anywhere else it does nothing.
 func _on_tackle_pressed(slot: PlayerInput) -> void:
@@ -764,6 +765,7 @@ func _on_tackle_pressed(slot: PlayerInput) -> void:
 	_lunger        = defender
 	_lunge_victim  = victim
 	_lunge_outcome = chance
+	_lunge_phase   = defender.tackle_phase(victim)
 	defender.lunge_at(victim)
 	victim.apply_stun(TackleRules.LUNGE_TIME + 0.1)
 
@@ -822,23 +824,37 @@ func _cancel_tackles() -> void:
 	_end_lunge()
 	_end_windup()
 	for t in _all_players():
-		(t as AIPlayer).tackle_glow = TackleRules.Chance.NONE
+		(t as AIPlayer).ring_phase = TackleRules.Phase.NONE
 
 
-## Make the carrier glow with the best tackle any person has on them.
-func _update_tackle_glow() -> void:
-	var carrier := _current_carrier()
+## Show the ring on the carrier. With several people defending, the most advanced one shows.
+func _update_tackle_ring() -> void:
 	for t in _all_players():
-		(t as AIPlayer).tackle_glow = TackleRules.Chance.NONE
+		(t as AIPlayer).ring_phase = TackleRules.Phase.NONE
+	var carrier := _current_carrier()
 	if carrier == null:
 		return
 	if carrier == _lunge_victim:
-		carrier.tackle_glow = _lunge_outcome
+		carrier.ring_phase = _lunge_phase
 		return
+	var best: AIPlayer = null
 	for s in _humans_on(_other_team(carrier.team)):
 		var defender := (s as PlayerInput).controlled as AIPlayer
-		if defender != null and TackleRules.is_visible(defender._reach_time):
-			carrier.tackle_glow = maxi(carrier.tackle_glow, defender.tackle_chance(carrier)) as TackleRules.Chance
+		if defender == null or not defender.is_ready_to_tackle() or defender._tackle_ring <= 0.0:
+			continue
+		if best == null or _ring_rank(defender, carrier) > _ring_rank(best, carrier):
+			best = defender
+	if best != null:
+		carrier.ring_phase = best.tackle_phase(carrier)
+		carrier.ring_fill  = minf(best._tackle_ring, 1.0)
+
+
+## White first, then gold, then the fullest ring.
+func _ring_rank(defender: AIPlayer, carrier: AIPlayer) -> float:
+	match defender.tackle_phase(carrier):
+		TackleRules.Phase.WHITE:  return 3.0
+		TackleRules.Phase.FADING: return 2.0
+	return defender._tackle_ring
 
 
 ## AI defenders tackle automatically: an in-range eligible defender commits with a small
@@ -854,7 +870,7 @@ func _ai_tackles(delta: float) -> void:
 	var defenders: Array = _team_b if victim.team == 0 else _team_a
 	for t in defenders:
 		var d := t as AIPlayer
-		if d.is_human_controlled or not d.can_tackle():
+		if d.is_human_controlled or not d.can_tackle(victim):
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
@@ -897,6 +913,9 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var skill := defender.tackle_skill()
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
+	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
+	if victim.is_human_controlled and not defender.is_legal_tackle_angle(victim):
+		perfect = 0.0
 	if roll < perfect:
 		defender.steal_from(victim)
 	elif roll < success:

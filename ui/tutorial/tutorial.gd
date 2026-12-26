@@ -17,7 +17,7 @@ const CONTROLS := [
 	["Sprint", "Shift", "Right trigger", "A dash burst, then a per-player cooldown. The ring around your player shows when it is ready."],
 	["Solo", "C", "X button", "Toe-tap the ball to yourself. Resets your carry-step counter — unlimited uses."],
 	["Bounce", "V", "Y button", "Bounce the ball. Also resets the carry-step counter, but only once per possession."],
-	["Tackle", "F", "Right bumper", "Get close to the carrier and press when they glow. White wins the ball, gold knocks it loose."],
+	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
 	["Jockey", "E (hold)", "Left trigger (hold)", "Defender only. Shadow the carrier at contain speed, staying square to set up a tackle."],
 	["Switch player", "Q", "Button 9", "On defence, take control of the player nearest the ball."],
 	["Pause", "Esc", "Start", "Pause the match / back out of menus."],
@@ -44,15 +44,15 @@ const MECHANICS := [
 	],
 	[
 		"Tackling",
-		"Get close to the carrier and they [b]glow[/b] when a tackle is on. Press [b]tackle[/b] while they glow [b]white[/b] to win the ball, or [color=#FFB81A]gold[/color] to knock it loose. The glow turns gold if you wait or come from behind. Press with no glow and you stumble. [b]Jockey[/b] (hold) helps you stay close and square.",
+		"Get close to the carrier and a ring on them starts to fill. When it is full they flash [b]white[/b]: press [b]tackle[/b] then to win the ball. Press early and you stumble and lose the ring. Press late, on [color=#FFB81A]gold[/color], and you only knock the ball loose. The ring fills fastest when you are in front of them, slower from the side and slowest from behind, where you can only knock it loose. [b]Jockey[/b] (hold) helps you stay close and square.",
 	],
 	[
 		"Beating a tackle",
-		"A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] past, pass or shoot. Dash in time and they are left behind.",
+		"AI players fill the same ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] past, pass or shoot. Dash in time and they are left behind.",
 	],
 	[
 		"Charging down a shot",
-		"Tackling and blocking are separate. Even when the carrier is not glowing, getting square in front of a shooter lets you [b]charge down[/b] the shot head-on — a front-on block that does not need the timing a tackle does.",
+		"Tackling and blocking are separate. Even when the tackle ring is not full, getting square in front of a shooter lets you [b]charge down[/b] the shot head-on — a front-on block that does not need the timing a tackle does.",
 	],
 	[
 		"Sprint & switching on defence",
