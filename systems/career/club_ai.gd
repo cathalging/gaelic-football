@@ -99,8 +99,9 @@ static func _find_signing(career: Career, club: ClubData, market: Dictionary,
 ## The role where the starters fall furthest short of the rest of the team.
 static func weakest_role(club: ClubData, rng: RandomNumberGenerator) -> String:
 	var sums := {}
+	var roles := SquadRules.line_up(club)
 	for i in SquadRules.STARTERS:
-		var role := SquadRules.LINE_UP[i]
+		var role := roles[i]
 		var so_far: Array = sums.get(role, [0, 0])
 		sums[role] = [so_far[0] + SquadRules.rating(club.squad[i], role), so_far[1] + 1]
 	var weakest := ""
@@ -115,8 +116,9 @@ static func weakest_role(club: ClubData, rng: RandomNumberGenerator) -> String:
 
 static func weakest_starter(club: ClubData, role: String) -> int:
 	var lowest := 100
+	var roles := SquadRules.line_up(club)
 	for i in SquadRules.STARTERS:
-		if SquadRules.LINE_UP[i] == role:
+		if roles[i] == role:
 			lowest = mini(lowest, SquadRules.rating(club.squad[i], role))
 	return lowest
 

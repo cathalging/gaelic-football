@@ -204,8 +204,9 @@ static func _post_report(career: Career, title: String, opening: String, p: Play
 static func _average(club: ClubData, role: String) -> int:
 	var sum := 0
 	var count := 0
+	var roles := SquadRules.line_up(club)
 	for i in SquadRules.STARTERS:
-		if SquadRules.LINE_UP[i] == role:
+		if roles[i] == role:
 			sum += SquadRules.rating(club.squad[i], role)
 			count += 1
-	return roundi(float(sum) / count)
+	return roundi(float(sum) / maxi(count, 1))   # some formations go without a role

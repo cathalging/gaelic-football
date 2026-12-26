@@ -69,7 +69,7 @@ static func pick_best(club: ClubData) -> void:
 static func remove(club: ClubData, p: PlayerData) -> void:
 	var place := club.squad.find(p)
 	if place < STARTERS and club.squad.size() > STARTERS:
-		var best := _best_for(LINE_UP[place], club.squad.slice(STARTERS))
+		var best := _best_for(line_up(club)[place], club.squad.slice(STARTERS))
 		club.squad[club.squad.find(best)] = p
 		club.squad[place] = best
 	club.squad.erase(p)
