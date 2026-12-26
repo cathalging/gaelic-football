@@ -182,14 +182,18 @@ loans between clubs nobody manages.
 *Needs:* step 1's contracts and values, and step 3's inbox for bids and answers. If transfers
 come before squad life, build the inbox first.
 
-### 5. Player Career
+### 5. Player Career — done, but for call-ups
 
 The same world seen from one player: `Career.controlled_player`. You play one position, the AI
-manager picks the team, and training, form, contract offers and call-ups come to you. In matches
-you control only that player.
+manager picks the team, and training, contract offers and moves come to you. In matches you control
+only that player. How it works is in `CLAUDE.md`, "Player Career".
 
-*Needs:* steps 2 to 4, a manager AI that picks on form, and a match mode that locks control to one
-player.
+- [x] Create a player, plan each week, win the manager's trust and a place in the team
+- [x] Matches as one player: call for the ball, come on, and be taken off
+- [x] Growth, contracts, transfers, loans, helpers, sponsors, awards and retiring
+- [ ] International or county call-ups. They need teams picked from several clubs.
+- [ ] Goalkeepers. The match has no way to play as one for long.
+- [ ] A few people with a player each in one world (with step 6).
 
 ### 6. Multiplayer careers
 
@@ -219,4 +223,8 @@ Work goes ahead on the assumption in brackets.
 3. Can you see the potential of your own young players? (Only as stars.)
 4. After the foundations, is it matchday as a manager next, or transfers? (Matchday, because
    form, injuries and player ratings all depend on it.)
-5. Is money in euro everywhere? (Yes, to keep it simple.)
+5. In a Player Career, is 18 years old and rated 55 the right start? (Yes. Only the smaller clubs
+   would play you.)
+6. Should your player keep their place by themselves when you let go of the controls? (Yes, so that
+   there is less running back.)
+7. Is money in euro everywhere? (Yes, to keep it simple.)

@@ -196,7 +196,7 @@ var _match_seed := 0
 # state lives per seat on the PlayerInput.
 const SWITCH_CYCLE_TIME := 0.3
 ## Someone who plays as one person sees more of the pitch, as they are often far from the ball.
-const OWN_PLAYER_ZOOM := 1.5
+const OWN_PLAYER_ZOOM := 1.7
 const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
@@ -602,6 +602,9 @@ func _setup_slots() -> void:
 		pi.player_id     = slot_data.player_id
 		add_child(pi)
 		if pi.player_id != 0:
+			for p in _club_of(pi.team).squad:
+				if p.id == pi.player_id:
+					pi.label = p.display_name.get_slice(" ", 1)
 			_slots.append(pi)
 			continue   # _seat_own_players() finds their player
 		var roster: Array = _team_a if slot_data.team == 0 else _team_b
@@ -624,7 +627,6 @@ func _seat_own_players() -> void:
 		for t in (_team_a if slot.team == 0 else _team_b):
 			if (t as AIPlayer).data.id == slot.player_id:
 				own = t as AIPlayer
-				slot.label = own.data.display_name.get_slice(" ", 1)
 		var was_on := slot.controlled != null
 		if own != slot.controlled:
 			_release(slot)
