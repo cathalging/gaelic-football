@@ -92,10 +92,9 @@ func has_run(player_team: int, jersey: int) -> bool:
 	return player_team == team and _runs[jersey - 1] != null
 
 
-## The jersey of the runner that `jersey` of the other team should follow, or 0 for none.
-func man_to_follow(player_team: int, jersey: int) -> int:
-	var man := opposite(jersey)
-	return man if player_team != team and man > 1 and _runs[man - 1] != null else 0
+## True if a player of the other team should follow `opponent`, whom they line out against.
+func should_follow(player_team: int, opponent: int) -> bool:
+	return player_team != team and opponent > 1 and _runs[opponent - 1] != null
 
 
 ## Where the runner should be heading now.
@@ -123,17 +122,6 @@ func meeting_point(jersey: int, pos: Vector2, speed: float) -> Vector2:
 	for i in 3:   # the flight time depends on the distance and the other way round
 		meet = pos.move_toward(heading_for, speed * BallPhysics.pass_time(spot.distance_to(meet)))
 	return meet
-
-
-## The opponent who lines out against `jersey`: the same pairs as the man-marking, both ways.
-static func opposite(jersey: int) -> int:
-	if jersey >= 13:
-		return jersey - 11
-	if jersey >= 10:
-		return jersey - 5
-	if jersey >= 8 or jersey <= 1:
-		return jersey
-	return jersey + 5 if jersey >= 5 else jersey + 11
 
 
 ## A place in a RestartRun's terms as a spot on the pitch, kept in play and out of the goalmouth.

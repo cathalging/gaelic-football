@@ -18,12 +18,12 @@ var _on_ball: PlayerMatchStats = null
 var _time_on_ball: Array[float] = [0.0, 0.0]
 
 
-## Somebody takes the field at `place` in the line-up (0 is the goalkeeper).
-func add_player(team: int, place: int, shirt: int, data: PlayerData) -> PlayerMatchStats:
+## Somebody takes the field, playing as `role` (see SquadRules.ROLES).
+func add_player(team: int, role: String, shirt: int, data: PlayerData) -> PlayerMatchStats:
 	var s := PlayerMatchStats.new()
 	s.team = team
 	s.shirt = shirt
-	s.role = SquadRules.LINE_UP[place]
+	s.role = role
 	s.player_name = "No. %d" % shirt
 	if data != null and data.id != 0:
 		s.player_id = data.id

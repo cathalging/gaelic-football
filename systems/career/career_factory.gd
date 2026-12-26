@@ -34,6 +34,7 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 		club.tactics = TacticsData.new()
 		if club.club_name != club_name:
 			_give_style(club, rng)
+			_give_formation(club, career_seed)
 		_fill_squad(career, club, rng)
 		SquadRules.pick_best(club)
 		career.clubs.append(club)
@@ -146,6 +147,15 @@ static func _season_rng(career: Career) -> RandomNumberGenerator:
 static func _give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
 	for choice in TacticsChoices.CHOICES.size():
 		TacticsChoices.apply(club.tactics, choice, rng.randi_range(0, 2))
+
+
+## Half of the AI clubs line out in something other than the traditional formation.
+static func _give_formation(club: ClubData, career_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career_seed, club.id, "formation"])
+	if rng.randf() < 0.5:
+		club.tactics.positions.assign(
+				Formation.PRESETS[rng.randi_range(1, Formation.PRESETS.size() - 1)]["places"])
 
 
 static func _fill_squad(career: Career, club: ClubData, rng: RandomNumberGenerator) -> void:

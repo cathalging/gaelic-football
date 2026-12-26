@@ -107,7 +107,7 @@ func begin(home: ClubData, away: ClubData, seed: int = 0) -> void:
 	_st = MatchState.create(home, away, seed)
 	_recorder = MatchRecorder.new()
 	for p in _st.players:
-		p.stats = _recorder.add_player(p.team, p.jersey - 1, p.jersey, p.data)
+		p.stats = _recorder.add_player(p.team, p.brief.role(), p.jersey, p.data)
 	_neighbours.clear()
 	for i in _st.players.size():
 		_st.players[i].index = i
@@ -669,15 +669,14 @@ func _off_ball_target(p: SimPlayer) -> Vector2:
 	if _restart_runs != null and not p.is_keeper:
 		if _restart_runs.has_run(p.team, p.jersey):
 			return _restart_run_target(p)
-		var man := _restart_runs.man_to_follow(p.team, p.jersey)
-		if man != 0:
-			return AIBrain.marking_position(_st.roster(Referee.other_team(p.team))[man - 1].pos,
+		if _restart_runs.should_follow(p.team, p.brief.opponent):
+			return AIBrain.marking_position(_st.roster(Referee.other_team(p.team))[p.brief.opponent - 1].pos,
 					Vector2(-p.goal_centre.x, 0.0), _tactics(p).mark_goalside) + _separation(p)
 	if _should_mark(p):
 		return _marking_position(p)
 	if _is_team_attacking(p) and not p.is_keeper and not p.is_carrying:
 		return _attack_off_ball_target(p)
-	return _tactical_position(p, 1.0)
+	return _tactical_position(p, 1.0, p.brief.defend_home)
 
 
 ## The second defender protects the direct goalside escape while the nearest one
@@ -685,7 +684,7 @@ func _off_ball_target(p: SimPlayer) -> Vector2:
 func _pressure_cover_target(p: SimPlayer) -> Vector2:
 	var carrier := _enemy_carrier_of(p)
 	if carrier == null:
-		return _tactical_position(p, 1.0)
+		return _tactical_position(p, 1.0, p.brief.defend_home)
 	var own_goal := Vector2(-p.goal_centre.x, 0.0)
 	var side := signf(p.pos.y - carrier.pos.y)
 	if side == 0.0:
@@ -727,13 +726,13 @@ func _restart_run_target(p: SimPlayer) -> Vector2:
 
 func _attack_off_ball_target(p: SimPlayer) -> Vector2:
 	if _is_attacker(p):
-		var target := TeamPlanner.attack_target(p.home_position, _st.ball.pos, p.goal_centre,
-				p.attack_dir, p.jersey, _possession_age, _tactics(p))
-		if TeamPlanner.should_burst(p.jersey, _possession_age, _tactics(p).runner_count,
+		var target := TeamPlanner.attack_target(_st.ball.pos, p.goal_centre,
+				p.attack_dir, p.brief, _possession_age, _tactics(p))
+		if TeamPlanner.should_burst(p.brief, _possession_age, _tactics(p).runner_count,
 				p.pos, target):
 			_maybe_dash(p, target - p.pos)
 		return target + _separation(p)
-	return _tactical_position(p, _tactics(p).attacking_width)
+	return _tactical_position(p, _tactics(p).attacking_width, p.brief.attack_home)
 
 
 ## Run the possession clock the forwards' runs are timed from. Only the other side
@@ -758,11 +757,11 @@ func _is_team_attacking(p: SimPlayer) -> bool:
 
 
 func _is_attacker(p: SimPlayer) -> bool:
-	return not p.is_keeper and p.mark_target == null
+	return p.brief.is_forward()
 
 
-func _tactical_position(p: SimPlayer, width: float) -> Vector2:
-	return AIBrain.tactical_position(p.home_position, _st.ball.pos, width) + _separation(p)
+func _tactical_position(p: SimPlayer, width: float, home: Vector2) -> Vector2:
+	return AIBrain.tactical_position(home, _st.ball.pos, width) + _separation(p)
 
 
 func _separation(p: SimPlayer) -> Vector2:

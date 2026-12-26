@@ -1,5 +1,5 @@
 extends VBoxContainer
-## The managed club's tactics: a row of three buttons for each of TacticsChoices.CHOICES.
+## Team instructions: a row of three buttons for each of TacticsChoices.CHOICES.
 
 signal option_chosen(choice: int, option: int)
 
@@ -11,9 +11,9 @@ func _ready() -> void:
 		_add_choice(choice)
 
 
-func show_club(club: ClubData) -> void:
+func show_tactics(tactics: TacticsData) -> void:
 	for choice in _buttons.size():
-		var current := TacticsChoices.current(club.tactics, choice)
+		var current := TacticsChoices.current(tactics, choice)
 		for option in _buttons[choice].size():
 			(_buttons[choice][option] as Button).set_pressed_no_signal(option == current)
 

@@ -18,6 +18,7 @@ var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 var facing := Vector2.RIGHT
 var home_position := Vector2.ZERO
+var brief := PlayerBrief.new()   # what their place in the team asks of them (see Formation)
 var target := Vector2.ZERO   # off-ball destination, re-picked every MatchRunner.THINK_INTERVAL ticks
 var has_target := false
 

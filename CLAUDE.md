@@ -53,6 +53,7 @@ res://
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
 │   ├── settings/          #   difficulty, display, volume
 │   ├── match_menu/        #   the menu over a paused match
+│   ├── tactics_editor/    #   formation, instructions, restart runs, saved tactics
 │   ├── match_report/      #   scorers, ratings and team totals of a match
 │   └── watch_bar/         #   speed controls under a watched match
 ├── systems/               # Career/data systems — NON-visual logic & data
@@ -337,9 +338,14 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.
 - **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
   are substitutes.
-- **Tactics.** `TacticsChoices` turns the three-way choices on the tactics screen into
-  `TacticsData` values. The middle option must match the `TacticsData` defaults. AI clubs
-  get a random style when a career starts.
+- **Tactics.** `TacticsData` holds a formation, duties, instructions and restart runs. Every way
+  to change one is a `TacticsEdits` kind, which are `ManagerDecision` kinds too. `TacticsChoices`
+  has the three-way instructions; the middle option must match the `TacticsData` defaults.
+  `ClubData.saved_tactics` holds named copies. AI clubs get a random style, and half of them a
+  formation other than the traditional one, when a career starts.
+- **Tactics editor.** `ui/tactics_editor/` is handed a team and reports edits as a kind and numbers.
+  `PitchBoard` is the pitch, with `BoardSpot`s to pick up. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/tactics_test_cli.gd`.
 - **Saving.** `CareerStore` writes every exported field of every resource it can reach, so
   new fields need no work. Renaming a field or class loses it from existing saves. If old saves need
   changing, raise `CareerStore.VERSION` and add a step to `CareerUpgrade`; `tests/saves/` keeps a save
@@ -453,9 +459,16 @@ tunables, with their home file:
   with `godot --headless --fixed-fps 60 --path . -s tests/kick_test_cli.gd`.
 - **Off-ball attack.** `TeamPlanner` (`systems/match/team_planner.gd`) holds forwards
   wide and outside `INSIDE_HOLD_DEPTH` / `HALF_HOLD_DEPTH`, which keeps their markers
-  out of the goalmouth. They take turns to run (`RUN_ORDER`, `RUN_TIME`), timed from the
+  out of the goalmouth. They take turns to run (`PlayerBrief.run_slot`, `RUN_TIME`), timed from the
   possession clock. `TacticsData.runner_count` sets how often runs start and
   `directness` how many go in behind. The played match and `MatchRunner` share it.
+- **Formations.** `Formation` (`systems/match/formation.gd`) turns both teams' tactics into a
+  `PlayerBrief` for each place: home spots, line, duty, opponent and turn to run. A line follows
+  from where a place is, never from the jersey, so any shape works; don't test jersey numbers to
+  decide what a player does. A brief for the traditional formation must play exactly as it always
+  has. The presets and duties were measured over 24 matches each against the default: keep any new
+  one within about 4 points a match. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/formation_test_cli.gd`.
 - **Pace and space.** The pitch is full size (13 px/m), so to make it feel bigger or
   smaller, change the players, not `PitchGeometry`: `SPRITE_HEIGHT`, `PLAYER_RADIUS`, the
   speeds in `ai_player.gd` and the camera zoom in `MatchScene.tscn`. Change `STRIDE` in
@@ -521,7 +534,7 @@ tunables, with their home file:
 - **Runs at restarts.** `RestartRuns` (`systems/match/restart_runs.gd`) moves both teams while a
   kickout or free is taken, for the played match and `MatchRunner`. The runs are data: lists of
   `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,
-  empty for the standard ones, ready for a tactics editor. Runs repeat until the kick, and each
+  empty for the standard ones, and edited on the tactics screen. Runs repeat until the kick, and each
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
   are kept, set by `LONG_KICKOUT_CHANCE` and `KICKOUT_OPEN` in `AIBrain`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.

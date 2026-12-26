@@ -59,7 +59,7 @@ func _test_decisions(career: Career) -> void:
 	for bad: ManagerDecision in [
 		ManagerDecision.make(DecisionRules.SWAP_PLAYERS, club, [a.id, 999999]),
 		ManagerDecision.make(DecisionRules.SWAP_PLAYERS, club, [a.id]),
-		ManagerDecision.make(DecisionRules.SET_TACTIC, club, [0, 7]),
+		ManagerDecision.make(TacticsEdits.SET_CHOICE, club, [0, 7]),
 		ManagerDecision.make("nonsense", club),
 	]:
 		_check(not DecisionRules.apply(career, bad), "a bad %s decision is refused" % bad.kind)
@@ -269,7 +269,7 @@ func _test_round_simulator(career: Career) -> void:
 
 func _line_up_is_valid(club: ClubData) -> bool:
 	for i in SquadRules.STARTERS:
-		if club.squad[i].position != SquadRules.LINE_UP[i]:
+		if club.squad[i].position != SquadRules.line_up(club)[i]:
 			return false
 	return true
 

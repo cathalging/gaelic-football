@@ -5,21 +5,26 @@ extends VBoxContainer
 signal swap_requested(a: int, b: int)
 signal best_requested
 
-## Places in ClubData.squad on each row, from the forwards back to the goalkeeper.
-const ROWS: Array[Array] = [[12, 13, 14], [9, 10, 11], [7, 8], [4, 5, 6], [1, 2, 3], [0]]
+const PITCH_WIDTH := 830.0
 const HINT := "Press a player, then another to swap them. The percentage is energy."
 
 var _club: ClubData = null
 var _season := 0
 var _buttons: Array[Button] = []   # by place in the squad
 var _picked := -1
+var _roles: Array[String] = []
+## Places in ClubData.squad on each row, from the forwards back to the goalkeeper.
+var _rows: Array[Array] = []
 
 
 func show_club(club: ClubData, season: int) -> void:
 	_club = club
 	_season = season
+	_roles = SquadRules.line_up(club)
 	_picked = -1
-	if _buttons.size() != club.squad.size():
+	var rows := Formation.rows_of(club.tactics)
+	if _buttons.size() != club.squad.size() or rows != _rows:
+		_rows = rows
 		_build(club.squad.size())
 	for i in _buttons.size():
 		_buttons[i].text = _label(i)
@@ -31,13 +36,14 @@ func _build(squad_size: int) -> void:
 		child.queue_free()
 	_buttons.clear()
 	_buttons.resize(squad_size)
-	for row in ROWS:
+	for row in _rows:
 		var line := HBoxContainer.new()
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
 		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		%Pitch.add_child(line)
 		for place: int in row:
 			_add_button(place, line)
+			_buttons[place].custom_minimum_size.x = minf(270.0, PITCH_WIDTH / row.size())
 	for place in range(SquadRules.STARTERS, squad_size):
 		_add_button(place, %Bench)
 
@@ -61,7 +67,7 @@ func _label(place: int) -> String:
 	var surname := p.display_name.get_slice(" ", 1)
 	if place < SquadRules.STARTERS:
 		return "%d %s\n%s %d  %d%%" % [place + 1, surname, p.position,
-				SquadRules.rating(p, SquadRules.LINE_UP[place]), p.condition]
+				SquadRules.rating(p, _roles[place]), p.condition]
 	return "%s %s %d%s" % [surname, p.position, SquadRules.natural_rating(p),
 			" inj" if p.injury_weeks > 0 else ""]
 

@@ -12,6 +12,16 @@ class_name TacticsData
 ## Kept JSON-serialisable (primitives only) so it round-trips through a career save
 ## and, eventually, network sync.
 
+## What the manager calls it, when it is one of the tactics they have saved.
+@export var title: String = ""
+
+# ── Formation ─────────────────────────────────────────────────────────────────
+## Where each of the fifteen lines out, in the order of the line-up, for a team attacking to
+## the right (see Formation). Empty means the traditional formation.
+@export var positions: Array[Vector2] = []
+## A Formation.Duty for each of them. Empty means all balanced.
+@export var duties: Array[int] = []
+
 # ── Defensive shape & pressing ────────────────────────────────────────────────
 ## An opponent closer to the carrier than this (px) counts as pressure — the
 ## carrier then looks for a pass. Lower = the team lets you carry before reacting.
