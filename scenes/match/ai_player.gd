@@ -195,6 +195,8 @@ var match_seed: int = 0
 
 ## Formation position to drift back to when idle/supporting.
 var home_position := Vector2.ZERO
+## What their place in the team asks of them, set by match_scene (see Formation).
+var brief := PlayerBrief.new()
 
 ## Set by match_scene each frame — true for exactly one AI per team.
 var is_ball_chaser      := false
@@ -1084,9 +1086,8 @@ func _off_ball_target() -> Vector2:
 	if restart_runs != null and not is_keeper:
 		if restart_runs.has_run(team, jersey):
 			return _restart_run_target()
-		var man := restart_runs.man_to_follow(team, jersey)
-		if man != 0:
-			return AIBrain.marking_position((enemies[man - 1] as AIPlayer).global_position,
+		if restart_runs.should_follow(team, brief.opponent):
+			return AIBrain.marking_position((enemies[brief.opponent - 1] as AIPlayer).global_position,
 					Vector2(-_goal_centre.x, 0.0), _tactics().mark_goalside) + _separation()
 	if team_phase == TeamPlanner.Phase.RECOVERY and _is_defending():
 		return _recovery_target()
@@ -1171,20 +1172,20 @@ func _attack_off_ball_target() -> Vector2:
 	if team_phase == TeamPlanner.Phase.COUNTER_ATTACK:
 		return _counter_attack_target()
 	if _is_attacker():
-		var target := TeamPlanner.attack_target(home_position, ball.global_position, _goal_centre,
-				_attack_dir, jersey, possession_age, _tactics())
-		if TeamPlanner.should_burst(jersey, possession_age, _tactics().runner_count,
+		var target := TeamPlanner.attack_target(ball.global_position, _goal_centre,
+				_attack_dir, brief, possession_age, _tactics())
+		if TeamPlanner.should_burst(brief, possession_age, _tactics().runner_count,
 				global_position, target):
 			_maybe_dash(target - global_position)
 		return target + _separation()
-	return _tactical_position(_tactics().attacking_width)
+	return _tactical_position(_tactics().attacking_width, brief.attack_home)
 
 
 ## A short coordinated wave after a turnover: three remain as rest-defence, the
 ## inside line stays high, and everyone else offers a line-breaking angle.
 func _counter_attack_target() -> Vector2:
-	return TeamPlanner.counter_target(global_position, home_position, ball.global_position,
-			_goal_centre, _attack_dir, jersey, _tactics().attacking_width) + _separation()
+	return TeamPlanner.counter_target(global_position, ball.global_position,
+			_goal_centre, _attack_dir, brief, _tactics().attacking_width) + _separation()
 
 
 ## The losing side initially recovers through the central corridor before returning
@@ -1194,10 +1195,10 @@ func _recovery_target() -> Vector2:
 			Vector2(-_goal_centre.x, 0.0)) + _separation()
 
 
-## A forward — holds no marking duty and is not the keeper, so it plays high and is
-## eligible to make off-the-ball runs. (Backs and midfielders mark / hold shape.)
+## A player who plays high when their team attacks, and makes off-the-ball runs. (The others
+## mark or hold the team's shape.)
 func _is_attacker() -> bool:
-	return not is_keeper and mark_target == null
+	return brief.is_forward()
 
 
 ## The zonal slot, with the whole team sliding toward the ball as one block so each
@@ -1205,8 +1206,8 @@ func _is_attacker() -> bool:
 ## stops the "everyone in one pile" behaviour). `width` scales the lane's spread off
 ## centre — the attacking shape widens it (see _attack_off_ball_target); defaults to
 ## 1.0 so every other caller is unchanged.
-func _tactical_position(width: float = 1.0) -> Vector2:
-	return AIBrain.tactical_position(home_position, ball.global_position, width) + _separation()
+func _tactical_position(width: float = 1.0, home: Vector2 = brief.defend_home) -> Vector2:
+	return AIBrain.tactical_position(home, ball.global_position, width) + _separation()
 
 
 func _separation() -> Vector2:

@@ -51,8 +51,8 @@ func _check_pairs() -> void:
 	var same := true
 	for p: AIPlayer in _match._all_players():
 		if p.mark_target != null:
-			same = same and RestartRuns.opposite(p.jersey) == p.mark_target.jersey \
-					and RestartRuns.opposite(p.mark_target.jersey) == p.jersey
+			same = same and p.brief.opponent == p.mark_target.jersey \
+					and p.mark_target.brief.opponent == p.jersey
 	_check("runners are followed by the players who mark them", same)
 
 
