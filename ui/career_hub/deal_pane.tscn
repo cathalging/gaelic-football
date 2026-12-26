@@ -128,6 +128,23 @@ layout_mode = 2
 custom_minimum_size = Vector2(300, 56)
 text = "Release"
 
+[node name="ScoutRow" type="HBoxContainer" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Scout" type="Button" parent="Actions/ScoutRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(300, 56)
+text = "Send a scout"
+
+[node name="ScoutNote" type="Label" parent="Actions/ScoutRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
+[connection signal="pressed" from="Actions/ScoutRow/Scout" to="." method="_on_scout_pressed"]
 [connection signal="pressed" from="Actions/BidRow/FeeDown" to="." method="_change_fee" binds= [false]]
 [connection signal="pressed" from="Actions/BidRow/FeeUp" to="." method="_change_fee" binds= [true]]
 [connection signal="pressed" from="Actions/BidRow/Bid" to="." method="_on_bid_pressed"]

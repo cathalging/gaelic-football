@@ -19,7 +19,7 @@ const COLUMNS := {
 	"value": ["Value", 116, false],
 	"wage": ["Wage", 104, false],
 	"contract": ["Until", 96, false],
-	"status": ["", 130, true],
+	"status": ["", 170, true],
 	"club": ["   Club", 290, true],
 	"price": ["Price", 116, false],
 }
@@ -98,7 +98,8 @@ func _fill_cell(item: TreeItem, i: int, p: PlayerData) -> void:
 		"name":
 			item.set_text(i, p.display_name)
 		"status":
-			item.set_text(i, PlayerWords.status(p))
+			item.set_text(i, "   " + ("Watched" if Scouting.is_watched(_career.managed_club, p.id) \
+					else PlayerWords.status(p)))
 			color = BAD if p.injury_weeks > 0 else Color.TRANSPARENT
 		"change":
 			var change := _number(p, "change")
@@ -115,6 +116,8 @@ func _fill_cell(item: TreeItem, i: int, p: PlayerData) -> void:
 			color = BAD if p.condition < 80 else Color.TRANSPARENT
 		"position":
 			item.set_text(i, p.position)
+		"rating":
+			item.set_text(i, Scouting.range_text(Scouting.rating(_career, p, _clubs.get(p.id))))
 		"club":
 			item.set_text(i, "   " + (_clubs[p.id].club_name if _clubs.has(p.id) else "Free agent"))
 		"value", "wage", "price":
@@ -137,7 +140,8 @@ func _number(p: PlayerData, column: String) -> int:
 		"age":
 			return p.age
 		"rating":
-			return SquadRules.natural_rating(p)
+			var between := Scouting.rating(_career, p, _clubs.get(p.id))
+			return between.x + between.y
 		"change":
 			return SquadRules.natural_rating(p) - p.season_start_rating \
 					if p.season_start_rating > 0 else 0

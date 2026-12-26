@@ -144,6 +144,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `PlayerSeasonStats` | `systems/data/player_season_stats.gd` | A player's totals for a season |
 | `LeagueData`   | `systems/data/league_data.gd`   | One league's name and shape            |
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
+| `ScoutReport`  | `systems/data/scout_report.gd` | What scouts know about one player      |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
@@ -333,6 +334,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   near their clubs' strengths, few clubs should be in debt, and nobody should pile up years of wages.
   Move players only with `TransferRules.move()`, `ContractRules.let_go()` or `SquadRules.remove()`, which keep the
   line-up whole. Squads are not always 26.
+- **Scouting.** Show anything about a player at another club through `Scouting` (`rating()`, `estimate()`) or
+  `PlayerWords.scouted_summary()`, never the real number. Potential is only ever words, `PlayerWords.promise()`.
+  The rules themselves always use the real numbers.
 - **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which
   `Inbox.answer()` carries out. For a new kind of question, add a constant and a case there.
 - **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.

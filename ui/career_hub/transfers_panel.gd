@@ -2,9 +2,9 @@ extends VBoxContainer
 ## The transfer market: a list of players at other clubs and without one, narrowed down by the
 ## choices along the top, and dealings with the one pointed at underneath.
 
-enum Who { EVERYONE, FOR_SALE, FREE_AGENTS, IN_TALKS }
+enum Who { EVERYONE, FOR_SALE, FREE_AGENTS, IN_TALKS, SCOUTED }
 
-const WHO_NAMES: Array[String] = ["Everyone", "For sale", "Free agents", "In talks"]
+const WHO_NAMES: Array[String] = ["Everyone", "For sale", "Free agents", "In talks", "Scouted"]
 const POSITION_NAMES: Array[String] = ["Any position", "Goalkeepers", "Backs", "Midfielders", "Forwards"]
 const AGE_NAMES: Array[String] = ["Any age", "Under 21", "Under 25", "Under 30"]
 const AGE_LIMITS: Array[int] = [99, 21, 25, 30]
@@ -70,26 +70,25 @@ func _search() -> Array[PlayerData]:
 		for p in _career.free_agents:
 			if _is_wanted(p, null):
 				found.append(p)
+	var looks: Dictionary[int, int] = {}   # how good each one seems, from what is known
+	for p in found:
+		var between := Scouting.rating(_career, p, _clubs.get(p.id))
+		looks[p.id] = between.x + between.y
 	found.sort_custom(func(a: PlayerData, b: PlayerData) -> bool:
-		var x := SquadRules.natural_rating(a)
-		var y := SquadRules.natural_rating(b)
-		return x > y if x != y else a.id < b.id)
+		return looks[a.id] > looks[b.id] if looks[a.id] != looks[b.id] else a.id < b.id)
 	return found.slice(0, MOST_LISTED)
 
 
 func _is_wanted(p: PlayerData, club: ClubData) -> bool:
-	var ours := _career.managed_club
 	if %Position.selected > 0 and p.position != SquadRules.ROLES[%Position.selected - 1]:
 		return false
 	if p.age >= AGE_LIMITS[%Age.selected] or (%Who.selected == Who.FOR_SALE and not p.is_listed):
 		return false
 	if %Who.selected == Who.IN_TALKS:
 		return TransferRules.talk_with(_career, p.id) != null
-	if not %InReach.button_pressed:
-		return true
-	return ContractRules.is_interested(p, ours, club) \
-			and TransferRules.asking_price(_career, p, club) <= ours.transfer_budget \
-			and ContractRules.wage_demand(_career, p, ours, 3, club) <= Finance.wage_room(ours)
+	if %Who.selected == Who.SCOUTED:
+		return Scouting.report_on(_career.managed_club, p.id) != null
+	return not %InReach.button_pressed or Scouting.can_afford(_career, p, club)
 
 
 func _on_player_selected(player_id: int) -> void:

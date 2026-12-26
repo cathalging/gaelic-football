@@ -28,6 +28,7 @@ static func finish_week(career: Career) -> void:
 					TransferRules.is_window_open_in(career.current_round + 1))
 		TransferRules.after_week(career)
 		ProSeason.after_week(career)
+		Scouting.after_week(career)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	_pick_teams(career)
 	career.current_round += 1

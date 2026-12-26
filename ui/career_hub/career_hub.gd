@@ -40,6 +40,7 @@ func _ready() -> void:
 		pane.contract_offered.connect(CareerManager.offer_contract)
 		pane.listed.connect(CareerManager.list_player)
 		pane.released.connect(CareerManager.release_player)
+		pane.scouted.connect(CareerManager.scout_player)
 	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
 	var is_pro := CareerManager.active_career.world == Career.PRO
 	%TransfersButton.visible = is_pro

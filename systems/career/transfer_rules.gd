@@ -144,6 +144,7 @@ static func bid(career: Career, p: PlayerData, buyer: ClubData, fee: int) -> boo
 static func move(career: Career, p: PlayerData, from: ClubData, to: ClubData, fee: int) -> void:
 	if from != null:
 		SquadRules.remove(from, p)
+		Scouting.remember(career, from, p)
 		from.balance += fee
 		from.accounts.sales += fee
 		from.transfer_budget += roundi(fee * 0.8)   # the board keeps a little

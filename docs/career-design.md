@@ -122,7 +122,8 @@ confidence, and running out of confidence loses the job. A club in debt can't bu
 ### Scouting and youth (step 4)
 
 - Attributes of players at other clubs are shown as a range that narrows as a scout watches them.
-  Potential is always a rough star rating, never a number.
+  Potential is always in words, never a number. *As built:* three scouts, at no cost, who also
+  suggest somebody every four weeks when one of them is idle.
 - Each club gets a youth intake of three or four 16 to 18 year olds a season, better for clubs with
   better academies. The academy level is something to spend on.
 
@@ -175,7 +176,7 @@ are decisions, and a weekly update that runs when a week is completed.
 As described above. Pro World comes alive here.
 
 Built: income, wages, budgets, the board's aim and mood, the academy and youth intake, contracts,
-free agents, bids both ways, and the other clubs' transfers. Still to do: scouting, loans, signing players
+free agents, bids both ways, the other clubs' transfers and scouting. Still to do: loans, signing players
 early whose contracts are ending, the sack and new jobs.
 
 *Needs:* step 1's contracts and values, and step 3's inbox for bids and answers. If transfers

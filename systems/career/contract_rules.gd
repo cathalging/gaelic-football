@@ -135,6 +135,7 @@ static func release(career: Career, p: PlayerData, club: ClubData) -> bool:
 ## Take a player off a club's books and make them a free agent.
 static func let_go(career: Career, p: PlayerData, club: ClubData) -> void:
 	SquadRules.remove(club, p)
+	Scouting.remember(career, club, p)
 	p.is_listed = false
 	p.wage = 0
 	p.contract_until = 0

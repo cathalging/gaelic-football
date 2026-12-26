@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_test_tactics()
 	_test_squad_life()
 	_test_dealings()
+	_test_scouting()
 	_test_old_saves()
 	_test_decisions(career)
 	for _season in 2:
@@ -172,6 +173,42 @@ func _test_dealings() -> void:
 			"counties have no transfers")
 	_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career)))
 			== CareerStore.to_text(career), "it all saves")
+
+
+## What a manager knows about players elsewhere, and what scouts add to it.
+func _test_scouting() -> void:
+	var career := CareerFactory.create("Frisco Foghorns", 11, Career.PRO)
+	var club := career.managed_club
+	var others := career.clubs.filter(func(c: ClubData) -> bool: return c != club)
+	for home: ClubData in others:
+		for p in home.squad:
+			var truth := SquadRules.natural_rating(p)
+			var seen := Scouting.rating(career, p, home)
+			if seen.x > truth or seen.y < truth or seen.y - seen.x < 3:
+				_check(false, "a rating of %d should not be seen as %s" % [truth, seen])
+				return
+	_check(Scouting.range_text(Scouting.rating(career, club.squad[0], club)) \
+			== str(SquadRules.natural_rating(club.squad[0])), "own players are known")
+	var targets: Array[PlayerData] = []
+	for i in Scouting.SCOUTS + 1:
+		targets.append(others[i].squad[0])
+	for i in Scouting.SCOUTS:
+		_check(_decide(career, DecisionRules.SCOUT, [targets[i].id, 1]), "a scout can be sent")
+	_check(not _decide(career, DecisionRules.SCOUT, [targets[-1].id, 1]), "there are only so many scouts")
+	_check(not _decide(career, DecisionRules.SCOUT, [targets[0].id, 1]), "nobody is watched twice")
+	_check(not _decide(career, DecisionRules.SCOUT, [club.squad[0].id, 1]), "own players are not scouted")
+	_check(_decide(career, DecisionRules.SCOUT, [targets[1].id, 0]), "a scout can be called back")
+	for _week in 3:
+		WeekRules.finish_week(career)
+	var home := TransferRules.club_of(career, targets[0].id)
+	_check(Scouting.knowledge(career, targets[0], home) == Scouting.COMPLETE, "three weeks are enough")
+	_check(career.inbox.any(func(m: InboxMessage) -> bool:
+		return m.title == "Scout report: %s" % targets[0].display_name), "the scout reports back")
+	_check(career.inbox.any(func(m: InboxMessage) -> bool:
+		return m.title.begins_with("Your scouts like")), "idle scouts suggest somebody")
+	var copy := CareerStore.from_text(CareerStore.to_text(career))
+	_check(copy.managed_club.scouting.size() == club.scouting.size() \
+			and copy.managed_club.scouting[0].knowledge == Scouting.COMPLETE, "reports are saved")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

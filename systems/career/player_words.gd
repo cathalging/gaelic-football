@@ -32,7 +32,7 @@ static func summary(p: PlayerData, season: int) -> String:
 	var lines: Array[String] = [
 		"%s, age %d, %s" % [ROLE_NAMES[p.position], p.age, p.nationality],
 		"Pace %d   Passing %d   Shooting %d" % [p.pace, p.passing, p.shooting],
-		"Tackling %d   Stamina %d" % [p.tackling, p.stamina],
+		"Tackling %d   Stamina %d   %s" % [p.tackling, p.stamina, promise(p)],
 	]
 	if p.wage > 0:
 		lines.append("Worth %s, paid %s a week until %d" % [
@@ -44,6 +44,32 @@ static func summary(p: PlayerData, season: int) -> String:
 		lines.append("Promised %d starts in the next %s" % [p.promised_starts,
 				SquadLife.weeks_text(p.promise_weeks)])
 	return "\n".join(lines)
+
+
+## The same about a player elsewhere, with only what the manager knows.
+static func scouted_summary(career: Career, p: PlayerData, home: ClubData) -> String:
+	var known := Scouting.knowledge(career, p, home)
+	var words: Array[String] = []
+	for attribute: String in ["pace", "passing", "shooting", "tackling", "stamina"]:
+		words.append("%s %s" % [attribute.capitalize(), Scouting.range_text(
+				Scouting.estimate(career, p, known, attribute, p.get(attribute)))])
+	words.append(promise(p) if Scouting.knows_potential(known) else "Promise unknown")
+	var last := "Paid %s a week until %d" % [PlayerMarket.money_text(p.wage), p.contract_until] \
+			if p.wage > 0 else "Without a club"
+	if p.injury_weeks > 0:
+		last += ", out %d wk" % p.injury_weeks
+	return "%s, age %d, %s\n%s   %s\n%s   %s\n%s   %s\n%s" % ([ROLE_NAMES[p.position], p.age,
+			p.nationality] + words + [last])
+
+
+## How much better they could get. Never say the number.
+static func promise(p: PlayerData) -> String:
+	var gap := p.potential - SquadRules.natural_rating(p)
+	for step: Array in [[2, "At their best"], [6, "Nearly there"], [12, "Room to improve"],
+			[19, "Much to come"]]:
+		if gap < step[0]:
+			return step[1]
+	return "Huge promise"
 
 
 static func _level(value: int) -> int:

@@ -241,6 +241,11 @@ func release_player(player_id: int) -> void:
 	_deal(DecisionRules.RELEASE, [player_id])
 
 
+## Have a player elsewhere watched by a scout, or call the scout back.
+func scout_player(player_id: int, watch: bool) -> void:
+	_deal(DecisionRules.SCOUT, [player_id, int(watch)])
+
+
 func build_academy() -> void:
 	_deal(DecisionRules.BUILD_ACADEMY, [])
 
