@@ -52,6 +52,12 @@ class_name TacticsData
 ## in behind the defence).
 @export_range(0.0, 1.0, 0.05) var directness: float = 0.5
 
+# ── Runs at restarts ──────────────────────────────────────────────────────────
+## Who runs where while this team's kickouts and frees are taken (frees include 45s and
+## sideline balls). Empty means the standard runs in RestartRuns.
+@export var kickout_runs: Array[RestartRun] = []
+@export var free_runs: Array[RestartRun] = []
+
 # ── Movement / steering ───────────────────────────────────────────────────────
 ## How hard players steer around bodies in their path (1 = baseline). Higher
 ## arcs players further around traffic; 0 disables avoidance (they barge through).
