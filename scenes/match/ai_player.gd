@@ -381,18 +381,6 @@ func _ready() -> void:
 	_render._p = self
 	add_child(_render)
 
-	var sfx_solo := AudioStreamPlayer.new()
-	sfx_solo.name = "SfxSolo"
-	sfx_solo.stream = load("res://assets/audio/solo.wav")
-	sfx_solo.volume_db = -6.0
-	add_child(sfx_solo)
-
-	var sfx_bounce := AudioStreamPlayer.new()
-	sfx_bounce.name = "SfxBounce"
-	sfx_bounce.stream = load("res://assets/audio/bounce_hop.wav")
-	sfx_bounce.volume_db = -6.0
-	add_child(sfx_bounce)
-
 
 ## Shared fallback profile so the node is runnable even if match_scene never wired
 ## one (isolated scene, tests). Construct lazily — every default plays as the old
@@ -959,6 +947,7 @@ func _run_with_ball(delta: float) -> void:
 	if steps_taken > 2.5:
 		steps_taken = 0.0
 		_solo_slow  = SOLO_SLOW_DURATION
+		ball.heard.emit(&"solo", 0.5)
 		return
 
 	# Burst away from a close presser, bursting along the open lane (not blindly
@@ -1463,18 +1452,14 @@ func _process_human_actions(delta: float) -> void:
 	if input != null and input.just_pressed("solo") and is_carrying:
 		steps_taken = 0.0
 		_solo_slow  = SOLO_SLOW_DURATION
-		var s := get_node_or_null("SfxSolo") as AudioStreamPlayer
-		if s:
-			s.play()
+		ball.heard.emit(&"solo", 1.0)
 
 	# BOUNCE / hop — resets step counter (once per possession), no speed cost, so
 	# running and hopping keeps you gliding past a chaser.
 	if input != null and input.just_pressed("bounce") and is_carrying and not has_bounced:
 		has_bounced = true
 		steps_taken = 0.0
-		var s := get_node_or_null("SfxBounce") as AudioStreamPlayer
-		if s:
-			s.play()
+		ball.heard.emit(&"bounce", 0.6)
 
 
 func _human_hand_pass() -> void:
