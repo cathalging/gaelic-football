@@ -11,12 +11,14 @@ const ROLE_NAMES := {"GK": "Goalkeeper", "DEF": "Back", "MID": "Midfielder", "FW
 const HINT := "Press a player, then another to swap them."
 
 var _club: ClubData = null
+var _season := 0
 var _buttons: Array[Button] = []   # by place in the squad
 var _picked := -1
 
 
-func show_club(club: ClubData) -> void:
+func show_club(club: ClubData, season: int) -> void:
 	_club = club
+	_season = season
 	_picked = -1
 	if _buttons.size() != club.squad.size():
 		_build(club.squad.size())
@@ -66,10 +68,14 @@ func _label(place: int) -> String:
 
 func _show_details(place: int) -> void:
 	var p := _club.squad[place]
-	%Details.text = "%s\n%s, age %d\nPace %d  Passing %d\nShooting %d  Tackling %d\nStamina %d" % [
-		p.display_name, ROLE_NAMES[p.position], p.age,
-		p.pace, p.passing, p.shooting, p.tackling, p.stamina,
+	var contract := "" if p.wage == 0 else "\nWorth %s, paid %s a week until %d" % [
+		PlayerMarket.money_text(PlayerMarket.value(p, _season)),
+		PlayerMarket.money_text(p.wage), p.contract_until,
 	]
+	%Details.text = "%s\n%s, age %d, %s\nPace %d  Passing %d\nShooting %d  Tackling %d\nStamina %d" % [
+		p.display_name, ROLE_NAMES[p.position], p.age, p.nationality,
+		p.pace, p.passing, p.shooting, p.tackling, p.stamina,
+	] + contract
 
 
 func _on_player_pressed(place: int) -> void:

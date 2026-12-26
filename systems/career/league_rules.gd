@@ -1,41 +1,99 @@
 class_name LeagueRules
 extends RefCounted
-## LeagueRules — how a league season works, as pure functions over a Career: the fixture
-## list, tables, finals, and promotion and relegation.
+## LeagueRules — how a season works, as pure functions over a Career: the fixture list,
+## tables, finals, and promotion and relegation. Each league's shape is its LeagueData.
 ##
-## Each division of eight plays seven rounds, everyone once. The top two then meet in the
-## division final. The top two go up and the bottom two go down.
+## Leagues are known by number (see LeagueData), and every league plays in the same weeks.
 
-const DIVISIONS := 4
-const TEAMS_PER_DIVISION := 8
-const LEAGUE_ROUNDS := TEAMS_PER_DIVISION - 1
-const FINAL_ROUND := LEAGUE_ROUNDS + 1
-## Teams that go up from, and down to, each division.
-const MOVERS := 2
-const DAYS_PER_ROUND := 7
+
+# ── Leagues ────────────────────────────────────────────────────────────────────
+
+static func league(career: Career, number: int) -> LeagueData:
+	return career.leagues[number - 1]
+
+
+static func league_of(career: Career, club: ClubData) -> LeagueData:
+	return league(career, club.division)
+
+
+static func clubs_in(career: Career, number: int) -> Array[ClubData]:
+	var out: Array[ClubData] = []
+	for club in career.clubs:
+		if club.division == number:
+			out.append(club)
+	return out
+
+
+## Rounds of league matches in one league.
+static func rounds_in(career: Career, number: int) -> int:
+	return (clubs_in(career, number).size() - 1) * league(career, number).meetings
+
+
+# ── The season ─────────────────────────────────────────────────────────────────
+
+## The week the last league matches are played.
+static func league_rounds(career: Career) -> int:
+	var most := 0
+	for number in range(1, career.leagues.size() + 1):
+		most = maxi(most, rounds_in(career, number))
+	return most
+
+
+## The last week with matches.
+static func last_round(career: Career) -> int:
+	return league_rounds(career) + int(career.leagues.any(func(l: LeagueData) -> bool:
+		return l.has_final))
+
+
+static func is_season_over(career: Career) -> bool:
+	return career.current_round > last_round(career)
+
+
+## "Round 3" or "Final".
+static func round_name(career: Career, round_number: int) -> String:
+	return "Round %d" % round_number if round_number <= league_rounds(career) else "Final"
 
 
 ## Replace the career's fixtures with a new season's league rounds.
 static func build_fixtures(career: Career, rng: RandomNumberGenerator) -> void:
 	career.fixtures.clear()
-	for division in range(1, DIVISIONS + 1):
-		_add_round_robin(career, division, rng)
+	for number in range(1, career.leagues.size() + 1):
+		_add_round_robin(career, number, rng)
 
 
-static func clubs_in(career: Career, division: int) -> Array[ClubData]:
-	var out: Array[ClubData] = []
-	for club in career.clubs:
-		if club.division == division:
-			out.append(club)
-	return out
+## Add the matches that depend on how the season has gone so far. Call when a week is
+## finished, before moving on to the next.
+static func add_fixtures_after(career: Career, round_number: int) -> void:
+	if round_number != league_rounds(career):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career.career_seed, career.season, "finals"])
+	for number in range(1, career.leagues.size() + 1):
+		if league(career, number).has_final:
+			var rows := table(career, number)
+			var f := _fixture(rows[0].club, rows[1].club, round_number + 1, number, rng)
+			f.is_final = true
+			f.competition = "%s Final" % league(career, number).league_name
+			career.fixtures.append(f)
 
 
-static func round_fixtures(career: Career, round_number: int, division: int) -> Array[FixtureData]:
+# ── Fixtures and tables ────────────────────────────────────────────────────────
+
+## One league's matches in a week.
+static func round_fixtures(career: Career, round_number: int, number: int) -> Array[FixtureData]:
 	var out: Array[FixtureData] = []
 	for f in career.fixtures:
-		if f.round_number == round_number and f.division == division:
+		if f.round_number == round_number and f.division == number:
 			out.append(f)
 	return out
+
+
+## The club's match in a week, or null if it has none.
+static func club_fixture(career: Career, club: ClubData, round_number: int) -> FixtureData:
+	for f in career.fixtures:
+		if f.round_number == round_number and (f.home == club or f.away == club):
+			return f
+	return null
 
 
 ## A club's fixtures this season, in the order they are played.
@@ -49,17 +107,17 @@ static func club_fixtures(career: Career, club: ClubData) -> Array[FixtureData]:
 	return out
 
 
-## The division's table, best team first. Finals do not count.
-static func table(career: Career, division: int) -> Array[LeagueRow]:
+## The league's table, best team first. Finals do not count.
+static func table(career: Career, number: int) -> Array[LeagueRow]:
 	var rows: Array[LeagueRow] = []
 	var by_club := {}
-	for club in clubs_in(career, division):
+	for club in clubs_in(career, number):
 		var row := LeagueRow.new()
 		row.club = club
 		rows.append(row)
 		by_club[club] = row
 	for f in career.fixtures:
-		if f.division == division and f.played and not f.is_final:
+		if f.division == number and f.played and not f.is_final:
 			_count_result(by_club[f.home], home_total(f), away_total(f))
 			_count_result(by_club[f.away], away_total(f), home_total(f))
 	rows.sort_custom(_ranks_above)
@@ -75,19 +133,8 @@ static func position_of(career: Career, club: ClubData) -> int:
 	return 0
 
 
-## Add each division's final, once the league rounds are done. The team that finished
-## first is at home.
-static func add_finals(career: Career, rng: RandomNumberGenerator) -> void:
-	for division in range(1, DIVISIONS + 1):
-		var rows := table(career, division)
-		var f := _fixture(rows[0].club, rows[1].club, FINAL_ROUND, division, rng)
-		f.is_final = true
-		f.competition = "Division %d Final" % division
-		career.fixtures.append(f)
-
-
-## The club that won, or null for a draw or an unplayed match. A level final goes to the
-## home team, because they finished higher in the table.
+## The club that won, or null for a draw or an unplayed match. A level knockout match goes to
+## the home team, who earned that by finishing higher.
 static func winner(f: FixtureData) -> ClubData:
 	if not f.played:
 		return null
@@ -97,31 +144,34 @@ static func winner(f: FixtureData) -> ClubData:
 	return f.home if gap > 0 else f.away
 
 
-## Winner of the division's final, or null if it has not been played.
-static func champion(career: Career, division: int) -> ClubData:
-	for f in round_fixtures(career, FINAL_ROUND, division):
+## The league's champion, or null if that isn't settled yet.
+static func champion(career: Career, number: int) -> ClubData:
+	if career.current_round <= rounds_in(career, number):
+		return null
+	if not league(career, number).has_final:
+		return table(career, number)[0].club
+	for f in round_fixtures(career, rounds_in(career, number) + 1, number):
 		return winner(f)
 	return null
 
 
-static func is_season_over(career: Career) -> bool:
-	return career.current_round > FINAL_ROUND
-
-
-## Division each club will play in next season, by club. Worked out from the final tables.
+## League each club will play in next season, by club. Worked out from the final tables.
 static func next_divisions(career: Career) -> Dictionary[ClubData, int]:
 	var out: Dictionary[ClubData, int] = {}
-	for division in range(1, DIVISIONS + 1):
-		var rows := table(career, division)
+	for number in range(1, career.leagues.size() + 1):
+		var data := league(career, number)
+		var rows := table(career, number)
 		for i in rows.size():
-			var next := division
-			if i < MOVERS and division > 1:
-				next = division - 1
-			elif i >= rows.size() - MOVERS and division < DIVISIONS:
-				next = division + 1
+			var next := number
+			if i < data.movers and data.above != 0:
+				next = data.above
+			elif i >= rows.size() - data.movers and data.below != 0:
+				next = data.below
 			out[rows[i].club] = next
 	return out
 
+
+# ── Scores ─────────────────────────────────────────────────────────────────────
 
 static func home_total(f: FixtureData) -> int:
 	return _total(f.result.get("home_score", {}))
@@ -168,33 +218,39 @@ static func _ranks_above(a: LeagueRow, b: LeagueRow) -> bool:
 	return a.club.club_name < b.club.club_name
 
 
-## The circle method: one team stays put while the others rotate around it.
-static func _add_round_robin(career: Career, division: int, rng: RandomNumberGenerator) -> void:
-	var teams := clubs_in(career, division)
+## The circle method: one team stays put while the others rotate around it. When clubs meet
+## more than once, each set of meetings has home and away the other way round.
+static func _add_round_robin(career: Career, number: int, rng: RandomNumberGenerator) -> void:
+	var teams := clubs_in(career, number)
 	for i in range(teams.size() - 1, 0, -1):   # seeded shuffle, so seasons differ
 		var j := rng.randi_range(0, i)
 		var swapped := teams[i]
 		teams[i] = teams[j]
 		teams[j] = swapped
 	var count := teams.size()
-	for r in count - 1:
-		for i in count / 2:
-			var a := teams[i]
-			var b := teams[count - 1 - i]
-			var a_is_home := (r % 2 == 0) if i == 0 else (i % 2 == 1)
-			var f := _fixture(a if a_is_home else b, b if a_is_home else a, r + 1, division, rng)
-			f.competition = "League Division %d" % division
-			career.fixtures.append(f)
-		teams.insert(1, teams.pop_back())
+	var data := league(career, number)
+	for meeting in data.meetings:
+		for r in count - 1:
+			for i in count / 2:
+				var a := teams[i]
+				var b := teams[count - 1 - i]
+				var a_is_home := (r % 2 == 0) if i == 0 else (i % 2 == 1)
+				if meeting % 2 == 1:
+					a_is_home = not a_is_home
+				var f := _fixture(a if a_is_home else b, b if a_is_home else a,
+						meeting * (count - 1) + r + 1, number, rng)
+				f.competition = data.league_name
+				career.fixtures.append(f)
+			teams.insert(1, teams.pop_back())
 
 
-static func _fixture(home: ClubData, away: ClubData, round_number: int, division: int,
+static func _fixture(home: ClubData, away: ClubData, round_number: int, number: int,
 		rng: RandomNumberGenerator) -> FixtureData:
 	var f := FixtureData.new()
 	f.home = home
 	f.away = away
 	f.round_number = round_number
-	f.day = (round_number - 1) * DAYS_PER_ROUND
-	f.division = division
+	f.day = Calendar.day_of_round(round_number)
+	f.division = number
 	f.match_seed = rng.randi() & 0x7FFFFFFF
 	return f

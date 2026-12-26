@@ -6,8 +6,9 @@ extends Node
 ## careers; GameManager.career_mode decides which slice the UI exposes. The rules live in
 ## systems/career/; this is the only place that changes the active career.
 ##
-## A round goes like this. The other matches in the managed club's division are simulated in
-## the background whenever the career hub is open. The managed match is played or simulated.
+## A round goes like this. In a county career the other matches in the managed club's
+## division are simulated in the background whenever the career hub is open. Every other match
+## uses the instant simulator, as there are too many of them in a professional career. The managed match is played or simulated.
 ## When every one has a result, the round closes, the career is saved and round_completed
 ## fires.
 
@@ -18,10 +19,12 @@ signal round_completed
 ## The managed club's line-up or tactics changed.
 signal team_changed
 
-const SAVE_PATH := "user://careers/manager.json"
+const SAVE_DIR := "user://careers"
 
 ## The loaded save. null when at the main menu / no career active.
 var active_career: Career = null
+## The file the active career is saved to.
+var save_path := ""
 
 var _simulator: RoundSimulator = null
 ## The managed fixture while it is being played in the match scene, else null.
@@ -47,34 +50,60 @@ func _exit_tree() -> void:
 
 # ── Starting, saving and loading ───────────────────────────────────────────────
 
-## Start a career in charge of the named county (see CareerFactory.COUNTIES), and save it
-## over any earlier one.
-func new_career(club_name: String, career_seed: int) -> void:
-	_set_career(CareerFactory.create(club_name, career_seed))
+## Start a career in charge of the named club (see CareerFactory.clubs_of), in a save file of
+## its own.
+func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY) -> void:
+	save_path = _free_path()
+	_set_career(CareerFactory.create(club_name, career_seed, world))
 	save_career()
 	career_started.emit()
 
 
-func has_save(path: String = SAVE_PATH) -> bool:
-	return FileAccess.file_exists(path)
+## Every saved career, the latest first.
+func saves() -> Array[SaveSummary]:
+	var out: Array[SaveSummary] = []
+	if DirAccess.dir_exists_absolute(SAVE_DIR):
+		for file in DirAccess.get_files_at(SAVE_DIR):
+			if file.get_extension() == "json":
+				out.append(CareerStore.summary(SAVE_DIR.path_join(file)))
+	out.sort_custom(func(a: SaveSummary, b: SaveSummary) -> bool:
+		return a.saved_at > b.saved_at if a.saved_at != b.saved_at else a.path > b.path)
+	return out
 
 
-## Returns false, leaving the active career alone, if there is no readable save.
-func load_career(path: String = SAVE_PATH) -> bool:
+## Returns false, leaving the active career alone, if the save can't be read.
+func load_career(path: String) -> bool:
 	var career := CareerStore.read(path)
 	if career == null:
 		return false
+	save_path = path
 	_set_career(career)
 	career_started.emit()
 	return true
 
 
-func save_career(path: String = SAVE_PATH) -> bool:
-	var ok := active_career != null and CareerStore.write(active_career, path)
+func save_career() -> bool:
+	var ok := active_career != null and CareerStore.write(active_career, save_path)
 	_unsaved = false
 	if not ok:
-		push_error("CareerManager: could not save the career to %s" % path)
+		push_error("CareerManager: could not save the career to %s" % save_path)
 	return ok
+
+
+func delete_save(path: String) -> void:
+	DirAccess.remove_absolute(path)
+	if path == save_path:
+		pause_background()
+		active_career = null
+		_simulator = null
+
+
+## A file name no saved career has.
+func _free_path() -> String:
+	var number := 1
+	while FileAccess.file_exists("%s/career_%d.json" % [SAVE_DIR, number]):
+		number += 1
+	return "%s/career_%d.json" % [SAVE_DIR, number]
 
 
 # ── The current round ──────────────────────────────────────────────────────────
@@ -82,10 +111,8 @@ func save_career(path: String = SAVE_PATH) -> bool:
 ## The managed club's match this round, or null if it has none (it missed the final, or
 ## the season is over).
 func managed_fixture() -> FixtureData:
-	for f in _division_fixtures():
-		if f.home == active_career.managed_club or f.away == active_career.managed_club:
-			return f
-	return null
+	return LeagueRules.club_fixture(active_career, active_career.managed_club,
+			active_career.current_round)
 
 
 ## Play the managed match by hand from `seat`. Its team is filled in here.
@@ -134,31 +161,36 @@ func pause_background() -> void:
 		save_career()
 
 
-# ── The managed team ───────────────────────────────────────────────────────────
+# ── Decisions ──────────────────────────────────────────────────────────────────
+
+## Carry out something the manager decided (see DecisionRules). Every change a manager makes
+## comes through here. Returns false if it isn't allowed.
+func decide(decision: ManagerDecision) -> bool:
+	decision.season = active_career.season
+	decision.week = active_career.current_round
+	if not DecisionRules.apply(active_career, decision):
+		return false
+	active_career.decisions.append(decision)
+	_unsaved = true
+	team_changed.emit()
+	return true
+
 
 ## Swap two players in the managed squad, by their place in ClubData.squad.
 func swap_players(a: int, b: int) -> void:
-	var squad := active_career.managed_club.squad
-	var moved := squad[a]
-	squad[a] = squad[b]
-	squad[b] = moved
-	_team_changed()
+	var club := active_career.managed_club
+	decide(ManagerDecision.make(DecisionRules.SWAP_PLAYERS, club,
+			[club.squad[a].id, club.squad[b].id]))
 
 
 func pick_best_team() -> void:
-	SquadRules.pick_best(active_career.managed_club)
-	_team_changed()
+	decide(ManagerDecision.make(DecisionRules.PICK_BEST, active_career.managed_club))
 
 
 ## Pick an option from TacticsChoices for the managed club.
 func set_tactic(choice: int, option: int) -> void:
-	TacticsChoices.apply(active_career.managed_club.tactics, choice, option)
-	_team_changed()
-
-
-func _team_changed() -> void:
-	_unsaved = true
-	team_changed.emit()
+	decide(ManagerDecision.make(DecisionRules.SET_TACTIC, active_career.managed_club,
+			[choice, option]))
 
 
 ## Move on from a finished season to the next.
@@ -185,9 +217,11 @@ func _prepare_round() -> void:
 	_closing = false
 	_simulator = RoundSimulator.new()
 	var managed := managed_fixture()
-	for f in _division_fixtures():
-		if f != managed and not f.played:
-			_simulator.add(f)
+	if active_career.world == Career.COUNTY:
+		for f in LeagueRules.round_fixtures(active_career, active_career.current_round,
+				active_career.managed_club.division):
+			if f != managed and not f.played:
+				_simulator.add(f)
 	if managed != null and managed.played:   # saved after full time, before the round closed
 		_close_round()
 
@@ -214,22 +248,13 @@ func _complete_round() -> void:
 	var career := active_career
 	for f in career.fixtures:
 		if f.round_number == career.current_round and not f.played:
-			# Other divisions only need a scoreline, so they use the instant simulator.
 			f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
 			f.played = true
 		f.result.erase("events")   # not shown anywhere, and most of the size of a save
-	if career.current_round == LeagueRules.LEAGUE_ROUNDS:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash([career.career_seed, career.season, "finals"])
-		LeagueRules.add_finals(career, rng)
+	LeagueRules.add_fixtures_after(career, career.current_round)
 	career.current_round += 1
-	career.current_day += LeagueRules.DAYS_PER_ROUND
+	career.current_day = Calendar.day_of_round(career.current_round)
 	_prepare_round()
 	resume_background()
 	save_career()
 	round_completed.emit()
-
-
-func _division_fixtures() -> Array[FixtureData]:
-	return LeagueRules.round_fixtures(active_career, active_career.current_round,
-			active_career.managed_club.division)

@@ -1,0 +1,54 @@
+extends HBoxContainer
+## The clubs of a kind of career, to pick one from: the leagues down the left, and the clubs
+## of the league last pointed at beside them.
+
+signal club_picked(club_name: String)
+
+## The club pressed last, or "" if none has been.
+var picked := ""
+
+var _clubs: Array[ClubData] = []
+
+
+func show_world(world: String) -> void:
+	picked = ""
+	_clubs = CareerFactory.clubs_of(world)
+	_empty(%Leagues)
+	var group := ButtonGroup.new()
+	var leagues := CareerFactory.leagues_of(world)
+	for i in leagues.size():
+		var button := Button.new()
+		button.text = leagues[i].league_name
+		button.toggle_mode = true
+		button.button_group = group
+		button.custom_minimum_size.y = 72
+		button.pressed.connect(_show_league.bind(i + 1))
+		button.focus_entered.connect(func() -> void:
+			button.button_pressed = true
+			_show_league(i + 1))
+		%Leagues.add_child(button)
+	(%Leagues.get_child(0) as Button).grab_focus()
+
+
+func _show_league(number: int) -> void:
+	_empty(%Clubs)
+	for club in _clubs:
+		if club.division != number:
+			continue
+		var button := Button.new()
+		button.text = "%s\nTeam rating %d" % [club.club_name, club.strength]
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_on_pressed.bind(club.club_name))
+		%Clubs.add_child(button)
+
+
+func _on_pressed(club_name: String) -> void:
+	picked = club_name
+	club_picked.emit(club_name)
+
+
+func _empty(container: Control) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
