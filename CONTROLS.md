@@ -50,7 +50,8 @@ roll.
   A red shot is going wide.
 
 Once any ball is in the air, a white ring shows where it will come down, and the camera keeps
-that spot in view. The path includes
+that spot in view. The ring is red if a shot is going wide, and dots drop from a shot's ring to the
+ground so you can see which side of the post it is. The path includes
 the wind.
 
 ### Dash

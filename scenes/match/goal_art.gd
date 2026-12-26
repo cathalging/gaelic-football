@@ -1,10 +1,11 @@
 class_name GoalArt
 extends RefCounted
-## GoalArt — paints one goal as pixel art, in two halves. PRESENTATION ONLY.
+## GoalArt — paints the goals as pixel art. PRESENTATION ONLY.
 ##
-## In the broadcast view a goal is seen almost edge-on. pitch.gd paints the back half (net,
-## crossbar and far upright) behind play, and goal_fronts.gd paints the near upright above
-## play, so a ball between the posts passes behind the near one and reads as inside.
+## In the broadcast view a goal is seen almost edge-on, so it runs from far to near: parts
+## of it are behind a player in the goalmouth and parts are in front. It is therefore painted
+## in pieces, each at one depth: two uprights, and SLICES of crossbar and net between them.
+## goals.gd puts the pieces in order. The net's shadow lies on the grass, so pitch.gd paints it.
 
 const GOAL_HW    := PitchGeometry.GOAL_HW
 const GOAL_DEPTH := PitchGeometry.GOAL_DEPTH
@@ -13,7 +14,11 @@ const GOAL_DEPTH := PitchGeometry.GOAL_DEPTH
 ## between them.
 const CROSSBAR_Z := PitchGeometry.CROSSBAR_HEIGHT
 const POST_TOP_Z := 170.0
-const NET_STEP   := 10.0    # world px between net cords
+## Pieces the crossbar and net are cut into, with a net cord at each cut.
+const SLICES     := 12
+## The uprights' depth: exactly where a ball stops counting as between them. So a score is
+## always drawn inside both posts, and a wide outside one.
+const POST_DEPTH := GOAL_HW + Referee.SCORE_MARGIN
 
 const C_POST      := Color8(250, 250, 255)
 const C_POST_SHADE := Color8(176, 184, 206)
@@ -23,47 +28,84 @@ const C_NET       := Color(0.92, 0.94, 1.0, 0.6)
 const C_NET_FLOOR := Color(0.05, 0.10, 0.08, 0.30)
 
 
-## Canvas area that one goal covers, for its PixelLayer.
-static func area(end_x: float) -> Rect2:
-	var out := 1.0 if end_x > 0.0 else -1.0
+## The flat y of the far edge of slice `i`. Slice 0 is the farthest from the camera.
+static func _cut(i: int) -> float:
+	return -GOAL_HW + GOAL_HW * 2.0 * i / SLICES
+
+
+## The flat y to sort slice `i` at.
+static func slice_depth(i: int) -> float:
+	return (_cut(i) + _cut(i + 1)) * 0.5
+
+
+static func _back(end_x: float) -> float:
+	return end_x + signf(end_x) * GOAL_DEPTH
+
+
+## Canvas area that slice `i` covers, for its PixelLayer.
+static func slice_area(end_x: float, i: int) -> Rect2:
+	var box := Rect2(PitchProjection.at_height(Vector2(end_x, _cut(i)), CROSSBAR_Z), Vector2.ZERO)
+	for y: float in [_cut(i), _cut(i + 1)]:
+		box = box.expand(PitchProjection.at_height(Vector2(end_x, y), CROSSBAR_Z))
+		box = box.expand(PitchProjection.at_height(Vector2(_back(end_x), y), CROSSBAR_Z))
+		box = box.expand(PitchProjection.ground(Vector2(_back(end_x), y)))
+	return box.grow(PixelLayer.PIXEL * 6.0)
+
+
+static func upright_area(end_x: float, side: float) -> Rect2:
+	var foot := Vector2(end_x, side * GOAL_HW)
+	return Rect2(PitchProjection.ground(foot), Vector2.ZERO) \
+			.expand(PitchProjection.at_height(foot, POST_TOP_Z)).grow(PixelLayer.PIXEL * 4.0)
+
+
+static func ground_area(end_x: float) -> Rect2:
 	var box := Rect2(PitchProjection.ground(Vector2(end_x, GOAL_HW)), Vector2.ZERO)
-	for y: float in [-GOAL_HW, GOAL_HW]:
-		box = box.expand(PitchProjection.ground(Vector2(end_x + out * GOAL_DEPTH, y)))
-		box = box.expand(PitchProjection.at_height(Vector2(end_x, y), POST_TOP_Z))
+	for corner in _ground_corners(end_x):
+		box = box.expand(corner)
 	return box.grow(PixelLayer.PIXEL * 4.0)
 
 
-static func paint_back(on: CanvasItem, end_x: float) -> void:
-	var out    := 1.0 if end_x > 0.0 else -1.0
-	var back_x := end_x + out * GOAL_DEPTH
-	var far    := Vector2(end_x, -GOAL_HW)
-	var near   := Vector2(end_x,  GOAL_HW)
+static func _ground_corners(end_x: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		PitchProjection.ground(Vector2(end_x, -GOAL_HW)),
+		PitchProjection.ground(Vector2(_back(end_x), -GOAL_HW)),
+		PitchProjection.ground(Vector2(_back(end_x), GOAL_HW)),
+		PitchProjection.ground(Vector2(end_x, GOAL_HW))])
 
-	on.draw_colored_polygon(PackedVector2Array([
-		PitchProjection.ground(far), PitchProjection.ground(Vector2(back_x, -GOAL_HW)),
-		PitchProjection.ground(Vector2(back_x, GOAL_HW)), PitchProjection.ground(near)]), C_NET_FLOOR)
 
-	# Net: cords up the back and forward over the roof, and across both.
-	var y := -GOAL_HW
-	while y <= GOAL_HW + 0.1:
-		var foot := Vector2(back_x, y)
-		PixelLayer.line(on, PitchProjection.ground(foot), PitchProjection.at_height(foot, CROSSBAR_Z), C_NET)
-		PixelLayer.line(on, PitchProjection.at_height(foot, CROSSBAR_Z),
-				PitchProjection.at_height(Vector2(end_x, y), CROSSBAR_Z), C_NET)
-		y += GOAL_HW * 2.0 / roundf(GOAL_HW * 2.0 / NET_STEP)
+## The net's shadow on the grass.
+static func paint_ground(on: CanvasItem, end_x: float) -> void:
+	on.draw_colored_polygon(_ground_corners(end_x), C_NET_FLOOR)
+
+
+static func paint_upright(on: CanvasItem, end_x: float, side: float) -> void:
+	_upright(on, Vector2(end_x, side * GOAL_HW))
+
+
+## One slice: a net cord up the back and over the roof, the cords across to the next cut,
+## and that length of crossbar.
+static func paint_slice(on: CanvasItem, end_x: float, i: int) -> void:
+	var back_x := _back(end_x)
+	_cord(on, end_x, _cut(i))
+	if i == SLICES - 1:
+		_cord(on, end_x, GOAL_HW)
 	for z: float in [CROSSBAR_Z / 3.0, CROSSBAR_Z * 2.0 / 3.0, CROSSBAR_Z]:
-		PixelLayer.line(on, PitchProjection.at_height(Vector2(back_x, -GOAL_HW), z),
-				PitchProjection.at_height(Vector2(back_x, GOAL_HW), z), C_NET)
+		PixelLayer.line(on, PitchProjection.at_height(Vector2(back_x, _cut(i)), z),
+				PitchProjection.at_height(Vector2(back_x, _cut(i + 1)), z), C_NET)
 
-	_upright(on, far)
-	var bar_a := PitchProjection.at_height(far, CROSSBAR_Z)
-	var bar_b := PitchProjection.at_height(near, CROSSBAR_Z)
+	var bar_a := PitchProjection.at_height(Vector2(end_x, _cut(i)), CROSSBAR_Z)
+	var bar_b := PitchProjection.at_height(Vector2(end_x, _cut(i + 1)), CROSSBAR_Z)
 	PixelLayer.line(on, bar_a, bar_b, C_OUTLINE, 4)
-	PixelLayer.line(on, bar_a, bar_b, C_CROSSBAR, 2)
+	# This outline covers the end of the slice behind, so carry the colour back over the join.
+	var overlap := (bar_a - bar_b).normalized() * PixelLayer.PIXEL * 3.0 if i > 0 else Vector2.ZERO
+	PixelLayer.line(on, bar_a + overlap, bar_b, C_CROSSBAR, 2)
 
 
-static func paint_front(on: CanvasItem, end_x: float) -> void:
-	_upright(on, Vector2(end_x, GOAL_HW))
+static func _cord(on: CanvasItem, end_x: float, y: float) -> void:
+	var foot := Vector2(_back(end_x), y)
+	PixelLayer.line(on, PitchProjection.ground(foot), PitchProjection.at_height(foot, CROSSBAR_Z), C_NET)
+	PixelLayer.line(on, PitchProjection.at_height(foot, CROSSBAR_Z),
+			PitchProjection.at_height(Vector2(end_x, y), CROSSBAR_Z), C_NET)
 
 
 ## One upright: two lit pixels wide with a shaded edge, inside an outline.

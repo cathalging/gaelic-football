@@ -387,6 +387,11 @@ tunables, with their home file:
   comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.
   Neither holds ball numbers, so retuning `BallPhysics` needs no change here. Turn a mouse
   position into a spot on the pitch with `PitchProjection.unproject()`.
+- **Drawing order.** Depth in the broadcast view is the flat `y`, so the players, referee,
+  ball and goals all y-sort at `z_index` 0. `goals.gd` cuts each goal into parts that sort
+  separately; the posts sort exactly at the edge of a score (`GoalArt.POST_DEPTH`), so a ball
+  drawn inside both posts is a score and one drawn outside is not. Don't give any of them
+  another `z_index`.
 - **Visual reads.** The crossbar is drawn in a warm colour (`goal_art.gd`); the ball
   gains a ring when it's above crossbar height (`ball.gd`).
 

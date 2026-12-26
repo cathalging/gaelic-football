@@ -1288,6 +1288,7 @@ func _check_out_of_bounds() -> void:
 			# Attacker's shot drifted wide → let it sail out (camera follows) for the
 			# settle beat before the kickout, the same as a point, rather than snapping
 			# straight to the restart.
+			_hud.show_event("Wide!", 1.0)
 			_begin_settle(defending)
 		else:
 			# A loose ball run out over the end line off an attacker → kickout now.
@@ -1398,6 +1399,8 @@ func _update_kick_preview() -> void:
 		return
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	if _ball.ball_state == Ball.State.FLYING:
+		if Referee.is_out(_ball.global_position):
+			return   # over the line but not judged until the next tick: keep the last marks
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
 		_kick_preview.show_flight(fall)
