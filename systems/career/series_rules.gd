@@ -72,17 +72,17 @@ static func after_week(career: Career) -> void:
 	var ended := career.current_round
 	var first := call_up_week(career)
 	if ended == _WORD_WEEK:
-		_send_word(career)
+		Managers.each_playing(career, _send_word.bind(career))
 	elif ended == first:
 		_call_up(career)
 		_draw_groups(career, first)
-		_tell_of_call_up(career)
+		Managers.each_playing(career, _tell_of_call_up.bind(career))
 	elif ended > first and ended < first + rounds(career):
 		replace_injured(career)
 		if ended == first + GROUP_ROUNDS:
 			_draw_final(career, ended + 1)
 	elif ended == first + rounds(career):
-		_tell_of_final(career)
+		Managers.each_playing(career, _tell_of_final.bind(career))
 
 
 # ── Questions ──────────────────────────────────────────────────────────────────
@@ -91,8 +91,9 @@ static func after_week(career: Career) -> void:
 static func name_of_team(career: Career, p: PlayerData) -> String:
 	if p.nationality != _IRELAND:
 		return p.nationality
-	if p == career.controlled_player and career.player_life.province != "":
-		return career.player_life.province
+	var person := Managers.owner_of(career, p)
+	if person != null and person.life.province != "":
+		return person.life.province
 	return PROVINCES[p.id % PROVINCES.size()]
 
 
@@ -187,8 +188,10 @@ static func _call_up(career: Career) -> void:
 		return strength[a] > strength[b] if strength[a] != strength[b] else a.id < b.id)
 
 
-## Send injured players home and call up somebody for each.
+## Send injured players home and call up somebody for each. Does nothing outside the series.
 static func replace_injured(career: Career) -> void:
+	if week(career) == 0 and career.current_round != call_up_week(career):
+		return   # the teams aren't picked yet
 	for team in career.series_teams:
 		for p: PlayerData in team.squad.duplicate():
 			if SquadLife.is_available(p):
@@ -196,13 +199,14 @@ static func replace_injured(career: Career) -> void:
 			for other in candidates(career, team):
 				if other.position == p.position and other not in team.squad:
 					team.squad[team.squad.find(p)] = other
-					if p == career.controlled_player:
-						Inbox.post(career, Inbox.NEWS, "Your %s is over" % NAME,
+					if Managers.owner_of(career, p) != null:
+						Managers.as_owner_of(career, p, Inbox.post.bind(career, Inbox.NEWS, "Your %s is over" % NAME,
 								"%s have sent you home to get over your injury. %s takes your place." % [
-								team.club_name, other.display_name])
-					elif other == career.controlled_player:
-						Inbox.post(career, Inbox.NEWS, "A late call from %s" % team.club_name,
-								"%s is injured, and %s want you to come at once." % [p.display_name, team.club_name])
+								team.club_name, other.display_name]))
+					if Managers.owner_of(career, other) != null:
+						Managers.as_owner_of(career, other, Inbox.post.bind(career, Inbox.NEWS,
+								"A late call from %s" % team.club_name,
+								"%s is injured, and %s want you to come at once." % [p.display_name, team.club_name]))
 					break
 		SquadRules.pick_best(team)
 

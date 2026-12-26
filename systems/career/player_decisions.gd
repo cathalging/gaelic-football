@@ -21,11 +21,14 @@ const _TALK_WAIT := 6    ## weeks between requests for games
 ## Returns false, with the career unchanged, if it isn't allowed.
 static func apply(career: Career, d: ManagerDecision) -> bool:
 	var life := career.player_life
-	if d.club_id != career.managed_club.id or life.has_retired:
+	if d.club_id != career.managed_club.id \
+			or (life.has_retired and d.kind != DecisionRules.READY):
 		return false
 	match d.kind:
 		DecisionRules.ANSWER:
 			return d.numbers.size() == 2 and Inbox.answer(career, d.numbers[0], d.numbers[1])
+		DecisionRules.READY:
+			return d.numbers.size() == 1 and DecisionRules.set_ready(career, d.numbers[0] == 1)
 		PLAN_WEEK:
 			return d.numbers.size() == 3 and _plan(life, d.numbers)
 		SET_HELPER:

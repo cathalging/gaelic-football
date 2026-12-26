@@ -34,10 +34,6 @@ const PRO := "pro"
 @export var clubs: Array[ClubData] = []
 @export var fixtures: Array[FixtureData] = []
 
-## The single player the user controls in Player Career, and what is kept about them. null in a
-## Manager Career.
-@export var controlled_player: PlayerData
-@export var player_life: PlayerLifeData
 ## The teams of the World Series (see SeriesRules), whose players are at clubs too. Empty in a
 ## Manager Career.
 @export var series_teams: Array[ClubData] = []
@@ -49,7 +45,7 @@ const PRO := "pro"
 ## Players without a club, in a professional career.
 @export var free_agents: Array[PlayerData] = []
 
-# What belongs to the manager whose turn it is. These read and write their ManagerData. They are
+# What belongs to the person whose turn it is. These read and write their ManagerData. They are
 # exported because careers from before there could be several managers have them here.
 
 ## The club/county they control in Manager Career.
@@ -64,6 +60,14 @@ const PRO := "pro"
 @export var talks: Array[TransferTalk]:
 	get: return managers[seat].talks
 	set(value): managers[seat].talks = value
+## The player they control in a Player Career, and what is kept about them. null in a Manager
+## Career.
+@export var controlled_player: PlayerData:
+	get: return managers[seat].player
+	set(value): managers[seat].player = value
+@export var player_life: PlayerLifeData:
+	get: return managers[seat].life
+	set(value): managers[seat].life = value
 @export var manager_standing: int:
 	get: return managers[seat].standing
 	set(value): managers[seat].standing = value
@@ -75,7 +79,7 @@ const PRO := "pro"
 	set(value): managers[seat].is_sacked = value
 
 
-## True if the user is a player, and the AI manages every club. `managed_club` is then the club
-## the player is at.
+## True if the people here are players, and the AI manages every club. `managed_club` is then the
+## club the player is at.
 func is_player_career() -> bool:
-	return controlled_player != null
+	return managers[0].player != null

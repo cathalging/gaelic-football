@@ -80,11 +80,11 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 			career.can_be_sacked = d.numbers[0] == 1
 			return true
 		READY:
-			return d.numbers.size() == 1 and _set_ready(career, d.numbers[0] == 1)
+			return d.numbers.size() == 1 and set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)
 
 
-static func _set_ready(career: Career, is_ready: bool) -> bool:
+static func set_ready(career: Career, is_ready: bool) -> bool:
 	var m := career.managers[career.seat]
 	if is_ready and Managers.not_ready_because(m) != "":
 		return false

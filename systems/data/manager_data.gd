@@ -1,11 +1,14 @@
 extends Resource
 class_name ManagerData
-## One person managing a club in a career, and everything that is theirs rather than the
-## club's. A career has one of these for each person (see Managers).
+## One person in a career, and everything that is theirs rather than the club's. They manage a
+## club, or in a Player Career are one of its players. A career has one of these for each person (see Managers).
 
 ## What the others call them. "" in a career with one manager.
 @export var manager_name: String = ""
-## The club they run. Its line-up, tactics and scouts' notes are on the club itself.
+## In a Player Career, their own player and what is kept about them. null for a manager.
+@export var player: PlayerData = null
+@export var life: PlayerLifeData = null
+## The club they run, or play for. Its line-up, tactics and scouts' notes are on the club itself.
 @export var club: ClubData = null
 ## Messages to them, newest first.
 @export var inbox: Array[InboxMessage] = []
