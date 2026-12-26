@@ -26,8 +26,10 @@ const C_DASH_CD    := Color(0.45, 0.45, 0.50, 0.55)  # dash cooling ring (track)
 const C_DASH_FILL  := Color(0.30, 0.80, 1.00, 0.90)  # dash cooldown progress arc
 const C_STUN       := Color(1.0, 0.85, 0.2, 0.95)    # stun indicator
 const C_TACKLE_CD  := Color(0.55, 0.30, 0.28, 0.55)  # post-tackle recovery (can't yet)
-const C_GLOW_CLEAN := Color(1.00, 1.00, 1.00)        # carrier: tackle now to win the ball
-const C_GLOW_LOOSE := Color(1.00, 0.72, 0.10)        # carrier: tackle now to knock it loose
+const C_RING_TRACK := Color(0.05, 0.08, 0.15, 0.45)  # carrier: tackle ring, empty part …
+const C_RING_FILL  := Color(0.45, 0.78, 1.00, 0.85)  # … and the part filled so far
+const C_GLOW_WHITE := Color(1.00, 1.00, 1.00)        # carrier: tackle now
+const C_GLOW_LATE  := Color(1.00, 0.72, 0.10)        # carrier: late, only knocks it loose
 const C_GLOW_WARN  := Color(1.00, 0.15, 0.15)        # AI about to tackle a person
 const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 
@@ -91,6 +93,10 @@ func _draw() -> void:
 			if _p._tackle_cd > 0.0:
 				draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 10.0, 0.0, TAU, 32, C_TACKLE_CD, 2.0, true)
 	var glow := _glow_color()
+	if _p.ring_phase == TackleRules.Phase.FILLING and not _p.replay:
+		var ring := AIPlayer.PLAYER_RADIUS + 8.0
+		draw_arc(Vector2.ZERO, ring, 0.0, TAU, 32, C_RING_TRACK, 4.0, true)
+		draw_arc(Vector2.ZERO, ring, PI * 0.5, PI * 0.5 + TAU * _p.ring_fill, 32, C_RING_FILL, 4.0, true)
 	if glow.a > 0.0:
 		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 8.0, 0.0, TAU, 32, glow, 4.0, true)
 
@@ -122,9 +128,9 @@ func _glow_color() -> Color:
 		return Color.TRANSPARENT
 	if _p.tackle_windup > 0.0:
 		return C_GLOW_WARN
-	match _p.tackle_glow:
-		TackleRules.Chance.CLEAN: return C_GLOW_CLEAN
-		TackleRules.Chance.LOOSE: return C_GLOW_LOOSE
+	match _p.ring_phase:
+		TackleRules.Phase.WHITE:  return C_GLOW_WHITE
+		TackleRules.Phase.FADING: return C_GLOW_LATE
 	return Color.TRANSPARENT
 
 
