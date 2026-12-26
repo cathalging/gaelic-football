@@ -119,6 +119,14 @@ static func kick_pass_power_for_distance(distance: float) -> float:
 	return (low + high) * 0.5
 
 
+## Seconds an AI's pass takes to come down `distance` away: by hand if it can reach, else kicked.
+static func pass_time(distance: float) -> float:
+	if distance <= hand_pass_distance(1.0):
+		return time_of_flight(HAND_PASS_H0, HAND_PASS_V0)
+	return time_of_flight(KICK_PASS_H0,
+			lerpf(KICK_PASS_V0_MIN, KICK_PASS_V0_MAX, kick_pass_power_for_distance(distance)))
+
+
 ## Launch values for a kicked pass along `direction` (unit) at `power` (0..1).
 static func kick_pass(direction: Vector2, power: float) -> Dictionary:
 	return {

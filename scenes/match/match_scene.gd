@@ -20,6 +20,8 @@ const HALF_DURATION := 30.0 * 60.0  # 30 game-minutes in game-seconds
 # own time. An AI taker instead waits this long before kicking, so the human gets
 # a beat to read the restart and react rather than being caught by an instant kick.
 const AI_SET_PIECE_DELAY := 1.5  # seconds an AI taker waits before kicking
+const AI_SET_PIECE_VARIES := 1.2 # …plus up to this much, at random, so it can't be timed
+const AI_SET_PIECE_LIMIT := 4.0  # …and the longest it waits for somebody to get free
 
 # ── Play / set-piece state ──────────────────────────────────────────────────────
 # LIVE      — open play.
@@ -87,6 +89,8 @@ var _whistle_spot  := Vector2.ZERO
 
 # ── The mark (Group C) ──────────────────────────────────────────────────────────
 # A clean catch from a kickout that travels beyond the 45 m line wins a free (mark).
+var _sp_goes_long := false      # an AI kickout that will be driven to midfield
+var _restart_runs: RestartRuns = null   # the runs for the current kickout or free (see RestartRuns)
 var _kickout_pending := false   # a kickout has been taken; the first gather resolves it
 var _kickout_team    := 0       # the team that kicked it out
 
@@ -349,6 +353,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_record_frame()
 	_resolve_pickups()
+	_update_restart_runs(delta)
 	_update_team_phases(delta)
 	_update_ball_chasers()
 	_update_human_assignment()
@@ -1333,6 +1338,7 @@ func _freeze_all(on: bool) -> void:
 func _reset_to_centre() -> void:
 	_phase_possession_team = -1
 	_phase_possession_age  = 0.0
+	_set_restart_runs(null)
 	for t in _team_a + _team_b:
 		var ai := t as AIPlayer
 		ai.reset_for_restart(ai.home_position)
@@ -1642,8 +1648,8 @@ func _award_square_ball(defending_team: int) -> void:
 ## tackles are off). The taker then holds the ball until they kick it:
 ##  • human's team → control is handed over and the kick is armed immediately, so
 ##    there is no enforced wait — aim & kick in your own time;
-##  • opposition   → the AI waits AI_SET_PIECE_DELAY (so you get a beat to react),
-##    then takes the kick.
+##  • opposition   → the AI waits AI_SET_PIECE_DELAY and a bit (so you get a beat to
+##    react), then kicks as soon as somebody is free.
 ## Pass `reset_home` (kickouts) to snap both teams back to their formation spots
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
@@ -1658,9 +1664,11 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	_sp_timer     = 0.0
 	# No countdown for a human taker; the AI waits a beat before kicking.
 	var human_team := not _humans_on(taker.team).is_empty()
-	_sp_countdown = 0.0 if human_team else AI_SET_PIECE_DELAY
+	_sp_countdown = 0.0 if human_team \
+			else AI_SET_PIECE_DELAY + _rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_taker     = taker
 	_sp_label     = label
+	_sp_goes_long = _rng.randf() < AIBrain.LONG_KICKOUT_CHANCE
 
 	# Everyone but the taker is released so both teams can set up and make runs
 	# during the dead ball instead of standing frozen. Nobody may win the ball,
@@ -1702,8 +1710,9 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 		_set_set_piece_controller(taker)
 		_arm_set_piece()
 	else:
-		_hud.set_status("%s — %d" % [label, int(ceil(AI_SET_PIECE_DELAY))])
+		_hud.set_status("%s — %d" % [label, int(ceil(_sp_countdown))])
 	_hud.hide_power()
+	_begin_restart_runs(reset_home)   # last, once it is known who the people control
 
 
 func _tick_set_piece(delta: float) -> void:
@@ -1716,6 +1725,9 @@ func _tick_set_piece(delta: float) -> void:
 	# Ball._physics_process, which also runs, but this guards placement).
 	if _sp_taker.is_carrying:
 		_ball.global_position = _sp_taker.global_position
+
+	_update_restart_runs(delta)
+	_update_team_phases(delta)
 
 	# The opposition may move and make runs, but never inside the regulation
 	# distance — hold them out each frame so no one creeps onto the ball before
@@ -1734,12 +1746,46 @@ func _tick_set_piece(delta: float) -> void:
 	# Phase 2 — countdown done, play is armed.
 	if _sp_taker.is_carrying:
 		if not _sp_taker.is_human_controlled:
-			_sp_taker.take_set_piece()   # AI taker kicks now
+			_sp_taker.take_set_piece(_sp_timer >= AI_SET_PIECE_LIMIT, _sp_goes_long)
 		else:
 			_update_power_bar()          # human may be charging a shot
 	else:
 		# The taker has kicked/passed → play is live again.
 		_resume_play()
+
+
+## Send both teams on the runs for the set piece `_sp_taker` is about to take, and have the
+## other side pick them up.
+func _begin_restart_runs(is_kickout: bool) -> void:
+	var team := _sp_taker.team
+	var tactics := _tactics_a if team == 0 else _tactics_b
+	# A team with a set piece is settled in attack, and the other side settled in its marking.
+	_phase_possession_team = team
+	_phase_possession_age  = maxf(_tactics_a.counter_window, _tactics_b.counter_window)
+	var positions: Array[Vector2] = []
+	var busy: Array[int] = []
+	for t in (_team_a if team == 0 else _team_b):
+		var ai := t as AIPlayer
+		positions.append(ai.global_position)
+		if ai == _sp_taker or ai.is_down() or ai.is_human_controlled:
+			busy.append(ai.jersey)
+	_set_restart_runs(RestartRuns.begin(is_kickout, tactics, team, _sp_taker.global_position,
+			positions, busy))
+
+
+## Keep the runs going until somebody gathers the kick.
+func _update_restart_runs(delta: float) -> void:
+	if _restart_runs == null:
+		return
+	var in_hand := _play_state == Play.SET_PIECE
+	if (not in_hand and _ball.carrier != null) or not _restart_runs.advance(delta, in_hand):
+		_set_restart_runs(null)
+
+
+func _set_restart_runs(runs: RestartRuns) -> void:
+	_restart_runs = runs
+	for t in _all_players():
+		(t as AIPlayer).restart_runs = runs
 
 
 ## End the countdown: free the taker to kick and update the on-screen prompt.

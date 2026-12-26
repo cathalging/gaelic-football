@@ -37,6 +37,8 @@ const THINK_INTERVAL := 4
 const TACKLE_REACH        := 45.0    # px from carrier needed to start a tackle
 const KNOCK_LOOSE_SPEED   := 270.0   # speed the ball spills at off a block or a save
 const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
+const AI_SET_PIECE_VARIES := 1.2     # …plus up to this much, at random
+const AI_SET_PIECE_LIMIT  := 4.0     # …and the longest it waits for somebody to get free
 const WIND_MAX            := 36.0    # px/s² lateral push at full strength
 const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockable goal shot
 const SHOT_BLOCK_RADIUS   := 14.0    # how close a body must be to the ball to charge it down
@@ -49,12 +51,15 @@ enum Play { LIVE, SET_PIECE }
 var _st: MatchState
 var _play := Play.LIVE
 var _sp_timer := 0.0
+var _sp_goes_long := false     # a kickout that will be driven to midfield
+var _sp_time := 0.0            # seconds since the set piece was given
 var _sp_taker: SimPlayer = null
 
 # Swept-score tracking (the ball path between ticks) and the once-per-shot save guard.
 var _save_rolled := false
 var _match_over := false
 var _goal_flight := 0.0        # seconds the current goal attempt has been in flight
+var _restart_runs: RestartRuns = null   # the runs for the current kickout or free
 var _kickout_team := -1        # team whose kickout is still uncaught, or -1 (see _check_mark)
 
 var _ticks := 0
@@ -153,6 +158,8 @@ func _tick(dt: float) -> void:
 
 
 func _tick_live(dt: float) -> void:
+	if _restart_runs != null and (_st.ball.carrier != null or not _restart_runs.advance(dt, false)):
+		_restart_runs = null
 	_update_possession_age(dt)
 	_update_ball_chasers()
 	_ai_tackles()
@@ -547,6 +554,8 @@ func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
 ## The actual destination of an AI pass, including the lead for an attacking run.
 ## Candidate scoring uses this exact position rather than the receiver's old feet.
 func _pass_spot(p: SimPlayer, target: SimPlayer) -> Vector2:
+	if _restart_runs != null and _restart_runs.has_run(target.team, target.jersey):
+		return _restart_runs.meeting_point(target.jersey, target.pos, _run_speed(target))
 	var spot := target.pos
 	if _is_attacker(target):
 		var to_goal := p.goal_centre - target.pos
@@ -557,9 +566,9 @@ func _pass_spot(p: SimPlayer, target: SimPlayer) -> Vector2:
 
 # ── Set-piece kicks (mirrors AIPlayer.take_set_piece / _take_kickout) ─────────────--
 
-func _take_set_piece(p: SimPlayer) -> void:
+func _take_set_piece(p: SimPlayer, must_kick: bool) -> void:
 	if p.is_keeper:
-		_take_kickout(p)
+		_take_kickout(p, must_kick)
 		return
 	if p.pos.distance_to(p.goal_centre) < AIPlayer.SHOOT_RANGE:
 		_ai_shoot(p, true)
@@ -568,15 +577,19 @@ func _take_set_piece(p: SimPlayer) -> void:
 	if target != null:
 		_ai_pass_to(p, target)
 		return
+	if not must_kick:
+		return
 	p.is_carrying = false
 	p.carry_timer = 0.0
 	_launch_shot(p.attack_dir, 0.7, false)   # a clearance downfield (shooter stays null)
 
 
-func _take_kickout(p: SimPlayer) -> void:
-	var short_target := _open_short_kickout_target(p)
-	if short_target != null:
-		_ai_pass_to(p, short_target)
+func _take_kickout(p: SimPlayer, must_kick: bool) -> void:
+	var target: SimPlayer = null if _sp_goes_long else _free_kickout_target(p)
+	if target != null:
+		_ai_pass_to(p, target)
+		return
+	if not (must_kick or _sp_goes_long):
 		return
 	p.is_carrying = false
 	p.carry_timer = 0.0
@@ -585,23 +598,15 @@ func _take_kickout(p: SimPlayer) -> void:
 	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, 1.0), false)
 
 
-## The most open team-mate within short-kickout range and a clear lane, or null.
-func _open_short_kickout_target(p: SimPlayer) -> SimPlayer:
-	var best: SimPlayer = null
-	var best_open := AIPlayer.KICKOUT_SHORT_OPEN
+## A team-mate to kick out to, chosen at random from those clearly free, or null if there are
+## none (mirrors AIPlayer._free_kickout_target).
+func _free_kickout_target(p: SimPlayer) -> SimPlayer:
+	var free: Array[SimPlayer] = []
 	var enemy_pos := _st.enemy_positions(p)
 	for t in _st.teammates_of(p):
-		if t == p or t.is_keeper:
-			continue
-		if p.pos.distance_to(t.pos) > AIPlayer.KICKOUT_SHORT_RANGE:
-			continue
-		if AIBrain.pass_lane_blocked(p.pos, t.pos, enemy_pos):
-			continue
-		var open := AIBrain.nearest_distance(t.pos, enemy_pos)
-		if open > best_open:
-			best_open = open
-			best = t
-	return best
+		if t != p and AIBrain.is_kickout_option(_pass_spot(p, t), p.pos, enemy_pos):
+			free.append(t)
+	return null if free.is_empty() else free[_st.rng.randi_range(0, free.size() - 1)]
 
 
 # ── Ball launches (mirror Ball.release_*; the only place the sim mutates ball flight) --
@@ -653,6 +658,13 @@ func _launch_shot(dir: Vector2, power: float, is_goal: bool) -> void:
 func _off_ball_target(p: SimPlayer) -> Vector2:
 	if p.is_press_support:
 		return _pressure_cover_target(p)
+	if _restart_runs != null and not p.is_keeper:
+		if _restart_runs.has_run(p.team, p.jersey):
+			return _restart_run_target(p)
+		var man := _restart_runs.man_to_follow(p.team, p.jersey)
+		if man != 0:
+			return AIBrain.marking_position(_st.roster(Referee.other_team(p.team))[man - 1].pos,
+					Vector2(-p.goal_centre.x, 0.0), _tactics(p).mark_goalside) + _separation(p)
 	if _should_mark(p):
 		return _marking_position(p)
 	if _is_team_attacking(p) and not p.is_keeper and not p.is_carrying:
@@ -695,6 +707,14 @@ func _marking_position(p: SimPlayer) -> Vector2:
 	return AIBrain.marking_position(p.mark_target.pos, Vector2(-p.goal_centre.x, 0.0),
 			AIBrain.mark_gap(p.mark_target.pos, _st.ball.pos, Vector2(-p.goal_centre.x, 0.0),
 			_tactics(p).mark_goalside, _tactics(p).mark_goalside_far)) + _separation(p)
+
+
+## Where `p` runs, or waits to run, during a kickout or free.
+func _restart_run_target(p: SimPlayer) -> Vector2:
+	var target := _restart_runs.target(p.jersey)
+	if _restart_runs.should_burst(p.jersey, p.pos):
+		_maybe_dash(p, target - p.pos)
+	return target + _separation(p)
 
 
 func _attack_off_ball_target(p: SimPlayer) -> Vector2:
@@ -1277,7 +1297,9 @@ func _nearest_player(team: int, spot: Vector2) -> SimPlayer:
 
 func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void:
 	_play     = Play.SET_PIECE
-	_sp_timer = AI_SET_PIECE_DELAY
+	_sp_timer = AI_SET_PIECE_DELAY + _st.rng.randf_range(0.0, AI_SET_PIECE_VARIES)
+	_sp_time  = 0.0
+	_sp_goes_long = _st.rng.randf() < AIBrain.LONG_KICKOUT_CHANCE
 	_sp_taker = taker
 	_kickout_team = -1
 	for t in _st.players:
@@ -1295,15 +1317,37 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	taker.pos = spot
 	_give_ball_to(taker, spot)
 	_push_opponents_back(taker.team, spot)
+	_begin_restart_runs(reset_home)
+
+
+## Set both teams moving for the set piece (mirrors match_scene._begin_restart_runs).
+func _begin_restart_runs(is_kickout: bool) -> void:
+	var team := _sp_taker.team
+	_possession_team = team
+	_possession_age  = maxf(_st.tactics_for(0).counter_window, _st.tactics_for(1).counter_window)
+	var positions: Array[Vector2] = []
+	var busy: Array[int] = [_sp_taker.jersey]
+	for t in _st.roster(team):
+		var p := t as SimPlayer
+		positions.append(p.pos)
+		if p.down_time > 0.0:
+			busy.append(p.jersey)
+	_restart_runs = RestartRuns.begin(is_kickout, _st.tactics_for(team), team, _sp_taker.pos,
+			positions, busy)
+	for t in _st.players:
+		(t as SimPlayer).has_target = false
 
 
 func _tick_set_piece(dt: float) -> void:
 	_sp_timer -= dt
+	_sp_time  += dt
 	if _sp_taker == null:
 		_play = Play.LIVE
 		return
 	if _sp_taker.is_carrying:
 		_st.ball.pos = _sp_taker.pos
+	_update_possession_age(dt)
+	_restart_runs.advance(dt, true)
 	# Everyone but the taker may move and set up; opponents are held at the retreat line.
 	for p in _acting:
 		if p != _sp_taker:
@@ -1312,7 +1356,9 @@ func _tick_set_piece(dt: float) -> void:
 	_push_opponents_back(_sp_taker.team, _sp_taker.pos)
 	if _sp_timer <= 0.0:
 		if _sp_taker.is_carrying:
-			_take_set_piece(_sp_taker)
+			_take_set_piece(_sp_taker, _sp_time >= AI_SET_PIECE_LIMIT)
+		if _sp_taker.is_carrying:
+			return   # nobody is free yet
 		_sp_taker = null
 		_play = Play.LIVE
 
@@ -1367,6 +1413,7 @@ func _reset_to_centre() -> void:
 	b.intended_receiver = null
 	b.is_goal_attempt = false
 	_kickout_team = -1
+	_restart_runs = null
 	_play = Play.LIVE
 	_sp_taker = null
 

@@ -111,8 +111,6 @@ const POINT_RANGE      := 430.0   # will take a point from out to here (GAA long
 const KEEPER_CLAIM_DIST := 120.0   # rush out to gather a loose ball this close
 const STUCK_WINDOW     := 0.6     # window over which carry progress is measured
 const STUCK_DISTANCE   := 18.0    # less ground than this made in the window = stuck
-const KICKOUT_SHORT_RANGE := 360.0 # keeper plays it short to an open man inside this
-const KICKOUT_SHORT_OPEN := 190.0  # …but only if no opponent is near enough to beat him to it
 const KICKOUT_SPREAD     := 0.35   # radians either side a long kickout is aimed
 const KICKOUT_POWER_MIN  := 0.8    # long kickouts vary from this to full power
 
@@ -204,6 +202,8 @@ var team_phase := TeamPlanner.Phase.SETTLED_DEFENCE
 ## Seconds since the ball last changed hands between the teams. Set with team_phase; it
 ## is the shared clock that staggers the forwards' runs.
 var possession_age := 0.0
+## The runs for the kickout or free being taken, or null. Set by match_scene for everyone.
+var restart_runs: RestartRuns = null
 var is_human_controlled := false
 var is_selected         := false  # draw the selection marker
 ## Colour of this player's selection marker — set per human seat so two players on
@@ -1060,6 +1060,13 @@ func _carry_steer_dir() -> Vector2:
 func _off_ball_target() -> Vector2:
 	if is_press_support:
 		return _pressure_cover_target()
+	if restart_runs != null and not is_keeper:
+		if restart_runs.has_run(team, jersey):
+			return _restart_run_target()
+		var man := restart_runs.man_to_follow(team, jersey)
+		if man != 0:
+			return AIBrain.marking_position((enemies[man - 1] as AIPlayer).global_position,
+					Vector2(-_goal_centre.x, 0.0), _tactics().mark_goalside) + _separation()
 	if team_phase == TeamPlanner.Phase.RECOVERY and _is_defending():
 		return _recovery_target()
 	if _should_mark():
@@ -1126,6 +1133,14 @@ func _marking_position() -> Vector2:
 			AIBrain.mark_gap(mark_target.global_position, ball.global_position,
 			Vector2(-_goal_centre.x, 0.0),
 			_tactics().mark_goalside, _tactics().mark_goalside_far)) + _separation()
+
+
+## Where this player runs, or waits to run, during a kickout or free.
+func _restart_run_target() -> Vector2:
+	var target := restart_runs.target(jersey)
+	if restart_runs.should_burst(jersey, global_position):
+		_maybe_dash(target - global_position)
+	return target + _separation()
 
 
 ## Off-the-ball destination when our team has the ball: forwards hold width outside the
@@ -1298,6 +1313,8 @@ func _ai_pass_to(target: AIPlayer) -> void:
 ## so a forward's run is not judged as open at their old position then passed into
 ## a defender at their led position.
 func _pass_spot(target: AIPlayer) -> Vector2:
+	if restart_runs != null and restart_runs.has_run(target.team, target.jersey):
+		return restart_runs.meeting_point(target.jersey, target.global_position, target._run_speed())
 	var spot := target.global_position
 	if target._is_attacker():
 		var to_goal := _goal_centre - target.global_position
@@ -1308,10 +1325,12 @@ func _pass_spot(target: AIPlayer) -> Vector2:
 
 ## Take a set-piece kick (free, 45, sideline, kickout). Called by match_scene
 ## for an AI taker once the opposition has stood back. Shoots if in range,
-## otherwise finds a forward pass, else drives the ball downfield.
-func take_set_piece() -> void:
+## otherwise finds a forward pass, else drives the ball downfield. With nobody free it waits
+## for a run to open something up, unless `must_kick`. A kickout that `goes_long`
+## is driven to midfield whoever is free.
+func take_set_piece(must_kick: bool, goes_long: bool) -> void:
 	if is_keeper:
-		_take_kickout()
+		_take_kickout(must_kick, goes_long)
 		return
 	if global_position.distance_to(_goal_centre) < SHOOT_RANGE:
 		_ai_shoot(true)
@@ -1320,17 +1339,21 @@ func take_set_piece() -> void:
 	if target:
 		_ai_pass_to(target)
 		return
+	if not must_kick:
+		return
 	is_carrying  = false
 	_carry_timer = 0.0
 	ball.release_kick(_attack_dir, 0.7, false)
 
 
-## Keeper kickout strategy: play it short to an open defender when one is available
-## (keeps possession), otherwise drive it long into the midfield contest.
-func _take_kickout() -> void:
-	var short_target := _open_short_kickout_target()
-	if short_target != null:
-		_ai_pass_to(short_target)
+## Keeper kickout strategy: find a runner who has got free (keeps possession), otherwise
+## drive it long into the midfield contest.
+func _take_kickout(must_kick: bool, goes_long: bool) -> void:
+	var target: AIPlayer = null if goes_long else _free_kickout_target()
+	if target != null:
+		_ai_pass_to(target)
+		return
+	if not (must_kick or goes_long):
 		return
 	is_carrying  = false
 	_carry_timer = 0.0
@@ -1339,24 +1362,16 @@ func _take_kickout() -> void:
 	ball.release_kick(dir, _shot_rng.randf_range(KICKOUT_POWER_MIN, 1.0), false)
 
 
-## The most open teammate within short-kickout range (a corner/half back to restart
-## possession with), or null if everyone short is marked — then we go long.
-func _open_short_kickout_target() -> AIPlayer:
-	var best: AIPlayer = null
-	var best_open := KICKOUT_SHORT_OPEN   # must be clearly open to risk a short one
+## A team-mate to kick out to, or null if nobody is clearly free. Any free one will do: kickouts
+## all start from the same places, so always taking the best would make them all the same.
+func _free_kickout_target() -> AIPlayer:
+	var free: Array[AIPlayer] = []
+	var enemy_pos := _enemy_positions()
 	for t in teammates:
 		var tm := t as AIPlayer
-		if tm == self or tm.is_keeper:
-			continue
-		if global_position.distance_to(tm.global_position) > KICKOUT_SHORT_RANGE:
-			continue
-		if _pass_lane_blocked(global_position, tm.global_position):
-			continue
-		var open := _nearest_enemy_to(tm.global_position)
-		if open > best_open:
-			best_open = open
-			best      = tm
-	return best
+		if tm != self and AIBrain.is_kickout_option(_pass_spot(tm), global_position, enemy_pos):
+			free.append(tm)
+	return null if free.is_empty() else free[_shot_rng.randi_range(0, free.size() - 1)]
 
 
 ## Pick a teammate to pass to. Only considers options whose passing lane is clear

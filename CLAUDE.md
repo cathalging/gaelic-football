@@ -133,6 +133,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `PlayerData`   | `systems/data/player_data.gd`   | Player attributes                      |
 | `KitData`      | `systems/data/kit_data.gd`      | One jersey, shorts and socks design    |
 | `LookData`     | `systems/data/look_data.gd`     | What a player looks like               |
+| `RestartRun`   | `systems/data/restart_run.gd`   | One player's run at a kickout or free  |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
@@ -447,6 +448,13 @@ tunables, with their home file:
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.
+- **Runs at restarts.** `RestartRuns` (`systems/match/restart_runs.gd`) moves both teams while a
+  kickout or free is taken, for the played match and `MatchRunner`. The runs are data: lists of
+  `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,
+  empty for the standard ones, ready for a tactics editor. Runs repeat until the kick, and each
+  runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
+  are kept, set by `LONG_KICKOUT_CHANCE` and `KICKOUT_OPEN` in `AIBrain`. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
   must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8
   frames, 8 directions, three builds, separate kit and hair layers), so new art that keeps

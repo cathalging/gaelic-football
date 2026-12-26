@@ -53,6 +53,8 @@ const SHIFT_Y_MAX := 110.0   # …and (y)
 # an opponent on top of them a carrier favours a hand pass.
 const CROWDED_RANGE     := 90.0    # an opponent this close starts to put them off a kick
 const CROWDED_KICK_COST := 260.0   # …by this much score, once right on top of them
+const KICKOUT_OPEN         := 110.0      # …and one this close rules out a kickout to them
+const LONG_KICKOUT_CHANCE  := 0.5        # share of kickouts driven long whoever is free, for midfield to contest
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
 
@@ -274,6 +276,14 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	# a runner in behind, not the safe square pass.
 	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
 	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5 - kick_cost
+
+
+## True if a kickout can go to a team-mate the ball would meet at `candidate`. They must be
+## clearly free: losing a short kickout gives away a chance at goal.
+static func is_kickout_option(candidate: Vector2, from: Vector2, enemy_positions: Array) -> bool:
+	return from.distance_to(candidate) <= BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
+			and nearest_distance(candidate, enemy_positions) >= KICKOUT_OPEN \
+			and not pass_lane_blocked(from, candidate, enemy_positions)
 
 
 ## Power for an AI's point attempt from `dist_goal`: more from further out, never past the green.
