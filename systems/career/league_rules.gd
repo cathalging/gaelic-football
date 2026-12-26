@@ -41,17 +41,21 @@ static func league_rounds(career: Career) -> int:
 
 ## The last week with matches.
 static func last_round(career: Career) -> int:
-	return league_rounds(career) + int(career.leagues.any(func(l: LeagueData) -> bool:
-		return l.has_final))
+	return league_rounds(career) + CupRules.rounds(career) \
+			+ int(career.leagues.any(func(l: LeagueData) -> bool: return l.has_final))
 
 
 static func is_season_over(career: Career) -> bool:
 	return career.current_round > last_round(career)
 
 
-## "Round 3" or "Final".
+## "Round 3", "Semi-final" or "Final".
 static func round_name(career: Career, round_number: int) -> String:
-	return "Round %d" % round_number if round_number <= league_rounds(career) else "Final"
+	var after := round_number - league_rounds(career)
+	if after <= 0:
+		return "Round %d" % round_number
+	return CupRules.ROUND_NAMES[mini(after, CupRules.ROUND_NAMES.size()) - 1] \
+			if CupRules.rounds(career) > 0 else "Final"
 
 
 ## Replace the career's fixtures with a new season's league rounds.
@@ -64,10 +68,19 @@ static func build_fixtures(career: Career, rng: RandomNumberGenerator) -> void:
 ## Add the matches that depend on how the season has gone so far. Call when a week is
 ## finished, before moving on to the next.
 static func add_fixtures_after(career: Career, round_number: int) -> void:
-	if round_number != league_rounds(career):
+	var after := round_number - league_rounds(career)   # 0 once the league rounds are done
+	if after < 0:
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([career.career_seed, career.season, "finals"])
+	rng.seed = hash([career.career_seed, career.season, "finals", after])
+	if after < CupRules.rounds(career):
+		for pair in CupRules.pairs(career, after):
+			var f := _fixture(pair[0], pair[1], round_number + 1, 0, rng)
+			f.is_final = true
+			f.competition = "%s %s" % [CupRules.CUP_NAME, CupRules.ROUND_NAMES[after]]
+			career.fixtures.append(f)
+	if after > 0:
+		return
 	for number in range(1, career.leagues.size() + 1):
 		if league(career, number).has_final:
 			var rows := table(career, number)
@@ -86,6 +99,13 @@ static func round_fixtures(career: Career, round_number: int, number: int) -> Ar
 		if f.round_number == round_number and f.division == number:
 			out.append(f)
 	return out
+
+
+## What to show for a week to someone following one league: its matches, or the cup's once the
+## leagues are over.
+static func week_fixtures(career: Career, round_number: int, number: int) -> Array[FixtureData]:
+	var out := round_fixtures(career, round_number, number)
+	return out if not out.is_empty() else round_fixtures(career, round_number, 0)
 
 
 ## The club's match in a week, or null if it has none.
@@ -120,7 +140,7 @@ static func table(career: Career, number: int) -> Array[LeagueRow]:
 		if f.division == number and f.played and not f.is_final:
 			_count_result(by_club[f.home], home_total(f), away_total(f))
 			_count_result(by_club[f.away], away_total(f), home_total(f))
-	rows.sort_custom(_ranks_above)
+	rows.sort_custom(ranks_above)
 	return rows
 
 
@@ -208,7 +228,8 @@ static func _count_result(row: LeagueRow, scored: int, conceded: int) -> void:
 		row.lost += 1
 
 
-static func _ranks_above(a: LeagueRow, b: LeagueRow) -> bool:
+## Whether one table row belongs above another.
+static func ranks_above(a: LeagueRow, b: LeagueRow) -> bool:
 	if a.league_points() != b.league_points():
 		return a.league_points() > b.league_points()
 	if a.difference() != b.difference():
