@@ -17,10 +17,8 @@ extends Node2D
 const SPRITE_HEIGHT := 56.0
 const SEL_Y   := -SPRITE_HEIGHT - 2.0     # selection-triangle tip, just above the head
 const DOTS_Y  := -SPRITE_HEIGHT - 18.0    # step dots / stun stars, above the head
-const CHEST_Y := -SPRITE_HEIGHT * 0.5     # aim-arrow origin, mid-figure
 
 const C_CHEVRON    := Color(1.0, 1.0, 1.0, 0.5)      # ground facing chevron
-const C_AIM        := Color(1.0, 0.88, 0.1, 0.90)
 const C_DASH_RDY   := Color(0.30, 1.00, 0.55, 0.95)  # dash ready ring
 const C_DASH_CD    := Color(0.45, 0.45, 0.50, 0.55)  # dash cooling ring (track)
 const C_DASH_FILL  := Color(0.30, 0.80, 1.00, 0.90)  # dash cooldown progress arc
@@ -68,8 +66,8 @@ func _draw() -> void:
 	#   • the GROUND plane (flattened ellipse) — shadow, facing chevron and the status
 	#     rings, which read best lying flat around the feet like a broadcast overlay;
 	#   • the UPRIGHT figure — the depth-scaled animation frame standing feet-on-ground;
-	#   • the UPRIGHT labels — selection marker, step dots, stun, aim arrow, anchored
-	#     above the head / at the chest.
+	#   • the UPRIGHT labels — selection marker, step dots, stun, anchored above
+	#     the head. (KickPreview shows the aim.)
 	var gp   := _p.global_position
 	var s    := PitchProjection.scale_at(gp.y)
 	var base := PitchProjection.ground(gp) - gp   # node origin → projected ground
@@ -94,7 +92,7 @@ func _draw() -> void:
 	draw_set_transform(base, 0.0, Vector2(s, s))
 	_draw_figure()
 
-	# ── Upright labels (above the head / at the chest) ──────────────────────────
+	# ── Upright labels (above the head) ──────────────────────────
 	if _p.is_selected:
 		var tip   := Vector2(0.0, SEL_Y)
 		var left  := tip + Vector2(-7.0, -13.0)
@@ -103,8 +101,6 @@ func _draw() -> void:
 	if _p._stun_timer > 0.0:
 		_draw_stun_stars()
 	if _p.is_human_controlled:
-		if _p.is_set_piece_taker or _p._pass_phase != 0 or _p._shoot_phase != 0:
-			_draw_aim_arrow()
 		if _p.is_carrying:
 			_draw_step_dots()
 
@@ -183,15 +179,6 @@ func _draw_stun_stars() -> void:
 func _draw_jockey() -> void:
 	var a := _p.facing.angle()
 	draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 6.0, a - 0.7, a + 0.7, 16, C_JOCKEY, 2.5, true)
-
-
-func _draw_aim_arrow() -> void:
-	var o    := Vector2(0.0, CHEST_Y)   # springs from the chest, not the feet
-	var tip  := o + _p.aim_dir * 52.0
-	var perp := Vector2(-_p.aim_dir.y, _p.aim_dir.x)
-	draw_line(o, tip,                                            C_AIM, 2.0)
-	draw_line(tip, tip - _p.aim_dir * 11.0 + perp * 7.0,        C_AIM, 2.0)
-	draw_line(tip, tip - _p.aim_dir * 11.0 - perp * 7.0,        C_AIM, 2.0)
 
 
 func _draw_step_dots() -> void:

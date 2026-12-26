@@ -15,11 +15,16 @@ const CAM_FOLLOW_Y  := 2.0    # vertical follow responsiveness (gentler)
 const CAM_VERT_BIAS := 0.30   # only drift this fraction toward the ball's screen y
 const CAM_MAX_ROT   := 0.06   # rad of pan/turn at the extremes of the pitch
 const CAM_ROT_LERP  := 2.5    # how quickly the pan eases toward its target angle
+const LOOK_AHEAD_LIMIT := 0.7  # share of the half-screen the view may shift for a long kick
 const SHAKE_DECAY   := 34.0   # px/sec the shake magnitude bleeds off
 
 ## The ball the camera tracks. Set by match_scene right after the scene spawns; the
 ## camera does nothing until it is wired (guards on null).
 var ball: Node2D = null
+
+## A spot on the flat pitch to keep in view as well as the ball, such as where a charged
+## kick will land. Vector2.INF for none. match_scene sets it every frame.
+var look_at_spot := Vector2.INF
 
 # Presentation-only RNG for the shake jitter — always randomised, never the seeded
 # simulation RNG, so a jolt can never perturb a deterministic match.
@@ -48,14 +53,27 @@ func _follow(delta: float) -> void:
 	if ball == null:
 		return
 	var target := PitchProjection.ground(ball.global_position)
+	var look_ahead := Vector2.ZERO
+	if look_at_spot.is_finite():
+		look_ahead = _look_ahead(target, PitchProjection.ground(look_at_spot))
 	var cam := global_position
-	var fx := lerpf(cam.x, target.x,                 clampf(CAM_FOLLOW_X * delta, 0.0, 1.0))
-	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS, clampf(CAM_FOLLOW_Y * delta, 0.0, 1.0))
+	var fx := lerpf(cam.x, target.x + look_ahead.x, clampf(CAM_FOLLOW_X * delta, 0.0, 1.0))
+	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS + look_ahead.y, clampf(CAM_FOLLOW_Y * delta, 0.0, 1.0))
 	global_position = Vector2(fx, fy)
 	# Pan/turn slightly toward whichever end the play is at — the broadcast "the
 	# camera swings to follow the ball downfield" feel.
 	var pan := clampf(ball.global_position.x / PitchGeometry.HALF_LENGTH, -1.0, 1.0)
 	rotation = lerpf(rotation, pan * CAM_MAX_ROT, clampf(CAM_ROT_LERP * delta, 0.0, 1.0))
+
+
+## How far to shift the view so `spot` shows too: halfway there, but never so far that the
+## ball nears the edge of the screen. The shift is along the kick, so the mouse cursor keeps
+## pointing the same way as the view moves under it.
+func _look_ahead(from: Vector2, spot: Vector2) -> Vector2:
+	var most := get_viewport_rect().size / zoom * 0.5 * LOOK_AHEAD_LIMIT
+	var shift := (spot - from) * 0.5
+	var over := maxf(absf(shift.x) / most.x, absf(shift.y) / most.y)
+	return shift / maxf(over, 1.0)
 
 
 ## Bleed the shake off each frame, jittering the camera offset while it lasts.
