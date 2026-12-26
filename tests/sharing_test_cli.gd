@@ -216,10 +216,11 @@ func _play_as_guest() -> void:
 	_careers.decide(ManagerDecision.make("no such thing", _career().managed_club, [1, 2, 3], ["x"]))
 	var first: PlayerData = _career().managed_club.squad[0]
 	_careers.swap_players(0, 1)
-	_careers.set_training(SquadLife.Intensity.HARD, 1)
 	_careers.change_tactics("save_tactics", [] as Array[int], ["Mine"] as Array[String])
 	if not _career().inbox.is_empty():
 		_careers.mark_read(_career().inbox[0].id)
+	# Last, because its arrival is what shows that everything before it has been done too.
+	_careers.set_training(SquadLife.Intensity.HARD, 1)
 	await _until(func() -> bool:
 		return _career().managed_club.training_intensity == SquadLife.Intensity.HARD)
 	_check("their team changes", _career().managed_club.squad[1] == first)
