@@ -20,16 +20,16 @@ static func value(p: PlayerData, season: int) -> int:
 	var rating := float(SquadRules.natural_rating(p))
 	if p.age < 25:
 		rating += maxf(p.potential - rating, 0.0) * _PROMISE
-	var worth := _worth(rating) * pow(_FADE, maxi(p.age - _FADES_FROM + 1, 0))
+	var worth := worth(rating) * pow(_FADE, maxi(p.age - _FADES_FROM + 1, 0))
 	var left := maxi(p.contract_until - season, 0)
 	if left < _CONTRACT.size():
 		worth *= _CONTRACT[left]
-	return _rounded(worth)
+	return rounded(worth)
 
 
 ## The usual weekly wage for a player this good.
 static func fair_wage(p: PlayerData) -> int:
-	return maxi(_rounded(_worth(SquadRules.natural_rating(p)) * WAGE_SHARE), MIN_WAGE)
+	return maxi(rounded(worth(SquadRules.natural_rating(p)) * WAGE_SHARE), MIN_WAGE)
 
 
 ## "€950", "€42k" or "€9.4m".
@@ -45,12 +45,13 @@ static func money_text(amount: int) -> String:
 	return "%s€%d" % [sign_text, size]
 
 
-static func _worth(rating: float) -> float:
+## What a player of this rating at their peak is worth.
+static func worth(rating: float) -> float:
 	return _VALUE_AT_40 * pow(_VALUE_GROWTH, rating - 40.0)
 
 
 ## To two significant figures, which is how people talk about money.
-static func _rounded(amount: float) -> int:
+static func rounded(amount: float) -> int:
 	if amount < 100.0:
 		return roundi(amount)
 	var step := pow(10.0, floorf(log(amount) / log(10.0)) - 1.0)

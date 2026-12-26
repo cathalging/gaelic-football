@@ -20,6 +20,8 @@ static func morale(p: PlayerData) -> String:
 static func status(p: PlayerData) -> String:
 	if p.injury_weeks > 0:
 		return "Out %d wk" % p.injury_weeks
+	if p.is_listed:
+		return "For sale"
 	if p.promise_weeks > 0:
 		return "Promised"
 	return ""
@@ -49,3 +51,10 @@ static func _level(value: int) -> int:
 	while level < _LEVELS.size() and value >= _LEVELS[level]:
 		level += 1
 	return level
+
+
+## "1st", "2nd", "11th".
+static func ordinal(n: int) -> String:
+	if n % 100 in [11, 12, 13]:
+		return "%dth" % n
+	return str(n) + ({1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th") as String)

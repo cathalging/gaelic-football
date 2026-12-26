@@ -16,7 +16,9 @@ var _seat := MatchPlayerSlot.new()
 	%SquadButton: %SquadPanel,
 	%TacticsButton: %TacticsPanel,
 	%TrainingButton: %TrainingPanel,
+	%TransfersButton: %TransfersPanel,
 	%TableButton: %TablePanel,
+	%ClubButton: %ClubPanel,
 	%FixturesButton: %FixturesPanel,
 	%StatsButton: %StatsPanel,
 }
@@ -33,6 +35,15 @@ func _ready() -> void:
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
 	%TacticsPanel.option_chosen.connect(CareerManager.set_tactic)
 	%TrainingPanel.training_chosen.connect(CareerManager.set_training)
+	for pane: Control in [%PlayersPanel.get_node("%Deal"), %TransfersPanel.get_node("%Deal")]:
+		pane.bid_made.connect(CareerManager.make_bid)
+		pane.contract_offered.connect(CareerManager.offer_contract)
+		pane.listed.connect(CareerManager.list_player)
+		pane.released.connect(CareerManager.release_player)
+	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
+	var is_pro := CareerManager.active_career.world == Career.PRO
+	%TransfersButton.visible = is_pro
+	%ClubButton.visible = is_pro
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
 	%InboxButton.pressed.connect(%InboxPanel.open_latest)
@@ -89,6 +100,8 @@ func _show_team(career: Career) -> void:
 	%PlayersPanel.show_career(career)
 	%TrainingPanel.show_club(career.managed_club)
 	%InboxPanel.show_career(career)
+	%TransfersPanel.show_career(career)
+	%ClubPanel.show_career(career)
 	_show_unread()
 
 

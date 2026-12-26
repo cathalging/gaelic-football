@@ -11,6 +11,8 @@ extends RefCounted
 static func upgrade(career: Career, from_version: int) -> void:
 	if from_version < 2:
 		_to_2(career)
+	if from_version < 3 and career.world == Career.PRO:
+		Finance.set_up(career)   # version 3: professional clubs have money
 
 
 ## Version 2: leagues became data, and clubs got ids. Every older career is a county one.

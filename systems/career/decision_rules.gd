@@ -16,6 +16,14 @@ const SET_TRAINING := "set_training"
 ## An InboxMessage id, and the place of the answer in its choices.
 const ANSWER := "answer"
 
+# Dealings, in professional careers. Each starts with a player id.
+const BID := "bid"                    ## and the fee
+const OFFER_CONTRACT := "offer_contract"   ## and the weekly wage, and the last season
+const LIST_PLAYER := "list_player"    ## and 1 to put them up for sale, or 0 not to
+const RELEASE := "release"
+## Nothing with it: build the academy up a level.
+const BUILD_ACADEMY := "build_academy"
+
 
 ## Carry out the decision. Returns false, with the career unchanged, if it isn't allowed.
 static func apply(career: Career, d: ManagerDecision) -> bool:
@@ -35,6 +43,30 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 		ANSWER:
 			return d.numbers.size() == 2 and club == career.managed_club \
 					and Inbox.answer(career, d.numbers[0], d.numbers[1])
+	return career.world == Career.PRO and _deal(career, club, d)
+
+
+static func _deal(career: Career, club: ClubData, d: ManagerDecision) -> bool:
+	if d.kind == BUILD_ACADEMY:
+		return Finance.build_academy(club)
+	if d.numbers.is_empty():
+		return false
+	var p := TransferRules.player_by_id(career, d.numbers[0])
+	if p == null:
+		return false
+	match d.kind:
+		BID:
+			return d.numbers.size() == 2 and TransferRules.bid(career, p, club, d.numbers[1])
+		OFFER_CONTRACT:
+			return d.numbers.size() == 3 \
+					and ContractRules.offer(career, p, club, d.numbers[1], d.numbers[2])
+		LIST_PLAYER:
+			if d.numbers.size() != 2 or p not in club.squad:
+				return false
+			p.is_listed = d.numbers[1] == 1
+			return true
+		RELEASE:
+			return p in club.squad and ContractRules.release(career, p, club)
 	return false
 
 

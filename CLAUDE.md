@@ -324,6 +324,14 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   Add weekly systems there, each with its own random generator seeded with a name of its own.
 - **How players are doing.** `SquadLife.match_factor(p)` is the one number a match needs: 1 when fresh and
   in ordinary form and spirits. Use `natural_rating()` for ability and `rating_today()` for picking.
+- **Money and transfers** are for `PRO` careers only. `Finance` (income, budgets, the board),
+  `ContractRules` (what players ask for), `TransferRules` (windows, prices, bids, moving players),
+  `ClubAI` (other clubs' business) and `ProSeason` (retiring, contracts ending, youth, between seasons).
+  Everything scales with `ClubData.reputation`. After changing any number, run
+  `tests/pro_world_test_cli.gd` and look at its report: over ten seasons the leagues' ratings should stay
+  near their clubs' strengths, few clubs should be in debt, and nobody should pile up years of wages.
+  Move players only with `TransferRules.move()`, `ContractRules.let_go()` or `SquadRules.remove()`, which keep the
+  line-up whole. Squads are not always 26.
 - **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which
   `Inbox.answer()` carries out. For a new kind of question, add a constant and a case there.
 - **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.

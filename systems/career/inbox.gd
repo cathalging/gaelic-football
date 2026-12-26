@@ -7,6 +7,10 @@ extends RefCounted
 const NEWS := "news"
 ## A player wants to start more often. Answers: promise it, or refuse.
 const WANTS_GAMES := "wants_games"
+## Another club wants to buy a player. Answers: accept, ask for more, or turn it down.
+const BID := "bid"
+## Contracts are running out. Answers: offer everyone what they ask, or leave it to the manager.
+const CONTRACTS := "contracts"
 
 const KEPT := 60   ## older messages are thrown away
 
@@ -61,6 +65,12 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 			if place == -1:
 				return false
 			SquadLife.answer_wants_games(career.managed_club.squad[place], choice == 0)
+		CONTRACTS:
+			if choice == 0:
+				m.text += "\n\n" + ContractRules.renew_all(career)
+		BID:
+			if not ClubAI.answer_bid(career, m, choice):
+				return false
 	m.chosen = choice
 	m.is_read = true
 	return true

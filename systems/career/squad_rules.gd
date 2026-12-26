@@ -68,6 +68,17 @@ static func pick_best(club: ClubData) -> void:
 	club.squad.assign(picked)
 
 
+## Take a player out of the squad. If they were in the team, the best substitute takes their
+## place, so that everyone else keeps theirs.
+static func remove(club: ClubData, p: PlayerData) -> void:
+	var place := club.squad.find(p)
+	if place < STARTERS and club.squad.size() > STARTERS:
+		var best := _best_for(LINE_UP[place], club.squad.slice(STARTERS))
+		club.squad[club.squad.find(best)] = p
+		club.squad[place] = best
+	club.squad.erase(p)
+
+
 ## Swap each injured starter for the best substitute. Returns [who went out, who came in] for
 ## each.
 static func replace_unavailable(club: ClubData) -> Array[Array]:
