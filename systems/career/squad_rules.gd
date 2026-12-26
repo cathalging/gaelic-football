@@ -3,6 +3,8 @@ extends RefCounted
 ## SquadRules — what makes a player good in each role, and picking the best fifteen.
 
 const STARTERS := 15
+## Rating points a manager's full trust is worth when the team is picked.
+const _TRUST_WORTH := 0.1
 const ROLES: Array[String] = ["GK", "DEF", "MID", "FWD"]
 
 
@@ -99,7 +101,7 @@ static func _best_for(role: String, players: Array[PlayerData]) -> PlayerData:
 	var best: PlayerData = null
 	var best_score := -INF
 	for p in players:
-		var score := rating_today(p, role)
+		var score := rating_today(p, role) + (p.trust - 50) * _TRUST_WORTH
 		score += 1000.0 if p.position == role else 0.0
 		score += 10000.0 if (p.position == "GK") == (role == "GK") else 0.0
 		score += 100000.0 if SquadLife.is_available(p) else 0.0

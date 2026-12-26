@@ -20,6 +20,11 @@ static func gap_at(age: int) -> float:
 	return _GAP_OLD[mini(age - 30, _GAP_OLD.size() - 1)]
 
 
+## How far an attribute falls in the season a player is this age: nothing before 29.
+static func decline(age: int, attribute: String) -> float:
+	return maxf(gap_at(age + 1) - gap_at(age), 0.0) * _DECLINE[attribute] if age >= 29 else 0.0
+
+
 ## Move one attribute on by a week of a season that has `season_weeks`. `rate` is how well a
 ## young player is coming on: 1 is ordinary. Age wins in the end, whatever the rate.
 static func a_week_on(p: PlayerData, attribute: String, season_weeks: int, rate: float,
@@ -30,7 +35,7 @@ static func a_week_on(p: PlayerData, attribute: String, season_weeks: int, rate:
 		# Close the same share of whatever gap this player has, so late developers catch up.
 		change = maxf(p.potential - SquadRules.natural_rating(p), 0.0) * -step / gap_at(p.age) * rate
 	elif step > 0.0:
-		change = -step * _DECLINE[attribute]
+		change = -decline(p.age, attribute)
 	elif p.age < 30 and p.potential > SquadRules.natural_rating(p):
 		change = 0.8 * rate   # a little more to find at their peak
 	change /= season_weeks

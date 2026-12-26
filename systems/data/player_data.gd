@@ -39,6 +39,9 @@ class_name PlayerData
 ## What is wrong with them, e.g. "a dead leg", and the weeks until they can play again.
 @export var injury: String = ""
 @export var injury_weeks: int = 0
+## What their manager thinks of them beyond their ability (0–100). 50 = nothing either way. Only
+## moves in a Player Career, for the person's own player (see PlayerLife).
+@export var trust: int = 50
 ## Their club's matches in a row they were left out of while fit.
 @export var weeks_out: int = 0
 ## Starts the manager still owes them, and the weeks left to give them in.

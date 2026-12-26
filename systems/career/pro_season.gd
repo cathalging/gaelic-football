@@ -18,7 +18,7 @@ const CONTRACT_WARNINGS: Array[int] = [6, 14]
 
 ## Turn every squad over into the career's new season.
 static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
-	var managed := career.managed_club
+	var managed := career.run_by_person()
 	var retired: Array[PlayerData] = []
 	var left: Array[PlayerData] = []
 	var old_free_agents := career.free_agents.duplicate()
@@ -30,7 +30,7 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 				SquadRules.remove(club, p)
 				if club == managed:
 					retired.append(p)
-			elif p.contract_until < career.season:
+			elif p.contract_until < career.season and p != career.controlled_player:
 				if club != managed and _is_worth_keeping(club, p):
 					ContractRules.sign_player(p, PlayerMarket.fair_wage(p),
 							career.season + rng.randi_range(1, ContractRules.LONGEST - 1))
@@ -49,11 +49,12 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 			_trim(career, club)
 			SquadRules.pick_best(club)
 	career.free_agents.resize(mini(career.free_agents.size(), _FREE_AGENTS_KEPT * 2))
-	_tell_manager(career, retired, left, intake)
+	if managed != null:
+		_tell_manager(career, retired, left, intake)
 
 
 static func after_week(career: Career) -> void:
-	if career.current_round not in CONTRACT_WARNINGS:
+	if career.run_by_person() == null or career.current_round not in CONTRACT_WARNINGS:
 		return
 	var names: Array[String] = []
 	for p in career.managed_club.squad:
@@ -104,13 +105,14 @@ static func _trim(career: Career, club: ClubData) -> void:
 		return x < y if x != y else a.id < b.id)
 	for p: PlayerData in by_use:
 		p.is_listed = false
-		if club.squad.size() > _COMFORTABLE and TransferRules.can_spare(club, p):
+		if club.squad.size() > _COMFORTABLE and p != career.controlled_player \
+				and TransferRules.can_spare(club, p):
 			ContractRules.let_go(career, p, club)
 	if club.balance < 0:   # sell people worth something
 		by_use = club.squad.duplicate()
 		by_use.sort_custom(func(a: PlayerData, b: PlayerData) -> bool: return a.wage > b.wage)
 	for p: PlayerData in by_use.slice(0, 4):
-		p.is_listed = p in club.squad and p.age >= 22
+		p.is_listed = p in club.squad and p.age >= 22 and p != career.controlled_player
 
 
 static func _use(p: PlayerData) -> float:

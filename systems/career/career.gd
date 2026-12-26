@@ -29,10 +29,13 @@ const PRO := "pro"
 @export var clubs: Array[ClubData] = []
 @export var fixtures: Array[FixtureData] = []
 
-## The club/county the user controls in Manager Career.
+## The club the career follows: the one the user manages, or in a Player Career the one their
+## player is at. Ask run_by_person() before treating it as managed.
 @export var managed_club: ClubData
-## The single player the user controls in Player Career.
+## The single player the user controls in Player Career, and what is kept about them. null in a
+## Manager Career.
 @export var controlled_player: PlayerData
+@export var player_life: PlayerLifeData
 ## Seasons already finished, oldest first.
 @export var history: Array[SeasonRecord] = []
 ## What the manager has decided this season, oldest first.
@@ -50,3 +53,13 @@ const PRO := "pro"
 @export var is_sacked: bool = false
 ## The manager's dealings this window.
 @export var talks: Array[TransferTalk] = []
+
+
+## True if the user is a player, and the AI manages every club.
+func is_player_career() -> bool:
+	return controlled_player != null
+
+
+## The club a person manages, or null in a Player Career.
+func run_by_person() -> ClubData:
+	return null if is_player_career() else managed_club

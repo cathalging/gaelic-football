@@ -25,7 +25,7 @@ static func do_business(career: Career, tick: String, bids_allowed: bool) -> voi
 	var market := _market(career)
 	var deals: Array[Array] = []   # [player, from, to, fee]
 	for club in career.clubs:
-		if club == career.managed_club or rng.randf() >= _ACTIVE \
+		if club == career.run_by_person() or rng.randf() >= _ACTIVE \
 				or club.squad.size() >= TransferRules.MOST_PLAYERS - 2:
 			continue
 		var found := _find_signing(career, club, market, rng)
@@ -33,7 +33,7 @@ static func do_business(career: Career, tick: String, bids_allowed: bool) -> voi
 			continue
 		var p: PlayerData = found[1]
 		var seller: ClubData = found[2]
-		if seller == career.managed_club:
+		if seller == career.run_by_person():
 			if bids_allowed:
 				_bid_for(career, p, club, found[3])
 			continue
@@ -50,6 +50,8 @@ static func _market(career: Career) -> Dictionary:
 		out[role] = []
 	for club in career.clubs:
 		for p in club.squad:
+			if p == career.controlled_player:
+				continue   # PlayerDeals brings them their offers
 			if p.age <= _OVER_THE_HILL or p.is_listed:
 				out[p.position].append([SquadRules.natural_rating(p), p, club, -1])
 	for p in career.free_agents:

@@ -33,8 +33,8 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 		career.next_club_id += 1
 		club.tactics = TacticsData.new()
 		if club.club_name != club_name:
-			_give_style(club, rng)
-			_give_formation(club, career_seed)
+			give_style(club, rng)
+			give_formation(club, career_seed)
 		_fill_squad(career, club, rng)
 		SquadRules.pick_best(club)
 		career.clubs.append(club)
@@ -61,10 +61,12 @@ static func clubs_of(world: String) -> Array[ClubData]:
 static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
 	var is_pro := career.world == Career.PRO
+	var is_managed := career.run_by_person() != null
 	if is_pro:
 		var reputation := career.managed_club.reputation
 		Finance.end_season(career)
-		JobRules.judge_season(career, reputation)
+		if is_managed:
+			JobRules.judge_season(career, reputation)
 	var next := LeagueRules.next_divisions(career)
 	career.season += 1
 	career.current_round = 1
@@ -76,15 +78,19 @@ static func start_next_season(career: Career) -> void:
 	if is_pro:
 		career.talks.clear()
 		ProSeason.turn_over(career, rng)
-		Scouting.new_season(career)
+		if is_managed:
+			Scouting.new_season(career)
 		Finance.start_season(career)
 		for i in ClubAI.PRE_SEASON_ROUNDS:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
 	else:
 		_turn_counties_over(career, rng)
-	SquadRules.replace_unavailable(career.managed_club)
-	if is_pro:
-		JobRules.start_season(career)
+	if is_managed:
+		SquadRules.replace_unavailable(career.managed_club)
+		if is_pro:
+			JobRules.start_season(career)
+	else:
+		PlayerDeals.start_season(career)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
 
@@ -150,13 +156,13 @@ static func _season_rng(career: Career) -> RandomNumberGenerator:
 
 
 ## Give an AI club its own way of playing.
-static func _give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
+static func give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
 	for choice in TacticsChoices.CHOICES.size():
 		TacticsChoices.apply(club.tactics, choice, rng.randi_range(0, 2))
 
 
 ## Half of the AI clubs line out in something other than the traditional formation.
-static func _give_formation(club: ClubData, career_seed: int) -> void:
+static func give_formation(club: ClubData, career_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([career_seed, club.id, "formation"])
 	if rng.randf() < 0.5:

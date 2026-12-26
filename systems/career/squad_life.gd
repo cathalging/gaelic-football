@@ -99,7 +99,10 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			if stats != null:
 				share = clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
 				rating = stats.rating
-			_train(club, p, share, season_weeks, rng)
+			if p == career.controlled_player:
+				PlayerLife.train(career, share, rating)
+			else:
+				_train(club, p, share, season_weeks, rng)
 			_tire_and_recover(club, p, share, rng)
 			_mood(p, started, played, rating if share > 0.0 else 0.0, margin, standard)
 			_health(career, club, p, share, rng)
@@ -193,7 +196,7 @@ static func _mood(p: PlayerData, started: bool, played: bool, rating: float, mar
 
 static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
 		rng: RandomNumberGenerator) -> void:
-	var is_managed := club == career.managed_club
+	var is_managed := club == career.run_by_person()
 	if p.injury_weeks > 0:
 		p.injury_weeks -= 1
 		if p.injury_weeks == 0:
@@ -251,7 +254,9 @@ static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> vo
 			return
 		if m.season == career.season and career.current_round - m.week < _ASKS_AGAIN_AFTER:
 			asked[m.player_id] = true
-	var club := career.managed_club
+	var club := career.run_by_person()
+	if club == null:
+		return
 	var standard := _starting_standard(club)
 	for p in club.squad:
 		if p.weeks_out >= _PATIENCE and p.morale < _ASKS_BELOW and p.promise_weeks == 0 \

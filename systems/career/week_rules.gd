@@ -21,6 +21,7 @@ static func finish_week(career: Career) -> void:
 		file_report(career, f)
 	Inbox.after_week(career)
 	SquadLife.after_week(career, appearances)
+	var is_managed := career.run_by_person() != null
 	if career.world == Career.PRO:
 		var confidence := career.managed_club.board_confidence
 		Finance.after_week(career)
@@ -29,8 +30,11 @@ static func finish_week(career: Career) -> void:
 					TransferRules.is_window_open_in(career.current_round + 1))
 		TransferRules.after_week(career)
 		ProSeason.after_week(career)
-		Scouting.after_week(career)
-		JobRules.after_week(career, confidence)
+		if is_managed:
+			Scouting.after_week(career)
+			JobRules.after_week(career, confidence)
+	if career.is_player_career():
+		PlayerLife.after_week(career, appearances)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	_pick_teams(career)
 	career.current_round += 1
@@ -53,7 +57,7 @@ static func file_report(career: Career, f: FixtureData) -> void:
 ## that someone has to stand in for an injured player.
 static func _pick_teams(career: Career) -> void:
 	for club in career.clubs:
-		if club != career.managed_club:
+		if club != career.run_by_person():
 			SquadRules.pick_best(club)
 			continue
 		for change in SquadRules.replace_unavailable(club):
