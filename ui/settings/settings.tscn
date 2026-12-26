@@ -1,6 +1,7 @@
 [gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://ui/settings/settings.gd" id="1_settings"]
+[ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2_backdrop"]
 
 [node name="Settings" type="Control"]
 layout_mode = 3
@@ -10,6 +11,10 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_settings")
+
+[node name="MenuBackdrop" parent="." instance=ExtResource("2_backdrop")]
+layout_mode = 1
+dim = 0.6
 
 [node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -25,6 +30,7 @@ theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="CenterContainer/VBoxContainer"]
 layout_mode = 2
+theme_type_variation = &"TitleLabel"
 text = "SETTINGS"
 horizontal_alignment = 1
 
