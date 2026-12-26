@@ -5,20 +5,22 @@
 | Action       | Keyboard          | Controller                  | Notes                                        |
 |--------------|-------------------|-----------------------------|----------------------------------------------|
 | Move         | WASD              | Left stick / D-pad          |                                              |
-| Dash         | Shift             | Right trigger               | Short burst, **ball carrier only**, then a long cooldown |
-| Aim          | Mouse position    | Right stick                 | No named action — read directly from axis    |
-| Pass (hand)  | Z (tap)           | A (tap)                     | Quick punch pass in aim direction            |
-| Pass (kick)  | Z (hold)          | A (hold)                    | Charged kick pass; longer hold = more power  |
-| Shoot (point)| X (tap or hold)   | B (tap or hold)             | Over the bar; longer hold = more power       |
-| Shoot (goal) | X (double-tap, hold 2nd) | B (double-tap, hold 2nd) | Drive at the goal; power from the second hold |
+| Dash         | Shift             | Right trigger               | Short burst for any player you control, then a cooldown |
+| Aim          | Mouse position    | Player's facing direction   | No named action — read directly              |
+| Pass (hand)  | Left click (tap)  | A (tap)                     | Quick punch pass in aim direction            |
+| Pass (kick)  | Left click (double-tap, hold 2nd) | A (double-tap, hold 2nd) | Charged kick pass; power from the second hold |
+| Shoot (point)| Right click (tap or hold) | B (tap or hold)             | Over the bar; longer hold = more power       |
+| Shoot (goal) | Right click (double-tap, hold 2nd) | B (double-tap, hold 2nd) | Drive at the goal; power from the second hold |
 | Solo         | C                 | X                           | Toe-tap — resets 4-step counter (unlimited)  |
 | Bounce       | V                 | Y                           | Bounce — resets 4-step counter (once/possession) |
 | Tackle       | F                 | Right bumper                | Near a carrier — starts the timing contest (see below) |
 | Jockey       | E (hold)          | Left trigger (hold)         | **Defender only** — shadow the carrier at a controlled speed to line up a tackle |
 | Pause / Menu | Esc               | Start                       | Returns to main menu in Quick Play           |
 
-Switching player on defence is on **Q / controller button 9** (`switch_player`) — hands
-you the teammate nearest the ball, which is usually already in tackle range.
+Switching player on defence is on **Q / left bumper** (`switch_player`) — hands you the
+teammate nearest the ball, which is usually already in tackle range. On a controller,
+flicking the **right stick** switches to the nearest teammate in that direction. You
+can't switch to a player another human is controlling.
 
 ### Jockeying (contain)
 You don't have to chase a carrier flat-out. **Hold Jockey** (defender, no ball) to move
@@ -27,13 +29,14 @@ short blue arc shows who you're containing. Shepherd them away from goal and ont
 weak side, then strike with **Tackle** from the front (a front/side tackle is legal; from
 behind is a foul). Defending is about position, not pace.
 
-### Tap vs hold threshold
-`pass` and `shoot` use a **0.20 s** threshold: release before 0.20 s = tap, after = hold.
-Power scales from 0 to 1.5 s.
+### Tap, double-tap and hold
+A second press of `pass` or `shoot` within **0.28 s** of releasing the first counts as a
+double-tap. Holding the first press past 0.28 s commits to a hand pass or a point attempt.
+Power reaches full after a **0.8 s** hold.
 
 ### Dash
-Only the player **carrying the ball** can dash — a short speed burst followed by a long
-cooldown. The ring around the controlled carrier shows availability: solid **green** =
+Any player you control can dash, with or without the ball — a short speed burst followed
+by a cooldown. The ring around the controlled player shows availability: solid **green** =
 ready, a **blue arc filling** = recovering. A dash also spends **stamina** (shown on the
 bottom-left bar) and can't be started once your reserve runs low — sustained sprinting
 drains it, walking/idling recovers it.
@@ -56,6 +59,31 @@ The contest difficulty (zone widths) will later scale with player stats.
 - **Solo** resets the step counter with no limit on uses.
 - **Bounce** resets the step counter but may only be used **once per possession**.
 - Violating the 4-step rule gives away a free kick to the opposition at the spot.
+
+---
+
+## Match setup (Quick Play lobby)
+
+Quick Play opens a setup screen before the match.
+
+| Action                     | Keyboard            | Controller         |
+|----------------------------|---------------------|--------------------|
+| Single player              | Enter               | A                  |
+| Multiplayer                | M                   | X                  |
+| Back to main menu          | Esc                 | B                  |
+
+Single player gives the match to whichever device picked it. Multiplayer opens the team
+screen, where each device joins for itself:
+
+| Action                     | Keyboard            | Controller         |
+|----------------------------|---------------------|--------------------|
+| Join                       | Space               | A                  |
+| Move to Home / Away        | A / D or Left / Right | D-pad left / right |
+| Start the match            | Enter               | Start              |
+| Leave (or go back if not joined) | Esc           | B                  |
+
+Up to **4 players** can join, on either team in any split. The keyboard and mouse count as
+one player. In the match each player has their own marker colour and stamina bar.
 
 ---
 

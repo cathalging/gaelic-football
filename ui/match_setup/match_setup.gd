@@ -8,7 +8,8 @@ extends Control
 ##
 ## Stage TEAMS (multiplayer): each device joins on its own — a controller presses
 ## A, the keyboard presses Space — then moves between Home and Away with the
-## D-pad / A·D keys. Start (controller) / Enter (keyboard) launches.
+## D-pad / A·D keys. Start (controller) / Enter (keyboard) launches. The lobby
+## holds up to MatchConfig.MAX_SEATS players; further joins are ignored.
 ##
 ## Per-device detection mirrors PlayerInput: keyboard events are the keyboard
 ## seat; joypad events carry the device id, which becomes the seat's device. The
@@ -85,8 +86,7 @@ func _handle_pad_button(device: int, button: int) -> void:
 	# Stage TEAMS
 	match button:
 		JOY_BUTTON_A:
-			if _find_seat(false, device) == -1:
-				_seats.append(_make_slot(false, device))   # join on Home
+			_join_seat(false, device)
 		JOY_BUTTON_B:
 			var idx := _find_seat(false, device)
 			if idx != -1:
@@ -117,8 +117,7 @@ func _handle_key(keycode: int) -> void:
 	# Stage TEAMS
 	match keycode:
 		KEY_SPACE:
-			if _find_seat(true, 0) == -1:
-				_seats.append(_make_slot(true, 0))
+			_join_seat(true, 0)
 		KEY_ESCAPE:
 			var idx := _find_seat(true, 0)
 			if idx != -1:
@@ -153,6 +152,13 @@ func _find_seat(is_keyboard: bool, device: int) -> int:
 	return -1
 
 
+## Seat a device on Home, unless it has already joined or the lobby is full.
+func _join_seat(is_keyboard: bool, device: int) -> void:
+	if _seats.size() >= MatchConfig.MAX_SEATS or _find_seat(is_keyboard, device) != -1:
+		return
+	_seats.append(_make_slot(is_keyboard, device))
+
+
 func _remove_seat(index: int) -> void:
 	if index >= 0 and index < _seats.size():
 		_seats.remove_at(index)
@@ -175,6 +181,8 @@ func _start_multi() -> void:
 # ── Display ─────────────────────────────────────────────────────────────────--
 
 func _refresh_teams() -> void:
+	if _stage != Stage.TEAMS:
+		return   # the last input backed out to the mode screen, which set its own hint
 	for child in _home_list.get_children():
 		child.queue_free()
 	for child in _away_list.get_children():
@@ -185,6 +193,8 @@ func _refresh_teams() -> void:
 		(_home_list if s.team == 0 else _away_list).add_child(label)
 	_hint.text = "Controller: A join · D-pad ◄ ► team · Start play · B leave\n" \
 		+ "Keyboard: Space join · A/D team · Enter play · Esc leave"
+	if _seats.size() >= MatchConfig.MAX_SEATS:
+		_hint.text += "\nLobby full (%d players)" % MatchConfig.MAX_SEATS
 
 
 func _seat_label(slot: MatchPlayerSlot) -> String:
