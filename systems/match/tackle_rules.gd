@@ -56,7 +56,7 @@ const AI_FILL_TIME_AHEAD  := 0.25
 const AI_FILL_TIME_BEHIND := 0.90
 
 const LUNGE_TIME    := 0.14   # longest a lunge lasts before the tackle lands
-const LUNGE_SPEED   := AIPlayer.DASH_SPEED * 1.3
+const LUNGE_SPEED   := DashRules.SPEED * 1.3
 
 const MISTIME_STUN     := 0.45   # short, so one bad press doesn't take a person out of the play
 const MISTIME_COOLDOWN := 1.0    # the ring stays empty until this is over
