@@ -45,14 +45,28 @@ func play(home: ClubData, away: ClubData, seed: int = 0, seat: MatchPlayerSlot =
 
 
 ## Hand off to the match scene with the AI playing for both teams, for the manager of
-## `managed_team` to watch. The result arrives as it does for play().
-func watch(home: ClubData, away: ClubData, seed: int, managed_team: int) -> void:
+## `managed_team` to watch, or the managers of both. The result arrives as it does for play().
+func watch(home: ClubData, away: ClubData, seed: int, managed_team: int,
+		both_managed: bool = false) -> void:
 	var cfg := MatchConfig.new()
 	cfg.home_club  = home
 	cfg.away_club  = away
 	cfg.match_seed = seed
 	cfg.managed_team = managed_team
+	cfg.both_managed = both_managed
 	GameManager.start_match(cfg)
+
+
+## Hand off to the lobby for two managers' own match, where whoever is playing joins a side. A
+## side nobody joins is played by the AI. The result arrives as it does for play().
+func play_together(home: ClubData, away: ClubData, seed: int) -> void:
+	var cfg := MatchConfig.new()
+	cfg.home_club  = home
+	cfg.away_club  = away
+	cfg.match_seed = seed
+	cfg.managed_team = 0
+	cfg.both_managed = true
+	GameManager.open_match_lobby(cfg)
 
 
 ## Called by the interactive match scene when play ends, to deliver the played

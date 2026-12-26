@@ -202,7 +202,8 @@ const RS_FLICK_OFF := 0.3       # must fall below this before another flick fire
 var _full_time := false
 var _team_colors: Array[Color] = []
 var _managed_team := -1
-var _managed_kits: Array[KitData] = []   # outfield, goalkeeper
+var _both_managed := false   # the menu can go between two managers' teams
+var _kits: Array[Array] = []   # home then away: outfield, goalkeeper
 ## Who is on the pitch and the bench, how tired they are and each team's tactics (home, away).
 var _squads: Array[MatchSquad] = []
 var _watched := false   # a manager is watching, and the AI plays for both teams
@@ -218,11 +219,14 @@ func _ready() -> void:
 	_watched = cfg.is_watched()
 	_hud.set_team_names(_home_club.club_name, _away_club.club_name)
 	_managed_team = cfg.managed_team
+	_both_managed = cfg.both_managed
 	_difficulty = Difficulty.of(cfg.difficulty)
 	_squads = [MatchSquad.of(_home_club, 0, _resolve_squad(_home_club, 0)),
 			MatchSquad.of(_away_club, 1, _resolve_squad(_away_club, 1))]
 	if _watched:
 		_squads[_managed_team].has_assistant = false
+		if _both_managed:
+			_squads[1 - _managed_team].has_assistant = false
 	_tactics_a = _difficulty.adjusted(_squads[0].tactics)
 	_tactics_b = _difficulty.adjusted(_squads[1].tactics)
 
@@ -230,8 +234,7 @@ func _ready() -> void:
 	var kits := KitRules.choose(_home_club, _away_club)
 	_spawn_team(0, _team_a, briefs[0], kits.home, kits.home_keeper)
 	_spawn_team(1, _team_b, briefs[1], kits.away, kits.away_keeper)
-	_managed_kits.assign([kits.away, kits.away_keeper] if _managed_team == 1
-			else [kits.home, kits.home_keeper])
+	_kits = [[kits.home, kits.home_keeper], [kits.away, kits.away_keeper]]
 	_crowd.dress(kits.home, kits.away)
 	_team_colors = [kits.home_label, kits.away_label]
 	_hud.set_team_colors(kits.home_label, kits.away_label)
@@ -326,7 +329,16 @@ func _open_menu() -> void:
 
 func _show_managed_team() -> void:
 	if _managed_team != -1:
-		%MatchMenu.show_team(_squads[_managed_team], _recorder.minute, _managed_kits)
+		var kits: Array[KitData] = []
+		kits.assign(_kits[_managed_team])
+		%MatchMenu.show_team(_squads[_managed_team], _recorder.minute, kits,
+				_club_of(_managed_team).club_name if _both_managed else "")
+
+
+## The other manager has a turn at the menu.
+func _on_other_team_requested() -> void:
+	_managed_team = 1 - _managed_team
+	_show_managed_team()
 
 
 func _on_menu_closed() -> void:

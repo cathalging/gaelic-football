@@ -12,8 +12,11 @@ signal jobs_requested
 const LONGEST_TITLE := 26
 
 
-func show_career(career: Career, fixture: FixtureData) -> void:
+## `can_kick_off` = the match can be played or watched now.
+func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> void:
 	var club := career.managed_club
+	var is_shared := Managers.is_shared(career)
+	var opponent := Managers.opponent_in(career, fixture, club)
 	if career.is_sacked:
 		_show_sacked(career)
 	elif LeagueRules.is_season_over(career):
@@ -22,14 +25,18 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 		_show_match(career, fixture)
 	else:
 		_show_no_match(career)
-	%Play.visible = fixture != null and not career.is_sacked
-	%Watch.visible = fixture != null and not career.is_sacked
+	if opponent != null and not career.is_sacked:
+		_add_meeting(Managers.name_of(career, career.managers.find(opponent)), can_kick_off)
+	%Play.visible = can_kick_off
+	%Watch.visible = can_kick_off
 	%Simulate.visible = not LeagueRules.is_season_over(career) and not career.is_sacked
 	%Jobs.visible = career.is_sacked
 	%Simulate.text = "Simulate" if fixture != null \
 			else "Simulate %s" % LeagueRules.round_name_in_text(career, career.current_round)
+	if is_shared and not can_kick_off:
+		%Simulate.text = "Finish my week"
 	%NextSeason.visible = LeagueRules.is_season_over(career)
-	%NextSeason.text = "Start %d season" % (career.season + 1)
+	%NextSeason.text = ("Ready for %d" if is_shared else "Start %d season") % (career.season + 1)
 
 	# Long club names would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
@@ -70,6 +77,14 @@ func _show_match(career: Career, f: FixtureData) -> void:
 		detail += (" If it ends level, %s win for finishing higher." if f.division != 0 \
 				else " If it ends level, %s go through as the better seed.") % f.home.club_name
 	%Detail.text = detail
+
+
+## The other side has a manager in this career too.
+func _add_meeting(their_name: String, can_kick_off: bool) -> void:
+	if can_kick_off:
+		%Detail.text += " %s is ready to face you." % their_name
+	else:
+		%Detail.text += " %s manages them, and decides with you how to play it once you finish your week." % their_name
 
 
 func _show_sacked(career: Career) -> void:

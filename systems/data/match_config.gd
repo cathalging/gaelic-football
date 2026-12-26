@@ -31,6 +31,10 @@ const MAX_SEATS := 4
 ## human seats they are watching from the sideline.
 @export_range(-1, 1) var managed_team: int = -1
 
+## Both teams have a manager here, as when two in the same career meet. `managed_team` is then the
+## one shown first.
+@export var both_managed: bool = false
+
 ## Seed for this match's deterministic simulation rolls (tackle/save outcomes, wind,
 ## per-player shot spread). The same seed reproduces the same match on every peer —
 ## see CLAUDE.md "Deterministic simulation". 0 is the default Quick Play seed.
