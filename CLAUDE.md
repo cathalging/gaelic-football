@@ -298,6 +298,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   picking a team). League tables are always worked out from the fixtures, never stored.
 - **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
   are substitutes.
+- **Tactics.** `TacticsChoices` turns the three-way choices on the tactics screen into
+  `TacticsData` values. The middle option must match the `TacticsData` defaults. AI counties
+  get a random style when a career starts.
 - **Saving.** `CareerStore` writes every exported field of every resource it can reach, so
   new fields need no work. Renaming a field or class loses it from existing saves. The
   career is saved after every round and every change, to `user://careers/manager.json`.

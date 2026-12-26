@@ -11,6 +11,8 @@ var _seat := MatchPlayerSlot.new()
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
 	%OverviewButton: %OverviewPanel,
+	%SquadButton: %SquadPanel,
+	%TacticsButton: %TacticsPanel,
 	%TableButton: %TablePanel,
 	%FixturesButton: %FixturesPanel,
 }
@@ -22,6 +24,10 @@ func _ready() -> void:
 		button.pressed.connect(_open.bind(button))
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
+	CareerManager.team_changed.connect(_on_team_changed)
+	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
+	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
+	%TacticsPanel.option_chosen.connect(CareerManager.set_tactic)
 	CareerManager.resume_background()
 	_refresh()
 	if CareerManager.is_closing_round():
@@ -55,8 +61,16 @@ func _refresh() -> void:
 	%ClubName.text = career.managed_club.club_name
 	%Season.text = "%d  Division %d" % [career.season, career.managed_club.division]
 	%OverviewPanel.show_career(career, CareerManager.managed_fixture())
+	%SquadPanel.show_club(career.managed_club)
+	%TacticsPanel.show_club(career.managed_club)
 	%TablePanel.show_career(career)
 	%FixturesPanel.show_career(career)
+
+
+func _on_team_changed() -> void:
+	var career := CareerManager.active_career
+	%SquadPanel.show_club(career.managed_club)
+	%OverviewPanel.show_career(career, CareerManager.managed_fixture())   # the team rating
 
 
 func _open(button: Button) -> void:

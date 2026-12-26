@@ -15,6 +15,7 @@ func _initialize() -> void:
 			"same seed gives the same career")
 	for club in career.clubs:
 		_check(_line_up_is_valid(club), "%s line-up" % club.club_name)
+	_test_tactics()
 	for _season in 2:
 		_play_season(career)
 	_check(career.history.size() == 2 and career.season == CareerFactory.FIRST_SEASON + 2, "history")
@@ -23,6 +24,18 @@ func _initialize() -> void:
 	_test_round_simulator(career)
 	print("career test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
+
+
+func _test_tactics() -> void:
+	var fresh := TacticsData.new()
+	for choice in TacticsChoices.CHOICES.size():
+		var tactics := TacticsData.new()
+		TacticsChoices.apply(tactics, choice, TacticsChoices.MIDDLE)
+		for field: String in TacticsChoices.CHOICES[choice]["values"]:
+			_check(tactics.get(field) == fresh.get(field), "%s middle option is the default" % field)
+		for option in 3:
+			TacticsChoices.apply(tactics, choice, option)
+			_check(TacticsChoices.current(tactics, choice) == option, "tactics option reads back")
 
 
 func _play_season(career: Career) -> void:

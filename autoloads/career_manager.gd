@@ -15,6 +15,8 @@ signal career_started
 ## The managed match has a result, or was not needed, and the rest are being finished.
 signal round_closing
 signal round_completed
+## The managed club's line-up or tactics changed.
+signal team_changed
 
 const SAVE_PATH := "user://careers/manager.json"
 
@@ -25,6 +27,8 @@ var _simulator: RoundSimulator = null
 ## The managed fixture while it is being played in the match scene, else null.
 var _playing: FixtureData = null
 var _closing := false
+## A line-up or tactics change is waiting to be saved (see pause_background).
+var _unsaved := false
 
 
 func _ready() -> void:
@@ -67,6 +71,7 @@ func load_career(path: String = SAVE_PATH) -> bool:
 
 func save_career(path: String = SAVE_PATH) -> bool:
 	var ok := active_career != null and CareerStore.write(active_career, path)
+	_unsaved = false
 	if not ok:
 		push_error("CareerManager: could not save the career to %s" % path)
 	return ok
@@ -121,9 +126,39 @@ func resume_background() -> void:
 		_simulator.resume()
 
 
+## Stop the background simulation, and save any team changes. Call when leaving the menus.
 func pause_background() -> void:
 	if _simulator != null:
 		_simulator.pause()
+	if _unsaved:
+		save_career()
+
+
+# ── The managed team ───────────────────────────────────────────────────────────
+
+## Swap two players in the managed squad, by their place in ClubData.squad.
+func swap_players(a: int, b: int) -> void:
+	var squad := active_career.managed_club.squad
+	var moved := squad[a]
+	squad[a] = squad[b]
+	squad[b] = moved
+	_team_changed()
+
+
+func pick_best_team() -> void:
+	SquadRules.pick_best(active_career.managed_club)
+	_team_changed()
+
+
+## Pick an option from TacticsChoices for the managed club.
+func set_tactic(choice: int, option: int) -> void:
+	TacticsChoices.apply(active_career.managed_club.tactics, choice, option)
+	_team_changed()
+
+
+func _team_changed() -> void:
+	_unsaved = true
+	team_changed.emit()
 
 
 ## Move on from a finished season to the next.
