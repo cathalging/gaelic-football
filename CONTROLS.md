@@ -64,15 +64,24 @@ Play never stops for a tackle. Get near the ball carrier and a ring on them star
 fill. When it is full and they are in reach, they flash **white**: press **Tackle** once and
 your player lunges in. If they run straight at you, the ring is full by the time they arrive.
 
-| Where you are | Ring fills in | White lasts | A tackle on white |
+What matters is your angle to the way they are facing: 0° is dead ahead of them, 180° right
+behind. Every degree further round makes the ring slower and the white shorter.
+
+| Your angle    | Ring fills in | White lasts | A tackle on white |
 |---------------|---------------|-------------|-------------------|
-| In front, with them facing you | 0.2 s | 0.33 s | Wins the ball |
-| Beside them   | 0.36 s        | 0.27 s      | Wins the ball     |
-| Behind them   | 0.6 s         | 0.2 s       | Knocks it loose   |
+| 0° (dead ahead)    | 0.20 s   | 0.33 s      | Wins the ball     |
+| 45°                | 0.38 s   | 0.27 s      | Wins the ball     |
+| 90° (beside)       | 0.50 s   | 0.23 s      | Wins the ball     |
+| 135°               | 0.60 s   | 0.19 s      | Knocks it loose   |
+| 180° (behind)      | 0.70 s   | 0.16 s      | Knocks it loose   |
+
+Past 100° you can only knock the ball loose.
 
 - **Ring still filling** → too early. You stumble, the ring empties and you can't tackle for
   about a second, so spamming the button never works.
 - **Gold** → you left it late, and only knock the ball loose. Then the ring starts again.
+- **A loose ball** skids away from the tackler, and nobody can gather it for the first third of
+  a second. You are off balance for a moment too, so it is a race: use a teammate.
 - The ring changes speed as you move around the carrier, so get between them and the goal.
 
 Better tacklers get a longer white flash. Fouls are rare, and come from mistimed tackles in

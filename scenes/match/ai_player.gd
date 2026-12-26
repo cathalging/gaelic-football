@@ -75,8 +75,6 @@ const TACKLE_COOLDOWN  := 1.6    # seconds before a defender can tackle again
 const TACKLE_CD_MISS   := 2.2    # longer cooldown after a mistimed (failed) tackle
 const STUN_LOSE_BALL   := 1.0    # carrier stun after a clean steal
 const STUN_KNOCK_LOOSE := 0.6    # carrier stun after the ball is knocked loose
-const SPILL_TIME       := 0.25   # after knocking the ball loose, the tackler can't gather it
-								# for this long, or it would never get clear of their hands
 const STUN_MISS        := 1.0    # tackler stun after a failed tackle
 const STUN_FOUL        := 0.8    # fouler stun, so they can't gain from the foul
 const DOWN_TIME        := 1.7    # how long a fouled player is on the ground, getting up included
@@ -303,7 +301,6 @@ var _stun_timer      := 0.0  # >0 while stunned (can't move, act, pick up or tac
 var _tackle_cd       := 0.0  # >0 while this player can't start another tackle
 var _tackle_immunity := 0.0  # >0 while this carrier can't be tackled
 var _engage_time     := 0.0  # seconds spent within engage radius of the enemy carrier
-var _spill_time      := 0.0  # >0 just after knocking the ball loose (can't gather it yet)
 var _tackle_ring     := 0.0  # how far this defender's ring on the enemy carrier has got (TackleRules.advance)
 var _lunge_time      := 0.0  # >0 while lunging into a tackle
 var _lunge_target: AIPlayer = null
@@ -460,7 +457,6 @@ func _physics_process(delta: float) -> void:
 		return
 	_tackle_immunity = maxf(0.0, _tackle_immunity - delta)
 	_tackle_cd       = maxf(0.0, _tackle_cd - delta)
-	_spill_time      = maxf(0.0, _spill_time - delta)
 	_stun_timer      = maxf(0.0, _stun_timer - delta)
 	_dash_cd         = maxf(0.0, _dash_cd - delta)
 	_dash_time       = maxf(0.0, _dash_time - delta)
@@ -534,9 +530,9 @@ func _update_tackle_engagement(delta: float) -> void:
 	if carrier != null and not carrier.is_shielded() and _tackle_cd <= 0.0:
 		var distance := global_position.distance_to(carrier.global_position)
 		if is_human_controlled:
-			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_angle(carrier), tackle_skill())
+			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill())
 		else:
-			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance, tackle_angle(carrier))
+			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance, tackle_degrees(carrier))
 	else:
 		_tackle_ring = 0.0
 	if carrier != null \
@@ -577,17 +573,17 @@ func can_tackle(victim: AIPlayer) -> bool:
 func tackle_chance(carrier: AIPlayer) -> TackleRules.Chance:
 	if not is_ready_to_tackle():
 		return TackleRules.Chance.NONE
-	return TackleRules.chance(tackle_phase(carrier), tackle_angle(carrier))
+	return TackleRules.chance(tackle_phase(carrier), tackle_degrees(carrier))
 
 
 ## What this defender's ring on `carrier` shows.
 func tackle_phase(carrier: AIPlayer) -> TackleRules.Phase:
-	return TackleRules.phase(_tackle_ring, tackle_angle(carrier), tackle_skill())
+	return TackleRules.phase(_tackle_ring, tackle_degrees(carrier), tackle_skill())
 
 
-## Which way round `carrier` this defender is on.
-func tackle_angle(carrier: AIPlayer) -> TackleRules.Angle:
-	return TackleRules.angle(carrier.facing, global_position - carrier.global_position)
+## Degrees this defender is off dead ahead of `carrier`.
+func tackle_degrees(carrier: AIPlayer) -> float:
+	return TackleRules.degrees_off(carrier.facing, global_position - carrier.global_position)
 
 
 ## True if a person controlling this player could tackle, were a chance on.
@@ -622,7 +618,7 @@ func reset_tackle_chance() -> void:
 ## True when a defender meets the carrier from the front or side. A tackle from
 ## behind (relative to the carrier's facing) is illegal — a foul.
 func is_legal_tackle_angle(victim: AIPlayer) -> bool:
-	return tackle_angle(victim) != TackleRules.Angle.BEHIND
+	return not TackleRules.is_from_behind(tackle_degrees(victim))
 
 
 ## Stun this player in place for `t` seconds (clears any carry/wind-up).
@@ -654,17 +650,18 @@ func steal_from(victim: AIPlayer) -> void:
 
 
 ## Outcome: knocked loose. The victim loses the ball (stunned briefly) and the
-## ball spills free in `dir`; nobody is handed possession — both must recover it.
-func knock_loose(victim: AIPlayer, dir: Vector2, speed: float) -> void:
+## ball skids away in `dir`. This defender is off balance for a moment too, so it is a race.
+func knock_loose(victim: AIPlayer, dir: Vector2) -> void:
 	victim._drop_carry()
 	victim.apply_stun(STUN_KNOCK_LOOSE)
 	if ball:
 		ball.carrier    = null
 		ball.ball_state = Ball.State.FREE
-		ball.velocity   = dir * speed
+		ball.velocity   = dir * TackleRules.SPILL_SPEED
 		ball.height     = 0.0
 		ball.vertical_speed = 0.0
-	_spill_time = SPILL_TIME
+		ball.skid_time  = TackleRules.SKID_TIME
+	apply_stun(TackleRules.OFF_BALANCE_TIME)
 	begin_tackle_cooldown(TACKLE_COOLDOWN)
 
 
@@ -1677,7 +1674,6 @@ func reset_for_restart(pos: Vector2) -> void:
 	_tackle_cd       = 0.0
 	_tackle_immunity = 0.0
 	_engage_time     = 0.0
-	_spill_time      = 0.0
 	_tackle_ring      = 0.0
 	ordered_to       = Vector2.INF
 	get_up()
@@ -1696,7 +1692,7 @@ func reset_for_restart(pos: Vector2) -> void:
 ## decided once for both teams in match_scene._resolve_pickups.
 func can_pick_up() -> bool:
 	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 \
-			and _spill_time <= 0.0 and not ball.dead
+			and not ball.dead and ball.skid_time <= 0.0
 
 
 ## Take possession of the ball.

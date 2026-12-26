@@ -16,6 +16,7 @@ var height := 0.0            # arc height (px); never moves the 2D position, onl
 var vertical_speed := 0.0
 var carrier: SimPlayer = null
 var carried_for := 0.0       # seconds the carrier has held it; mirrors Ball.carried_for
+var skid_time := 0.0         # seconds until it can be gathered; mirrors Ball.skid_time
 var shooter: SimPlayer = null   # who struck the current shot — cleared on pick-up/pass
 var intended_receiver: SimPlayer = null  # transient pass target; mirrors Ball.intended_receiver
 var last_touch_team := -1

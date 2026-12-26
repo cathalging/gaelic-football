@@ -28,6 +28,9 @@ var is_goal_attempt := false
 ## AIBrain.press_target).
 var carried_for := 0.0
 
+## Seconds until anyone can gather a ball that was just knocked loose (see TackleRules).
+var skid_time := 0.0
+
 ## Play is stopped and nobody may gather or strike the ball. Set by match_scene when the
 ## whistle goes; cleared when the ball is next given to a player.
 var dead := false
@@ -103,6 +106,7 @@ func _physics_process(delta: float) -> void:
 	# ball is in the air and must pass *over* players — otherwise shots and passes
 	# get "blocked" by bodies they should be sailing above.
 	$CollisionShape2D.disabled = ball_state != State.FREE
+	skid_time = maxf(0.0, skid_time - delta)
 	match ball_state:
 		State.FREE:
 			velocity = BallPhysics.ground_friction_step(velocity, delta)
@@ -130,6 +134,7 @@ func pick_up(new_carrier: Node2D) -> void:
 	carrier      = new_carrier
 	carried_for  = 0.0
 	dead         = false
+	skid_time    = 0.0
 	shooter      = null   # a fresh carry — clear any stale shooter credit
 	intended_receiver = null
 	height       = 0.0
