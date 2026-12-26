@@ -33,9 +33,10 @@ const KINDS := {
 const POSITIONS: Array[String] = ["DEF", "MID", "FWD"]
 
 
-## A new Player Career at the named club. `kind` is a place in KINDS for the position.
+## A new Player Career at the named club. `kind` is a place in KINDS for the position, and
+## `province` one of SeriesRules.PROVINCES for an Irish player, or "" for any.
 static func create(club_name: String, career_seed: int, first_name: String, surname: String,
-		nationality: String, position: String, kind: int, look: LookData) -> Career:
+		nationality: String, position: String, kind: int, look: LookData, province: String = "") -> Career:
 	var career := CareerFactory.create(club_name, career_seed, Career.PRO)
 	var club := career.managed_club
 	var rng := RandomNumberGenerator.new()
@@ -52,6 +53,8 @@ static func create(club_name: String, career_seed: int, first_name: String, surn
 	career.controlled_player = p
 	career.player_life = PlayerLifeData.new()
 	career.player_life.savings = _START_SAVINGS
+	career.player_life.province = province
+	SeriesRules.start_season(career)
 	career.save_name = p.display_name
 	SquadRules.pick_best(club)
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,

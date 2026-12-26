@@ -15,6 +15,8 @@ class_name PlayerLifeData
 @export var helpers: Array[int] = [0, 0, 0]
 ## They have asked their club to let them go.
 @export var wants_move: bool = false
+## The province of Ireland they would play for, if they are Irish (see SeriesRules).
+@export var province: String = ""
 ## They have finished playing.
 @export var has_retired: bool = false
 ## Weeks until the manager will hear another request for games.

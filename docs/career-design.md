@@ -182,7 +182,7 @@ their contracts are ending (`EarlyDeals`, once the last window has closed).
 *Needs:* step 1's contracts and values, and step 3's inbox for bids and answers. If transfers
 come before squad life, build the inbox first.
 
-### 5. Player Career — done, but for call-ups
+### 5. Player Career — done
 
 The same world seen from one player: `Career.controlled_player`. You play one position, the AI
 manager picks the team, and training, contract offers and moves come to you. In matches you control
@@ -191,7 +191,8 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
 - [x] Create a player, plan each week, win the manager's trust and a place in the team
 - [x] Matches as one player: call for the ball, come on, and be taken off
 - [x] Growth, contracts, transfers, loans, helpers, sponsors, awards and retiring
-- [ ] International or county call-ups. They need teams picked from several clubs.
+- [x] Call-ups: a World Series after the cup, for the four provinces and four other countries, picked
+      from every club. In Player Careers only, so managers' seasons are as long as before.
 - [ ] Goalkeepers. The match has no way to play as one for long.
 - [ ] A few people with a player each in one world (with step 6).
 

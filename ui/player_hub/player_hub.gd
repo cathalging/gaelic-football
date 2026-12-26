@@ -72,7 +72,7 @@ func _refresh() -> void:
 	%Season.text = "%s   %s %d" % [career.managed_club.club_name,
 			Calendar.date_text(career, career.current_day), career.season]
 	%HomePanel.show_career(career, CareerManager.managed_fixture())
-	%TeamPanel.show_club(career.managed_club, career.season)
+	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
 	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %HistoryPanel, %TablePanel,
 			%FixturesPanel, %StatsPanel]:
 		panel.show_career(career)

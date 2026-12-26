@@ -130,6 +130,8 @@ func _draw() -> void:
 		var left  := tip + Vector2(-7.0, -13.0)
 		var right := tip + Vector2( 7.0, -13.0)
 		draw_colored_polygon(PackedVector2Array([left, right, tip]), _p.marker_color)
+		if _p.is_open and not _p.replay:
+			_draw_open(left, right, tip)
 	if _p._stun_timer > 0.0 and not _p.is_down():
 		_draw_stun_stars()
 	if _p.tackle_windup > 0.0 and not _p.replay:
@@ -199,6 +201,14 @@ func _draw_warning() -> void:
 		var edge := 2.0 if pass_color == MatchSprites.OUTLINE else 0.0
 		draw_rect(Rect2(-2.5, SEL_Y - 24.0, 5.0, 13.0).grow(edge), pass_color)
 		draw_rect(Rect2(-2.5, SEL_Y - 8.0, 5.0, 5.0).grow(edge), pass_color)
+
+
+## A white frame around the arrow of a person's own player, while a call would bring the ball.
+func _draw_open(left: Vector2, right: Vector2, tip: Vector2) -> void:
+	var frame := PackedVector2Array([left + Vector2(-5.0, -4.0), right + Vector2(5.0, -4.0),
+			tip + Vector2(0.0, 5.0), left + Vector2(-5.0, -4.0)])
+	draw_polyline(frame, MatchSprites.OUTLINE, 6.0)
+	draw_polyline(frame, Color.WHITE, 3.0)
 
 
 ## Lines like a shout above somebody calling for the ball.

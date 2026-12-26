@@ -38,6 +38,9 @@ const PRO := "pro"
 ## Manager Career.
 @export var controlled_player: PlayerData
 @export var player_life: PlayerLifeData
+## The teams of the World Series (see SeriesRules), whose players are at clubs too. Empty in a
+## Manager Career.
+@export var series_teams: Array[ClubData] = []
 ## Seasons already finished, oldest first.
 @export var history: Array[SeasonRecord] = []
 ## What the manager has decided this season, oldest first.

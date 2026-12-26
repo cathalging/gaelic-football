@@ -148,8 +148,8 @@ static func after_week(career: Career) -> void:
 	for club in career.clubs:
 		_pay_weeks(club, 1)
 	for f in career.fixtures:
-		if f.round_number != career.current_round:
-			continue
+		if f.round_number != career.current_round or f.cup == SeriesRules.NAME:
+			continue   # no club is paid for its players at the World Series
 		if f.division == 0:
 			for club: ClubData in [f.home, f.away]:
 				var prize := roundi(_year(club) * _CUP_ROUND)

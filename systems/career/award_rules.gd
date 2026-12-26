@@ -22,6 +22,13 @@ static func give(career: Career) -> Array[String]:
 		honours.append("%s champion" % league.league_name)
 	if CupRules.winner(career) == club:
 		honours.append("World Club Cup winner")
+	var series_winner := SeriesRules.winner(career)
+	if series_winner != null and (me in series_winner.squad \
+			or SeasonStats.of(me, career.season, series_winner) != null):   # hurt on the way
+		honours.append("%s winner with %s" % [SeriesRules.NAME, series_winner.club_name])
+	var best_of_series := SeasonStats.top_rated(career.series_teams, career.season, 1)
+	if not best_of_series.is_empty() and best_of_series[0][0] == me:
+		honours.append("%s player of the series" % SeriesRules.NAME)
 
 	var clubs := LeagueRules.clubs_in(career, club.division)
 	var rated := SeasonStats.top_rated(clubs, career.season, 1000)

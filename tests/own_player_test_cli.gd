@@ -5,7 +5,7 @@ extends SceneTree
 ## Exits with code 1 if any check fails. The player's own careers are left alone.
 
 const SAVE := "user://own_player_test.json"
-const PARTS := 6
+const PARTS := 9
 
 var _failures := 0
 var _finished := 0   # parts that ran to the end; a script error stops one without a word
@@ -27,6 +27,9 @@ func _run() -> void:
 	await _check_taken_off()
 	await _check_bench()
 	await _check_left_out()
+	await _check_open()
+	await _check_world_series()
+	await _check_end()
 	_check("every part ran to the end", _finished == PARTS)
 	DirAccess.remove_absolute(SAVE)
 	print("Own player checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
@@ -223,6 +226,111 @@ func _check_left_out() -> void:
 	await _play_out(scene)
 	_check("the match counts", _careers.managed_fixture().played)
 	_finished += 1
+
+
+## The white arrow is honest: near and unmarked they can be found, and far away or behind the ball
+## they can't. Having given the ball, they only get it straight back by running on ahead.
+func _check_open() -> void:
+	var scene := await _open_match(11)
+	var own := _own(scene)
+	var mate: AIPlayer = (scene._team_a if own.team == 0 else scene._team_b)[5]
+	var forward := Vector2(own._attack_dir.x, 0.0)
+	var found: Array[bool] = []
+	for offset: Vector2 in [forward * 150.0, forward * 700.0, -forward * 150.0]:
+		scene._reset_to_centre()
+		scene._play_state = scene.Play.LIVE
+		mate.global_position = Vector2.ZERO
+		own.global_position = offset + Vector2(0.0, 40.0)
+		for p: AIPlayer in scene._all_players():
+			if p.team != own.team:
+				p.global_position.y = -330.0
+		scene._give_ball_to(mate, mate.global_position)
+		scene._play_state = scene.Play.LIVE
+		await _frames(3)
+		found.append(own.is_open)
+	_check("open when near and ahead, not far away or behind %s" % [found], found == ([true, false, false] as Array[bool]))
+	own.global_position = Vector2(20.0 * forward.x, 0.0)
+	own._gave_it = AIPlayer.GAVE_IT_TIME
+	_check("no giving it straight back to somebody standing still", not mate._can_find(own))
+	_check("their place is shown while the ball is in play", own.place_to_be().is_finite())
+	scene._leave()
+	await _frames(3)
+	_finished += 1
+
+
+## Called up, they play for their province, and the match counts for the World Series.
+func _check_world_series() -> void:
+	var career := PlayerCareerFactory.create("Tobernash", 5, "Test", "Person", "Ireland", "FWD", 0,
+			LookData.new(), "Munster")
+	var me := career.controlled_player
+	for attribute in PlayerFactory.ATTRIBUTES:
+		me.set(attribute, 90)
+	while SeriesRules.week(career) == 0:
+		if PlayerDeals.must_choose(career):
+			break
+		WeekRules.finish_week(career)
+	me.injury_weeks = 0
+	if me not in SeriesRules.team_named(career, "Munster").squad:
+		var squad := SeriesRules.team_named(career, "Munster").squad
+		squad[squad.find_custom(func(p: PlayerData) -> bool: return p.position == "FWD")] = me
+	SquadRules.pick_best(SeriesRules.team_named(career, "Munster"))
+	await _open_hub(career)
+	var home := current_scene.get_node("%HomePanel")
+	_check("the next match is Munster's", "Munster" in home.get_node("%Match").text
+			and SeriesRules.NAME in home.get_node("%TableHeading").text and home.get_node("%Play").visible)
+	home.get_node("%Play").pressed.emit()
+	await _frames(4)
+	var scene := current_scene
+	var own := _own(scene)
+	_check("they play for Munster", own != null and own.data.id == me.id
+			and [_careers.managed_fixture().home, _careers.managed_fixture().away][own.team].club_name == "Munster")
+	scene._set_speed(1)
+	await _play_out(scene)
+	var fixture: FixtureData = _careers.managed_fixture()
+	_check("the match counts", fixture.played and fixture.cup == SeriesRules.NAME)
+	scene._leave()
+	await _frames(3)
+	while _careers.is_closing_round():
+		await process_frame
+	_check("as a cap, and the report is kept", PlayerLife.caps(career) == 1 and fixture.report != null)
+	SeriesRules.team_named(career, "Munster").squad.erase(me)
+	await _open_hub(career)
+	home = current_scene.get_node("%HomePanel")
+	_check("without them there is nothing to play", not home.get_node("%Play").visible
+			and home.get_node("%Simulate").visible and "Munster" in home.get_node("%Match").text)
+	_finished += 1
+
+
+## The screens at the end of a long career fit, and its totals add up.
+func _check_end() -> void:
+	var career := PlayerCareerFactory.create("Tobernash", 5, "Test", "Person", "Australia", "FWD", 0, LookData.new())
+	career.controlled_player.age = PlayerLife.LAST_AGE
+	while not LeagueRules.is_season_over(career):
+		WeekRules.finish_week(career)
+	var last: PlayerCareerRecord = career.player_life.records[0]
+	for i in 17:
+		var record: PlayerCareerRecord = last.duplicate()
+		record.season = career.season - i - 1
+		record.appearances = 20
+		record.caps = 3
+		career.player_life.records.push_front(record)
+	await _open_hub(career)
+	var hub := current_scene
+	_check("all seasons are in the totals", PlayerLife.totals(career).appearances == 17 * 20 + last.appearances
+			and PlayerLife.caps(career) == 17 * 3 + last.caps)
+	for button: Button in [hub.get_node("%HomeButton"), hub.get_node("%HistoryButton")]:
+		button.pressed.emit()
+		await _frames(2)
+		_check("%s fits at the end" % button.text, hub.get_node("Margin").size.y <= hub.size.y)
+	_finished += 1
+
+
+func _open_hub(career: Career) -> void:
+	_careers.save_path = SAVE
+	_careers._set_career(career)
+	_game.career_mode = _game.CareerMode.PLAYER
+	_game.open_career_hub()
+	await _frames(4)
 
 
 func _leaves(scene: Node) -> bool:

@@ -46,6 +46,7 @@ static func finish_week(career: Career) -> void:
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	Managers.each_in_turn(career, WorldNews.after_week.bind(career))
 	_pick_teams(career)
+	SeriesRules.after_week(career)
 	Managers.new_week(career)
 	career.current_round += 1
 	career.current_day = Calendar.day_of_round(career.world, career.current_round)
@@ -59,7 +60,8 @@ static func file_report(career: Career, f: FixtureData) -> void:
 	f.result.erase("events")   # careers from before there were reports
 	if report != null:
 		SeasonStats.add_match(career.season, f.home, f.away, report)
-		if career.managers.any(func(m: ManagerData) -> bool: return m.club in [f.home, f.away]):
+		if career.managers.any(func(m: ManagerData) -> bool: return m.club in [f.home, f.away]) \
+				or SeriesRules.team_of(career) in [f.home, f.away]:
 			f.report = report
 
 

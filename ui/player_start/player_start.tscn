@@ -118,6 +118,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(900, 0)
 title = "From"
 
+[node name="Province" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Province"
+
 [node name="Position" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
 unique_name_in_owner = true
 layout_mode = 2
