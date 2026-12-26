@@ -32,6 +32,8 @@ var _minimap: Minimap = null
 var _card_rect: ColorRect = null
 var _card_tween: Tween = null
 
+var _event_count := 0   # event messages shown so far
+
 # Full-time scoreboard popup.
 var _scoreboard: Control = null
 
@@ -162,8 +164,11 @@ func hide_power() -> void:
 func show_event(text: String, duration: float = 2.0) -> void:
 	_event_label.text    = text
 	_event_label.visible = true
+	_event_count += 1
+	var shown := _event_count
 	await get_tree().create_timer(duration).timeout
-	_event_label.visible = false
+	if shown == _event_count:   # a later message keeps its own time
+		_event_label.visible = false
 
 
 # ── Possession indicator ─────────────────────────────────────────────────────--
@@ -285,13 +290,13 @@ func _setup_card() -> void:
 	_card_rect.layout_mode   = 1
 	_card_rect.anchor_left   = 0.5
 	_card_rect.anchor_right  = 0.5
-	_card_rect.anchor_top    = 0.5
-	_card_rect.anchor_bottom = 0.5
-	_card_rect.offset_left   = -38.0
-	_card_rect.offset_right  =  38.0
-	_card_rect.offset_top    = -54.0
-	_card_rect.offset_bottom =  54.0
-	_card_rect.pivot_offset  = Vector2(38.0, 54.0)
+	_card_rect.anchor_top    = 0.0    # clear of the player lining up the free
+	_card_rect.anchor_bottom = 0.0
+	_card_rect.offset_left   = -28.0
+	_card_rect.offset_right  =  28.0
+	_card_rect.offset_top    = 146.0
+	_card_rect.offset_bottom = 226.0
+	_card_rect.pivot_offset  = Vector2(28.0, 40.0)
 	_card_rect.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 	_card_rect.visible       = false
 	$UIRoot.add_child(_card_rect)

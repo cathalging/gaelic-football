@@ -60,6 +60,8 @@ PALETTE = np.array([
     [(30, 30, 40), (48, 48, 60), (74, 74, 88)],
 ], dtype=np.uint8)
 KIT = (JERSEY, SOCK)
+# The referee (animations named ref_*) wears dark shorts, so they don't pass for a player.
+REF_SHORTS = [(24, 24, 32), (44, 44, 56), (66, 66, 80)]
 OUTLINE = (22, 20, 30)
 SHADOW_BELOW, HIGHLIGHT_ABOVE = 0.10, 0.72   # light on the surface, 0..1
 CREASE = 0.10                     # metres of depth between a limb and what it overlaps
@@ -261,14 +263,17 @@ def render(scene, materials, name):
         bpy.data.objects.remove(ob)
     for mesh in meshes:
         bpy.data.meshes.remove(mesh)
-    body, kit = pixelate(data)
+    palette = PALETTE.copy()
+    if name.startswith("ref_"):
+        palette[SHORTS] = REF_SHORTS
+    body, kit = pixelate(data, palette)
     save(body, OUT / f"{name}.png")
     save(kit, OUT / f"{name}_kit.png")
 
 
 # -- Pixels --------------------------------------------------------------------
 
-def pixelate(data):
+def pixelate(data, palette):
     """Reduce each SUPER x SUPER block of render data to one palette pixel."""
     h, w = data.shape[0] // SUPER, data.shape[1] // SUPER
     blocks = data.reshape(h, SUPER, w, SUPER, 4).swapaxes(1, 2).reshape(h, w, -1, 4)
@@ -290,7 +295,7 @@ def pixelate(data):
         behind |= shifted(solid, dy, dx) & (depth - shifted(depth, dy, dx) > CREASE)
     tone = np.where(behind, 0, tone)
 
-    colour = PALETTE[winner, tone]
+    colour = palette[winner, tone]
     is_kit = solid & np.isin(winner, KIT)
     edge = ~solid & (shifted(solid, 0, 1) | shifted(solid, 0, -1) | shifted(solid, 1, 0) | shifted(solid, -1, 0))
     body = np.zeros((h, w, 4), dtype=np.uint8)

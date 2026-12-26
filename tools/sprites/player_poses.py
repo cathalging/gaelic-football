@@ -234,6 +234,88 @@ def stunned(i):
                 hand_l=(0.17, 0.21, 0.56), hand_r=(0.12, -0.21, 0.56))
 
 
+def knocked(i, way):
+    """Knocked off their feet (0-3), flat out (4), then back up (5-7). way is 1 to land
+    face down along the facing, -1 to land on the back."""
+    down = (0.15, 0.55, 0.92, 1.0, 1.0, 0.72, 0.42, 0.12)[i]
+    rising = i > 4
+    pose = Pose(lean=way * lerp(0.08, 1.52, down if not rising else down ** 0.7))
+    pose.head = -0.35 * way * down
+    pose.pelvis = (-0.05 * way * down, 0, lerp(0.88, 0.15, down))
+    if rising:                    # up over bent legs, pushing off the ground
+        pose.lean = way * (0.0, 0.0, 0.0, 0.0, 0.0, 1.15, 0.80, 0.30)[i]
+        pose.pelvis = (-0.18 * down * way, 0, (0, 0, 0, 0, 0, 0.36, 0.58, 0.82)[i])
+        pose.foot_l = (0.20 * way, 0.16, ANKLE)
+        pose.foot_r = (-0.34 * down, -0.16, ANKLE)
+        pose.toe_r = 0.8 * down
+        reach = lerp(0.12, 0.62 * way, down)
+        pose.hand_l = (reach, 0.32, lerp(1.0, 0.08, down))
+        pose.hand_r = (reach, -0.32, lerp(1.0, 0.08, down))
+        return pose
+    trail = -0.84 * way * down
+    kick = 0.30 * sin(pi * min(i, 3) / 3)      # the feet come up as the body goes over
+    pose.foot_l = (trail, 0.15, ANKLE + kick)
+    pose.foot_r = (trail * 0.92, -0.17, ANKLE + kick * 0.6)
+    pose.toe_l = pose.toe_r = 1.2 * way * down
+    if way > 0:
+        hand = (lerp(0.35, 0.80, down), 0.30, lerp(1.25, 0.08, down))
+    else:
+        hand = (lerp(0.30, -0.42, down), 0.56, lerp(1.35, 0.08, down))
+    pose.hand_l = hand
+    pose.hand_r = (hand[0], -hand[1], hand[2])
+    return pose
+
+
+def knocked_forward(i):
+    return knocked(i, 1)
+
+
+def knocked_back(i):
+    return knocked(i, -1)
+
+
+# -- The referee ----------------------------------------------------------------
+# Animations named ref_* are drawn in the referee's strip (see render_player.py).
+
+def ref_idle(i):
+    pose = idle(i)
+    pose.lean = 0.04
+    pose.hand_l = (0.02, 0.27, 0.88)
+    pose.hand_r = (0.02, -0.27, 0.88)
+    return pose
+
+
+def ref_run(i):
+    return run(i)
+
+
+def ref_advantage(i):
+    """Running on with one arm straight up: play goes on."""
+    pose = run(i)
+    pose.lean = 0.10
+    pose.hand_r = (0.06, -0.20, 1.98)
+    return pose
+
+
+def ref_free(i):
+    """Whistle to the mouth (0-2), then the arm out along the way the free goes."""
+    pose = Pose(lean=0.02, foot_l=(0.05, 0.16, ANKLE), foot_r=(-0.05, -0.16, ANKLE))
+    pose.hand_l = keyed([(0, (0.02, 0.27, 0.90)), (2, (0.19, 0.03, 1.52)), (5, (0.19, 0.03, 1.52)),
+                         (7, (0.04, 0.27, 0.90))], i)
+    pose.hand_r = keyed([(0, (0.02, -0.27, 0.90)), (2, (0.30, -0.30, 1.25)), (4, (0.76, -0.22, 1.46))], i)
+    return pose
+
+
+def ref_card(i):
+    """A card out of the pocket and held up. `ball` marks the card."""
+    pose = Pose(lean=0.0, foot_l=(0.05, 0.16, ANKLE), foot_r=(-0.05, -0.16, ANKLE))
+    pose.hand_l = (0.02, 0.27, 0.90)
+    pose.hand_r = keyed([(0, (0.14, -0.10, 1.20)), (1, (0.16, -0.08, 1.22)), (4, (0.24, -0.26, 1.92))], i)
+    pose.ball = (pose.hand_r[0], pose.hand_r[1], pose.hand_r[2] + 0.10)
+    return pose
+
+
 # Row order here is the order the sheets are written in; one sheet per animation.
 ANIMATIONS = {f.__name__: f for f in (
-    idle, run, carry, carry_run, solo, bounce, kick, hand_pass, catch, pickup, tackle, jockey, stunned)}
+    idle, run, carry, carry_run, solo, bounce, kick, hand_pass, catch, pickup, tackle, jockey, stunned,
+    knocked_forward, knocked_back, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}
