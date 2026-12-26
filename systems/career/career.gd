@@ -42,5 +42,11 @@ const PRO := "pro"
 @export var next_message_id: int = 1
 ## Players without a club, in a professional career.
 @export var free_agents: Array[PlayerData] = []
+## How highly the manager is thought of (see JobRules). 0 = as highly as the club.
+@export var manager_standing: int = 0
+## Whether the board may sack the manager, and that it has. A sacked manager has to pick a new
+## club before the next match.
+@export var can_be_sacked: bool = true
+@export var is_sacked: bool = false
 ## The manager's dealings this window.
 @export var talks: Array[TransferTalk] = []

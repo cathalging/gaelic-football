@@ -2,6 +2,7 @@ extends HBoxContainer
 ## The club's money this season and last, its budgets, what the board wants, and the academy.
 
 signal academy_requested
+signal sacking_chosen(allowed: bool)
 
 ## Lines of the accounts: name, and the ClubAccounts field.
 const IN: Array[Array] = [["Sponsors", &"sponsors"], ["Gate receipts", &"gates"],
@@ -21,6 +22,7 @@ func show_career(career: Career) -> void:
 			PlayerMarket.money_text(Finance.wages(club)), PlayerMarket.money_text(club.wage_budget)]
 	%Board.text = "Aim: %s\nThe board is: %s\nA happy board gives bigger budgets." % [
 			Finance.aim_text(club).to_lower(), Finance.confidence_text(club).to_lower()]
+	%Sacking.set_pressed_no_signal(career.can_be_sacked)
 	%Academy.text = "Level %d of %d. A better academy brings through better youngsters each season, and costs more to run." % [
 			club.academy, Finance.MAX_ACADEMY]
 	var cost := Finance.academy_cost(club)
@@ -55,6 +57,10 @@ func _add_line(cells: Array[String], is_total: bool = false) -> void:
 		item.set_text_alignment(i, HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
 		if is_total:
 			item.set_custom_color(i, get_theme_color(&"font_color", &"HeadingLabel"))
+
+
+func _on_sacking_toggled(on: bool) -> void:
+	sacking_chosen.emit(on)
 
 
 func _on_build_pressed() -> void:

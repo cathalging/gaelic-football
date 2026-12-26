@@ -9,6 +9,25 @@ var _career: Career = null
 var _shown_id := 0
 
 
+func _ready() -> void:
+	%TextScroll.get_v_scroll_bar().changed.connect(_on_text_resized)
+	%TextScroll.gui_input.connect(_on_text_input)
+
+
+## Text too long for the panel can be pointed at, so that keys and controllers can scroll it.
+func _on_text_resized() -> void:
+	var bar: VScrollBar = %TextScroll.get_v_scroll_bar()
+	%TextScroll.focus_mode = Control.FOCUS_ALL if bar.max_value > bar.page else Control.FOCUS_NONE
+
+
+func _on_text_input(event: InputEvent) -> void:
+	var by := int(event.is_action_pressed("ui_down", true)) - int(event.is_action_pressed("ui_up", true))
+	var before: int = %TextScroll.scroll_vertical
+	%TextScroll.scroll_vertical += by * 60
+	if %TextScroll.scroll_vertical != before:   # at either end the focus moves on instead
+		%TextScroll.accept_event()
+
+
 func show_career(career: Career) -> void:
 	_career = career
 	for row in %Messages.get_children():
@@ -27,6 +46,11 @@ func open_latest() -> void:
 		_show_message(_career.inbox[0].id)
 
 
+## Open one message, ready to answer.
+func open_message(id: int) -> void:
+	_on_row_pressed(id)
+
+
 func _row(m: InboxMessage) -> Button:
 	var button := Button.new()
 	button.theme_type_variation = &"SmallButton"
@@ -41,6 +65,7 @@ func _row(m: InboxMessage) -> Button:
 
 func _show_message(id: int) -> void:
 	_shown_id = id
+	%TextScroll.scroll_vertical = 0
 	message_read.emit(id)
 	_refresh()
 

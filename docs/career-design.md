@@ -111,7 +111,7 @@ week as the step.
 
 ### Money (step 4)
 
-*As built, there are no staff or scouts to pay yet, and an unhappy board only means smaller budgets.*
+*As built, there are no staff or scouts to pay yet. The sack can be turned off on the Club screen.*
 
 Income: gate receipts each home match (grows with strength, league position and the opponent),
 sponsorship and prize money at the season's end, cup money and player sales. Costs: wages each
@@ -176,8 +176,9 @@ are decisions, and a weekly update that runs when a week is completed.
 As described above. Pro World comes alive here.
 
 Built: income, wages, budgets, the board's aim and mood, the academy and youth intake, contracts,
-free agents, bids both ways, the other clubs' transfers and scouting. Still to do: loans, signing players
-early whose contracts are ending, the sack and new jobs.
+free agents, bids both ways, the other clubs' transfers, scouting, the sack, job offers, loans
+and news of the other leagues. Still to do: signing players early whose contracts are ending, and
+loans between clubs nobody manages.
 
 *Needs:* step 1's contracts and values, and step 3's inbox for bids and answers. If transfers
 come before squad life, build the inbox first.

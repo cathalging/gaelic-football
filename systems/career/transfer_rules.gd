@@ -88,7 +88,7 @@ static func asking_price(career: Career, p: PlayerData, club: ClubData) -> int:
 
 
 static func can_spare(club: ClubData, p: PlayerData) -> bool:
-	if club.squad.size() <= FEWEST_PLAYERS:
+	if club.squad.size() <= FEWEST_PLAYERS or p.loan_from != 0:
 		return false
 	var same := club.squad.filter(func(o: PlayerData) -> bool: return o.position == p.position)
 	return same.size() > FEWEST_OF[p.position]
@@ -100,6 +100,10 @@ static func problem(career: Career, p: PlayerData, buyer: ClubData, fee: int) ->
 	var talk := talk_with(career, p.id)
 	if seller == null or seller == buyer:
 		return "There is nobody to bid to."
+	if p.loan_from == buyer.id:
+		return "They are yours, and back at the end of the season."
+	if p.loan_from != 0:
+		return "They are on loan from %s." % LoanRules.owner_of(career, p).club_name
 	if not is_window_open(career):
 		return window_text(career)
 	if talk != null and talk.is_over:

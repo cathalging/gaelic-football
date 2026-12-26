@@ -62,7 +62,9 @@ static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
 	var is_pro := career.world == Career.PRO
 	if is_pro:
+		var reputation := career.managed_club.reputation
 		Finance.end_season(career)
+		JobRules.judge_season(career, reputation)
 	var next := LeagueRules.next_divisions(career)
 	career.season += 1
 	career.current_round = 1
@@ -81,6 +83,8 @@ static func start_next_season(career: Career) -> void:
 	else:
 		_turn_counties_over(career, rng)
 	SquadRules.replace_unavailable(career.managed_club)
+	if is_pro:
+		JobRules.start_season(career)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
 
@@ -133,6 +137,7 @@ static func _season_record(career: Career) -> SeasonRecord:
 	for number in range(1, career.leagues.size() + 1):
 		record.champions.append(LeagueRules.champion(career, number))
 	record.cup_winner = CupRules.winner(career)
+	record.managed_club = career.managed_club
 	record.managed_division = career.managed_club.division
 	record.managed_position = LeagueRules.position_of(career, career.managed_club)
 	return record

@@ -132,7 +132,7 @@ func watch_match() -> void:
 ## Get the managed match ready for the match scene. False if there isn't one to play.
 func _kick_off() -> bool:
 	var fixture := managed_fixture()
-	if fixture == null or fixture.played or _closing:
+	if fixture == null or fixture.played or _closing or active_career.is_sacked:
 		return false
 	pause_background()
 	_playing = fixture
@@ -145,7 +145,7 @@ func _managed_side() -> int:
 
 ## Finish the round without playing: simulate the managed match, if there is one.
 func simulate_round() -> void:
-	if _closing or LeagueRules.is_season_over(active_career):
+	if _closing or active_career.is_sacked or LeagueRules.is_season_over(active_career):
 		return
 	var fixture := managed_fixture()
 	if fixture != null and not fixture.played:
@@ -241,9 +241,24 @@ func release_player(player_id: int) -> void:
 	_deal(DecisionRules.RELEASE, [player_id])
 
 
+## Borrow a player from another club until the end of the season.
+func borrow_player(player_id: int) -> void:
+	_deal(DecisionRules.LOAN_IN, [player_id])
+
+
+## Send one of the managed club's young players out to play.
+func lend_player(player_id: int) -> void:
+	_deal(DecisionRules.LOAN_OUT, [player_id])
+
+
 ## Have a player elsewhere watched by a scout, or call the scout back.
 func scout_player(player_id: int, watch: bool) -> void:
 	_deal(DecisionRules.SCOUT, [player_id, int(watch)])
+
+
+## Whether the managed club's board may sack the manager.
+func allow_sacking(allowed: bool) -> void:
+	_deal(DecisionRules.SET_SACKING, [int(allowed)])
 
 
 func build_academy() -> void:
