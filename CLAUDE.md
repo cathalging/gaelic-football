@@ -35,6 +35,7 @@ res://
 ├── project.godot          # Config, autoloads, input map
 ├── icon.svg
 ├── CLAUDE.md
+├── docs/                  # Designs for what comes next (career-design.md)
 ├── autoloads/             # Global singletons (registered in project.godot)
 │   ├── game_manager.gd    #   top-level state + scene routing
 │   ├── career_manager.gd  #   owns the active career save & career systems
@@ -290,6 +291,10 @@ initialised with the fixture seed and pass it explicitly through the call chain.
 ---
 
 ## Manager Career
+
+**Where the career modes are going**, the build order and what each step needs is in
+`docs/career-design.md`. Read it before building anything for careers, and update it when a step
+is done.
 
 `GameManager.start_manager_career()` opens `ui/career_start/` (pick a county, or continue),
 then `ui/career_hub/`, whose panels are handed the `Career` and report presses as signals.
