@@ -29,6 +29,8 @@ static func finish_week(career: Career) -> void:
 		if TransferRules.is_window_open(career):
 			ClubAI.do_business(career, "week",
 					TransferRules.is_window_open_in(career.current_round + 1))
+			LoanRules.between_clubs(career)
+		EarlyDeals.after_week(career)
 		Managers.each_in_turn(career, func() -> void:
 			TransferRules.after_week(career)
 			ProSeason.after_week(career)

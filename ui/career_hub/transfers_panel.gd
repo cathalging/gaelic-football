@@ -2,9 +2,10 @@ extends VBoxContainer
 ## The transfer market: a list of players at other clubs and without one, narrowed down by the
 ## choices along the top, and dealings with the one pointed at underneath.
 
-enum Who { EVERYONE, FOR_SALE, FREE_AGENTS, IN_TALKS, SCOUTED, OUT_ON_LOAN }
+enum Who { EVERYONE, FOR_SALE, FREE_AGENTS, IN_TALKS, SCOUTED, OUT_ON_LOAN, ENDING, AGREED }
 
-const WHO_NAMES: Array[String] = ["Everyone", "For sale", "Free agents", "In talks", "Scouted", "Out on loan"]
+const WHO_NAMES: Array[String] = ["Everyone", "For sale", "Free agents", "In talks", "Scouted", "Out on loan", "Contract ending",
+		"Joining you"]
 const POSITION_NAMES: Array[String] = ["Any position", "Goalkeepers", "Backs", "Midfielders", "Forwards"]
 const AGE_NAMES: Array[String] = ["Any age", "Under 21", "Under 25", "Under 30"]
 const AGE_LIMITS: Array[int] = [99, 21, 25, 30]
@@ -88,6 +89,10 @@ func _is_wanted(p: PlayerData, club: ClubData) -> bool:
 		return TransferRules.talk_with(_career, p.id) != null
 	if %Who.selected == Who.OUT_ON_LOAN:
 		return p.loan_from == _career.managed_club.id
+	if %Who.selected == Who.AGREED:
+		return p.next_club == _career.managed_club.id
+	if %Who.selected == Who.ENDING and (club == null or p.contract_until > _career.season or p.next_club != 0):
+		return false
 	if %Who.selected == Who.SCOUTED:
 		return Scouting.report_on(_career.managed_club, p.id) != null
 	return not %InReach.button_pressed or Scouting.can_afford(_career, p, club)

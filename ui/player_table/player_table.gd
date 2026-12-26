@@ -17,9 +17,9 @@ const COLUMNS := {
 	"form": ["   Form", 164, true],
 	"morale": ["Morale", 140, true],
 	"value": ["Value", 116, false],
-	"wage": ["Wage", 104, false],
-	"contract": ["Until", 96, false],
-	"status": ["", 140, true],
+	"wage": ["Wage", 98, false],
+	"contract": ["Until", 88, false],
+	"status": ["", 168, true],
 	"club": ["   Club", 290, true],
 	"price": ["Price", 116, false],
 }
@@ -120,6 +120,8 @@ func _fill_cell(item: TreeItem, i: int, p: PlayerData) -> void:
 			item.set_text(i, Scouting.range_text(Scouting.rating(_career, p, _clubs.get(p.id))))
 		"club":
 			item.set_text(i, "   " + (_clubs[p.id].club_name if _clubs.has(p.id) else "Free agent"))
+		"price" when _number(p, "price") == 0:
+			item.set_text(i, "Free")
 		"value", "wage", "price":
 			item.set_text(i, PlayerMarket.money_text(_number(p, shown[i])))
 		_:
@@ -152,7 +154,9 @@ func _number(p: PlayerData, column: String) -> int:
 		"morale":
 			return p.morale
 		"price":
-			return TransferRules.asking_price(_career, p, _clubs.get(p.id))
+			var home: ClubData = _clubs.get(p.id)
+			return 0 if EarlyDeals.can_approach(_career, p, _career.managed_club, home) \
+					else TransferRules.asking_price(_career, p, home)
 		"value":
 			return PlayerMarket.value(p, _career.season)
 		"wage":

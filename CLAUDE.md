@@ -370,6 +370,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **County board.** `CountyBoard` sets each county's league and championship targets (`ClubData.aim_position` and
   `aim_championship`, a `CountyBoard.Reached`) and moves its `board_confidence`; `JobRules` acts on it. In `PRO`
   careers `Finance` does the same work.
+- **Early deals.** `EarlyDeals`: once the last window has closed, a player in the last season of their contract can
+  agree to join another club next season (`PlayerData.next_club`). `ProSeason.turn_over()` moves them.
 - **Loans.** A borrowed player is in the squad they play for, with the owner in `PlayerData.loan_from`. Move them
   only through `LoanRules`, and leave them out of anything that sells, signs or releases.
 - **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which

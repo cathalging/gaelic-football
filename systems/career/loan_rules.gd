@@ -10,6 +10,8 @@ extends RefCounted
 ## Clubs lend players up to this age, and older ones they want to be rid of.
 const _YOUNG := 23
 const MOST_BORROWED := 3
+## Chance that a club nobody manages lends somebody out in a week of a window.
+const _LENDS := 0.12
 ## Borrowed players must be at most this far above a club's reputation to come.
 const _TOO_GOOD := 6
 
@@ -49,16 +51,38 @@ static func borrow(career: Career, p: PlayerData, club: ClubData) -> bool:
 	return true
 
 
+## The clubs nobody manages lend each other young players who aren't getting a game. Call in a
+## transfer window.
+static func between_clubs(career: Career) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career.career_seed, career.season, career.current_round, "loans"])
+	for owner in career.clubs:
+		if Managers.is_run_by_a_person(career, owner) or rng.randf() >= _LENDS:
+			continue
+		var best: PlayerData = null
+		for p in owner.squad.slice(SquadRules.STARTERS):
+			if p.age <= _YOUNG and p != career.controlled_player and TransferRules.can_spare(owner, p) \
+					and (best == null or p.potential > best.potential):
+				best = p
+		var club := _best_club(career, best, owner) if best != null else null
+		if club != null:
+			lend(best, owner, club)
+			SquadRules.pick_best(club)
+
+
 ## The club where one of the managed club's young players would get the best football, or null
 ## if they can't go or nobody would play them.
 static func best_club_for(career: Career, p: PlayerData) -> ClubData:
-	var owner := career.managed_club
+	return _best_club(career, p, career.managed_club)
+
+
+static func _best_club(career: Career, p: PlayerData, owner: ClubData) -> ClubData:
 	if p.age > _YOUNG or p not in owner.squad or p.injury_weeks > 0 or p.loan_from != 0 \
 			or not TransferRules.is_window_open(career) or not TransferRules.can_spare(owner, p):
 		return null
 	var best: ClubData = null
 	for club in career.clubs:
-		if Managers.is_run_by_a_person(career, club) or club.squad.size() >= TransferRules.MOST_PLAYERS \
+		if club == owner or club.balance < 0 or Managers.is_run_by_a_person(career, club) or club.squad.size() >= TransferRules.MOST_PLAYERS \
 				or borrowed(club).size() >= MOST_BORROWED or p.wage > Finance.wage_room(club):
 			continue
 		if SquadRules.natural_rating(p) > ClubAI.weakest_starter(club, p.position) + 1 \
