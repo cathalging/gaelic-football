@@ -127,6 +127,7 @@ var _windup_victim: AIPlayer = null
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
 const CLOCK_SPEED   := 8.0
+const PHYSICS_RATE  := 60   # physics steps per second of match, as in project.godot
 
 var _home_goals  := 0
 var _home_points := 0
@@ -237,10 +238,8 @@ const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
 
-# Leaving a career match early takes a second press within this many seconds.
-const LEAVE_CONFIRM_TIME := 3.0
-var _leave_confirm_until := 0   # msec
 var _full_time := false
+var _watched := false   # a manager is watching, and the AI plays for both teams
 
 
 func _ready() -> void:
@@ -250,6 +249,7 @@ func _ready() -> void:
 	_home_club  = cfg.home_club if cfg.home_club != null else Appearance.exhibition_club(0)
 	_away_club  = cfg.away_club if cfg.away_club != null else Appearance.exhibition_club(1)
 	_match_seed = cfg.match_seed
+	_watched = cfg.is_watched()
 	_hud.set_team_names(_home_club.club_name, _away_club.club_name)
 	if _home_club.tactics != null:
 		_tactics_a = _home_club.tactics
@@ -301,6 +301,10 @@ func _ready() -> void:
 
 	_setup_wind()
 
+	%WatchBar.visible = _watched
+	if _watched:
+		%WatchBar.focus_speed()
+
 	_hud.update_score(0, 0, 0, 0)
 	_hud.set_clock("H1  00:00")
 	_hud.setup_minimap(_team_a, _team_b, _ball, HALF_LENGTH, HALF_WIDTH)
@@ -323,22 +327,48 @@ func _setup_wind() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Pause from any device leaves the match. Per-seat switch and tackle are
+	# Pause from any device opens the menu. Per-seat switch and tackle are
 	# polled per device in _poll_seat_actions so each player drives only their own.
 	if event.is_action_pressed("pause"):
-		_ask_to_leave()
+		_open_menu()
 
 
-## Leave the match. In a career, one press only warns, because the match would have to be
-## started again.
-func _ask_to_leave() -> void:
-	var now := Time.get_ticks_msec()
-	if GameManager.career_mode == GameManager.CareerMode.NONE or _full_time \
-			or now < _leave_confirm_until:
-		GameManager.leave_match()
+func _exit_tree() -> void:
+	_set_speed(1)
+
+
+# ── Match menu and speed ───────────────────────────────────────────────────────
+
+func _open_menu() -> void:
+	if _full_time:
+		_leave()
 		return
-	_leave_confirm_until = now + int(LEAVE_CONFIRM_TIME * 1000.0)
-	_hud.show_event("Press again to leave. This match won't count.", LEAVE_CONFIRM_TIME)
+	get_tree().paused = true
+	var warning := "" if GameManager.career_mode == GameManager.CareerMode.NONE \
+			else "This match won't count. Press again to leave."
+	%MatchMenu.open("%s %d-%02d   %d-%02d %s" % [_home_club.club_name, _home_goals, _home_points,
+			_away_goals, _away_points, _away_club.club_name], warning)
+
+
+func _on_menu_closed() -> void:
+	get_tree().paused = false
+	for s in _slots:
+		(s as PlayerInput).release_all()   # they may have let go of a button since
+	if _watched:
+		%WatchBar.focus_speed()
+
+
+func _leave() -> void:
+	get_tree().paused = false
+	GameManager.leave_match()
+
+
+## Run the match `speed` times as fast. The physics runs that many more times a second, so
+## each step is as long as ever and the match plays out the same.
+func _set_speed(speed: int) -> void:
+	Engine.time_scale = speed
+	Engine.physics_ticks_per_second = PHYSICS_RATE * speed
+	Engine.max_physics_steps_per_frame = 8 * speed
 
 
 func _physics_process(delta: float) -> void:
@@ -1577,7 +1607,7 @@ func _on_half_over() -> void:
 		_audio.play(&"whistle_half")
 		_crowd_audio.react_break()
 		_hud.show_event("HALF TIME", 3.0)
-		await get_tree().create_timer(3.5).timeout
+		await get_tree().create_timer(3.5, false).timeout
 		_half       = 2
 		_match_time = 0.0
 		_reset_to_centre()
@@ -1587,6 +1617,7 @@ func _on_half_over() -> void:
 		_clock_frozen = false
 	else:
 		_full_time = true
+		_set_speed(1)
 		_audio.play(&"whistle_full")
 		_crowd_audio.react_break()
 		_hud.show_event("FULL TIME", 3.0)
@@ -1597,8 +1628,8 @@ func _on_half_over() -> void:
 		# systems treat a played and a simulated fixture identically. CareerManager
 		# records it; in Quick Play nobody does.
 		MatchEngine.report_play_result(_build_result())
-		await get_tree().create_timer(9.0).timeout
-		GameManager.leave_match()
+		await get_tree().create_timer(9.0, false).timeout
+		_leave()
 
 
 # ── HUD updates ────────────────────────────────────────────────────────────────
@@ -1625,7 +1656,7 @@ func _update_kick_preview() -> void:
 	if _halftime_pause or (_play_state != Play.LIVE and _play_state != Play.SET_PIECE):
 		_kick_preview.clear()
 		return
-	var tick := 1.0 / Engine.physics_ticks_per_second
+	var tick := 1.0 / PHYSICS_RATE
 	if _ball.ball_state == Ball.State.FLYING:
 		if Referee.is_out(_ball.global_position):
 			return   # over the line but not judged until the next tick: keep the last marks

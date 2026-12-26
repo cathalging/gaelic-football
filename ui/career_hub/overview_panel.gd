@@ -3,6 +3,7 @@ extends HBoxContainer
 ## is over it sums it up instead.
 
 signal play_requested
+signal watch_requested
 signal simulate_requested
 signal next_season_requested
 
@@ -16,8 +17,9 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 	else:
 		_show_missed_final(career)
 	%Play.visible = fixture != null
+	%Watch.visible = fixture != null
 	%Simulate.visible = not LeagueRules.is_season_over(career)
-	%Simulate.text = "Simulate match" if fixture != null else "Simulate final"
+	%Simulate.text = "Simulate" if fixture != null else "Simulate final"
 	%NextSeason.visible = LeagueRules.is_season_over(career)
 	%NextSeason.text = "Start %d season" % (career.season + 1)
 
@@ -91,6 +93,10 @@ func _ordinal(n: int) -> String:
 
 func _on_play_pressed() -> void:
 	play_requested.emit()
+
+
+func _on_watch_pressed() -> void:
+	watch_requested.emit()
 
 
 func _on_simulate_pressed() -> void:

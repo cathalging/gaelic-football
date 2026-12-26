@@ -86,6 +86,13 @@ func _input(event: InputEvent) -> void:
 			_pressed[a] = false
 
 
+## Forget every held button, because events were missed while the game was paused.
+func release_all() -> void:
+	for a in _ACTIONS:
+		_pressed[a] = false
+		_prev_pressed[a] = false
+
+
 ## Snapshot the held state at the end of each physics frame (runs last — see the
 ## process_priority set in _ready) so just_pressed() reports a clean one-frame
 ## edge to every reader during the next frame.

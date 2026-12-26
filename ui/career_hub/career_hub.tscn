@@ -169,5 +169,6 @@ show_percentage = false
 
 [connection signal="pressed" from="Margin/Page/Body/Nav/MenuButton" to="." method="_on_menu_pressed"]
 [connection signal="play_requested" from="Margin/Page/Body/Content/Inner/OverviewPanel" to="." method="_on_play_requested"]
+[connection signal="watch_requested" from="Margin/Page/Body/Content/Inner/OverviewPanel" to="." method="_on_watch_requested"]
 [connection signal="simulate_requested" from="Margin/Page/Body/Content/Inner/OverviewPanel" to="." method="_on_simulate_requested"]
 [connection signal="next_season_requested" from="Margin/Page/Body/Content/Inner/OverviewPanel" to="." method="_on_next_season_requested"]

@@ -107,7 +107,9 @@ func open_match_setup() -> void:
 ## from the settings here, so nothing that starts a match has to think of it.
 func start_match(config: MatchConfig) -> void:
 	match_config = config if config != null else MatchConfig.single_player()
-	match_config.difficulty = settings.difficulty
+	# Difficulty is for people on the pitch. A watched match plays like a simulated one.
+	match_config.difficulty = Difficulty.Level.NORMAL if match_config.is_watched() \
+			else settings.difficulty
 	if match_config.home_club == null and match_config.away_club == null:
 		_pick_exhibition_sides()
 	_set_state(State.MATCH)
