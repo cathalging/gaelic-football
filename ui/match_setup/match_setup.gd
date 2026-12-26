@@ -1,20 +1,24 @@
 extends Control
-## Match setup — first choose Single Player or Multiplayer, then (multiplayer
-## only) seat each device on a team before a Quick Play match.
+## Match setup — first choose Single Player or Multiplayer (and the difficulty), then
+## (multiplayer only) seat each device on a team before a Quick Play match.
 ##
-## Stage MODE: the device that picks Single Player becomes the lone human (on
-## Home), so a controller player plays solo on their pad and a keyboard player on
-## the keyboard. Multiplayer drops into the press-to-join team lobby.
+## Stage MODE: an ordinary menu, except that the device that picks Single Player becomes the
+## lone human (on Home), so a controller player plays solo on their pad and a keyboard or
+## mouse player on those. Multiplayer goes on to the press-to-join team lobby.
 ##
-## Stage TEAMS (multiplayer): each device joins on its own — a controller presses
-## A, the keyboard presses Space — then moves between Home and Away with the
-## D-pad / A·D keys. Start (controller) / Enter (keyboard) launches. The lobby
-## holds up to MatchConfig.MAX_SEATS players; further joins are ignored.
+## Stage TEAMS (multiplayer): each device joins on its own — a controller presses A, the
+## keyboard presses Space, or the mouse clicks a team — then moves between Home and Away with
+## the D-pad or stick, A·D keys or a click. Start (controller) / Enter (keyboard) launches.
+## The lobby holds up to MatchConfig.MAX_SEATS players; further joins are ignored.
 ##
-## Per-device detection mirrors PlayerInput: keyboard events are the keyboard
+## Per-device detection mirrors PlayerInput: keyboard and mouse events are the keyboard
 ## seat; joypad events carry the device id, which becomes the seat's device. The
 ## screen owns no persistent state — it builds a MatchConfig and hands it to
 ## GameManager.start_match().
+
+## How far the stick must go to change team.
+const STICK_PUSH := 0.6
+const TEAM_COLOURS: Array[Color] = [Color(0.40, 0.62, 1.0), Color(1.0, 0.42, 0.42)]
 
 enum Stage { MODE, TEAMS }
 var _stage := Stage.MODE
@@ -31,12 +35,20 @@ var _seats: Array[MatchPlayerSlot] = []
 
 
 func _ready() -> void:
+	%Difficulty.options  = PackedStringArray(Difficulty.NAMES)
+	%Difficulty.selected = GameManager.settings.difficulty
+	%HomeTitle.modulate = TEAM_COLOURS[0]
+	%AwayTitle.modulate = TEAM_COLOURS[1]
 	_show_mode_stage()
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
 		_handle_pad_button(event.device, event.button_index)
+	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X \
+			and _stage == Stage.TEAMS and absf(event.axis_value) > STICK_PUSH:
+		_set_team(_find_seat(false, event.device), 1 if event.axis_value > 0.0 else 0)
+		_refresh_teams()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		_handle_key(event.physical_keycode if event.physical_keycode != 0 else event.keycode)
 
@@ -49,7 +61,8 @@ func _show_mode_stage() -> void:
 	_title.text = "QUICK PLAY"
 	_mode_panel.visible = true
 	_teams_panel.visible = false
-	_hint.text = "B / Esc — back to menu"
+	_hint.text = ""
+	%SingleButton.grab_focus()
 
 
 ## Begin a single-player match driven by `slot`, on the home team, vs AI.
@@ -68,6 +81,8 @@ func _show_teams_stage() -> void:
 	_title.text = "MULTIPLAYER"
 	_mode_panel.visible = false
 	_teams_panel.visible = true
+	# From here A and Space seat a player, so no button may have the focus and take them.
+	get_viewport().gui_release_focus()
 	_refresh_teams()
 
 
@@ -76,7 +91,9 @@ func _show_teams_stage() -> void:
 func _handle_pad_button(device: int, button: int) -> void:
 	if _stage == Stage.MODE:
 		match button:
-			JOY_BUTTON_A:
+			JOY_BUTTON_A when %SingleButton.has_focus():
+				# Not left to the button, which can't tell which controller pressed it.
+				get_viewport().set_input_as_handled()
 				_start_single(_make_slot(false, device))
 			JOY_BUTTON_X:
 				_show_teams_stage()
@@ -107,8 +124,6 @@ func _handle_pad_button(device: int, button: int) -> void:
 func _handle_key(keycode: int) -> void:
 	if _stage == Stage.MODE:
 		match keycode:
-			KEY_ENTER, KEY_KP_ENTER:
-				_start_single(_make_slot(true, 0))
 			KEY_M:
 				_show_teams_stage()
 			KEY_ESCAPE:
@@ -131,6 +146,41 @@ func _handle_key(keycode: int) -> void:
 		KEY_ENTER, KEY_KP_ENTER:
 			_start_multi()
 	_refresh_teams()
+
+
+# ── Buttons ─────────────────────────────────────────────────────────────────--
+
+## Pressed with the mouse or keyboard. A controller is handled in _handle_pad_button().
+func _on_single_pressed() -> void:
+	_start_single(_make_slot(true, 0))
+
+
+func _on_multi_pressed() -> void:
+	_show_teams_stage()
+
+
+func _on_back_pressed() -> void:
+	if _stage == Stage.TEAMS:
+		_show_mode_stage()
+	else:
+		GameManager.return_to_main_menu()
+
+
+func _on_start_pressed() -> void:
+	_start_multi()
+
+
+func _on_difficulty_changed(index: int) -> void:
+	GameManager.settings.difficulty = index as Difficulty.Level
+	GameManager.settings.save()
+
+
+## A click on a team seats the keyboard and mouse player there.
+func _on_team_input(event: InputEvent, team: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_join_seat(true, 0)
+		_set_team(_find_seat(true, 0), team)
+		_refresh_teams()
 
 
 # ── Seat management ─────────────────────────────────────────────────────────--
@@ -188,11 +238,18 @@ func _refresh_teams() -> void:
 	for child in _away_list.get_children():
 		child.queue_free()
 	for s in _seats:
+		var row := PanelContainer.new()
+		row.theme_type_variation = &"HighlightPanel"
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var label := Label.new()
 		label.text = _seat_label(s)
-		(_home_list if s.team == 0 else _away_list).add_child(label)
-	_hint.text = "Controller: A join · D-pad ◄ ► team · Start play · B leave\n" \
-		+ "Keyboard: Space join · A/D team · Enter play · Esc leave"
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(label)
+		(_home_list if s.team == 0 else _away_list).add_child(row)
+	%StartButton.disabled = _seats.is_empty()
+	_hint.text = "Controller:  A to join,  left / right for team,  Start to play,  B to leave\n" \
+		+ "Keyboard:  Space to join,  A / D for team,  Enter to play,  Esc to leave\n" \
+		+ "Mouse:  click a team"
 	if _seats.size() >= MatchConfig.MAX_SEATS:
 		_hint.text += "\nLobby full (%d players)" % MatchConfig.MAX_SEATS
 

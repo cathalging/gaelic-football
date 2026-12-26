@@ -205,6 +205,7 @@ var _last_pass_team := -1
 # spawn so behaviour is driven by data, not baked constants.
 var _tactics_a: TacticsData = TacticsData.new()
 var _tactics_b: TacticsData = TacticsData.new()
+var _difficulty := Difficulty.new()
 
 # TeamPlanner phase clock. A possession change opens a short counter/recovery
 # window, after which both sides settle into their normal attacking/defensive shape.
@@ -239,6 +240,10 @@ func _ready() -> void:
 	_match_seed = cfg.match_seed
 	if _home_club != null and _away_club != null:
 		_hud.set_team_names(_home_club.club_name, _away_club.club_name)
+
+	_difficulty = Difficulty.of(cfg.difficulty)
+	_tactics_a  = _difficulty.adjusted(_tactics_a)
+	_tactics_b  = _difficulty.adjusted(_tactics_b)
 
 	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0))
 	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1))
@@ -405,6 +410,7 @@ func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array) ->
 		ai.is_keeper = i == 0   # roster index 0 is the goalkeeper
 		ai.ball    = _ball
 		ai.tactics = _tactics_a if team_id == 0 else _tactics_b
+		ai.difficulty = _difficulty
 		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
 		var shape  := CollisionShape2D.new()
@@ -882,7 +888,7 @@ func _ai_tackles(delta: float) -> void:
 		if victim.is_human_controlled:
 			_windup_defender = d
 			_windup_victim   = victim
-			d.tackle_windup  = TackleRules.AI_WINDUP_TIME
+			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * _difficulty.tackle_warning
 		else:
 			_ai_attempt_tackle(d, victim)
 		return

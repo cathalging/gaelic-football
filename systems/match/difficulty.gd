@@ -1,0 +1,66 @@
+class_name Difficulty
+extends RefCounted
+## Difficulty — how sharply the AI plays in a match with people in it.
+##
+## It changes only decisions and reactions: how soon defenders press, how closely they mark,
+## how fast they line up a tackle on a person, how long an AI holds the ball under pressure
+## and how fast keepers react. Every AI player on both teams follows it, team-mates included.
+## Nobody runs faster, shoots straighter or gets luckier rolls, so neither side is favoured.
+##
+## NORMAL leaves the tuning in TacticsData, TackleRules and Goalkeeping as it is, so tune the
+## game there and these levels follow. Simulated matches (MatchRunner) don't use it.
+
+enum Level { EASY, NORMAL, HARD, ALL_IRELAND }
+
+const NAMES: Array[String] = ["Easy", "Normal", "Hard", "All-Ireland"]
+const DESCRIPTIONS: Array[String] = [
+	"Defenders give you time on the ball, and warn you early of a tackle.",
+	"The game as it is meant to be played.",
+	"Defenders press sooner and mark tighter. The other side moves the ball on quicker.",
+	"No time on the ball, and hardly any warning of a tackle.",
+]
+
+var level := Level.NORMAL
+## Times the seconds before a defender closes a new carrier down.
+var patience := 1.0
+## Times how far off defenders stand, from the carrier and from their own man.
+var space := 1.0
+## Times the seconds an AI holds the ball under pressure, which is the chance to tackle it.
+var composure := 1.0
+## Times the seconds an AI needs to line up a tackle on a person.
+var tackle_time := 1.0
+## Times the warning a person gets before that tackle lands.
+var tackle_warning := 1.0
+## Times the seconds before a keeper moves for a shot.
+var keeper_reaction := 1.0
+
+
+static func of(wanted: Level) -> Difficulty:
+	var d := Difficulty.new()
+	d.level = wanted
+	match wanted:
+		Level.EASY:        d._set_all(1.7, 1.25, 2.4, 1.6, 1.45, 1.6)
+		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 0.65, 0.8, 0.7)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 0.4, 0.65, 0.4)
+	return d
+
+
+func _set_all(p_patience: float, p_space: float, p_composure: float, p_tackle_time: float,
+		p_tackle_warning: float, p_keeper_reaction: float) -> void:
+	patience        = p_patience
+	space           = p_space
+	composure       = p_composure
+	tackle_time     = p_tackle_time
+	tackle_warning  = p_tackle_warning
+	keeper_reaction = p_keeper_reaction
+
+
+## A copy of a team's tactics as they play them at this level. The original belongs to the
+## club and may be saved, so it is never changed.
+func adjusted(tactics: TacticsData) -> TacticsData:
+	var out := tactics.duplicate() as TacticsData
+	out.press_patience     *= patience
+	out.contain_distance   *= space
+	out.mark_goalside_far  = maxf(out.mark_goalside_far * space, out.mark_goalside)
+	out.composure          *= composure
+	return out
