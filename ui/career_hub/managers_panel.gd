@@ -23,8 +23,6 @@ func _ready() -> void:
 
 
 func show_career(career: Career) -> void:
-	if career.world != Career.PRO:
-		return
 	_career = career
 	_fill_people()
 	var is_shared := Managers.is_shared(career)

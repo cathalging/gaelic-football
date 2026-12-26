@@ -320,7 +320,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   series and Tailteann Cup, whose matches have `FixtureData.cup` set), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
   up and ageing players), `PlayerMarket` (value and wages), `SquadRules` (ratings and picking a team).
   Tables and values are always worked out, never stored.
-- **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight in a `PRO` career, and
+- **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
   `Managers.is_run_by_a_person(career, club)` to know if the computer decides for a club, and tell people things
@@ -351,6 +351,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   The rules themselves always use the real numbers.
 - **Jobs.** `JobRules` sacks the manager, makes offers and moves them to another club, so `Career.managed_club` can
   change: never keep it between decisions. While `Career.is_sacked`, no week can be played.
+- **County board.** `CountyBoard` sets each county's league and championship targets (`ClubData.aim_position` and
+  `aim_championship`, a `CountyBoard.Reached`) and moves its `board_confidence`; `JobRules` acts on it. In `PRO`
+  careers `Finance` does the same work.
 - **Loans.** A borrowed player is in the squad they play for, with the owner in `PlayerData.loan_from`. Move them
   only through `LoanRules`, and leave them out of anything that sells, signs or releases.
 - **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which

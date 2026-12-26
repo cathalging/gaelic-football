@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks a professional career shared by several managers: joining and leaving, whose inbox is
+## Checks a career shared by several managers: joining and leaving, whose inbox is
 ## whose, bids between them, jobs, the week waiting for everyone, and three seasons of it.
 ## Exits 1 on any failure.
 ##
@@ -13,7 +13,11 @@ func _initialize() -> void:
 	_test_decisions()
 	_test_bids()
 	_test_jobs()
-	_test_seasons()
+	_test_seasons(_shared())
+	var counties := CareerFactory.create("Kerry", 11)
+	for i in 3:
+		Managers.join(counties, "", counties.clubs[i * 9 + 1])
+	_test_seasons(counties)
 	print("shared career test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -36,8 +40,6 @@ func _test_joining() -> void:
 			and career.managed_club.club_name == "Glenvarra", "three join, and the turn stays")
 	_check(Managers.join(career, "Eve", career.managers[2].club) == -1, "a club has one manager")
 	_check(Managers.join(career, "Eve", null) == -1, "somebody has to pick a club")
-	_check(Managers.join(CareerFactory.create("Kerry", 1), "Eve", career.clubs[3]) == -1,
-			"county careers aren't shared")
 	_check(not Managers.is_run_by_a_person(career, null), "nobody runs free agents")
 	var free := career.clubs.filter(func(c: ClubData) -> bool:
 		return not Managers.is_run_by_a_person(career, c))
@@ -137,8 +139,7 @@ func _test_jobs() -> void:
 			and career.managers[2].club == wanted, "a job goes to the first who takes it")
 
 
-func _test_seasons() -> void:
-	var career := _shared()
+func _test_seasons(career: Career) -> void:
 	for _season in 3:
 		while not LeagueRules.is_season_over(career):
 			for seat in 4:
@@ -154,7 +155,7 @@ func _test_seasons() -> void:
 		for m in career.managers:
 			clubs[m.club] = true
 			_check(m.club.squad.size() >= TransferRules.FEWEST_PLAYERS and m.club in career.clubs, "a sound squad")
-			_check(m.inbox.any(func(x: InboxMessage) -> bool:
+			_check(career.world == Career.COUNTY or m.inbox.any(func(x: InboxMessage) -> bool:
 				return x.title == "Your squad for %d" % career.season), "each is told of their squad")
 		_check(clubs.size() == 4, "nobody shares a club")
 	var text := CareerStore.to_text(career)

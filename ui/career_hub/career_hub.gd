@@ -29,6 +29,8 @@ var _shown_club: ClubData = null
 
 func _ready() -> void:
 	_seat.is_keyboard = true
+	if CareerManager.active_career.world == Career.COUNTY:
+		_panels[%ClubButton as Button] = %BoardPanel
 	for button in _panels:
 		button.pressed.connect(_open.bind(button))
 	CareerManager.round_closing.connect(_show_working)
@@ -53,11 +55,12 @@ func _ready() -> void:
 		pane.scouted.connect(CareerManager.scout_player)
 	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
 	%ClubPanel.sacking_chosen.connect(CareerManager.allow_sacking)
+	%BoardPanel.sacking_chosen.connect(CareerManager.allow_sacking)
 	%OverviewPanel.jobs_requested.connect(_on_jobs_requested)
 	var is_pro := CareerManager.active_career.world == Career.PRO
 	%TransfersButton.visible = is_pro
-	%ClubButton.visible = is_pro
-	%ManagersButton.visible = is_pro
+	if not is_pro:   # a county has a board but no money
+		%ClubButton.text = "Board"
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
 	%InboxButton.pressed.connect(%InboxPanel.open_latest)
@@ -156,6 +159,7 @@ func _show_team(career: Career) -> void:
 	%TransfersPanel.show_career(career)
 	%ClubPanel.show_career(career)
 	%ManagersPanel.show_career(career)
+	%BoardPanel.show_career(career)
 	_show_unread()
 
 

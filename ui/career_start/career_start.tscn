@@ -64,7 +64,7 @@ text = "Pro World"
 [node name="ProHelp" type="Label" parent="Margin/Page/SavesView/New"]
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
-text = "A made-up professional game: 70 clubs in seven leagues, from Ireland to Australia. Players have contracts, wages and a value. Friends can join on this computer: add them under Managers once you have started."
+text = "A made-up professional game: 70 clubs in seven leagues, from Ireland to Australia. Players have contracts, wages and a value."
 autowrap_mode = 2
 
 [node name="NewCounty" type="Button" parent="Margin/Page/SavesView/New"]
@@ -77,6 +77,12 @@ text = "County"
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 text = "Take a county through the four divisions of the National League with the players it has."
+autowrap_mode = 2
+
+[node name="FriendsHelp" type="Label" parent="Margin/Page/SavesView/New"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Friends can share either kind on this computer. Add them on the Managers screen once you have started."
 autowrap_mode = 2
 
 [node name="Saved" type="VBoxContainer" parent="Margin/Page/SavesView"]

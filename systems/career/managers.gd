@@ -1,7 +1,7 @@
 class_name Managers
 extends RefCounted
-## Managers — the people who run clubs in one career. Any number up to MOST can share a
-## professional career, each with their own club.
+## Managers — the people who run clubs in one career. Any number up to MOST can share one, each
+## with their own club or county.
 ##
 ## Career.seat says whose turn it is, and Career.managed_club, inbox, talks and so on are that
 ## manager's. So a rule about "the manager" needs to know nothing about the others: run it with
@@ -77,8 +77,6 @@ static func as_manager_of(career: Career, club: ClubData, work: Callable) -> Var
 
 ## Why somebody can't take over a club, or "" if they can.
 static func problem(career: Career, club: ClubData) -> String:
-	if career.world != Career.PRO:
-		return "Only a Pro World career can be shared."
 	if career.managers.size() >= MOST:
 		return "This career has as many managers as it can take."
 	if club == null:

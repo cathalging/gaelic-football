@@ -89,8 +89,9 @@ func _add_meeting(their_name: String, can_kick_off: bool) -> void:
 
 func _show_sacked(career: Career) -> void:
 	%Heading.text = "%s have sacked you" % career.managed_club.club_name
-	%Match.text = "Time for a new club"
-	%Detail.text = "There are clubs that would be glad to have you. Pick one to carry on."
+	%Match.text = "Time for a new job"
+	%Detail.text = "There are %s that would be glad to have you. Pick one to carry on." \
+			% ("counties" if career.managed_club.is_county else "clubs")
 
 
 ## The season is still going, but without the managed club.

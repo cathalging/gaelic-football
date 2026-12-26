@@ -287,7 +287,16 @@ func pause_background() -> void:
 func decide(decision: ManagerDecision) -> bool:
 	decision.season = active_career.season
 	decision.week = active_career.current_round
-	if not DecisionRules.apply(active_career, decision):
+	var club := active_career.managed_club
+	var is_answer := decision.kind == DecisionRules.ANSWER   # which may be to take another job
+	if is_answer and _simulator != null:
+		_simulator.pause()   # a new club's players may be in a match it is working on
+	var is_done := DecisionRules.apply(active_career, decision)
+	if active_career.managed_club != club:
+		_prepare_round()
+	if is_answer:
+		resume_background()
+	if not is_done:
 		return false
 	if decision.kind != DecisionRules.READY:
 		active_career.decisions.append(decision)
@@ -408,7 +417,8 @@ func _prepare_round() -> void:
 	if active_career.world == Career.COUNTY:
 		for f in LeagueRules.round_fixtures(active_career, active_career.current_round,
 				active_career.managed_club.division):
-			if f != managed_fixture() and not f.played:
+			if not f.played and not Managers.is_run_by_a_person(active_career, f.home) \
+					and not Managers.is_run_by_a_person(active_career, f.away):
 				_simulator.add(f)
 	if is_shared():
 		if Managers.everyone_is_ready(active_career):   # saved before the round closed
