@@ -131,6 +131,9 @@ const C_KEEPER_BODY     := Color(0.95, 0.78, 0.16)  # amber — keepers wear a c
 const STUCK_WINDOW     := 0.6     # window over which carry progress is measured
 const STUCK_DISTANCE   := 26.0    # less ground than this made in the window = stuck
 const KICKOUT_SHORT_RANGE := 360.0 # keeper plays it short to an open man inside this
+const KICKOUT_SHORT_OPEN := 190.0  # …but only if no opponent is near enough to beat him to it
+const KICKOUT_SPREAD     := 0.35   # radians either side a long kickout is aimed
+const KICKOUT_POWER_MIN  := 0.8    # long kickouts vary from this to full power
 
 # Jockey / contain — a defender (without the ball) holds `jockey` to shadow the
 # carrier at a controlled, slower speed, staying square to them to line up a clean
@@ -1073,14 +1076,16 @@ func _take_kickout() -> void:
 		return
 	is_carrying  = false
 	_carry_timer = 0.0
-	ball.release_kick(_attack_dir, 0.95, false)   # long, contestable
+	# Long and contestable. Placement varies, or identical restarts replay the same passage.
+	var dir := _attack_dir.rotated(_shot_rng.randf_range(-KICKOUT_SPREAD, KICKOUT_SPREAD))
+	ball.release_kick(dir, _shot_rng.randf_range(KICKOUT_POWER_MIN, 1.0), false)
 
 
 ## The most open teammate within short-kickout range (a corner/half back to restart
 ## possession with), or null if everyone short is marked — then we go long.
 func _open_short_kickout_target() -> AIPlayer:
 	var best: AIPlayer = null
-	var best_open := AIBrain.MARKED_RADIUS * 1.4   # must be clearly open to risk a short one
+	var best_open := KICKOUT_SHORT_OPEN   # must be clearly open to risk a short one
 	for t in teammates:
 		var tm := t as AIPlayer
 		if tm == self or tm.is_keeper:

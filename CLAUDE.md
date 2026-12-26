@@ -301,3 +301,11 @@ tunables, with their home file:
 Open the folder in Godot 4.6+. Main scene is `ui/main_menu/main_menu.tscn`.
 The menu routes to Manager Career / Player Career / Settings; career buttons
 currently just set state and warn (scaffold).
+
+The project opens in a resizable 1280×720 window (`display/window/size/*_override` in
+`project.godot`); the canvas is still laid out at 1920×1080 and scaled.
+
+**Checking the match simulator.** Press **F9** on the main menu, or run
+`godot --headless --path . -s tests/sim_smoke_test_cli.gd`. A simulated match takes
+seconds, so never loop `MatchEngine.simulate()` inside a frame: use
+`MatchRunner.begin()` / `step()` / `result()` to spread it out.
