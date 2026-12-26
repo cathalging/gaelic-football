@@ -4,7 +4,7 @@ extends Control
 ## action) and a Mechanics rundown explaining the systems behind those controls
 ## (tackling, shooting, carrying, etc.).
 ##
-## The content is built as BBCode in _ready() rather than baked into the .tscn so
+## The content is built in _ready() rather than baked into the .tscn so
 ## the strings stay readable and edit-friendly here, next to the source of truth
 ## (the input map and match-feel notes in CLAUDE.md). This screen owns no state;
 ## it backs out to the menu on the "pause"/"ui_cancel" action or the Back button.
@@ -19,7 +19,7 @@ const CONTROLS := [
 	["Bounce", "V", "Y button", "Bounce the ball. Also resets the carry-step counter, but only once per possession."],
 	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
 	["Jockey", "E (hold)", "Left trigger (hold)", "Defender only. Shadow the carrier at contain speed, staying square to set up a tackle."],
-	["Switch player", "Q", "Button 9", "On defence, take control of the player nearest the ball."],
+	["Switch player", "Q", "Left bumper", "On defence, take control of the player nearest the ball."],
 	["Pause", "Esc", "Start", "Pause the match / back out of menus."],
 	["Aim", "Mouse position", "Player's facing", "No button — passes and shots go where you aim. Mouse aims at the cursor; gamepad aims where the player faces."],
 ]
@@ -65,10 +65,31 @@ const MECHANICS := [
 ]
 
 
+const HIGHLIGHT := Color8(255, 200, 60)   # the pixel font has no bold, so it is gold
+const SCROLL_SPEED := 900.0   # px/s while up or down is held
+
+
 func _ready() -> void:
-	%ControlsText.text = _build_controls_bbcode()
+	_build_controls()
 	%MechanicsText.text = _build_mechanics_bbcode()
 	%BackButton.grab_focus()
+
+
+## Up and down scroll the open tab, so that a controller or the keyboard can read it all.
+func _process(delta: float) -> void:
+	var page := %Tabs.get_current_tab_control() as ScrollContainer
+	page.scroll_vertical += roundi(Input.get_axis("ui_up", "ui_down") * SCROLL_SPEED * delta)
+
+
+## Left and right change tab. The Back button keeps the focus throughout.
+func _input(event: InputEvent) -> void:
+	for action: String in ["ui_left", "ui_right", "ui_up", "ui_down"]:
+		if event.is_action_pressed(action):
+			if action == "ui_left":
+				%Tabs.select_previous_available()
+			elif action == "ui_right":
+				%Tabs.select_next_available()
+			get_viewport().set_input_as_handled()
 
 
 func _on_back_pressed() -> void:
@@ -80,23 +101,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameManager.return_to_main_menu()
 
 
-## Render the controls as a four-column BBCode table (action / key / pad / notes).
-func _build_controls_bbcode() -> String:
-	var out := "[table=4]"
-	out += _control_row("[b]Action[/b]", "[b]Keyboard[/b]", "[b]Controller[/b]", "[b]What it does[/b]")
-	for row in CONTROLS:
-		out += _control_row("[b]%s[/b]" % row[0], row[1], row[2], row[3])
-	out += "[/table]"
-	return out
+## Fill the Controls tab with four columns: action, key, controller button and notes.
+func _build_controls() -> void:
+	for heading: String in ["Action", "Keyboard", "Controller", "What it does"]:
+		_add_cell(heading, true)
+	for row: Array in CONTROLS:
+		for i in row.size():
+			_add_cell(row[i], i == 0)
 
 
-func _control_row(action: String, key: String, pad: String, notes: String) -> String:
-	return "[cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell]" % [action, key, pad, notes]
+func _add_cell(text: String, highlighted: bool) -> void:
+	var label := Label.new()
+	label.text = text
+	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if highlighted:
+		label.add_theme_color_override("font_color", HIGHLIGHT)
+	if %ControlsGrid.get_child_count() % 4 == 3:
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	%ControlsGrid.add_child(label)
 
 
 ## Render the mechanics as headed paragraphs separated by blank lines.
 func _build_mechanics_bbcode() -> String:
 	var blocks := PackedStringArray()
 	for entry in MECHANICS:
-		blocks.append("[font_size=20][b]%s[/b][/font_size]\n%s" % [entry[0], entry[1]])
-	return "\n\n".join(blocks)
+		blocks.append("[font_size=42][b]%s[/b][/font_size]\n%s" % [entry[0], entry[1]])
+	return "\n\n".join(blocks).replace("[b]", "[color=#%s]" % HIGHLIGHT.to_html(false)) \
+			.replace("[/b]", "[/color]")

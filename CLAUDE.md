@@ -42,6 +42,8 @@ res://
 ├── scenes/                # Gameplay scenes (visual, interactive)
 │   └── match/             #   the playable 2D match (presentation only)
 ├── ui/                    # Menus & HUD
+│   ├── theme/             #   menu_theme.tres, the look of every menu
+│   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   └── settings/
@@ -50,9 +52,12 @@ res://
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
 ├── assets/                # Art, audio, fonts
-│   └── sprites/           #   player sheets and crowd, made by tools/sprites/
+│   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
+│   └── sprites/           #   player sheets and crowd, made by tools/sprites/; menu
+│                          #   controls, made by tools/ui/
 └── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
-    └── sprites/           #   Blender script for the players, Pillow script for the crowd
+    ├── sprites/           #   Blender script for the players, Pillow script for the crowd
+    └── ui/                #   draws the menu controls and builds the theme
 ```
 
 **Rule of thumb for where code goes:**
@@ -78,6 +83,15 @@ ui/[feature]/       — one subfolder per screen or reusable HUD widget
 identically (`match.tscn` + `match.gd`). One script per scene root — if a child
 node needs significant logic, extract it to its own sub-scene rather than
 attaching a second script to the same tree.
+
+**Menu look.** `ui/theme/menu_theme.tres` is the theme for the whole project, so plain
+Godot controls are already in pixel art: don't set fonts, colours or styleboxes on nodes.
+Set `theme_type_variation` instead: `TitleLabel`, `HeadingLabel` and `SmallLabel` for text,
+`HighlightPanel` for a selected row, `WellPanel` for a sunken area. Make
+`menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
+text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
+for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
+mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
 
 **Scene responsibilities:**
 - Read career data from `CareerManager` (via passed references or signals).
