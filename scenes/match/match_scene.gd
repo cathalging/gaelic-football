@@ -58,6 +58,7 @@ const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 @onready var _audio: MatchAudio = $MatchAudio
 @onready var _crowd: Node2D = $Crowd
 var _kick_preview := KickPreview.new()
+var _place_guide := PlaceGuide.new()
 
 # The TV-style broadcast camera (follow + screen-shake) lives in its own node now —
 # see scenes/match/broadcast_camera.gd. match_scene wires the ball into it on spawn
@@ -276,6 +277,7 @@ func _ready() -> void:
 	_official.take_position()
 
 	add_child(_kick_preview)
+	add_child(_place_guide)
 	_ball.released.connect(_on_ball_struck)
 	_ball.gathered.connect(func(by: Node2D) -> void: _recorder.gathered((by as AIPlayer).stats))
 
@@ -430,6 +432,7 @@ func _update_team_phases(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_kick_preview()
+	_update_place_guide(delta)
 	for s in _slots:
 		var slot := s as PlayerInput
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
@@ -650,7 +653,7 @@ func _set_watching(on: bool) -> void:
 
 func _own_player_intro(seat: PlayerInput) -> String:
 	if seat.controlled != null:
-		return "You are %s, number %d\nPress pass to call for the ball" % [seat.label,
+		return "You are %s, number %d\nPress pass to call for the ball. A white arrow means they can find you" % [seat.label,
 				(seat.controlled as AIPlayer).shirt]
 	return "You start on the bench" if _squads[seat.team].bench.any(func(p: PlayerData) -> bool:
 		return p.id == seat.player_id) else "You are not in the squad today"
@@ -1768,6 +1771,18 @@ func _update_power_bar() -> void:
 			_hud.set_power(p)
 			return
 	_hud.hide_power()
+
+
+## Show somebody who plays as one person where they are needed.
+func _update_place_guide(delta: float) -> void:
+	var seat := _own_player_seat()
+	var own: AIPlayer = seat.controlled if seat != null else null
+	var place := own.place_to_be() if own != null and _play_state == Play.LIVE \
+			and not _halftime_pause else Vector2.INF
+	if place.is_finite():
+		_place_guide.show_place(own.global_position, place, own.marker_color, delta)
+	else:
+		_place_guide.clear()
 
 
 ## Show where the ball is going: for a human carrier, the kick they would make now; for a
