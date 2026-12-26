@@ -40,6 +40,18 @@ const AI_FOUL_BEHIND    := 0.20   # chance a failed behind tackle is a foul
 # A foul knocks the carrier over and the ball out of their hands, unless they stay on
 # their feet and keep it. Nobody rides a tackle from behind.
 const STAY_UP_CHANCE    := 0.40
+## How much a gap in ability swings an AI tackle: at a gap of 50 between the tackler's
+## tackling and the carrier's hold on the ball, the odds change by this fraction.
+const TACKLE_CONTEST_SPREAD := 2.0
+
+
+## Multiplier on the AI tackle odds above, from the tackler's tackling against how well the
+## carrier keeps the ball (passing and pace). Evenly matched players give exactly 1. A null
+## player counts as 50 for everything.
+static func tackle_contest(tackler: PlayerData, carrier: PlayerData) -> float:
+	var tackling := float(tackler.tackling) if tackler != null else 50.0
+	var keeping := (carrier.passing + carrier.pace) * 0.5 if carrier != null else 50.0
+	return maxf(1.0 + (tackling - keeping) / 50.0 * TACKLE_CONTEST_SPREAD, 0.1)
 
 
 ## The opposing team id (0 ↔ 1).

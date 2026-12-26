@@ -195,8 +195,8 @@ var _slots: Array = []   # Array[PlayerInput]
 var _last_pass_passer: AIPlayer = null
 var _last_pass_team := -1
 
-# Per-team tactics profiles. Quick Play uses the baseline default for both; career
-# mode will later supply each club's own profile here. Passed to every AIPlayer on
+# Per-team tactics profiles: each club's own in a career (see _ready), the baseline
+# default in Quick Play. Passed to every AIPlayer on
 # spawn so behaviour is driven by data, not baked constants.
 var _tactics_a: TacticsData = TacticsData.new()
 var _tactics_b: TacticsData = TacticsData.new()
@@ -226,6 +226,12 @@ const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
 
+# Leaving a career match early takes a second press within this many seconds.
+const LEAVE_CONFIRM_TIME := 3.0
+var _leave_confirm_until := 0   # msec
+var _full_time := false
+
+
 func _ready() -> void:
 	var cfg: MatchConfig = GameManager.match_config
 	if cfg == null:
@@ -235,6 +241,10 @@ func _ready() -> void:
 	_match_seed = cfg.match_seed
 	if _home_club != null and _away_club != null:
 		_hud.set_team_names(_home_club.club_name, _away_club.club_name)
+	if _home_club != null and _home_club.tactics != null:
+		_tactics_a = _home_club.tactics
+	if _away_club != null and _away_club.tactics != null:
+		_tactics_b = _away_club.tactics
 
 	_difficulty = Difficulty.of(cfg.difficulty)
 	_tactics_a  = _difficulty.adjusted(_tactics_a)
@@ -298,10 +308,22 @@ func _setup_wind() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Pause from any device returns to the menu. Per-seat switch and tackle are
+	# Pause from any device leaves the match. Per-seat switch and tackle are
 	# polled per device in _poll_seat_actions so each player drives only their own.
 	if event.is_action_pressed("pause"):
-		GameManager.return_to_main_menu()
+		_ask_to_leave()
+
+
+## Leave the match. In a career, one press only warns, because the match would have to be
+## started again.
+func _ask_to_leave() -> void:
+	var now := Time.get_ticks_msec()
+	if GameManager.career_mode == GameManager.CareerMode.NONE or _full_time \
+			or now < _leave_confirm_until:
+		GameManager.leave_match()
+		return
+	_leave_confirm_until = now + int(LEAVE_CONFIRM_TIME * 1000.0)
+	_hud.show_event("Press again to leave. This match won't count.", LEAVE_CONFIRM_TIME)
 
 
 func _physics_process(delta: float) -> void:
@@ -902,9 +924,9 @@ func _tick_windup(delta: float) -> void:
 
 func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
-	# A better tackler (higher tackling attribute) widens both success bands; 50 = the
-	# original constants, so a default squad rolls exactly as before.
-	var skill := defender.tackle_skill()
+	# A tackler who is better than the carrier widens both success bands; evenly matched
+	# players roll with the constants as they are.
+	var skill := Referee.tackle_contest(defender.data, victim.data)
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
@@ -1353,6 +1375,7 @@ func _on_half_over() -> void:
 		_halftime_pause = false
 		_clock_frozen = false
 	else:
+		_full_time = true
 		_audio.play(&"whistle_full")
 		_crowd_audio.react_break()
 		_hud.show_event("FULL TIME", 3.0)
@@ -1360,11 +1383,11 @@ func _on_half_over() -> void:
 			_home_goals, _home_points, _away_goals, _away_points, _top_scorers()
 		)
 		# Deliver the played result in MatchEngine's canonical shape, so career
-		# systems treat a played and a simulated fixture identically. Quick Play has
-		# no listener; career flow will connect to match_finished to record it.
+		# systems treat a played and a simulated fixture identically. CareerManager
+		# records it; in Quick Play nobody does.
 		MatchEngine.report_play_result(_build_result())
 		await get_tree().create_timer(9.0).timeout
-		GameManager.return_to_main_menu()
+		GameManager.leave_match()
 
 
 # ── HUD updates ────────────────────────────────────────────────────────────────
@@ -1983,6 +2006,8 @@ func _top_scorers() -> Array:
 		entries.append({
 			"team":   ai.team,
 			"jersey": ai.jersey,
+			# Only a career has real names; a Quick Play player goes by team and number.
+			"name":   ai.data.display_name if ai.data != null and ai.data.id != 0 else "",
 			"goals":  tally.x,
 			"points": tally.y,
 		})

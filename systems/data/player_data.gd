@@ -6,6 +6,8 @@ class_name PlayerData
 ## makes save/load and (later) network sync straightforward. Keep gameplay
 ## logic out of here — systems read these values, they don't live here.
 
+## Unique within a career, and never reused. 0 = not part of a career.
+@export var id: int = 0
 @export var display_name: String = ""
 @export var age: int = 18
 @export_enum("GK", "DEF", "MID", "FWD") var position: String = "MID"

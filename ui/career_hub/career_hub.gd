@@ -1,0 +1,100 @@
+extends Control
+## Career hub — the home screen of a Manager Career. The buttons on the left choose the
+## panel on the right. Panels are handed the career to show and report presses as signals;
+## CareerManager makes every change.
+##
+## The rest of the round is simulated in the background while this screen is open.
+
+## The device that last pressed something, which is who will play the match.
+var _seat := MatchPlayerSlot.new()
+
+## Nav button → the panel it opens.
+@onready var _panels: Dictionary[Button, Control] = {
+	%OverviewButton: %OverviewPanel,
+	%TableButton: %TablePanel,
+	%FixturesButton: %FixturesPanel,
+}
+
+
+func _ready() -> void:
+	_seat.is_keyboard = true
+	for button in _panels:
+		button.pressed.connect(_open.bind(button))
+	CareerManager.round_closing.connect(_show_working)
+	CareerManager.round_completed.connect(_on_round_completed)
+	CareerManager.resume_background()
+	_refresh()
+	if CareerManager.is_closing_round():
+		_show_working()
+	else:
+		_open(%OverviewButton)
+		%OverviewPanel.focus_first()
+
+
+func _process(_delta: float) -> void:
+	if %Working.visible:
+		%WorkingBar.value = CareerManager.round_progress()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		_seat.is_keyboard = false
+		_seat.device_id = event.device
+	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+		_seat.is_keyboard = true
+		_seat.device_id = 0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		_on_menu_pressed()
+
+
+func _refresh() -> void:
+	var career := CareerManager.active_career
+	%ClubName.text = career.managed_club.club_name
+	%Season.text = "%d  Division %d" % [career.season, career.managed_club.division]
+	%OverviewPanel.show_career(career, CareerManager.managed_fixture())
+	%TablePanel.show_career(career)
+	%FixturesPanel.show_career(career)
+
+
+func _open(button: Button) -> void:
+	for other in _panels:
+		other.button_pressed = other == button
+		_panels[other].visible = other == button
+
+
+## Cover the panels with a progress bar until the round is done.
+func _show_working() -> void:
+	for button in _panels:
+		button.disabled = true
+		_panels[button].visible = false
+	%Working.visible = true
+
+
+func _on_round_completed() -> void:
+	%Working.visible = false
+	for button in _panels:
+		button.disabled = false
+	_refresh()
+	_open(%OverviewButton)
+	%OverviewPanel.focus_first()
+
+
+func _on_play_requested() -> void:
+	CareerManager.play_match(_seat)
+
+
+func _on_simulate_requested() -> void:
+	CareerManager.simulate_round()
+
+
+func _on_next_season_requested() -> void:
+	CareerManager.start_next_season()
+	_on_round_completed()
+
+
+func _on_menu_pressed() -> void:
+	CareerManager.pause_background()
+	GameManager.return_to_main_menu()

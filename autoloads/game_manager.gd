@@ -34,7 +34,8 @@ const SCENE_SETTINGS    := "res://ui/settings/settings.tscn"
 const SCENE_TUTORIAL    := "res://ui/tutorial/tutorial.tscn"
 const SCENE_MATCH       := "res://scenes/match/MatchScene.tscn"
 const SCENE_MATCH_SETUP := "res://ui/match_setup/match_setup.tscn"
-# const SCENE_MANAGER_HUB := "res://scenes/manager/manager_hub.tscn"
+const SCENE_CAREER_START := "res://ui/career_start/career_start.tscn"
+const SCENE_CAREER_HUB   := "res://ui/career_hub/career_hub.tscn"
 
 var current_state: State = State.BOOT
 var career_mode: CareerMode = CareerMode.NONE
@@ -61,9 +62,22 @@ func _ready() -> void:
 
 func start_manager_career() -> void:
 	career_mode = CareerMode.MANAGER
-	# TODO: CareerManager.new_career() then route to the manager hub scene.
-	push_warning("Manager Career not implemented yet (scaffold).")
 	_set_state(State.MANAGER_CAREER)
+	change_scene(SCENE_CAREER_START)
+
+
+## The career's home screen. CareerManager must have an active career.
+func open_career_hub() -> void:
+	_set_state(State.MANAGER_CAREER)
+	change_scene(SCENE_CAREER_HUB)
+
+
+## Leave the match scene for wherever it was started from.
+func leave_match() -> void:
+	if career_mode == CareerMode.MANAGER:
+		open_career_hub()
+	else:
+		return_to_main_menu()
 
 
 func start_player_career() -> void:
