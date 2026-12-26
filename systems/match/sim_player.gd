@@ -33,6 +33,7 @@ var stun_timer := 0.0
 var tackle_cd := 0.0
 var tackle_immunity := 0.0
 var engage_time := 0.0
+var spill_time := 0.0
 var pass_cd := 0.0
 
 var stuck_timer := 0.0

@@ -268,7 +268,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `sprint`    | Shift            | Right trigger                  | Dash burst (any player), then a cooldown. The cooldown is per-player and recovers in the background regardless of who you're controlling; it starts full and is topped up when you take control of a player, so a switched-to player's dash is always ready. Availability shown by the ring around the controlled player |
 | `solo`      | C                | X button                       | Resets carry step counter (unlimited)      |
 | `bounce`    | V                | Y button                       | Resets carry step counter (once/possession)|
-| `tackle`    | F                | Right bumper                   | Must first shadow the carrier within a close radius for a moment to engage — a ring around the controlled defender fills as you close, then goes solid when a tackle can land — pressing then starts the timing-contest tackle. Does not gate charging down a shot from the front (a separate front-on block) |
+| `tackle`    | F                | Right bumper                   | Press while the opposing carrier glows: white wins the ball, gold knocks it loose, no glow is mistimed (a short stumble). Play never stops. Separate from charging down a shot from the front |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball |
 | `pause`     | Esc              | Start                          |                                            |
@@ -324,6 +324,12 @@ tunables, with their home file:
   are a seeded coin flip), never in each player's own `_physics_process`, where scene-tree
   order would pick the winner. Player bodies use floating motion mode; the default is for
   side-on games and treats up and down differently.
+- **Tackling is real time.** `TackleRules` (`systems/match/tackle_rules.gd`) holds the
+  reach, glow timing and AI wind-up for tackles involving a person; reach and lunge speed
+  scale with the `AIPlayer` constants. `match_scene.gd` resolves them. AI-on-AI tackles use
+  the odds in `Referee`, shared with `MatchRunner`. An AI tackling a person must always show
+  its wind-up first. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
   step counter fills (lower = fills faster, forcing a solo/bounce sooner).
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms

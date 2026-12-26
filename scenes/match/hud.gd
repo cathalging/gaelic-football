@@ -35,14 +35,6 @@ var _card_tween: Tween = null
 # Full-time scoreboard popup.
 var _scoreboard: Control = null
 
-# Tackle timing meter — built in code (see _setup_tackle_meter).
-const TACKLE_BAR_W := 320.0
-const TACKLE_BAR_H := 26.0
-var _tackle_root:    Control   = null
-var _tackle_good:    ColorRect = null
-var _tackle_perfect: ColorRect = null
-var _tackle_cursor:  ColorRect = null
-
 
 func _ready() -> void:
 	_outline_text()
@@ -52,7 +44,6 @@ func _ready() -> void:
 	update_score(0, 0, 0, 0)
 	_setup_clock_label()
 	_setup_status_label()
-	_setup_tackle_meter()
 	_setup_possession()
 	_setup_card()
 
@@ -101,61 +92,6 @@ func _setup_status_label() -> void:
 	_status_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.3))
 	_status_label.visible = false
 	$UIRoot.add_child(_status_label)
-
-
-## Tackle timing meter: a track with a wide "good" zone and a narrow "perfect"
-## zone in the centre, plus a sweeping cursor. Built from ColorRects so it needs
-## no extra script. Centred low on screen, just above the power bar slot.
-func _setup_tackle_meter() -> void:
-	_tackle_root = Control.new()
-	_tackle_root.layout_mode   = 1   # LAYOUT_MODE_ANCHORS
-	_tackle_root.anchor_left   = 0.5
-	_tackle_root.anchor_right  = 0.5
-	_tackle_root.anchor_top    = 1.0
-	_tackle_root.anchor_bottom = 1.0
-	_tackle_root.offset_left   = -TACKLE_BAR_W * 0.5
-	_tackle_root.offset_right  =  TACKLE_BAR_W * 0.5
-	_tackle_root.offset_top    = -110.0
-	_tackle_root.offset_bottom = -110.0 + TACKLE_BAR_H
-	_tackle_root.mouse_filter  = Control.MOUSE_FILTER_IGNORE
-	_tackle_root.visible       = false
-
-	var track := ColorRect.new()
-	track.color = Color(0.05, 0.05, 0.07, 0.85)
-	track.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_tackle_root.add_child(track)
-
-	_tackle_good = ColorRect.new()
-	_tackle_good.color = Color(0.95, 0.78, 0.20, 0.90)
-	_tackle_root.add_child(_tackle_good)
-
-	_tackle_perfect = ColorRect.new()
-	_tackle_perfect.color = Color(0.30, 0.95, 0.45, 0.95)
-	_tackle_root.add_child(_tackle_perfect)
-
-	_tackle_cursor = ColorRect.new()
-	_tackle_cursor.color = Color(1.0, 1.0, 1.0, 1.0)
-	_tackle_root.add_child(_tackle_cursor)
-
-	$UIRoot.add_child(_tackle_root)
-
-
-## Show/update the tackle meter. cursor, good_hw and perfect_hw are 0..1 fractions
-## (half-widths measured out from the centre at 0.5).
-func show_tackle_meter(cursor: float, good_hw: float, perfect_hw: float) -> void:
-	_tackle_root.visible = true
-	var w := TACKLE_BAR_W
-	_tackle_good.position    = Vector2((0.5 - good_hw) * w, 0.0)
-	_tackle_good.size        = Vector2(good_hw * 2.0 * w, TACKLE_BAR_H)
-	_tackle_perfect.position = Vector2((0.5 - perfect_hw) * w, 0.0)
-	_tackle_perfect.size     = Vector2(perfect_hw * 2.0 * w, TACKLE_BAR_H)
-	_tackle_cursor.size      = Vector2(4.0, TACKLE_BAR_H)
-	_tackle_cursor.position  = Vector2(clampf(cursor, 0.0, 1.0) * w - 2.0, 0.0)
-
-
-func hide_tackle_meter() -> void:
-	if _tackle_root:
-		_tackle_root.visible = false
 
 
 ## Persistent banner for set pieces (free, 45, penalty, kickout, sideline).

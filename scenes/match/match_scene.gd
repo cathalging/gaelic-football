@@ -91,40 +91,23 @@ var _kickout_team    := 0       # the team that kicked it out
 const WIND_MAX := 64.0   # px/s² lateral push at full strength; set once per match
 
 # ── Tackling ──────────────────────────────────────────────────────────────────--
-# A defender presses `tackle` near a carrier. The human plays a quick timing
-# minigame (a cursor sweeps a bar; strike in the centre); the AI rolls a seeded
-# outcome. Perfect = clean steal, slightly off = ball knocked loose, miss =
-# tackler stunned + long cooldown. A tackle from behind is always a foul.
-const TACKLE_REACH        := 64.0   # px from carrier needed to start a tackle. Kept a
-									# little above AIPlayer.TACKLE_ENGAGE_RADIUS so that
-									# once the engagement ring is full you are always in
-									# range to actually strike the tackle.
-const CONTEST_DURATION    := 2.0    # seconds before an un-struck contest is a miss
-const CONTEST_LEASH       := 84.0   # carrier breaks away if it gets this far off
-const CONTEST_SWEEP_SPEED := 1.7    # cursor sweeps across the bar (cycles/sec, ping-pong)
-const CONTEST_GOOD_HW     := 0.20   # half-width of the "good" (knock-loose) zone
-const CONTEST_PERFECT_HW  := 0.07   # half-width of the "perfect" (clean steal) zone
+# Play never stops for a tackle. A person presses `tackle` while the carrier glows (see
+# TackleRules); the AI rolls a seeded outcome (odds in Referee, shared with the headless
+# sim), after a visible wind-up if the carrier is a person.
+const TACKLE_REACH        := 64.0   # px from carrier an AI needs to tackle. Kept a
+									# little above AIPlayer.TACKLE_ENGAGE_RADIUS.
 const KNOCK_LOOSE_SPEED   := 360.0  # speed the ball spills at when knocked loose
-
-# A foul is only the *extreme* edge of a mistimed strike — most mis-hits are just a
-# failed tackle, so the game keeps flowing. Striking from behind the carrier widens
-# the foul band a little (a behind tackle is riskier), but is still mostly a miss.
-const CONTEST_FOUL_OFF       := 0.46  # |cursor-0.5| at/above this = foul (front/side)
-const CONTEST_FOUL_OFF_BEHIND := 0.36 # …a bit easier to foul when tackling from behind
-
-# AI tackle odds (per-frame commit chance and the outcome bands) now live in Referee
-# (Referee.AI_TACKLE_CHANCE / AI_PERFECT_CHANCE / AI_SUCCESS_CHANCE / AI_FOUL_*), so the
-# headless sim resolves tackles on the same numbers. Referenced as Referee.<NAME> below.
 
 var _rng := RandomNumberGenerator.new()
 
-# Live human tackle contest.
-var _contest_active   := false
-var _contest_cursor   := 0.0
-var _contest_dir      := 1.0
-var _contest_timer    := 0.0
-var _contest_defender: AIPlayer = null
-var _contest_victim:   AIPlayer = null
+# The person's tackle now landing: they are lunging and the carrier is caught.
+var _lunger: AIPlayer = null
+var _lunge_victim: AIPlayer = null
+var _lunge_outcome := TackleRules.Chance.NONE
+
+# The AI now winding up a tackle on a person.
+var _windup_defender: AIPlayer = null
+var _windup_victim: AIPlayer = null
 
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
@@ -315,8 +298,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# Per-seat switch / tackle / flick — polled first so a tackle press can strike
-	# an active contest (the handler gates itself by play state).
+	# Per-seat switch / tackle / flick (the handlers gate themselves by play state).
 	_poll_seat_actions()
 	if _play_state == Play.REPLAY:
 		return
@@ -330,18 +312,14 @@ func _physics_process(delta: float) -> void:
 		# The whole match is suspended during the interval (see _on_half_over).
 		_update_hud_indicators()
 		return
-	if _contest_active:
-		# The whole match is frozen for the tackle minigame — only the contest
-		# advances, so the carrier can't run off with the ball before you strike.
-		_tick_human_contest(delta)
-		_update_hud_indicators()
-		return
 	_record_frame()
 	_resolve_pickups()
 	_update_team_phases(delta)
 	_update_ball_chasers()
 	_update_human_assignment()
-	_ai_tackles()
+	_tick_lunge()
+	_ai_tackles(delta)
+	_update_tackle_glow()
 	_check_shot_block(delta)
 	_check_keeper_save()
 	_check_scoring()
@@ -387,7 +365,7 @@ func _process(delta: float) -> void:
 	if _play_state == Play.REPLAY:
 		_tick_replay(delta)
 		return
-	if _clock_frozen or _play_state == Play.SET_PIECE or _play_state == Play.SETTLE or _contest_active:
+	if _clock_frozen or _play_state == Play.SET_PIECE or _play_state == Play.SETTLE:
 		return
 	_match_time += delta * CLOCK_SPEED
 	_update_clock_display()
@@ -533,6 +511,7 @@ func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	target.input               = slot
 	target.marker_color        = slot.marker_color
 	target.refill_dash()
+	target.reset_tackle_chance()
 	slot.controlled = target
 
 
@@ -541,7 +520,7 @@ func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 ## Repeated presses within SWITCH_CYCLE_TIME step out to the next-closest.
 func _switch_player(slot: PlayerInput) -> void:
 	if _play_state != Play.LIVE:
-		return   # control stays put during set pieces, settles, replays and contests
+		return   # control stays put during set pieces, settles and replays
 	var ref_pos := _ball.global_position
 	var carrier := _opponent_carrier_of(slot.team)
 	if carrier:
@@ -622,7 +601,7 @@ func _poll_seat_actions() -> void:
 		var slot := s as PlayerInput
 		if slot.just_pressed("tackle"):
 			_on_tackle_pressed(slot)
-	if _play_state != Play.LIVE or _contest_active:
+	if _play_state != Play.LIVE:
 		return
 	for s in _slots:
 		var slot := s as PlayerInput
@@ -747,127 +726,112 @@ func _current_carrier() -> AIPlayer:
 	return null
 
 
-## A seat pressed `tackle`. Either strike the active contest (only the seat
-## running it can), or start one against an opponent carrier in reach (an illegal
-## angle is an instant foul).
+## A seat pressed `tackle`. With a chance on, the defender lunges and the carrier is caught
+## until it lands, so a pass can't slip away after a good press. Pressed near the carrier
+## with no chance on, it is mistimed. Anywhere else it does nothing.
 func _on_tackle_pressed(slot: PlayerInput) -> void:
-	if _play_state != Play.LIVE:
-		return
-	if _contest_active:
-		if slot.controlled == _contest_defender:
-			_resolve_human_contest()
+	if _play_state != Play.LIVE or _halftime_pause or _lunger != null:
 		return
 	var defender := slot.controlled as AIPlayer
-	if defender == null or not defender.can_tackle():
+	if defender == null or not defender.is_ready_to_tackle():
+		return
+	var victim := _opponent_carrier_of(slot.team)
+	if victim == null or victim.is_shielded():
+		return
+	var chance := defender.tackle_chance(victim)
+	if chance == TackleRules.Chance.NONE:
+		if defender.global_position.distance_to(victim.global_position) <= TackleRules.MISTIME_RANGE:
+			_mistime_tackle(defender, victim)
+		return
+	_lunger        = defender
+	_lunge_victim  = victim
+	_lunge_outcome = chance
+	defender.lunge_at(victim)
+	victim.apply_stun(TackleRules.LUNGE_TIME + 0.1)
+
+
+## A mistimed press nearly always just fails. Only one made in contact can be a foul, at the
+## same rare odds as a failed AI tackle.
+func _mistime_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
+	var in_contact := defender.global_position.distance_to(victim.global_position) <= TACKLE_REACH
+	defender.mistime_tackle()
+	if in_contact and _is_foul(defender, victim):
+		_on_tackle_foul(victim.team, victim.global_position)
+	else:
+		_hud.show_event("Mistimed!", 0.7)
+
+
+## Land the lunge once the defender arrives, or has had long enough to.
+func _tick_lunge() -> void:
+	if _lunger == null:
+		return
+	var defender := _lunger
+	var victim := _lunge_victim
+	var arrived := defender.global_position.distance_to(victim.global_position) <= AIPlayer.PLAYER_RADIUS * 2.5
+	if victim.is_carrying and not arrived and defender._lunge_time > 0.0:
+		return
+	var outcome := _lunge_outcome
+	_end_lunge()
+	if not victim.is_carrying:
+		return   # lost the ball some other way first
+	if outcome == TackleRules.Chance.CLEAN:
+		_play_sfx(_SFX_TACKLE)
+		defender.steal_from(victim)
+		_hud.show_event("Clean tackle!", 1.0)
+	else:
+		_play_sfx(_SFX_TACKLE, -4.0)
+		defender.knock_loose(victim, _loose_dir(victim), KNOCK_LOOSE_SPEED)
+		_hud.show_event("Ball loose!", 1.0)
+
+
+func _end_lunge() -> void:
+	if _lunger != null:
+		_lunger.end_lunge()
+	_lunger        = null
+	_lunge_victim  = null
+	_lunge_outcome = TackleRules.Chance.NONE
+
+
+func _end_windup() -> void:
+	if _windup_defender != null:
+		_windup_defender.tackle_windup = 0.0
+	_windup_defender = null
+	_windup_victim   = null
+
+
+## Call off tackles in progress and clear their markings, whenever play stops.
+func _cancel_tackles() -> void:
+	_end_lunge()
+	_end_windup()
+	for t in _all_players():
+		(t as AIPlayer).tackle_glow = TackleRules.Chance.NONE
+
+
+## Make the carrier glow with the best tackle any person has on them.
+func _update_tackle_glow() -> void:
+	var carrier := _current_carrier()
+	for t in _all_players():
+		(t as AIPlayer).tackle_glow = TackleRules.Chance.NONE
+	if carrier == null:
+		return
+	if carrier == _lunge_victim:
+		carrier.tackle_glow = _lunge_outcome
+		return
+	for s in _humans_on(_other_team(carrier.team)):
+		var defender := (s as PlayerInput).controlled as AIPlayer
+		if defender != null and TackleRules.is_visible(defender._reach_time):
+			carrier.tackle_glow = maxi(carrier.tackle_glow, defender.tackle_chance(carrier)) as TackleRules.Chance
+
+
+## AI defenders tackle automatically: an in-range eligible defender commits with a small
+## per-frame chance, then a seeded roll decides the outcome. Against a person it winds up
+## first, in plain view, so they can dash clear or release the ball.
+func _ai_tackles(delta: float) -> void:
+	if _windup_defender != null:
+		_tick_windup(delta)
 		return
 	var victim := _current_carrier()
-	if victim == null or victim.team == defender.team:
-		return
-	if defender.global_position.distance_to(victim.global_position) > TACKLE_REACH:
-		return
-	# Any in-range tackle starts the timing contest — the angle only nudges how
-	# foul-prone a badly mistimed strike is (resolved at the end).
-	_start_human_contest(defender, victim)
-
-
-func _start_human_contest(defender: AIPlayer, victim: AIPlayer) -> void:
-	_contest_active   = true
-	_contest_defender = defender
-	_contest_victim   = victim
-	_contest_cursor   = 0.0
-	_contest_dir      = 1.0
-	_contest_timer    = 0.0
-	# Freeze the whole match while the timing minigame plays out — the tackler is
-	# committed and the carrier can't escape until you strike (or mistime it).
-	for t in _team_a + _team_b:
-		(t as AIPlayer).frozen = true
-	_hud.set_status("Tackle! — time it")
-
-
-func _tick_human_contest(delta: float) -> void:
-	_contest_timer += delta
-
-	# Sweep the cursor back and forth across the bar.
-	_contest_cursor += _contest_dir * CONTEST_SWEEP_SPEED * delta
-	if _contest_cursor >= 1.0:
-		_contest_cursor = 1.0
-		_contest_dir    = -1.0
-	elif _contest_cursor <= 0.0:
-		_contest_cursor = 0.0
-		_contest_dir    = 1.0
-	# A better defender (higher tackling) gets a wider sweet spot; 50 = the base widths.
-	var skill := _contest_defender.tackle_skill()
-	_hud.show_tackle_meter(_contest_cursor, CONTEST_GOOD_HW * skill, CONTEST_PERFECT_HW * skill)
-
-	var v := _contest_victim
-	# Carrier was dispossessed some other way (steps, another tackler) → call it off.
-	if v == null or not v.is_carrying:
-		_end_human_contest()
-		return
-	# Carrier broke away out of reach → contest lost, brief recovery.
-	if _contest_defender.global_position.distance_to(v.global_position) > CONTEST_LEASH:
-		_contest_defender.begin_tackle_cooldown(AIPlayer.TACKLE_COOLDOWN)
-		_end_human_contest()
-		return
-	# Ran out of time without striking → mistimed.
-	if _contest_timer >= CONTEST_DURATION:
-		_contest_defender.miss_tackle()
-		_hud.show_event("Mistimed!", 1.0)
-		_end_human_contest()
-
-
-func _resolve_human_contest() -> void:
-	var off := absf(_contest_cursor - 0.5)
-	var def := _contest_defender
-	var vic := _contest_victim
-	var foul := false
-	if vic != null and vic.is_carrying:
-		# Scale the sweet-spot widths by the defender's tackling (matches the meter
-		# drawn in _tick_human_contest); 50 = the base widths.
-		var skill := def.tackle_skill()
-		var perfect_hw := CONTEST_PERFECT_HW * skill
-		var good_hw := CONTEST_GOOD_HW * skill
-		var foul_off := CONTEST_FOUL_OFF_BEHIND if not def.is_legal_tackle_angle(vic) else CONTEST_FOUL_OFF
-		if off <= perfect_hw:
-			_play_sfx(_SFX_TACKLE)
-			def.steal_from(vic)
-			_hud.show_event("Clean tackle!", 1.0)
-		elif off <= good_hw:
-			_play_sfx(_SFX_TACKLE, -4.0)
-			def.knock_loose(vic, _loose_dir(vic), KNOCK_LOOSE_SPEED)
-			_hud.show_event("Ball loose!", 1.0)
-		elif off >= foul_off:
-			# Wildly mistimed — a clumsy challenge gives away a foul.
-			def.begin_tackle_cooldown(AIPlayer.TACKLE_COOLDOWN)
-			foul = true
-		else:
-			def.miss_tackle()
-			_hud.show_event("Missed!", 1.0)
-	var foul_team := vic.team if vic != null else 0
-	var foul_pos  := vic.global_position if vic != null else Vector2.ZERO
-	# Unfreeze the world first, so a foul's set-piece can re-freeze everyone
-	# cleanly (otherwise the contest teardown would unfreeze it straight after).
-	_end_human_contest()
-	if foul:
-		_on_tackle_foul(foul_team, foul_pos)
-
-
-func _end_human_contest() -> void:
-	_contest_active = false
-	for t in _team_a + _team_b:
-		(t as AIPlayer).frozen = false
-	_contest_defender = null
-	_contest_victim   = null
-	_hud.hide_tackle_meter()
-	_hud.clear_status()
-
-
-## AI defenders tackle automatically: an in-range eligible defender commits with a
-## small per-frame chance, then a seeded roll decides the outcome (the human plays
-## the timing minigame for the same odds instead).
-func _ai_tackles() -> void:
-	var victim := _current_carrier()
-	if victim == null or victim._tackle_immunity > 0.0:
+	if victim == null or victim._tackle_immunity > 0.0 or victim == _lunge_victim:
 		return
 	var defenders: Array = _team_b if victim.team == 0 else _team_a
 	for t in defenders:
@@ -878,8 +842,34 @@ func _ai_tackles() -> void:
 			continue
 		if _rng.randf() > Referee.AI_TACKLE_CHANCE:
 			continue
-		_ai_attempt_tackle(d, victim)
+		if victim.is_human_controlled:
+			_windup_defender = d
+			_windup_victim   = victim
+			d.tackle_windup  = TackleRules.AI_WINDUP_TIME
+		else:
+			_ai_attempt_tackle(d, victim)
 		return
+
+
+## Count down an AI's tackle on a person. It lands only if they are still in reach and
+## haven't sidestepped; otherwise the AI is left behind.
+func _tick_windup(delta: float) -> void:
+	var defender := _windup_defender
+	var victim := _windup_victim
+	if not victim.is_carrying or defender.is_human_controlled or defender._stun_timer > 0.0:
+		_end_windup()
+		return
+	defender.tackle_windup -= delta
+	if defender.tackle_windup > 0.0:
+		return
+	_end_windup()
+	if victim._tackle_immunity > 0.0 \
+			or defender.global_position.distance_to(victim.global_position) > TACKLE_REACH:
+		defender.miss_tackle()
+		_hud.show_event("Beat the tackle!", 0.8)
+	else:
+		_play_sfx(_SFX_TACKLE, -4.0)
+		_ai_attempt_tackle(defender, victim)
 
 
 func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
@@ -896,12 +886,17 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	else:
 		# Failed tackle — usually just a missed challenge, only occasionally a foul
 		# (and a little more often when coming from behind).
-		var foul_chance := Referee.AI_FOUL_BEHIND if not defender.is_legal_tackle_angle(victim) else Referee.AI_FOUL_FRONT
-		if _rng.randf() < foul_chance:
+		if _is_foul(defender, victim):
 			defender.begin_tackle_cooldown(AIPlayer.TACKLE_COOLDOWN)
 			_on_tackle_foul(victim.team, victim.global_position)
 		else:
 			defender.miss_tackle()
+
+
+## Roll for whether a failed tackle is a foul.
+func _is_foul(defender: AIPlayer, victim: AIPlayer) -> bool:
+	var from_front := defender.is_legal_tackle_angle(victim)
+	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND)
 
 
 ## A spilled-ball direction: forward of the carrier with a little seeded scatter.
@@ -1207,6 +1202,7 @@ func _credit_scorer(scorer: Node2D, is_goal: bool) -> void:
 ## under its own physics while we wait — we just stop awarding the restart instantly.
 ## A goal is unaffected (it runs the slow-motion replay instead).
 func _begin_settle(kickout_team: int) -> void:
+	_cancel_tackles()
 	_play_state          = Play.SETTLE
 	_settle_timer        = SCORE_SETTLE_TIME
 	_settle_kickout_team = kickout_team
@@ -1304,10 +1300,9 @@ func _on_half_over() -> void:
 	_match_time   = HALF_DURATION
 	_update_clock_display()
 	if _half == 1:
-		# Stop play dead for the interval: end any tackle contest, freeze everyone,
+		# Stop play dead for the interval: end any tackle, freeze everyone,
 		# and kill the ball so a shot in flight can't sneak in during the break.
-		if _contest_active:
-			_end_human_contest()
+		_cancel_tackles()
 		_halftime_pause = true
 		_freeze_all(true)
 		_ball.ball_state      = Ball.State.FREE
@@ -1543,8 +1538,7 @@ func _award_square_ball(defending_team: int) -> void:
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
 	_play_sfx(_SFX_WHISTLE, -4.0)
-	if _contest_active:
-		_end_human_contest()   # a whistle ends any in-progress tackle contest
+	_cancel_tackles()
 	# Any whistle ends a running advantage and clears a pending mark.
 	_adv_active      = false
 	_kickout_pending = false
@@ -1826,6 +1820,7 @@ func _start_replay(kickout_team: int) -> void:
 	if _replay_frames.size() < 8:
 		_award_kickout(kickout_team)   # not enough footage — skip straight to the kickout
 		return
+	_cancel_tackles()
 	_play_state = Play.REPLAY
 	_replay_pos = 0.0
 	_replay_dt  = maxf(get_physics_process_delta_time(), 0.0001)

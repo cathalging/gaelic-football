@@ -257,6 +257,7 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 	p.tackle_immunity = maxf(0.0, p.tackle_immunity - dt)
 	p.tackle_cd       = maxf(0.0, p.tackle_cd - dt)
 	p.stun_timer      = maxf(0.0, p.stun_timer - dt)
+	p.spill_time      = maxf(0.0, p.spill_time - dt)
 	p.dash_cd         = maxf(0.0, p.dash_cd - dt)
 	p.dash_time       = maxf(0.0, p.dash_time - dt)
 	p.pass_cd         = maxf(0.0, p.pass_cd - dt)
@@ -830,7 +831,7 @@ func _resolve_pickups() -> void:
 	var taker: SimPlayer = null
 	var best := AIPlayer.PICK_RADIUS
 	for p in _acting:
-		if p.is_carrying or p.stun_timer > 0.0:
+		if p.is_carrying or p.stun_timer > 0.0 or p.spill_time > 0.0:
 			continue
 		var d := p.pos.distance_to(b.pos)
 		if d < best:
@@ -916,6 +917,7 @@ func _knock_loose(defender: SimPlayer, victim: SimPlayer) -> void:
 	b.vel     = _loose_dir(victim) * KNOCK_LOOSE_SPEED
 	b.height  = 0.0
 	b.vertical_speed = 0.0
+	defender.spill_time = AIPlayer.SPILL_TIME
 	defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
 
 
@@ -1279,6 +1281,7 @@ func _reset_player(p: SimPlayer) -> void:
 	p.tackle_cd = 0.0
 	p.tackle_immunity = 0.0
 	p.engage_time = 0.0
+	p.spill_time = 0.0
 	p.dash_time = 0.0
 	p.dash_cd = 0.0
 	p.pass_cd = 0.0

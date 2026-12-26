@@ -13,7 +13,7 @@
 | Shoot (goal) | Right click (double-tap, hold 2nd) | B (double-tap, hold 2nd) | Drive at the goal; power from the second hold |
 | Solo         | C                 | X                           | Toe-tap — resets 4-step counter (unlimited)  |
 | Bounce       | V                 | Y                           | Bounce — resets 4-step counter (once/possession) |
-| Tackle       | F                 | Right bumper                | Near a carrier — starts the timing contest (see below) |
+| Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
 | Jockey       | E (hold)          | Left trigger (hold)         | **Defender only** — shadow the carrier at a controlled speed to line up a tackle |
 | Pause / Menu | Esc               | Start                       | Returns to main menu in Quick Play           |
 
@@ -26,8 +26,8 @@ can't switch to a player another human is controlling.
 You don't have to chase a carrier flat-out. **Hold Jockey** (defender, no ball) to move
 at a slower, controlled speed while automatically staying **square to the carrier** — a
 short blue arc shows who you're containing. Shepherd them away from goal and onto their
-weak side, then strike with **Tackle** from the front (a front/side tackle is legal; from
-behind is a foul). Defending is about position, not pace.
+weak side, then press **Tackle** when they glow. Only a tackle from the front or side can win
+the ball cleanly. Defending is about position, not pace.
 
 ### Tap, double-tap and hold
 A second press of `pass` or `shoot` within **0.28 s** of releasing the first counts as a
@@ -59,18 +59,21 @@ ready, a **blue arc filling** = recovering. A dash also spends **stamina** (show
 bottom-left bar) and can't be started once your reserve runs low — sustained sprinting
 drains it, walking/idling recovers it.
 
-### Tackling (timing contest)
-You can't take the ball just by touching a carrier — you have to tackle:
+### Tackling
+Play never stops for a tackle. Get close to the ball carrier and watch for them to **glow**,
+then press **Tackle** once and your player lunges in:
 
-1. Get within range of the ball carrier and press **Tackle**.
-2. A meter appears with a sweeping cursor, a wide **good** zone and a narrow **perfect**
-   zone in the centre. Press **Tackle** again to strike (you have ~2 s).
-   - **Perfect** → clean dispossession; the carrier is stunned briefly.
-   - **Good** → the ball is knocked loose for either side to chase; carrier stunned briefly.
-   - **Miss / out of time** → *you* are stunned and the tackle goes on a longer cooldown.
-3. Tackling a carrier **from behind** is a foul (free kick, or penalty in the large square).
+- **White glow** → you win the ball cleanly. This is the first half second after you get close.
+- **Gold glow** → you knock the ball loose for either side to chase. You left it late, or you
+  are behind the carrier.
+- **No glow** → mistimed. You stumble briefly and must recover before tackling again. The
+  carrier shields the ball for a moment after each chance, then glows again.
 
-The contest difficulty (zone widths) will later scale with player stats.
+Better tacklers get a longer white glow. Fouls are rare, and come from mistimed tackles in
+contact, more often from behind.
+
+When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
+them. **Dash**, pass or shoot in that half second and you beat the tackle.
 
 ### GAA carry rules (enforced)
 - **4 steps** maximum before a foul is called (step = ~1.5 m of movement).
