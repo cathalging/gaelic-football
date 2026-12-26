@@ -1,0 +1,78 @@
+extends HBoxContainer
+## The manager's messages: the list on the left, and the one pointed at on the right with its
+## answers.
+
+signal message_read(message_id: int)
+signal answered(message_id: int, choice: int)
+
+var _career: Career = null
+var _shown_id := 0
+
+
+func show_career(career: Career) -> void:
+	_career = career
+	for row in %Messages.get_children():
+		%Messages.remove_child(row)
+		row.queue_free()
+	for m in career.inbox:
+		%Messages.add_child(_row(m))
+	if Inbox.by_id(career, _shown_id) == null and not career.inbox.is_empty():
+		_shown_id = career.inbox[0].id
+	_refresh()
+
+
+## Open the newest message. Call when the panel comes into view.
+func open_latest() -> void:
+	if %Messages.get_child_count() > 0:
+		_show_message(_career.inbox[0].id)
+
+
+func _row(m: InboxMessage) -> Button:
+	var button := Button.new()
+	button.theme_type_variation = &"SmallButton"
+	button.toggle_mode = true
+	button.clip_text = true
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.set_meta("id", m.id)
+	button.focus_entered.connect(_show_message.bind(m.id))
+	button.pressed.connect(_on_row_pressed.bind(m.id))
+	return button
+
+
+func _show_message(id: int) -> void:
+	_shown_id = id
+	message_read.emit(id)
+	_refresh()
+
+
+func _refresh() -> void:
+	for row: Button in %Messages.get_children():
+		var listed := Inbox.by_id(_career, row.get_meta("id"))
+		row.text = "%s%s" % ["" if listed.is_read else "* ", listed.title]
+		row.set_pressed_no_signal(listed.id == _shown_id)
+	for button in %Answers.get_children():
+		%Answers.remove_child(button)
+		button.queue_free()
+	var m := Inbox.by_id(_career, _shown_id)
+	%Date.text = "" if m == null else "%s %d" % [
+			Calendar.date_text(_career, Calendar.day_of_round(m.week), m.season), m.season]
+	%MessageTitle.text = "No messages yet" if m == null else m.title
+	%Text.text = "" if m == null else m.text
+	if m == null or m.choices.is_empty():
+		return
+	if not Inbox.can_answer(m):
+		%Text.text += "\n\n%s" % ("You answered: %s." % m.choices[m.chosen] if m.chosen != -1 \
+				else "You did not answer in time.")
+		return
+	for i in m.choices.size():
+		var button := Button.new()
+		button.text = m.choices[i]
+		button.custom_minimum_size.y = 60
+		button.pressed.connect(func() -> void: answered.emit(m.id, i))
+		%Answers.add_child(button)
+
+
+func _on_row_pressed(id: int) -> void:
+	_show_message(id)
+	if %Answers.get_child_count() > 0:
+		(%Answers.get_child(0) as Button).grab_focus()

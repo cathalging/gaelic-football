@@ -210,6 +210,26 @@ func set_tactic(choice: int, option: int) -> void:
 			[choice, option]))
 
 
+## Set the managed club's training: a SquadLife.Intensity and a place in FOCUS_NAMES.
+func set_training(intensity: int, focus: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.SET_TRAINING, active_career.managed_club,
+			[intensity, focus]))
+
+
+## Answer a message in the inbox with one of its choices.
+func answer_message(message_id: int, choice: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.ANSWER, active_career.managed_club,
+			[message_id, choice]))
+
+
+## Not a decision, as it changes nothing about the game.
+func mark_read(message_id: int) -> void:
+	var m := Inbox.by_id(active_career, message_id)
+	if m != null and not m.is_read:
+		m.is_read = true
+		_unsaved = true
+
+
 ## Move on from a finished season to the next.
 func start_next_season() -> void:
 	if not LeagueRules.is_season_over(active_career):
@@ -255,7 +275,7 @@ func _on_match_finished(result: Dictionary) -> void:
 		return   # Quick Play
 	_playing.result = result
 	_playing.played = true
-	_file_report(_playing)
+	WeekRules.file_report(active_career, _playing)
 	save_career()
 	_close_round()
 
@@ -264,26 +284,8 @@ func _complete_round() -> void:
 	_simulator.apply()
 	_closing = false
 	var career := active_career
-	for f in career.fixtures:
-		if f.round_number == career.current_round and not f.played:
-			f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
-			f.played = true
-		_file_report(f)
-	LeagueRules.add_fixtures_after(career, career.current_round)
-	career.current_round += 1
-	career.current_day = Calendar.day_of_round(career.current_round)
+	WeekRules.finish_week(career)
 	_prepare_round()
 	resume_background()
 	save_career()
 	round_completed.emit()
-
-
-## Add a finished match to the players' seasons. Only the managed club's matches keep the
-## whole report, because it is most of the size of a save.
-func _file_report(f: FixtureData) -> void:
-	var report: MatchReport = f.result.get("report")
-	f.result.erase("report")
-	if report != null:
-		SeasonStats.add_match(active_career.season, f.home, f.away, report)
-		if f.home == active_career.managed_club or f.away == active_career.managed_club:
-			f.report = report

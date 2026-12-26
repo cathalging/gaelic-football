@@ -156,10 +156,14 @@ a match report screen; tiredness, so that substitutions matter. Then the tactics
 editor, with who runs where at kickouts and frees (`RestartRun` lists are ready for it).
 *Decisions:* mid-match changes are `ManagerDecision`s stamped with the match clock.
 
-### 3. Squad life
+### 3. Squad life — mostly done
 
 Training focus by player and team, form, morale, injuries, suspensions, an inbox that brings
 decisions, and a news feed.
+
+Built: energy, injuries, form, morale, training for the whole squad, promises of games, an inbox. Still
+to do: form from real player ratings (it follows results for now), training for one player, suspensions,
+team talks, a news feed from around the world.
 
 *Needs:* step 2's player ratings (for form), an `InboxMessage` resource whose buttons
 are decisions, and a weekly update that runs when a week is completed.

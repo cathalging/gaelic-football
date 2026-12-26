@@ -319,6 +319,14 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Decisions.** Everything a manager does is a `ManagerDecision` passed to `CareerManager.decide()`
   and carried out by `DecisionRules`, which must refuse anything not allowed. Name players and clubs
   by `id`. This is what multiplayer careers will send to each other.
+- **A week.** `WeekRules.finish_week()` does everything that happens when a week ends, in one step:
+  missing results, `SquadLife` (energy, injuries, form, morale, training), fixtures, other clubs' teams.
+  Add weekly systems there, each with its own random generator seeded with a name of its own.
+- **How players are doing.** `SquadLife.match_factor(p)` is the one number a match needs: 1 when fresh and
+  in ordinary form and spirits. Use `natural_rating()` for ability and `rating_today()` for picking.
+- **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which
+  `Inbox.answer()` carries out. For a new kind of question, add a constant and a case there.
+- **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.
 - **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
   are substitutes.
 - **Tactics.** `TacticsChoices` turns the three-way choices on the tactics screen into
@@ -355,7 +363,7 @@ manager in charge; with no human seats as well, `is_watched()` is true and the A
 - **Reports.** `MatchRecorder` is told what happens by the match scene (from signals),
   `MatchRunner` and `MatchSimulator`, and keeps each player's `PlayerMatchStats` and the
   timeline. It never affects the match. `MatchRatings` turns them into a rating out of ten; if
-  the match balance changes, keep each role averaging about 6.7. `CareerManager._file_report()`
+  the match balance changes, keep each role averaging about 6.7. `WeekRules.file_report()`
   adds a report to `PlayerData.seasons` through `SeasonStats`, and keeps the whole of it only for
   the managed club's matches. `MatchReportView` shows one.
 

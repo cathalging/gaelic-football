@@ -8,6 +8,13 @@ extends SceneTree
 const SEASONS := 10
 
 var _failures := 0
+# Totals over every week played, for the report.
+var _weeks := 0
+var _injured := 0
+var _condition := 0
+var _low_morale := 0
+var _factor_low := 1.0
+var _factor_high := 1.0
 
 
 func _initialize() -> void:
@@ -30,6 +37,13 @@ func _initialize() -> void:
 		_check_world(career)
 	_report(career)
 
+	var club_weeks := float(_weeks * career.clubs.size())
+	print("a club has %.1f injured and %.1f unhappy, and its starters' condition is %.0f" % [
+			_injured / club_weeks, _low_morale / club_weeks, _condition / club_weeks / 15.0])
+	print("match factor of one player: %.3f to %.3f" % [_factor_low, _factor_high])
+	var asked := career.inbox.filter(func(m: InboxMessage) -> bool: return not m.choices.is_empty())
+	print("inbox: %d messages, %d to answer. Latest: %s" % [career.inbox.size(), asked.size(),
+			career.inbox[0].title])
 	start = Time.get_ticks_msec()
 	var text := CareerStore.to_text(career)
 	var written := Time.get_ticks_msec()
@@ -43,13 +57,8 @@ func _initialize() -> void:
 
 func _play_season(career: Career) -> void:
 	while not LeagueRules.is_season_over(career):
-		for f in career.fixtures:
-			if f.round_number == career.current_round:
-				f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
-				f.result.erase("events")
-				f.played = true
-		LeagueRules.add_fixtures_after(career, career.current_round)
-		career.current_round += 1
+		_count_squad_life(career)
+		WeekRules.finish_week(career)
 	for number in range(1, career.leagues.size() + 1):
 		for row in LeagueRules.table(career, number):
 			_check(row.played == 18, "everyone plays 18")
@@ -62,6 +71,20 @@ func _play_season(career: Career) -> void:
 	_check(career.current_round == 22, "21 weeks")
 
 
+func _count_squad_life(career: Career) -> void:
+	_weeks += 1
+	for club in career.clubs:
+		for i in club.squad.size():
+			var p := club.squad[i]
+			_injured += int(p.injury_weeks > 0)
+			if i < 15:
+				_condition += p.condition
+				_check(p.injury_weeks == 0, "nobody starts injured")
+			_low_morale += int(p.morale < 35)
+	_factor_low = minf(_factor_low, SquadLife.match_factor(career.managed_club.squad[5]))
+	_factor_high = maxf(_factor_high, SquadLife.match_factor(career.managed_club.squad[5]))
+
+
 func _check_world(career: Career) -> void:
 	for number in range(1, career.leagues.size() + 1):
 		_check(LeagueRules.clubs_in(career, number).size() == 10, "ten in each league")
@@ -71,11 +94,10 @@ func _check_world(career: Career) -> void:
 		for f in LeagueRules.club_fixtures(career, club):
 			home += int(f.home == club)
 		_check(home == 9, "nine home matches")
-		for i in SquadRules.STARTERS:
-			_check(club.squad[i].position == SquadRules.LINE_UP[i], "%s line-up" % club.club_name)
 		for p in club.squad:
 			_check(p.contract_until >= career.season and p.wage > 0, "everyone has a contract")
 			_check(PlayerMarket.value(p, career.season) > 0, "everyone has a value")
+			_check(p.condition == 100 and p.season_start_rating > 0, "everyone starts afresh")
 			_check(p.age < PlayerGrowth.RETIRES_AT, "nobody plays on for ever")
 
 

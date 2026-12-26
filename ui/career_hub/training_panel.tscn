@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_hub/training_panel.gd" id="1"]
+
+[node name="TrainingPanel" type="VBoxContainer"]
+theme_override_constants/separation = 14
+script = ExtResource("1")
+
+[node name="IntensityHeading" type="Label" parent="."]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "How hard"
+
+[node name="Intensity" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="IntensityHelp" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
+[node name="FocusHeading" type="Label" parent="."]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "What on"
+
+[node name="Focus" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FocusHelp" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
+[node name="Movers" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 40
+
+[node name="Up" type="VBoxContainer" parent="Movers"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="UpHeading" type="Label" parent="Movers/Up"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Improved most this season"
+
+[node name="Improved" type="Label" parent="Movers/Up"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Down" type="VBoxContainer" parent="Movers"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DownHeading" type="Label" parent="Movers/Down"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Slipped most"
+
+[node name="Slipped" type="Label" parent="Movers/Down"]
+unique_name_in_owner = true
+layout_mode = 2
