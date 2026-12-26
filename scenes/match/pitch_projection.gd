@@ -66,6 +66,15 @@ static func ground(world: Vector2) -> Vector2:
 	return Vector2(sx, sy)
 
 
+## The flat world point drawn at `canvas` on the ground: the inverse of ground(). Used to
+## tell which spot on the pitch the mouse cursor is over.
+static func unproject(canvas: Vector2) -> Vector2:
+	var u := (canvas.y + VSPAN * 0.5) / VSPAN
+	var s := maxf(lerpf(FAR_SCALE, NEAR_SCALE, u), 0.3)
+	var t := (NEAR_SCALE / s - 1.0) / (NEAR_SCALE / FAR_SCALE - 1.0)
+	return Vector2(canvas.x / s, HALF_WIDTH - t * 2.0 * HALF_WIDTH)
+
+
 ## Project a flat world point standing `z` world-px above the ground (ball arc,
 ## goalpost top, a jumping player) into the broadcast view.
 static func at_height(world: Vector2, z: float) -> Vector2:

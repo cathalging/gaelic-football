@@ -51,6 +51,7 @@ const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 @onready var _camera: BroadcastCamera = $BroadcastCamera
 @onready var _crowd_audio: Node = $CrowdAudio
 @onready var _crowd: Node2D = $Crowd
+var _kick_preview := KickPreview.new()
 
 var _sfx: AudioStreamPlayer = null
 const _SFX_WHISTLE  := "res://assets/audio/whistle.wav"
@@ -273,6 +274,8 @@ func _ready() -> void:
 
 	_setup_slots()
 
+	add_child(_kick_preview)
+
 	_setup_wind()
 
 	_hud.update_score(0, 0, 0, 0)
@@ -348,7 +351,6 @@ func _physics_process(delta: float) -> void:
 	_tick_advantage(delta)
 	_check_out_of_bounds()
 	_update_power_bar()
-	_update_landing_indicator()
 	_update_hud_indicators()
 
 
@@ -378,6 +380,7 @@ func _update_team_phases(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_kick_preview()
 	for s in _slots:
 		var slot := s as PlayerInput
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
@@ -1353,44 +1356,54 @@ func _update_power_bar() -> void:
 	_hud.hide_power()
 
 
-## While the controlled human winds up a kick, project where the ball will come down
-## and mark it with a white cross on the ground (see Ball.show_landing). Cleared the
-## instant the wind-up ends, so the marker only ever shows during a power-up.
-func _update_landing_indicator() -> void:
-	for s in _slots:
-		var c := (s as PlayerInput).controlled as AIPlayer
-		if c == null:
-			continue
-		var shot: Dictionary = c.windup_shot()
-		if shot.get("active", false):
-			_ball.landing_target = _predicted_landing(shot)
-			if not _ball.show_landing:
-				_ball.show_landing = true
-			_ball.queue_redraw()
-			return
-	if _ball.show_landing:
-		_ball.show_landing = false
-		_ball.queue_redraw()
+## Show where the ball is going: for a human carrier, the kick they would make now; for a
+## ball in the air, where it comes down. The kick is forecast from the values that will
+## launch it, so only a shot's random aim error is left out, and that is drawn as a spread.
+func _update_kick_preview() -> void:
+	_camera.look_at_spot = Vector2.INF
+	if _halftime_pause or (_play_state != Play.LIVE and _play_state != Play.SET_PIECE):
+		_kick_preview.clear()
+		return
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	if _ball.ball_state == Ball.State.FLYING:
+		_kick_preview.show_flight(KickForecast.run(_ball.global_position, _ball.velocity,
+				_ball.height, _ball.vertical_speed, _ball.wind, tick, _ball.shooter != null))
+		return
+	var kicker := _current_carrier()
+	if kicker == null or not kicker.is_human_controlled:
+		_kick_preview.clear()
+		return
+	var kick := kicker.next_kick()
+	var kind: StringName = kick["kind"]
+	var launch := KickForecast.launch(kind, kick["dir"], kick["power"])
+	var is_pass := kind == KickForecast.HAND_PASS or kind == KickForecast.KICK_PASS
+	var forecast := KickForecast.run(_ball.global_position, launch["velocity"], launch["height"],
+			launch["vertical_speed"], _ball.wind, tick, not is_pass)
+	var receiver: AIPlayer = null
+	var lost := false
+	if is_pass:
+		receiver = _first_to_ball(forecast, kicker)
+		lost = forecast.goes_out if receiver == null else receiver.team != kicker.team
+	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
+			kick["spread"], kick["committed"])
+	# A long kick lands off screen unless the camera looks ahead while it is charged.
+	if kicker.windup_power() >= 0.0:
+		_camera.look_at_spot = forecast.landing
 
 
-## Closed-form landing point for the kick described by `shot` (from AIPlayer.windup_shot).
-## Mirrors Ball.release_* launch params and the FLYING integration (gravity + steady
-## wind), so the cross sits where the ball would land at the current power — ignoring
-## only the random shot spread, which is applied at release.
-func _predicted_landing(shot: Dictionary) -> Vector2:
-	var dir: Vector2 = shot["dir"]
-	dir = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
-	var power: float = shot["power"]
-	# Build the same launch profile the kick will use (BallPhysics — the single source
-	# of truth for every kick), then read off its closed-form landing point. Only the
-	# random shot spread is omitted, as it is applied at release.
-	var launch: Dictionary
-	match shot["kind"]:
-		"point": launch = BallPhysics.shot(dir, power, false)
-		"goal":  launch = BallPhysics.shot(dir, power, true)
-		_:       launch = BallPhysics.kick_pass(dir, power)
-	return BallPhysics.landing_point(_ball.global_position, launch["velocity"],
-			_ball.wind, launch["height"], launch["vertical_speed"])
+## The player of either team likely to gather a pass from `kicker`, or null.
+func _first_to_ball(forecast: KickForecast, kicker: AIPlayer) -> AIPlayer:
+	var players: Array[AIPlayer] = []
+	var positions := PackedVector2Array()
+	var speeds := PackedFloat32Array()
+	for t in _all_players():
+		var ai := t as AIPlayer
+		if ai != kicker and ai.can_pick_up():
+			players.append(ai)
+			positions.append(ai.global_position)
+			speeds.append(ai.loose_ball_speed())
+	var first := forecast.first_to_ball(positions, speeds, AIPlayer.PICK_RADIUS)
+	return players[first] if first != -1 else null
 
 
 # ── Events ─────────────────────────────────────────────────────────────────────
@@ -1613,7 +1626,6 @@ func _tick_set_piece(delta: float) -> void:
 			_sp_taker.take_set_piece()   # AI taker kicks now
 		else:
 			_update_power_bar()          # human may be charging a shot
-			_update_landing_indicator()
 	else:
 		# The taker has kicked/passed → play is live again.
 		_resume_play()
