@@ -12,8 +12,9 @@ sit on top of one shared simulation core.
 
 ## Game modes
 
-0. **Quick Play** — development shortcut. Drops straight into a match with no
-   career context. Career mode is `NONE`; no `CareerManager` data is used.
+0. **Quick Play** — development shortcut. Opens the match-setup lobby (single
+   player, or local multiplayer for 1–4 players), then a match with no career
+   context. Career mode is `NONE`; no `CareerManager` data is used.
    Press **Esc** to return to the main menu. Remove or hide this button once
    career modes are implemented.
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
@@ -42,10 +43,12 @@ res://
 │   └── match/             #   the playable 2D match (presentation only)
 ├── ui/                    # Menus & HUD
 │   ├── main_menu/
+│   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   └── settings/
 ├── systems/               # Career/data systems — NON-visual logic & data
 │   ├── career/            #   Career root save object
-│   └── data/              #   data resources: PlayerData, ClubData, FixtureData
+│   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
+│                          #   MatchConfig, MatchPlayerSlot
 └── assets/                # Art, audio, fonts
 ```
 
@@ -63,6 +66,7 @@ Scenes are grouped by purpose, not by feature:
 ```
 scenes/match/       — the playable 2D match (CharacterBody2D players, ball, pitch)
 ui/main_menu/       — main menu
+ui/match_setup/     — Quick Play lobby (mode choice, team selection)
 ui/settings/        — settings screen
 ui/[feature]/       — one subfolder per screen or reusable HUD widget
 ```
@@ -98,6 +102,10 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `ClubData`     | `systems/data/club_data.gd`     | Club/county identity + squad           |
 | `PlayerData`   | `systems/data/player_data.gd`   | Player attributes                      |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
+
+`MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
+(`match_player_slot.gd`) also live in `systems/data/`. They describe one match's
+human seats, not career state, and are not part of the save.
 
 **How scripts access data:**
 - `CareerManager.active_career` is the single live instance.
@@ -265,6 +273,23 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | menu nav    | Arrows / WASD    | Left stick / D-pad (`ui_*`)    |                                            |
 | menu accept | Enter / Space    | A button (`ui_accept`)         |                                            |
 | menu back   | Esc              | B button (`ui_cancel`)         |                                            |
+
+---
+
+## Local multiplayer
+
+- **Flow.** `GameManager.open_match_setup()` opens the lobby, which builds a
+  `MatchConfig` (one `MatchPlayerSlot` per human) and passes it to
+  `GameManager.start_match()`. The match scene spawns one `PlayerInput` per slot.
+- **Limit.** `MatchConfig.MAX_SEATS` (4). The keyboard + mouse is one seat.
+- **Input.** Human match input is read through the player's `PlayerInput`, which
+  filters the named actions to one device. Don't read gameplay actions from the
+  global `Input` singleton in `ai_player.gd` or `match_scene.gd`, or every device
+  will drive every player.
+- **Lobby exception.** The lobby reads raw keys and buttons because it needs to
+  know which device pressed them, and join/leave have no named action.
+- **Control.** A human always takes over their team's ball carrier. With two or
+  more on a team, a pass hands the receiver to a different human.
 
 ---
 

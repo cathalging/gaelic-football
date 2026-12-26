@@ -9,6 +9,9 @@ class_name MatchConfig
 ## Single = one local human (keyboard, home). Multi = whatever the lobby built.
 enum Mode { SINGLE, MULTI }
 
+## Most human seats one match supports (the keyboard counts as one).
+const MAX_SEATS := 4
+
 @export var mode: Mode = Mode.SINGLE
 
 ## Human seats for this match (0 = an all-AI exhibition; 1 = the classic solo
