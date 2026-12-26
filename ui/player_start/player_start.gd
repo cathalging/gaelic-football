@@ -8,6 +8,8 @@ const BUILD_NAMES: Array[String] = ["Lean", "Average", "Stocky"]
 const HAIR_NAMES: Array[String] = ["None", "Cropped", "Short", "Curly", "Long", "Quiff", "Bun"]
 const BEARD_NAMES: Array[String] = ["No", "Yes"]
 
+## The career at another computer that the player is to join, or null.
+var _lobby: SessionLobby = null
 var _nationalities: Array[String] = []
 var _skins := Appearance.skin_colors()
 var _hair_colors := Appearance.hair_colors()
@@ -26,8 +28,15 @@ func _ready() -> void:
 	%Hair.options = HAIR_NAMES
 	%HairColor.options = _numbers(_hair_colors.size())
 	%Beard.options = BEARD_NAMES
+	CareerManager.joined.connect(_on_joined)
+	CareerManager.joining_failed.connect(_on_joining_failed)
+	%JoinView.new_player_wanted.connect(_on_new_player_wanted)
+	var why := CareerManager.parting_words()
 	if GameManager.is_joining_career:
 		_on_new_player_pressed()
+	elif why != "":
+		_on_join_friend_pressed()
+		%JoinView.show_problem(why)
 	else:
 		_show_saves()
 
@@ -38,7 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_only(view: Control) -> void:
-	for other: Control in [%SavesView, %CreateView, %ClubsView]:
+	for other: Control in [%SavesView, %CreateView, %ClubsView, %JoinView]:
 		other.visible = other == view
 
 
@@ -110,21 +119,25 @@ func _on_choice_changed(_index: int) -> void:
 	_show_player()
 
 
-## The player as the form has them now.
-func _player() -> PlayerData:
-	var look := LookData.new()
-	look.build = %Build.selected
-	look.skin = _skins[%Skin.selected]
-	look.hair = %Hair.selected
-	look.hair_color = _hair_colors[%HairColor.selected]
-	look.has_beard = %Beard.selected == 1
-	return PlayerCareerFactory.new_player(%FirstName.text, %Surname.text,
-			_nationalities[%Nationality.selected], PlayerCareerFactory.POSITIONS[%Position.selected],
-			%Kind.selected, look)
+## What the page says now.
+func _form() -> PlayerForm:
+	var form := PlayerForm.new()
+	form.first_name = %FirstName.text
+	form.surname = %Surname.text
+	form.nationality = _nationalities[%Nationality.selected]
+	form.province = SeriesRules.PROVINCES[%Province.selected] if %Province.visible else ""
+	form.position = %Position.selected
+	form.kind = %Kind.selected
+	form.build = %Build.selected
+	form.skin = %Skin.selected
+	form.hair = %Hair.selected
+	form.hair_color = %HairColor.selected
+	form.has_beard = %Beard.selected == 1
+	return form
 
 
 func _show_player() -> void:
-	var p := _player()
+	var p := _form().make()
 	%Look.show_look(p.look, Appearance.make_kit(KitData.Pattern.PLAIN, Appearance.ROYAL,
 			Appearance.WHITE, Appearance.WHITE, Appearance.ROYAL))
 	var kind: Array = PlayerCareerFactory.KINDS[p.position][%Kind.selected]
@@ -141,15 +154,16 @@ func _numbers(count: int) -> PackedStringArray:
 # ── Choosing a club ────────────────────────────────────────────────────────────
 
 func _show_clubs() -> void:
-	if PlayerCareerFactory.tidy_name(%FirstName.text) == "" \
-			or PlayerCareerFactory.tidy_name(%Surname.text) == "":
+	if not _form().has_name():
 		_make_name()   # everybody needs one
 		return
 	_show_only(%ClubsView)
 	%Start.disabled = true
 	%Start.text = "Start career"
-	%ClubPicker.player_rating = SquadRules.natural_rating(_player())
-	if GameManager.is_joining_career:
+	%ClubPicker.player_rating = SquadRules.natural_rating(_form().make())
+	if _lobby != null:
+		%ClubPicker.show_lobby(_lobby)
+	elif GameManager.is_joining_career:
 		%ClubPicker.show_career(CareerManager.active_career)
 	else:
 		%ClubPicker.show_world(Career.PRO)
@@ -162,20 +176,58 @@ func _on_club_picked(club_name: String) -> void:
 
 
 func _on_start_pressed() -> void:
-	var province := SeriesRules.PROVINCES[%Province.selected] if %Province.visible else ""
-	if GameManager.is_joining_career:
-		CareerManager.add_player(%ClubPicker.picked, _player(), province)
+	var form := _form()
+	if _lobby != null:   # _on_joined() or _on_joining_failed() is the answer
+		%Start.disabled = true
+		CareerManager.take_player(%ClubPicker.picked_id, form)
+	elif not GameManager.is_joining_career:
+		CareerManager.new_player_career(%ClubPicker.picked, randi(), form)
+		GameManager.open_career_hub()
+	elif CareerManager.add_player(%ClubPicker.picked_id, form):
+		GameManager.open_career_hub()
 	else:
-		CareerManager.new_player_career(%ClubPicker.picked, randi(), _player(), %Kind.selected, province)
+		%Start.text = "Couldn't join just now. Try again"
+
+
+# ── A friend's career, at another computer ─────────────────────────────────────
+
+func _on_join_friend_pressed() -> void:
+	_show_only(%JoinView)
+	%JoinView.open()
+
+
+func _on_new_player_wanted(lobby: SessionLobby) -> void:
+	_lobby = lobby
+	_on_new_player_pressed()
+
+
+func _on_joined() -> void:
 	GameManager.open_career_hub()
+
+
+## Refused, or cut off. JoinView says why, if it is what is showing.
+func _on_joining_failed(why: String) -> void:
+	if _lobby == null:
+		return
+	if CareerManager.is_guest():
+		%Start.text = why
+	else:
+		_lobby = null
+		_show_only(%JoinView)
+		%JoinView.open()
+		%JoinView.show_problem(why)
 
 
 func _on_back_pressed() -> void:
 	if %ClubsView.visible:
 		_show_create()
+	elif %CreateView.visible and _lobby != null:
+		_lobby = null
+		_show_only(%JoinView)
 	elif GameManager.is_joining_career:
 		GameManager.open_career_hub()
-	elif %CreateView.visible:
+	elif %JoinView.visible or %CreateView.visible:
+		CareerManager.stop_sharing()
 		_show_saves()
 	else:
 		GameManager.return_to_main_menu()

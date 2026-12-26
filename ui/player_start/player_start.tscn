@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/career_start/save_list.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="5"]
 [ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="6"]
+[ext_resource type="PackedScene" path="res://ui/career_start/join_view.tscn" id="join"]
 
 [node name="PlayerStart" type="Control"]
 layout_mode = 3
@@ -70,11 +71,30 @@ theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 text = "Be one player for a whole career in the Pro World. Win your place, grow, move clubs, and see how far you get. In matches you control only your own player."
 
+[node name="JoinFriend" type="Button" parent="Margin/Page/SavesView/New"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 76)
+text = "Join a friend"
+
+[node name="JoinHelp" type="Label" parent="Margin/Page/SavesView/New"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+text = "Play your own player in a friend's career, from your own computer."
+
 [node name="SaveList" parent="Margin/Page/SavesView" instance=ExtResource("4")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.8
+
+[node name="JoinView" parent="Margin/Page" instance=ExtResource("join")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+visible = false
+of_players = true
 
 [node name="CreateView" type="HBoxContainer" parent="Margin/Page"]
 unique_name_in_owner = true
@@ -230,6 +250,7 @@ text = "Back"
 [connection signal="pressed" from="Margin/Page/SavesView/New/NewPlayer" to="." method="_on_new_player_pressed"]
 [connection signal="opened" from="Margin/Page/SavesView/SaveList" to="." method="_on_save_opened"]
 [connection signal="emptied" from="Margin/Page/SavesView/SaveList" to="Margin/Page/SavesView/New/NewPlayer" method="grab_focus"]
+[connection signal="pressed" from="Margin/Page/SavesView/New/JoinFriend" to="." method="_on_join_friend_pressed"]
 [connection signal="text_changed" from="Margin/Page/CreateView/Form/Names/FirstName" to="." method="_on_name_edited"]
 [connection signal="text_changed" from="Margin/Page/CreateView/Form/Names/Surname" to="." method="_on_name_edited"]
 [connection signal="pressed" from="Margin/Page/CreateView/Form/Names/AnotherName" to="." method="_make_name"]

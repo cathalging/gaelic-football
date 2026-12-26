@@ -97,12 +97,11 @@ func new_career(club_name: String, career_seed: int, world: String = Career.COUN
 
 ## Start a Player Career (see PlayerCareerFactory), in a save file of its own. `player` is the
 ## player as PlayerCareerFactory.new_player() makes them, and `kind` the kind they are.
-func new_player_career(club_name: String, career_seed: int, player: PlayerData, kind: int,
-		province: String = "") -> void:
+func new_player_career(club_name: String, career_seed: int, form: PlayerForm) -> void:
 	save_path = _free_path()
-	_set_career(PlayerCareerFactory.create(club_name, career_seed, player.display_name.get_slice(" ", 0),
-			player.display_name.get_slice(" ", 1), player.nationality, player.position, kind, player.look,
-			province))
+	_set_career(PlayerCareerFactory.create(club_name, career_seed, form.first_name, form.surname,
+			form.nationality, PlayerCareerFactory.POSITIONS[form.position], form.kind, form.look(),
+			form.province))
 	save_career()
 	career_started.emit()
 
@@ -169,13 +168,23 @@ func managed_fixture() -> FixtureData:
 			active_career.current_round)
 
 
+## The same for somebody else.
+func _fixture_of(person: ManagerData) -> FixtureData:
+	var turn := active_career.seat
+	active_career.seat = active_career.managers.find(person)
+	var fixture := managed_fixture()
+	active_career.seat = turn
+	return fixture
+
+
 ## Whether the managed match can be played or watched now. Two managers who meet can choose to
 ## once both have finished everything else, so it is the second of them who gets the choice.
 func can_kick_off() -> bool:
 	var fixture := managed_fixture()
 	if fixture == null or fixture.played or _closing or _must_choose_club():
 		return false
-	if active_career.is_player_career():   # the last of the people in it to finish starts it
+	if active_career.is_player_career():   # the last of the people in it to finish starts it,
+		# and the computer plays for those who are elsewhere
 		return Managers.playing_in(active_career, fixture).all(func(seat: int) -> bool:
 			return seat == active_career.seat or active_career.managers[seat].is_ready)
 	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
@@ -318,10 +327,10 @@ func add_manager(manager_name: String, club_id: int) -> bool:
 
 
 ## Another person joins a Player Career with a new player. Returns false if there is no room.
-func add_player(club_name: String, player: PlayerData, province: String) -> bool:
-	var clubs := active_career.clubs.filter(func(c: ClubData) -> bool: return c.club_name == club_name)
-	if _closing or clubs.is_empty() or LeagueRules.is_season_over(active_career) \
-			or PlayerCareerFactory.join(active_career, clubs[0], player, province) == -1:
+func add_player(club_id: int, form: PlayerForm) -> bool:
+	var club := DecisionRules.club_by_id(active_career, club_id)
+	if _closing or is_guest() or club == null \
+			or PlayerCareerFactory.join(active_career, club, form.make(), form.province) == -1:
 		return false
 	_changed_managers()
 	return true
@@ -410,7 +419,10 @@ func _apply(seat: int, decision: ManagerDecision) -> bool:
 	is_answer = is_answer and _simulator != null and _playing == null
 	if is_answer:
 		_simulator.pause()   # a new club's players may be in a match it is working on
+	var turn := active_career.seat   # a guest's decision doesn't make it their turn here
+	active_career.seat = seat
 	var is_done := DecisionRules.apply(active_career, decision)
+	active_career.seat = turn
 	if manager.club != club and not is_guest():
 		_prepare_round()
 	if is_answer:
@@ -583,7 +595,7 @@ func _on_match_finished(result: Dictionary) -> void:
 	if is_guest():
 		_session.send_result(_playing.home.id, _playing.away.id, result)
 		return
-	_file_result(_playing, result)
+	_file_result(_playing, result, active_career.managers[active_career.seat])
 	if is_shared():
 		_after_turn()
 		return
@@ -591,15 +603,16 @@ func _on_match_finished(result: Dictionary) -> void:
 	_close_round()
 
 
-## Put down a match that was played. It is the last thing in its managers' week.
-func _file_result(f: FixtureData, result: Dictionary) -> void:
+## Put down a match that was played. It is the last thing in its managers' week, or in a Player
+## Career in the week of whoever started it.
+func _file_result(f: FixtureData, result: Dictionary, played_by: ManagerData) -> void:
 	if is_sharing():
-		_session.tell_result(f.home.id, f.away.id, result)
+		_session.tell_result(active_career.managers.find(played_by), f.home.id, f.away.id, result)
 	f.result = result
 	f.played = true
 	WeekRules.file_report(active_career, f)
 	if active_career.is_player_career():
-		active_career.managers[active_career.seat].is_ready = is_shared()
+		played_by.is_ready = is_shared()
 	elif is_shared():
 		for club: ClubData in [f.home, f.away]:
 			if Managers.is_run_by_a_person(active_career, club):
@@ -656,7 +669,7 @@ func sharing_code() -> String:
 
 ## Let others join from their own computers. Returns false if the network won't have it.
 func start_sharing(port: int = CareerLink.PORT) -> bool:
-	if _session != null or active_career == null or active_career.is_player_career():
+	if _session != null or active_career == null:
 		return false
 	var session := CareerSession.new()
 	if session.host(port) != OK:
@@ -666,6 +679,7 @@ func start_sharing(port: int = CareerLink.PORT) -> bool:
 	_session.guests_changed.connect(_on_guests_changed)
 	_session.seat_wanted.connect(_on_seat_wanted)
 	_session.club_wanted.connect(_on_club_wanted)
+	_session.player_wanted.connect(_on_player_wanted)
 	_session.decision_sent.connect(_on_decision_sent)
 	_session.result_sent.connect(_on_result_sent)
 	_session.message_read.connect(_on_message_read)
@@ -717,6 +731,11 @@ func take_club(club_id: int, manager_name: String) -> void:
 	_session.take_club(club_id, manager_name)
 
 
+## Join a Player Career from the lobby with a new player.
+func take_player(club_id: int, form: PlayerForm) -> void:
+	_session.take_player(club_id, form)
+
+
 ## Why a shared career ended, once.
 func parting_words() -> String:
 	var words := _parting_words
@@ -733,7 +752,8 @@ func _open_lobbies() -> void:
 
 ## The last manager at this computer can't be taken from it: the host has to be somebody.
 func _is_taken(manager: ManagerData) -> bool:
-	return _session.is_away(manager) or managers_here() == [manager]
+	return _session.is_away(manager) or managers_here() == [manager] \
+			or (manager.life != null and manager.life.has_retired)
 
 
 func _on_guests_changed() -> void:
@@ -752,6 +772,8 @@ func _on_seat_wanted(peer: int, seat: int) -> void:
 
 
 func _on_club_wanted(peer: int, club_id: int, manager_name: String) -> void:
+	if active_career.is_player_career():
+		return   # they have to bring a player
 	if _closing:
 		_session.refuse(peer, "The week is being played. Try again in a moment.")
 	elif add_manager(manager_name, club_id):
@@ -759,6 +781,18 @@ func _on_club_wanted(peer: int, club_id: int, manager_name: String) -> void:
 	else:
 		_session.refuse(peer, Managers.problem(active_career,
 				DecisionRules.club_by_id(active_career, club_id)))
+
+
+func _on_player_wanted(peer: int, club_id: int, form: PlayerForm) -> void:
+	var club := DecisionRules.club_by_id(active_career, club_id)
+	if club == null:
+		return
+	if _closing:
+		_session.refuse(peer, "The week is being played. Try again in a moment.")
+	elif add_player(club_id, form):
+		_seat_guest(peer, active_career.managers.size() - 1)
+	else:
+		_session.refuse(peer, PlayerCareerFactory.problem(active_career, club))
 
 
 func _seat_guest(peer: int, seat: int) -> void:
@@ -775,11 +809,11 @@ func _on_decision_sent(manager: ManagerData, decision: ManagerDecision) -> void:
 
 
 func _on_result_sent(manager: ManagerData, home_id: int, away_id: int, result: Dictionary) -> void:
-	var f := LeagueRules.club_fixture(active_career, manager.club, active_career.current_round)
+	var f := _fixture_of(manager)
 	if _closing or f == null or f.played or f.home.id != home_id or f.away.id != away_id \
 			or _is_between_managers(f):
 		return
-	_file_result(f, result)
+	_file_result(f, result, manager)
 	if Managers.everyone_is_ready(active_career):
 		_after_turn()
 	else:
@@ -834,10 +868,12 @@ func _on_decided(seat: int, decision: ManagerDecision) -> void:
 		_session.ask_for_career()   # this copy has drifted from the host's
 
 
-func _on_match_played(home_id: int, away_id: int, result: Dictionary) -> void:
+func _on_match_played(seat: int, home_id: int, away_id: int, result: Dictionary) -> void:
+	if seat < 0 or seat >= active_career.managers.size():
+		return
 	for f in active_career.fixtures:
 		if f.round_number == active_career.current_round and f.home.id == home_id and f.away.id == away_id:
-			_file_result(f, result)
+			_file_result(f, result, active_career.managers[seat])
 			others_changed.emit()
 			return
 
@@ -856,6 +892,9 @@ func _on_session_ended(why: String) -> void:
 	if was_playing:
 		_parting_words = why
 		get_tree().paused = false
-		GameManager.start_manager_career()
+		if GameManager.career_mode == GameManager.CareerMode.PLAYER:
+			GameManager.start_player_career()
+		else:
+			GameManager.start_manager_career()
 	else:
 		joining_failed.emit(why)

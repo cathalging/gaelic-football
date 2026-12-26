@@ -1,6 +1,13 @@
 extends VBoxContainer
 ## Joining a career on a friend's computer: its address and code, and then a manager to carry on as
-## or a club to take over. CareerManager.joined fires once that is done.
+## or a club to take over. In a Player Career it is a player to carry on as, or a new one to create.
+## CareerManager.joined fires once that is done.
+
+## They want to join a Player Career with a new player, at one of the lobby's clubs.
+signal new_player_wanted(lobby: SessionLobby)
+
+## Join Player Careers, and not managers'.
+@export var of_players := false
 
 var _lobby: SessionLobby = null
 var _choices: Array[SessionLobby.Club] = []   # in the order of %Club
@@ -17,7 +24,8 @@ func open() -> void:
 	%Code.text = ""
 	_show_connecting(false)
 	%Lobby.visible = false
-	%Status.text = "Your friend finds both on their Managers screen, once they let others join."
+	%Status.text = "Your friend finds both on their %s screen, once they let others join." \
+			% ("Friends" if of_players else "Managers")
 	(%Address if %Address.text == "" else %Code).grab_focus()
 
 
@@ -52,7 +60,16 @@ func _on_failed(why: String) -> void:
 
 ## The host sends this again whenever what is left to choose from changes.
 func _on_lobby_opened(lobby: SessionLobby) -> void:
+	if lobby.is_of_players != of_players:
+		CareerManager.stop_sharing()
+		_on_failed("That is a %s Career. Join it from the %s Career screen." % (["Player", "Player"] \
+				if lobby.is_of_players else ["Manager", "Manager"]))
+		return
 	var is_first: bool = not %Lobby.visible
+	%TakeRow.visible = not of_players
+	%NewPlayer.visible = of_players
+	%NewPlayer.disabled = lobby.clubs.is_empty()
+	%NewPlayer.text = "Create a player" if not lobby.clubs.is_empty() else "Nobody new can join just now"
 	_lobby = lobby
 	%Lobby.visible = true
 	%Connect.text = "Connected"
@@ -77,7 +94,7 @@ func _on_lobby_opened(lobby: SessionLobby) -> void:
 	if is_first:
 		%Name.text = GameManager.settings.manager_name
 		%Status.text = ""
-		%Name.grab_focus()
+		(%NewPlayer if of_players else %Name).grab_focus()
 
 
 func _fill_clubs() -> void:
@@ -92,6 +109,10 @@ func _fill_clubs() -> void:
 
 func _on_league_selected(_index: int) -> void:
 	_fill_clubs()
+
+
+func _on_new_player_pressed() -> void:
+	new_player_wanted.emit(_lobby)
 
 
 func _on_take_pressed() -> void:

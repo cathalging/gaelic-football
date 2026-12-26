@@ -6,15 +6,19 @@ extends SceneTree
 ## left alone. Give it `-- <folder>`, without --headless, to save pictures of the host's screens
 ## there, and `-- guest <folder>` is what the guest is started with.
 ##
-## They only meet through the career, and through NOTES, where each leaves the other a word or a
+## They only meet through the career, and through notes, where each leaves the other a word or a
 ## copy of its career to compare.
 
-const SAVE := "user://sharing_test.json"
-const NOTES := "user://sharing_test_"
-const PORT := 24699
 const PATIENCE := 60_000
 
+# A test that extends this one has its own, so that both can run at once.
+var _save := "user://sharing_test.json"
+var _notes := "user://sharing_test_"
+var _port := 24699
+var _mode := 1   # a GameManager.CareerMode
 var _failures := 0
+## Set by the last line of each side's part, as a script error would only skip the rest of it.
+var _is_finished := false
 var _is_guest := false
 var _pictures := ""
 # By node, because a script run with -s is compiled before the autoloads have names.
@@ -35,15 +39,16 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = root.get_node("GameManager")
 	_careers = root.get_node("CareerManager")
-	_game.career_mode = _game.CareerMode.MANAGER
+	_game.career_mode = _mode
 	if _is_guest:
 		await _be_guest()
-		_check("the guest ran to the end", true)
+		_check("the guest ran to the end", _is_finished)
 	else:
 		_clear_notes()
 		await _be_host()
+		_check("the host ran to the end", _is_finished)
 		_clear_notes()
-		DirAccess.remove_absolute(SAVE)
+		DirAccess.remove_absolute(_save)
 		print("Sharing checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -51,7 +56,7 @@ func _run() -> void:
 # ── The host ──────────────────────────────────────────────────────────────────
 
 func _be_host() -> void:
-	_careers.save_path = SAVE
+	_careers.save_path = _save
 	_careers._set_career(CareerFactory.create("Glenvarra", 7, Career.PRO))
 	Managers.rename(_career(), 0, "Ann")
 	_game.open_career_hub()
@@ -59,7 +64,7 @@ func _be_host() -> void:
 	var hub := current_scene
 	var overview: Node = hub.get_node("%OverviewPanel")
 	hub.get_node("%ManagersButton").pressed.emit()
-	_check("a career can be shared", _careers.start_sharing(PORT) and _careers.sharing_code().length() == 6)
+	_check("a career can be shared", _careers.start_sharing(_port) and _careers.sharing_code().length() == 6)
 	_check("the page says how to join", _careers.sharing_code() in hub.get_node("%ManagersPanel/%SharingNote").text)
 	await _picture("sharing")
 	_leave_note("code", _careers.sharing_code())
@@ -129,11 +134,12 @@ func _be_host() -> void:
 		return not OS.is_process_running(guest)))
 	_check("and had nothing to complain of", OS.get_process_exit_code(guest) == 0)
 	_check("the host carries on", _careers.managers_here().size() == 2 and not _careers.is_sharing())
+	_is_finished = true
 
 
 func _guest_arguments() -> PackedStringArray:
 	var out := PackedStringArray(["--fixed-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tests/sharing_test_cli.gd"])
+			"-s", get_script().resource_path])
 	out.append_array(["--rendering-driver", "opengl3", "--audio-driver", "Dummy"] if _pictures != "" else ["--headless"])
 	out.append_array(["--", "guest"])
 	if _pictures != "":
@@ -165,7 +171,7 @@ func _send_nonsense() -> void:
 	var link := CareerLink.new()
 	var heard: Array[Dictionary] = []
 	link.received.connect(func(_peer: int, message: Dictionary, _text: String) -> void: heard.append(message))
-	link.join("127.0.0.1:%d" % PORT)
+	link.join("127.0.0.1:%d" % _port)
 	await _until(func() -> bool:
 		link.poll()
 		return link.was_connected())
@@ -187,7 +193,7 @@ func _play_as_guest() -> void:
 	current_scene.get_node("%JoinFriend").pressed.emit()
 	await _picture("join")
 	var view: Node = current_scene.get_node("%JoinView")
-	view.get_node("%Address").text = "127.0.0.1:%d" % PORT
+	view.get_node("%Address").text = "127.0.0.1:%d" % _port
 	view.get_node("%Code").text = "WRONG1"
 	view.get_node("%Connect").pressed.emit()
 	_check("a wrong code is refused", await _until(func() -> bool:
@@ -261,7 +267,7 @@ func _play_as_guest() -> void:
 	await _frames(3)
 	current_scene.get_node("%JoinFriend").pressed.emit()
 	view = current_scene.get_node("%JoinView")
-	_check("the address is remembered", view.get_node("%Address").text == "127.0.0.1:%d" % PORT)
+	_check("the address is remembered", view.get_node("%Address").text == "127.0.0.1:%d" % _port)
 	view.get_node("%Code").text = _read_note("code")
 	view.get_node("%Connect").pressed.emit()
 	await _until(func() -> bool: return view.get_node("%Lobby").visible)
@@ -281,6 +287,7 @@ func _play_as_guest() -> void:
 	await _frames(3)
 	_check("they are told why it ended", current_scene.name == "CareerStart"
 			and "Lost the connection" in current_scene.get_node("%JoinView/%Status").text)
+	_is_finished = true
 
 
 ## Give the host this copy of the career, and wait until it has looked.
@@ -307,23 +314,23 @@ func _text_of_career() -> String:
 
 ## Written in full before it gets its name, so that nobody reads half of it.
 func _leave_note(note: String, text: String) -> void:
-	var file := FileAccess.open(NOTES + note + ".new", FileAccess.WRITE)
+	var file := FileAccess.open(_notes + note + ".new", FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
-	DirAccess.rename_absolute(NOTES + note + ".new", NOTES + note)
+	DirAccess.rename_absolute(_notes + note + ".new", _notes + note)
 
 
 func _has_note(note: String) -> bool:
-	return FileAccess.file_exists(NOTES + note)
+	return FileAccess.file_exists(_notes + note)
 
 
 func _read_note(note: String) -> String:
-	return FileAccess.get_file_as_string(NOTES + note)
+	return FileAccess.get_file_as_string(_notes + note)
 
 
 func _clear_notes() -> void:
 	for file in DirAccess.get_files_at("user://"):
-		if file.begins_with(NOTES.get_file()):
+		if file.begins_with(_notes.get_file()):
 			DirAccess.remove_absolute("user://" + file)
 
 

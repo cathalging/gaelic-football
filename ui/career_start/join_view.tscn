@@ -51,7 +51,14 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 
+[node name="NewPlayer" type="Button" parent="Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 72)
+text = "Create a player"
+
 [node name="TakeRow" type="HBoxContainer" parent="Lobby"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 16
 
@@ -95,6 +102,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
+[connection signal="pressed" from="Lobby/NewPlayer" to="." method="_on_new_player_pressed"]
 [connection signal="pressed" from="Host/Connect" to="." method="_on_connect_pressed"]
 [connection signal="text_submitted" from="Host/Address" to="." method="_on_field_submitted"]
 [connection signal="text_submitted" from="Host/Code" to="." method="_on_field_submitted"]
