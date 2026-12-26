@@ -104,7 +104,7 @@ attaching a second script to the same tree.
 
 **Menu look.** `ui/theme/menu_theme.tres` is the theme for the whole project, so plain
 Godot controls are already in pixel art: don't set fonts, colours or styleboxes on nodes.
-Set `theme_type_variation` instead: `TitleLabel`, `HeadingLabel` and `SmallLabel` for text,
+Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title), `HeadingLabel` and `SmallLabel` for text,
 `SmallButton` for a button in a crowded list, `HighlightPanel` for a selected row, `WellPanel` for a sunken area. Make
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
@@ -373,7 +373,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Loans.** A borrowed player is in the squad they play for, with the owner in `PlayerData.loan_from`. Move them
   only through `LoanRules`, and leave them out of anything that sells, signs or releases.
 - **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which
-  `Inbox.answer()` carries out. For a new kind of question, add a constant and a case there.
+  `Inbox.answer()` carries out. Injuries and recoveries go through `Inbox.team_news()`, which keeps a week's in one message. For a new kind of question, add a constant and a case there.
 - **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.
 - **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
   are substitutes.
@@ -390,9 +390,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   changing, raise `CareerStore.VERSION` and add a step to `CareerUpgrade`; `tests/saves/` keeps a save
   from each version to test with. Careers are saved after every round and every change, each in its own
   file in `user://careers/`.
-- **A round.** The managed match uses `MatchRunner`, on one background thread. In a county career so
-  do the division's other matches; it runs in menus only: GDScript on two threads runs at well under half
-  speed, so it is paused during a played match. Every other match uses the instant
+- **A round.** A simulated managed match uses `MatchRunner`, on one background thread, in menus only:
+  GDScript on two threads runs at well under half speed. Every other match uses the instant
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
 - **Player quality.** 50 is neutral everywhere, and evenly matched teams play as the constants
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and

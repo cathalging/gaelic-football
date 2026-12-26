@@ -90,6 +90,7 @@ func _exit_tree() -> void:
 func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY) -> void:
 	save_path = _free_path()
 	_set_career(CareerFactory.create(club_name, career_seed, world))
+	JobRules.first_day(active_career)
 	save_career()
 	career_started.emit()
 
@@ -511,16 +512,11 @@ func _set_career(career: Career) -> void:
 	_prepare_round()
 
 
-## Queue the round's other matches. The work starts at resume_background().
+## Get ready for the round to be simulated. Only the managed match goes to the simulator, as
+## WeekRules gives every other match an instant result.
 func _prepare_round() -> void:
 	_closing = false
 	_simulator = RoundSimulator.new()
-	if active_career.world == Career.COUNTY:
-		for f in LeagueRules.round_fixtures(active_career, active_career.current_round,
-				active_career.managed_club.division):
-			if not f.played and not active_career.managers.any(func(m: ManagerData) -> bool:
-					return m.club == f.home or m.club == f.away):
-				_simulator.add(f)
 	if is_shared():
 		if Managers.everyone_is_ready(active_career):   # saved before the round closed
 			_after_turn()

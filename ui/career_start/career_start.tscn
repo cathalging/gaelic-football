@@ -78,7 +78,7 @@ text = "County"
 [node name="CountyHelp" type="Label" parent="Margin/Page/SavesView/New"]
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
-text = "Take a county through the four divisions of the National League with the players it has."
+text = "Take one of 32 counties through the National League, the provincial championship and the All-Ireland series, with the players it has."
 autowrap_mode = 2
 
 [node name="JoinFriend" type="Button" parent="Margin/Page/SavesView/New"]

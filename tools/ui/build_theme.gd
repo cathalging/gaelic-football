@@ -17,6 +17,7 @@ const SELECTION := Color8(50, 136, 58)
 const TEXT    := 30
 const SMALL   := 24
 const HEADING := 42
+const SUBTITLE := 56
 const TITLE   := 84
 
 var _theme := Theme.new()
@@ -56,6 +57,11 @@ func _labels(title_font: Font) -> void:
 	_theme.set_color("font_outline_color", "TitleLabel", OUTLINE)
 	_theme.set_constant("outline_size", "TitleLabel", 12)
 	_theme.set_constant("shadow_outline_size", "TitleLabel", 12)
+
+	# For a title too long for the size above.
+	_variation("SubtitleLabel", "Label")
+	_theme.set_font("font", "SubtitleLabel", title_font)
+	_theme.set_font_size("font_size", "SubtitleLabel", SUBTITLE)
 
 	_variation("HeadingLabel", "Label")
 	_theme.set_font("font", "HeadingLabel", title_font)
@@ -166,6 +172,8 @@ func _lists() -> void:
 		_theme.set_stylebox("focus", type, _focus())
 		_theme.set_stylebox("selected", type, _box("panel_highlight", 2, 1, 1))
 		_theme.set_stylebox("selected_focus", type, _box("panel_highlight", 2, 1, 1))
+		_theme.set_stylebox("hovered_selected", type, _box("panel_highlight", 2, 1, 1))
+		_theme.set_stylebox("hovered_selected_focus", type, _box("panel_highlight", 2, 1, 1))
 		_theme.set_color("font_color", type, INK)
 		_theme.set_color("font_selected_color", type, Color.WHITE)
 		_theme.set_constant("v_separation", type, 8)

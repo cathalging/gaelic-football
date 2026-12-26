@@ -206,7 +206,7 @@ static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
 		p.injury_weeks -= 1
 		if p.injury_weeks == 0:
 			p.injury = ""
-			Inbox.tell(career, club, "%s is fit again" % p.display_name,
+			Inbox.team_news(career, club, "%s is fit again" % p.display_name,
 					"%s has recovered and can be picked." % p.display_name)
 		return
 	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
@@ -216,11 +216,9 @@ static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
 	var injury := _pick_injury(rng)
 	p.injury = injury[0]
 	p.injury_weeks = rng.randi_range(injury[1], injury[2])
-	var m := Inbox.tell(career, club, "%s is injured" % p.display_name,
+	Inbox.team_news(career, club, "%s is injured" % p.display_name,
 			"%s has %s and will be out for %s." % [p.display_name, p.injury,
 			weeks_text(p.injury_weeks)])
-	if m != null:
-		m.player_id = p.id
 
 
 static func _pick_injury(rng: RandomNumberGenerator) -> Array:
