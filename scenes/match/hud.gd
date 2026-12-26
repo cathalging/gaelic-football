@@ -33,6 +33,13 @@ var _minimap: Minimap = null
 var _card_rect: ColorRect = null
 var _card_tween: Tween = null
 
+# Power bar stages (see KickPower), in order.
+const POWER_BAR_EDGE := 5.0   # px of the bar's frame left showing
+const POWER_STAGE_ENDS: Array[float] = [KickPower.RISKY_FROM, KickPower.WILD_FROM, 1.0]
+const C_POWER_STAGES: Array[Color] = [
+	Color(0.36, 0.80, 0.36), Color(1.0, 0.72, 0.10), Color(0.92, 0.25, 0.20),
+]
+
 var _event_count := 0   # event messages shown so far
 
 # Full-time scoreboard popup.
@@ -43,7 +50,7 @@ func _ready() -> void:
 	_outline_text()
 	_power_bar.visible   = false
 	_event_label.visible = false
-	_setup_power_marker()
+	_power_bar.draw.connect(_draw_power_stages)
 	update_score(0, 0, 0, 0)
 	_setup_clock_label()
 	_setup_status_label()
@@ -143,21 +150,26 @@ func set_clock(text: String) -> void:
 		_clock_label.text = text
 
 
-## Mark the shot sweet spot on the power bar: release at or just before this line
-## for the most accurate shot; holding past it (overcharging) sprays it. Kept in
-## sync with the shot model via AIPlayer.OVERCHARGE_KNEE so there's one source.
-func _setup_power_marker() -> void:
-	var marker := ColorRect.new()
-	marker.color         = Color(0.20, 0.95, 0.45, 0.95)
-	marker.layout_mode   = 1   # LAYOUT_MODE_ANCHORS
-	marker.anchor_left   = AIPlayer.OVERCHARGE_KNEE
-	marker.anchor_right  = AIPlayer.OVERCHARGE_KNEE
-	marker.anchor_top    = 0.0
-	marker.anchor_bottom = 1.0
-	marker.offset_left   = -2.0
-	marker.offset_right  =  2.0
-	marker.mouse_filter  = Control.MOUSE_FILTER_IGNORE
-	_power_bar.add_child(marker)
+## Paint the KickPower stages over the power bar: dim where the kick hasn't got to, bright
+## where it has. Drawn from the same numbers the kick uses, so the bar can't disagree with it.
+func _draw_power_stages() -> void:
+	var inner := Rect2(Vector2.ZERO, _power_bar.size).grow(-POWER_BAR_EDGE)
+	var power := _power_bar.value / _power_bar.max_value
+	var from := 0.0
+	for i in POWER_STAGE_ENDS.size():
+		var to: float = POWER_STAGE_ENDS[i]
+		_draw_power_span(inner, from, to, C_POWER_STAGES[i].darkened(0.65))
+		_draw_power_span(inner, from, minf(to, power), C_POWER_STAGES[i])
+		if to < 1.0:
+			_power_bar.draw_rect(Rect2(inner.position.x + inner.size.x * to - 1.5, inner.position.y,
+					3.0, inner.size.y), MatchSprites.OUTLINE)
+		from = to
+
+
+func _draw_power_span(inner: Rect2, from: float, to: float, colour: Color) -> void:
+	if to > from:
+		_power_bar.draw_rect(Rect2(inner.position + Vector2(inner.size.x * from, 0.0),
+				Vector2(inner.size.x * (to - from), inner.size.y)), colour)
 
 
 ## Show the power bar filled 0..1. Called every frame while a button is held.

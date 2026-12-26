@@ -76,7 +76,7 @@ func _ready() -> void:
 
 ## Show a kick that has not been made yet. `colour` is the kicking seat's, `receiver` the
 ## teammate likely to gather it (or null), `lost` that the other side would. `spread` is a
-## shot's aim error in radians either way. `committed` is false while no button is down.
+## kick's aim error in radians either way. `committed` is false while no button is down.
 func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: bool,
 		spread: float, committed: bool) -> void:
 	_set_marks(forecast, C_LOST if lost else colour, receiver, lost, spread)
@@ -131,7 +131,7 @@ func _draw_roll() -> void:
 			_dot(self, PitchProjection.ground(p), PitchProjection.scale_at(p.y), ROLL_DOT)
 
 
-## Dots either side of where a shot ends, covering where its aim error can put it.
+## Dots either side of where a kick ends, covering where its aim error can put it.
 func _draw_spread() -> void:
 	var start := _forecast.flight[0]
 	var from := Vector2(start.x, start.y)
