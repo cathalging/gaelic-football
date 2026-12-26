@@ -1,0 +1,239 @@
+"""Player animation poses: pure maths, no Blender import.
+
+Each animation is a function of a frame index (0..FRAMES-1) returning a Pose.
+Character space is in metres: +X forward, +Y the player's left, +Z up, feet at z = 0.
+Hands and feet are placed directly and the elbows and knees are solved from them.
+"""
+from dataclasses import dataclass, field
+from math import cos, pi, radians, sin
+
+FRAMES = 8
+
+# Skeleton lengths (metres).
+HIP_HALF = 0.10
+SHOULDER_HALF = 0.21
+TORSO = 0.50
+THIGH = 0.44
+SHIN = 0.42
+UPPER_ARM = 0.29
+FOREARM = 0.27
+ANKLE = 0.09
+STAND_HIP = 0.90
+
+
+@dataclass
+class Pose:
+    pelvis: tuple = (0.0, 0.0, STAND_HIP)
+    lean: float = 0.06            # torso pitch, radians, + = forward
+    twist: float = 0.0            # shoulder yaw, radians, + = to the player's left
+    head: float = 0.0             # extra head pitch, + = looking down
+    foot_l: tuple = (0.0, 0.13, ANKLE)
+    foot_r: tuple = (0.0, -0.13, ANKLE)
+    toe_l: float = 0.0            # foot pitch, radians, + = toes down
+    toe_r: float = 0.0
+    hand_l: tuple = (0.10, 0.34, 0.92)
+    hand_r: tuple = (0.10, -0.34, 0.92)
+    ball: tuple | None = None     # ball centre while carried
+
+
+def lerp(a, b, t):
+    if isinstance(a, tuple):
+        return tuple(x + (y - x) * t for x, y in zip(a, b))
+    return a + (b - a) * t
+
+
+def keyed(keys, i):
+    """Interpolate a [(frame, value), ...] track with ease in and out."""
+    if i <= keys[0][0]:
+        return keys[0][1]
+    for (fa, va), (fb, vb) in zip(keys, keys[1:]):
+        if i <= fb:
+            t = (i - fa) / (fb - fa)
+            return lerp(va, vb, t * t * (3 - 2 * t))
+    return keys[-1][1]
+
+
+def run_foot(phase, stride=0.42, lift=0.42):
+    """One foot over a run cycle: planted for the first 40%, then swung through."""
+    phase %= 1.0
+    if phase < 0.4:
+        t = phase / 0.4
+        x = lerp(stride, -stride, t)
+        return x, ANKLE + 0.10 * max(0.0, t - 0.6), lerp(-0.25, 0.7, t)
+    t = (phase - 0.4) / 0.6
+    x = -stride * cos(pi * t)
+    # The heel is picked up behind, then the knee drives through.
+    z = ANKLE + 0.05 * (1 - t) + lift * sin(pi * t) ** 0.8 * (1.15 - 0.6 * t)
+    return x, z, lerp(1.1, -0.25, t)
+
+
+def run_legs(pose, i, stride=0.42, lift=0.42):
+    p = i / FRAMES
+    lx, lz, lt = run_foot(p, stride, lift)
+    rx, rz, rt = run_foot(p + 0.5, stride, lift)
+    pose.foot_l, pose.toe_l = (lx, 0.08, lz), lt
+    pose.foot_r, pose.toe_r = (rx, -0.08, rz), rt
+    pose.pelvis = (0.0, 0.0, 0.87 + 0.035 * cos(4 * pi * (p - 0.45)))
+    pose.lean = 0.22
+    return p
+
+
+def hold(pose, x=0.31, z=1.13, y=0.0):
+    """Ball held in both hands in front of the chest."""
+    pose.ball = (x, y, z)
+    pose.hand_l = (x - 0.02, y + 0.12, z - 0.01)
+    pose.hand_r = (x - 0.02, y - 0.12, z - 0.01)
+    return pose
+
+
+def idle(i):
+    b = sin(2 * pi * i / FRAMES)
+    return Pose(pelvis=(0, 0, 0.88 + 0.008 * b), lean=0.10,
+                foot_l=(0.05, 0.16, ANKLE), foot_r=(-0.05, -0.16, ANKLE),
+                hand_l=(0.16, 0.33, 0.98 + 0.015 * b), hand_r=(0.14, -0.33, 0.98 + 0.015 * b))
+
+
+def run(i):
+    pose = Pose()
+    p = run_legs(pose, i)
+    s = cos(2 * pi * p)               # left foot forward at p = 0
+    pose.twist = 0.22 * s
+    pose.hand_l = (0.12 - 0.34 * s, 0.27, 1.10 - 0.12 * s)
+    pose.hand_r = (0.12 + 0.34 * s, -0.27, 1.10 + 0.12 * s)
+    return pose
+
+
+def carry(i):
+    pose = idle(i)
+    return hold(pose, z=1.11 + 0.008 * sin(2 * pi * i / FRAMES))
+
+
+def carry_run(i):
+    pose = Pose()
+    p = run_legs(pose, i)
+    pose.twist = 0.10 * cos(2 * pi * p)
+    return hold(pose, x=0.36, z=1.13 + 0.02 * cos(4 * pi * p), y=0.04 * cos(2 * pi * p))
+
+
+def solo(i):
+    """Toe-tap: ball dropped onto the right foot and flicked back to the hands."""
+    pose = Pose()
+    run_legs(pose, i)
+    pose.lean = 0.16
+    pose.head = 0.35
+    ball = keyed([(0, (0.40, -0.04, 1.08)), (3, (0.55, -0.08, 0.50)), (6, (0.42, -0.03, 1.10))], i)
+    hands = keyed([(0, 1.06), (2, 0.98), (4, 1.0), (6, 1.08)], i)
+    pose.ball = ball
+    spread = keyed([(0, 0.12), (3, 0.20), (6, 0.12)], i)
+    pose.hand_l = (0.36, spread, hands)
+    pose.hand_r = (0.36, -spread - 0.03, hands)
+    pose.foot_r = keyed([(0, (-0.36, -0.08, 0.30)), (2, (0.30, -0.08, 0.28)),
+                         (3, (0.46, -0.08, 0.37)), (5, (0.36, -0.08, 0.20)),
+                         (7, (-0.05, -0.08, 0.10))], i)
+    pose.toe_r = keyed([(0, 0.9), (2, 0.1), (3, -0.35), (5, -0.1), (7, 0.1)], i)
+    return pose
+
+
+def bounce(i):
+    """One-handed hop of the ball off the ground at the player's right side."""
+    pose = Pose()
+    run_legs(pose, i)
+    pose.head = 0.3
+    z = keyed([(0, 1.05), (3, 0.13), (6, 1.02)], i)
+    pose.ball = (0.46, -0.14, z)
+    pose.hand_r = (0.42, -0.16, max(0.92, min(1.12, z + 0.12)))
+    pose.hand_l = keyed([(0, (0.36, 0.08, 1.05)), (3, (0.22, 0.30, 1.05)), (7, (0.36, 0.08, 1.08))], i)
+    return pose
+
+
+def kick(i):
+    """Punt from the hands. Frames 0-2 wind up, 3 is contact, 4-7 follow through."""
+    pose = Pose()
+    pose.pelvis = keyed([(0, (0, 0, 0.88)), (2, (-0.02, 0, 0.85)), (4, (0.06, 0, 0.90)), (7, (0.04, 0, 0.88))], i)
+    pose.lean = keyed([(0, 0.12), (2, 0.10), (4, -0.22), (7, 0.08)], i)
+    pose.twist = keyed([(0, 0.0), (2, -0.35), (4, 0.35), (7, 0.05)], i)
+    pose.head = keyed([(0, 0.2), (3, 0.45), (5, 0.0)], i)
+    pose.foot_l = (0.04, 0.10, ANKLE)
+    pose.foot_r = keyed([(0, (-0.18, -0.12, 0.13)), (2, (-0.52, -0.14, 0.42)), (3, (0.44, -0.10, 0.30)),
+                         (4, (0.72, -0.04, 0.88)), (5, (0.70, -0.02, 0.98)), (7, (0.22, -0.12, 0.16))], i)
+    pose.toe_r = keyed([(0, 0.3), (2, 1.3), (3, 0.5), (4, -0.5), (5, -0.8), (7, 0.0)], i)
+    pose.hand_l = keyed([(0, (0.30, 0.12, 1.12)), (2, (0.34, 0.20, 1.10)), (4, (0.42, 0.44, 1.28)), (7, (0.16, 0.34, 1.0))], i)
+    pose.hand_r = keyed([(0, (0.30, -0.12, 1.12)), (2, (0.36, -0.10, 0.98)), (4, (-0.28, -0.46, 1.18)), (7, (0.10, -0.34, 1.0))], i)
+    pose.ball = keyed([(0, (0.32, 0, 1.13)), (2, (0.40, -0.06, 0.98)), (3, (0.54, -0.08, 0.46))], i)
+    return pose
+
+
+def hand_pass(i):
+    """Ball on the left palm, struck by the right fist. Frame 3 is contact."""
+    pose = Pose(foot_l=(0.26, 0.12, ANKLE), foot_r=(-0.28, -0.12, 0.12), toe_r=0.4)
+    pose.pelvis = (0.02, 0, 0.84)
+    pose.lean = keyed([(0, 0.15), (3, 0.28), (7, 0.12)], i)
+    pose.twist = keyed([(0, -0.1), (2, -0.45), (4, 0.40), (7, 0.05)], i)
+    pose.hand_l = keyed([(0, (0.30, 0.10, 1.04)), (3, (0.40, 0.06, 1.02)), (5, (0.24, 0.26, 1.0)), (7, (0.18, 0.30, 1.0))], i)
+    pose.hand_r = keyed([(0, (0.16, -0.24, 1.0)), (2, (-0.32, -0.34, 0.98)), (3, (0.28, -0.08, 1.08)),
+                         (4, (0.56, 0.00, 1.34)), (7, (0.20, -0.30, 1.04))], i)
+    pose.ball = keyed([(0, (0.32, 0.06, 1.17)), (3, (0.44, 0.02, 1.16))], i)
+    return pose
+
+
+def catch(i):
+    """Reach for a dropping ball (0-2), take it at frame 3 and draw it to the chest."""
+    pose = Pose(foot_l=(0.12, 0.17, ANKLE), foot_r=(-0.12, -0.17, ANKLE))
+    lift = keyed([(0, 0.0), (2, 0.16), (3, 0.16), (5, 0.0)], i)
+    pose.foot_l = (0.12, 0.15, ANKLE + lift)
+    pose.foot_r = (-0.12, -0.15, ANKLE + lift * 1.2)
+    pose.toe_l = pose.toe_r = lift * 4
+    pose.pelvis = (0, 0, keyed([(0, 0.82), (2, 1.05), (3, 1.05), (5, 0.80), (7, 0.88)], i))
+    pose.lean = keyed([(0, 0.15), (2, -0.05), (5, 0.22), (7, 0.10)], i)
+    pose.head = keyed([(0, -0.3), (3, -0.5), (6, 0.1)], i)
+    ball = keyed([(0, (0.34, 0, 1.45)), (3, (0.30, 0, 2.05)), (6, (0.31, 0, 1.13))], i)
+    hold(pose, x=ball[0], z=ball[2])
+    return pose
+
+
+def pickup(i):
+    """Stoop for a ball on the ground and bring it up to the chest."""
+    down = keyed([(0, 0.6), (1, 1.0), (2, 1.0), (6, 0.0)], i)
+    pose = Pose(foot_l=(0.20, 0.15, ANKLE), foot_r=(-0.22, -0.15, ANKLE + 0.05 * down), toe_r=0.7 * down)
+    pose.pelvis = (-0.10 * down, 0, 0.88 - 0.36 * down)
+    pose.lean = 0.10 + 0.95 * down
+    pose.head = 0.2 * down
+    hold(pose, x=lerp(0.31, 0.46, down), z=lerp(1.13, 0.16, down))
+    return pose
+
+
+def tackle(i):
+    """Front-on lunge, slapping at the ball with the open right hand."""
+    out = keyed([(0, 0.0), (1, 0.3), (3, 1.0), (4, 1.0), (7, 0.1)], i)
+    pose = Pose(foot_l=(0.05 - 0.40 * out, 0.15, ANKLE + 0.04 * out), toe_l=0.6 * out,
+                foot_r=(0.42 * out, -0.13, ANKLE))
+    pose.pelvis = (0.04 * out, 0, 0.88 - 0.13 * out)
+    pose.lean = 0.12 + 0.42 * out
+    pose.twist = keyed([(0, -0.1), (1, -0.4), (3, 0.5), (7, 0.05)], i)
+    pose.hand_r = keyed([(0, (0.18, -0.34, 1.0)), (1, (-0.05, -0.50, 1.15)), (3, (0.82, 0.0, 0.98)),
+                         (4, (0.80, 0.16, 0.92)), (7, (0.22, -0.32, 0.98))], i)
+    pose.hand_l = keyed([(0, (0.16, 0.34, 1.0)), (3, (-0.10, 0.52, 1.10)), (7, (0.16, 0.34, 0.98))], i)
+    return pose
+
+
+def jockey(i):
+    """Low, wide containing shuffle with the arms out."""
+    p = 2 * pi * i / FRAMES
+    s = sin(p)
+    return Pose(pelvis=(0, 0, 0.76 + 0.012 * cos(2 * p)), lean=0.34, head=-0.2,
+                foot_l=(0.14 + 0.12 * s, 0.24, ANKLE + 0.07 * max(0.0, cos(p))),
+                foot_r=(-0.06 - 0.12 * s, -0.24, ANKLE + 0.07 * max(0.0, -cos(p))),
+                hand_l=(0.40, 0.46, 1.02 + 0.03 * s), hand_r=(0.40, -0.46, 1.02 - 0.03 * s))
+
+
+def stunned(i):
+    """Bent over, hands on knees, swaying."""
+    s = sin(2 * pi * i / FRAMES)
+    return Pose(pelvis=(-0.12, 0.025 * s, 0.78), lean=0.80, twist=0.06 * s, head=0.3 + 0.1 * s,
+                foot_l=(0.05, 0.19, ANKLE), foot_r=(-0.02, -0.19, ANKLE),
+                hand_l=(0.17, 0.21, 0.56), hand_r=(0.12, -0.21, 0.56))
+
+
+# Row order here is the order the sheets are written in; one sheet per animation.
+ANIMATIONS = {f.__name__: f for f in (
+    idle, run, carry, carry_run, solo, bounce, kick, hand_pass, catch, pickup, tackle, jockey, stunned)}

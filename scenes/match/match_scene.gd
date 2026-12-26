@@ -1757,15 +1757,19 @@ func _update_hud_indicators() -> void:
 func _record_frame() -> void:
 	var positions := PackedVector2Array()
 	var facings   := PackedVector2Array()
+	var poses     := PackedInt32Array()
 	for t in _all_players():
 		var ai := t as AIPlayer
 		positions.append(ai.global_position)
 		facings.append(ai.facing)
+		poses.append(ai.recorded_pose())
 	_replay_frames.append({
 		"ball":   _ball.global_position,
 		"height": _ball.height,
+		"held":   _ball.ball_state == Ball.State.CARRIED,
 		"pos":    positions,
 		"fac":    facings,
+		"pose":   poses,
 	})
 	if _replay_frames.size() > REPLAY_FRAMES:
 		_replay_frames.pop_front()
@@ -1799,14 +1803,17 @@ func _tick_replay(delta: float) -> void:
 func _apply_replay_frame(frame: Dictionary) -> void:
 	_ball.global_position = frame["ball"]
 	_ball.height          = frame["height"]
+	_ball.replay_held     = frame["held"]
 	_ball.queue_redraw()
 	var positions: PackedVector2Array = frame["pos"]
 	var facings:   PackedVector2Array = frame["fac"]
+	var poses:     PackedInt32Array   = frame["pose"]
 	var players := _all_players()
 	for i in players.size():
 		var ai := players[i] as AIPlayer
 		ai.global_position = positions[i]
 		ai.facing          = facings[i]
+		ai.show_recorded_pose(poses[i])
 		ai.redraw()
 
 

@@ -200,11 +200,6 @@ var data: PlayerData = null
 ## from match to match. 0 (Quick Play) leaves the original per-player seed unchanged.
 var match_seed: int = 0
 
-## Upright billboard texture drawn in the 2.5D view. Left null, a generated
-## placeholder kit is built in _ready (see MatchSprites); assign a real Texture2D
-## before the node draws to swap in finished art with no other changes.
-var sprite: Texture2D = null
-
 ## Formation position to drift back to when idle/supporting.
 var home_position := Vector2.ZERO
 
@@ -316,7 +311,6 @@ var _dash_dir  := Vector2.RIGHT   # locked direction for the current dash
 var _goal_centre: Vector2
 var _attack_dir:  Vector2
 var _c_body:      Color
-var _c_outline:   Color
 
 # Per-player shot RNG, seeded from team+jersey so shot spread is deterministic and
 # reproducible rather than using global randf() (see CLAUDE.md determinism rules).
@@ -332,20 +326,16 @@ func _ready() -> void:
 		_goal_centre = Vector2( PITCH_HALF_LENGTH, 0.0)
 		_attack_dir  = Vector2.RIGHT
 		_c_body      = Color(0.22, 0.42, 0.78)
-		_c_outline   = Color(0.10, 0.20, 0.44)
 		aim_dir      = Vector2.RIGHT
 		facing       = Vector2.RIGHT
 	else:
 		_goal_centre = Vector2(-PITCH_HALF_LENGTH, 0.0)
 		_attack_dir  = Vector2.LEFT
 		_c_body      = Color(0.78, 0.22, 0.22)
-		_c_outline   = Color(0.44, 0.10, 0.10)
 		aim_dir      = Vector2.LEFT
 		facing       = Vector2.LEFT
 	if is_keeper:
 		_c_body = C_KEEPER_BODY   # clashing kit so the keeper reads at a glance
-	if sprite == null:
-		sprite = MatchSprites.player(_c_body, _c_outline)   # generated placeholder kit
 	# Mix the match seed in so shot spread differs match-to-match yet reproduces for a
 	# given seed; XOR with 0 (Quick Play) keeps the original per-player sequence.
 	_shot_rng.seed = hash(Vector2i(team, jersey)) ^ match_seed
@@ -1565,3 +1555,11 @@ func redraw() -> void:
 		_render.queue_redraw()
 
 
+## The figure's current animation frame packed into an int, for the goal replay buffer.
+func recorded_pose() -> int:
+	return _render.animator.pack()
+
+
+## Show a frame recorded with recorded_pose(). Used by match_scene during the replay.
+func show_recorded_pose(pose: int) -> void:
+	_render.animator.unpack(pose)
