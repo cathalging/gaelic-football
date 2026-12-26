@@ -54,7 +54,7 @@ static func create(club_name: String, career_seed: int, first_name: String, surn
 ## Another person joins a Player Career, with a new player at a club. Returns their seat, or -1,
 ## having changed nothing, if there is no room.
 static func join(career: Career, club: ClubData, player: PlayerData, province: String = "") -> int:
-	if not career.is_player_career() or career.managers.size() >= Managers.MOST or not has_room(club):
+	if problem(career, club) != "":
 		return -1
 	var person := ManagerData.new()
 	person.club = club
@@ -64,6 +64,19 @@ static func join(career: Career, club: ClubData, player: PlayerData, province: S
 	_settle(career, player, province)
 	career.seat = now
 	return career.managers.size() - 1
+
+
+## Why nobody new can join at a club, or "" if they can. No club asks only about the career.
+static func problem(career: Career, club: ClubData = null) -> String:
+	if not career.is_player_career():
+		return "This is a Manager Career."
+	if career.managers.size() >= Managers.MOST:
+		return "This career has as many people as it can take."
+	if LeagueRules.is_season_over(career):
+		return "Somebody new can join once the next season has started."
+	if club != null and not has_room(club):
+		return "%s have no room for another player." % club.club_name
+	return ""
 
 
 static func has_room(club: ClubData) -> bool:

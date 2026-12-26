@@ -3,8 +3,13 @@ extends Control
 ## the right. Panels are handed the career to show and report presses as signals; CareerManager
 ## makes every change. In a shared career people take turns here, as managers do in the career hub.
 
+## Asks again before the main menu cuts guests off.
+const LEAVE_TEXT := "Cut friends off?"
+
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
+## They asked the manager something, and the answer hasn't come yet. It may be on another computer.
+var _is_asking := false
 
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
@@ -27,8 +32,11 @@ func _ready() -> void:
 		button.pressed.connect(_open.bind(button))
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
-	CareerManager.team_changed.connect(_refresh)
+	CareerManager.team_changed.connect(_on_team_changed)
 	CareerManager.turn_changed.connect(_on_turn_changed)
+	CareerManager.others_changed.connect(_on_others_changed)
+	%HomePanel.reopen_requested.connect(CareerManager.reopen_turn)
+	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
 	%PeoplePanel.join_requested.connect(GameManager.open_player_join)
 	%PeoplePanel.removed.connect(CareerManager.remove_manager)
@@ -80,12 +88,40 @@ func _refresh() -> void:
 	%PlayerName.text = career.controlled_player.display_name
 	%Season.text = "%s   %s %d" % [career.managed_club.club_name,
 			Calendar.date_text(career, career.current_day), career.season]
-	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off())
+	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
+			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
+				return not m.is_ready and m != career.managers[career.seat]))
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
 	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %HistoryPanel, %TablePanel,
-			%FixturesPanel, %StatsPanel, %PeoplePanel]:
+			%FixturesPanel, %StatsPanel]:
 		panel.show_career(career)
+	_show_people(career)
 	_show_unread()
+
+
+func _show_people(career: Career) -> void:
+	%PeoplePanel.show_career(career, career.managers.map(CareerManager.is_here),
+			CareerManager.is_guest(), CareerManager.sharing_code())
+
+
+func _on_team_changed() -> void:
+	_refresh()
+	if _is_asking:
+		_is_asking = false
+		%InboxPanel.open_latest()
+
+
+## Somebody at another computer did something, which may be to join this player's club.
+func _on_others_changed() -> void:
+	if CareerManager.active_career != null:
+		_refresh()
+
+
+func _on_sharing_wanted(on: bool) -> void:
+	if not on:
+		CareerManager.stop_sharing()
+	elif not CareerManager.start_sharing():
+		%PeoplePanel.show_problem("Could not open port %d. Is the game already sharing a career on this computer?" % CareerLink.PORT)
 
 
 func _show_unread() -> void:
@@ -148,10 +184,10 @@ func _on_round_completed() -> void:
 
 ## Ask the manager for something. The answer is a message, so show it.
 func _ask(kind: String) -> void:
-	CareerManager.decide_as_player(kind)
+	_is_asking = true
 	_open(%InboxButton)
 	%InboxButton.grab_focus()
-	%InboxPanel.open_latest()
+	CareerManager.decide_as_player(kind)
 
 
 func _on_retire_requested() -> void:
@@ -162,7 +198,8 @@ func _on_retire_requested() -> void:
 ## If anyone else's player is in the match too, first find out who plays with what.
 func _on_play_requested() -> void:
 	var career := CareerManager.active_career
-	var seats := Managers.playing_in(career, CareerManager.managed_fixture())
+	var seats := Managers.playing_in(career, CareerManager.managed_fixture()).filter(func(seat: int) -> bool:
+		return CareerManager.is_here(career.managers[seat]))
 	if seats.is_empty() or seats == [career.seat]:
 		CareerManager.play_match(_seat)
 		return
@@ -196,5 +233,10 @@ func _on_offers_requested() -> void:
 
 
 func _on_menu_pressed() -> void:
+	if CareerManager.guest_count() > 0 and %MenuButton.text != LEAVE_TEXT:
+		%MenuButton.text = LEAVE_TEXT
+		%MenuButton.grab_focus()
+		return
 	CareerManager.pause_background()
+	CareerManager.stop_sharing()
 	GameManager.return_to_main_menu()

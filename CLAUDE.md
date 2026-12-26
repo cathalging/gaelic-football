@@ -417,7 +417,10 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   the inbox belong to whoever is in `Career.seat`. Never ask `p == career.controlled_player` in a rule about
   everyone: use `Managers.owner_of()`, and `each_playing()` for something that happens to each of them. The last of
   the people in a match to finish the week starts it (`can_kick_off()`), and `MatchSeats` asks who plays with what.
-  Someone who retires stays in the list with `has_retired` set, and is skipped. Same computer only so far.
+  Someone who retires stays in the list with `has_retired` set, and is skipped. From several computers it is shared as a Manager Career is:
+  a new player arrives as a `PlayerForm`, which the host makes the player from. Two people can be at one club, so
+  the seat says who decided or played, never the club. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/shared_players_online_test_cli.gd`.
 - **A week** is `PlayerLife.after_week()`, called by `WeekRules`: trust, fame, energy, pay, then
   `PlayerEvents` (life around the game), then `PlayerDeals` (bids, contracts, moves). At the end of a season it
   files a `PlayerCareerRecord` and `AwardRules` gives the awards. `PlayerLife.train()` replaces the usual training.

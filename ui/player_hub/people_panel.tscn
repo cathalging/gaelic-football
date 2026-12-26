@@ -20,7 +20,7 @@ autowrap_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-columns = 7
+columns = 8
 column_titles_visible = true
 hide_root = true
 select_mode = 1
@@ -33,6 +33,7 @@ custom_minimum_size = Vector2(520, 60)
 text = "Take them out of the career"
 
 [node name="Joining" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 20
 
@@ -48,6 +49,26 @@ layout_mode = 2
 size_flags_horizontal = 3
 autowrap_mode = 2
 
+[node name="Sharing" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Share" type="Button" parent="Sharing"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+custom_minimum_size = Vector2(520, 60)
+theme_type_variation = &"SmallButton"
+text = "Let friends join from other computers"
+
+[node name="SharingNote" type="Label" parent="Sharing"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 2
+
+[connection signal="pressed" from="Sharing/Share" to="." method="_on_share_pressed"]
 [connection signal="item_selected" from="People" to="." method="_on_person_selected"]
 [connection signal="pressed" from="Remove" to="." method="_on_remove_pressed"]
 [connection signal="pressed" from="Joining/Join" to="." method="_on_join_pressed"]

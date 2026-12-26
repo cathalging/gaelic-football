@@ -6,24 +6,43 @@ signal club_picked(club_name: String)
 
 ## The club pressed last, or "" if none has been.
 var picked := ""
+var picked_id := 0   ## the same club's ClubData.id, in a career
 
 ## In a Player Career, the rating of the player who is choosing. Clubs then say how much they
 ## would play, and those out of reach can't be picked. 0 for a manager.
 var player_rating := 0
 
 var _clubs: Array[ClubData] = []
-var _is_under_way := false   # the clubs are those of a career, so squads are what they are now
+var _ratings: Dictionary[ClubData, int] = {}   # clubs of a career under way: what they are now
 
 
 func show_world(world: String) -> void:
-	_is_under_way = false
+	_ratings.clear()
 	_show(CareerFactory.clubs_of(world), CareerFactory.leagues_of(world))
 
 
-## The clubs of a career as they stand now.
+## The clubs of a Player Career that have room for somebody, as they stand now.
 func show_career(career: Career) -> void:
-	_is_under_way = true
-	_show(career.clubs, career.leagues)
+	show_lobby(SessionLobby.of(career, func(_m: ManagerData) -> bool: return true))
+
+
+## The clubs of a career at another computer that have room for a player.
+func show_lobby(lobby: SessionLobby) -> void:
+	_ratings.clear()
+	var clubs: Array[ClubData] = []
+	var leagues: Array[LeagueData] = []
+	for row in lobby.clubs:
+		var club := ClubData.new()
+		club.id = row.id
+		club.club_name = row.club_name
+		club.division = row.league
+		_ratings[club] = row.rating
+		clubs.append(club)
+	for title in lobby.leagues:
+		var league := LeagueData.new()
+		league.league_name = title
+		leagues.append(league)
+	_show(clubs, leagues)
 
 
 func _show(clubs: Array[ClubData], leagues: Array[LeagueData]) -> void:
@@ -70,24 +89,23 @@ func _show_league(number: int) -> void:
 					prospects if prospects != "" else "Out of your reach for now"]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_on_pressed.bind(club.club_name))
+		button.pressed.connect(_on_pressed.bind(club))
 		%Clubs.add_child(button)
 
 
 func _strength(club: ClubData) -> int:
-	return SquadRules.team_rating(club) if _is_under_way else club.strength
+	return _ratings.get(club, club.strength)
 
 
 ## What the club would offer the player who is choosing, or "" for nothing.
 func _prospects(club: ClubData) -> String:
-	if _is_under_way and not PlayerCareerFactory.has_room(club):
-		return ""
 	return PlayerDeals.prospects(player_rating, _strength(club))
 
 
-func _on_pressed(club_name: String) -> void:
-	picked = club_name
-	club_picked.emit(club_name)
+func _on_pressed(club: ClubData) -> void:
+	picked = club.club_name
+	picked_id = club.id
+	club_picked.emit(picked)
 
 
 func _empty(container: Control) -> void:

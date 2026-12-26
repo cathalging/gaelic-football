@@ -15,6 +15,8 @@ signal guests_changed
 ## A guest wants a manager who is already in the career, or a club nobody runs.
 signal seat_wanted(peer: int, seat: int)
 signal club_wanted(peer: int, club_id: int, manager_name: String)
+## A guest wants to join a Player Career with a new player at a club.
+signal player_wanted(peer: int, club_id: int, form: PlayerForm)
 signal decision_sent(manager: ManagerData, decision: ManagerDecision)
 signal result_sent(manager: ManagerData, home_id: int, away_id: int, result: Dictionary)
 signal message_read(manager: ManagerData, message_id: int)
@@ -27,14 +29,14 @@ signal lobby_opened(lobby: SessionLobby)
 signal refused(why: String)
 signal career_arrived(text: String, seat: int, is_new_week: bool)
 signal decided(seat: int, decision: ManagerDecision)
-signal match_played(home_id: int, away_id: int, result: Dictionary)
+signal match_played(seat: int, home_id: int, away_id: int, result: Dictionary)
 signal round_closing
 signal progress_made(progress: float)
 ## The connection is gone, and why.
 signal ended(why: String)
 
 ## Raise this when a message changes, so that two versions of the game don't misunderstand each other.
-const PROTOCOL := 1
+const PROTOCOL := 2
 const CODE_LENGTH := 6
 const _CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # none that look alike
 const _LONGEST_LIST := 512
@@ -113,7 +115,7 @@ func send_career(career: Career, is_new_week: bool, only_to: int = 0) -> void:
 		var seat := career.managers.find(manager)
 		if seat == -1:
 			_players.erase(peer)
-			_send_away(peer, "The host has handed your club back to the computer.")
+			_send_away(peer, "The host has taken you out of the career.")
 			guests_changed.emit()
 		else:
 			_link.send(peer, {"is": "career", "seat": seat, "new_week": is_new_week}, text)
@@ -124,9 +126,11 @@ func tell_decision(seat: int, d: ManagerDecision) -> void:
 			"words": d.words, "season": d.season, "week": d.week})
 
 
-## Tell everyone a result. Call it before WeekRules.file_report() takes the report out.
-func tell_result(home_id: int, away_id: int, result: Dictionary) -> void:
-	_tell_everyone(_result_message("played", home_id, away_id, result), CareerStore.pack(result["report"]))
+## Tell everyone a result, and who played it. Call it before WeekRules.file_report() takes the report out.
+func tell_result(seat: int, home_id: int, away_id: int, result: Dictionary) -> void:
+	var message := _result_message("played", home_id, away_id, result)
+	message["seat"] = seat
+	_tell_everyone(message, CareerStore.pack(result["report"]))
 
 
 func tell_closing() -> void:
@@ -161,6 +165,10 @@ func _on_heard_from_guest(peer: int, message: Dictionary, text: String) -> void:
 	if manager == null:
 		if what is String and what == "take" and _whole(message, "seat") >= 0:
 			seat_wanted.emit(peer, _whole(message, "seat"))
+		elif what is String and what == "take" and message.get("player") is Dictionary:
+			var form := PlayerForm.from_data(message["player"])
+			if form != null:
+				player_wanted.emit(peer, _whole(message, "club"), form)
 		elif what is String and what == "take":
 			club_wanted.emit(peer, _whole(message, "club"), str(message.get("name", "")))
 		return
@@ -213,6 +221,10 @@ func take_club(club_id: int, manager_name: String) -> void:
 	_link.send(CareerLink.HOST, {"is": "take", "club": club_id, "name": manager_name})
 
 
+func take_player(club_id: int, form: PlayerForm) -> void:
+	_link.send(CareerLink.HOST, {"is": "take", "club": club_id, "player": form.to_data()})
+
+
 func send_decision(d: ManagerDecision) -> void:
 	_link.send(CareerLink.HOST, {"is": "decide", "kind": d.kind, "numbers": d.numbers, "words": d.words})
 
@@ -250,7 +262,7 @@ func _on_heard_from_host(_peer: int, message: Dictionary, text: String) -> void:
 		"played":
 			var result := _result_in(message, text)
 			if not result.is_empty():
-				match_played.emit(_whole(message, "home"), _whole(message, "away"), result)
+				match_played.emit(_whole(message, "seat"), _whole(message, "home"), _whole(message, "away"), result)
 		"closing":
 			round_closing.emit()
 		"progress":

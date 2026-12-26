@@ -7,12 +7,18 @@ signal simulate_requested
 signal next_season_requested
 ## The player's contract is up, and they want to see who will have them.
 signal offers_requested
+## Someone who has finished wants to go back to their week.
+signal reopen_requested
 
 const LONGEST_TITLE := 26
 
+var _is_waiting := false
+
 
 ## `can_kick_off` = the match can be played now, which in a shared career the last person in it does.
-func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> void:
+## `can_hand_over` = somebody else at this computer still has something to do.
+func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
+		can_hand_over: bool = false) -> void:
 	var club := SeriesRules.team_of(career)
 	var is_over := PlayerLife.is_over(career)
 	var must_choose := PlayerDeals.must_choose(career)
@@ -43,10 +49,14 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> vo
 	%Simulate.visible = can_go_on and not between_seasons
 	%Simulate.text = "Finish my week" if is_shared and not can_kick_off \
 			else "Simulate" if fixture != null else "Next week"
-	%NextSeason.visible = (can_go_on and between_seasons) or (is_over and _others_go_on(career))
-	%NextSeason.text = "Hand over" if is_over \
+	%NextSeason.visible = (can_go_on and between_seasons) or (is_over and Managers.is_shared(career) \
+			and (can_hand_over or not PlayerLife.is_everyone_over(career)))
+	%NextSeason.text = "Let the others play on" if is_over \
 			else ("Ready for %d" if is_shared else "Start %d season") % (career.season + 1)
 	%Choose.visible = must_choose and not is_over
+	_is_waiting = is_shared and career.managers[career.seat].is_ready
+	if _is_waiting:
+		_show_waiting(career, fixture)
 	# Long club names would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
 			else &"HeadingLabel"
@@ -72,14 +82,21 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> vo
 		%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
 
 
-## Whether anyone else has something to do once this player's career is over: a season to play, or
-## the end of their own to look at.
-func _others_go_on(career: Career) -> bool:
-	return not PlayerLife.is_everyone_over(career) or career.managers.any(func(m: ManagerData) -> bool:
-		return m != career.managers[career.seat] and not m.is_ready)
+## This one has finished, and somebody at another computer hasn't.
+func _show_waiting(career: Career, fixture: FixtureData) -> void:
+	var is_retired := career.player_life.has_retired
+	if not is_retired:
+		%Heading.text = "You have finished your week"
+		%Match.text = "Waiting for %s" % Managers.waiting_for(career)
+		%Detail.text = "" if fixture == null or not fixture.played else "%s %s %s" % [
+				fixture.home.club_name, LeagueRules.score_text(fixture), fixture.away.club_name]
+	for button: Button in [%Play, %NextSeason, %Choose]:
+		button.visible = false
+	%Simulate.visible = not is_retired
+	%Simulate.text = "Go back to my week"
 
 
-## Who else here has a player in the match, and who starts it.
+## Who else has a player in the match, and who starts it.
 func _add_friends(career: Career, f: FixtureData, can_kick_off: bool) -> void:
 	if f.played:
 		%Detail.text = "It finished %s." % LeagueRules.score_text(f)
@@ -95,7 +112,7 @@ func _add_friends(career: Career, f: FixtureData, can_kick_off: bool) -> void:
 	if names.is_empty():
 		return
 	%Detail.text += "\n%s %s in it too. %s" % [Managers.names_text(names), "is" if names.size() == 1 else "are",
-			"Everyone is ready, so you can start it together." if can_kick_off \
+			"Everyone is ready, so you can start it." if can_kick_off \
 			else "The last of you to finish the week starts it."]
 
 
@@ -176,8 +193,8 @@ func _show_career_over(career: Career) -> void:
 		clubs[record.club_name] = true
 	%Heading.text = "The end of a career"
 	%Match.text = "%s retires at %d" % [career.controlled_player.display_name, career.controlled_player.age]
-	%Detail.text = "%d seasons, %d matches and %d-%02d with %s%s. You won %d medals and awards. They are all on the Career screen." % [
-			records.size(), totals.appearances, totals.goals, totals.points,
+	%Detail.text = "%s, %d matches and %d-%02d with %s%s. You won %d medals and awards. They are all on the Career screen." % [
+			"One season" if records.size() == 1 else "%d seasons" % records.size(), totals.appearances, totals.goals, totals.points,
 			"one club" if clubs.size() == 1 else "%d clubs" % clubs.size(),
 			", %d of the matches for %s" % [caps, SeriesRules.name_of_team(career, career.controlled_player)] \
 			if caps > 0 else "", honours]
@@ -188,7 +205,10 @@ func _on_play_pressed() -> void:
 
 
 func _on_simulate_pressed() -> void:
-	simulate_requested.emit()
+	if _is_waiting:
+		reopen_requested.emit()
+	else:
+		simulate_requested.emit()
 
 
 func _on_next_season_pressed() -> void:

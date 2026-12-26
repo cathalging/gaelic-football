@@ -28,7 +28,8 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 		DecisionRules.ANSWER:
 			return d.numbers.size() == 2 and Inbox.answer(career, d.numbers[0], d.numbers[1])
 		DecisionRules.READY:
-			return d.numbers.size() == 1 and DecisionRules.set_ready(career, d.numbers[0] == 1)
+			return d.numbers.size() == 1 and (d.numbers[0] == 1 or not life.has_retired) \
+					and DecisionRules.set_ready(career, d.numbers[0] == 1)
 		PLAN_WEEK:
 			return d.numbers.size() == 3 and _plan(life, d.numbers)
 		SET_HELPER:

@@ -1,9 +1,10 @@
 class_name SessionLobby
 extends RefCounted
-## What someone who joins a career over a network can choose from: the managers already in it,
-## and the clubs that nobody runs.
+## What someone who joins a career over a network can choose from: the people already in it, and
+## the clubs that nobody runs, or in a Player Career those with room for a new player.
 
 var career_name := ""
+var is_of_players := false
 var managers: Array[Seat] = []
 var leagues: Array[String] = []
 var clubs: Array[Club] = []
@@ -25,6 +26,7 @@ class Club:
 ## `is_taken` is told a ManagerData, and says whether somebody else is playing them.
 static func of(career: Career, is_taken: Callable) -> SessionLobby:
 	var lobby := SessionLobby.new()
+	lobby.is_of_players = career.is_player_career()
 	lobby.career_name = "%s, %d" % ["Pro World" if career.world == Career.PRO else "County", career.season]
 	for i in career.managers.size():
 		var seat := Seat.new()
@@ -34,9 +36,11 @@ static func of(career: Career, is_taken: Callable) -> SessionLobby:
 		lobby.managers.append(seat)
 	for league in career.leagues:
 		lobby.leagues.append(league.league_name)
-	if career.managers.size() < Managers.MOST:
+	if PlayerCareerFactory.problem(career) == "" if lobby.is_of_players \
+			else career.managers.size() < Managers.MOST:
 		for club in career.clubs:
-			if not Managers.is_run_by_a_person(career, club):
+			if PlayerCareerFactory.has_room(club) if lobby.is_of_players \
+					else not Managers.is_run_by_a_person(career, club):
 				var row := Club.new()
 				row.id = club.id
 				row.club_name = club.club_name
@@ -47,7 +51,7 @@ static func of(career: Career, is_taken: Callable) -> SessionLobby:
 
 
 func to_data() -> Dictionary:
-	return {"name": career_name, "leagues": leagues,
+	return {"name": career_name, "players": is_of_players, "leagues": leagues,
 			"managers": managers.map(func(s: Seat) -> Array:
 				return [s.manager_name, s.club_name, s.is_taken]),
 			"clubs": clubs.map(func(c: Club) -> Array:
@@ -57,6 +61,7 @@ func to_data() -> Dictionary:
 static func from_data(data: Dictionary) -> SessionLobby:
 	var lobby := SessionLobby.new()
 	lobby.career_name = str(data.get("name", ""))
+	lobby.is_of_players = data.get("players") == true
 	for league: Variant in _rows(data, "leagues"):
 		lobby.leagues.append(str(league))
 	for row: Variant in _rows(data, "managers"):
