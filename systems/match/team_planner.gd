@@ -7,6 +7,25 @@ extends RefCounted
 
 enum Phase { SETTLED_ATTACK, COUNTER_ATTACK, SETTLED_DEFENCE, RECOVERY }
 
+# Attacking shape. Forwards wait outside these distances from the goal line and only
+# cross them on a timed run. Their markers stand goalside of them, so this is what
+# keeps the space in front of goal open.
+const INSIDE_HOLD_DEPTH := 280.0   # px from the goal line the inside line (13-15) waits at
+const HALF_HOLD_DEPTH   := 440.0   # …and the half-forward line (10-12)
+const FORWARD_SPREAD    := 1.4     # how much wider than the formation the wide forwards hold
+const CENTRE_CLEAR      := 90.0    # px a centre forward stands off the ball-to-goal channel
+const PITCH_INSET       := 70.0    # keep forwards' targets this far inside the lines
+
+# Run timing. Forwards take turns in RUN_ORDER, which alternates sides and lines, so
+# runs come one after another from different places and never as a pack.
+const RUN_ORDER : Array[int] = [13, 12, 15, 10, 14, 11]
+const RUN_TIME   := 1.7    # seconds a forward commits to a run before coming back out
+const RUN_WINDOW := 4.8    # `runner_count` runs start in each window this long
+const BURST_MIN_DISTANCE := 90.0   # only burst with at least this far left to run
+const MAX_RUN_PASS := 540.0   # no run in behind that the ball could not realistically reach
+const SHOW_DISTANCE := 150.0  # px a forward comes toward the ball when showing for it
+const SHOW_MIN_GAP  := 130.0  # …but never closer to it than this
+
 
 ## A team attacks quickly for a short window after it wins a live ball. The side
 ## which lost it uses the same window to recover centrally before settling into marks.
@@ -36,18 +55,104 @@ static func counter_target(pos: Vector2, home: Vector2, carrier_pos: Vector2,
 		goal_centre: Vector2, attack_dir: Vector2, jersey: int, width: float) -> Vector2:
 	if is_rest_defender(jersey):
 		return home
-	var lateral_sign := -1.0 if jersey % 2 == 0 else 1.0
 	if is_high_outlet(jersey):
-		var high := home + attack_dir * 110.0
-		high.y = clampf(high.y * width, -PitchGeometry.HALF_WIDTH + 70.0,
-			PitchGeometry.HALF_WIDTH - 70.0)
-		return _inside_pitch(high)
-	var ahead := 210.0 if jersey >= 8 else 135.0
-	var run := carrier_pos + attack_dir * ahead + Vector2(0.0, lateral_sign * 145.0 * width)
+		return hold_position(home, carrier_pos, goal_centre, attack_dir, jersey, width, 110.0)
+	# Each runner breaks down their own lane, with the lines staggered: half-forwards
+	# lead, midfield follows, half-backs arrive level with the ball as a safe option.
+	var ahead := 0.0
+	if jersey >= 10:
+		ahead = 210.0
+	elif jersey >= 8:
+		ahead = 110.0
+	var run := Vector2(carrier_pos.x + attack_dir.x * ahead,
+			home.y * width + carrier_pos.y * 0.25)
+	# Stop at the half-forward line; going beyond it is a job for a timed run.
+	run.x = attack_dir.x * minf(run.x * attack_dir.x, goal_centre.x * attack_dir.x - HALF_HOLD_DEPTH)
 	# Do not ask a runner already near goal to run through the end line.
 	if run.distance_to(goal_centre) < 150.0:
 		run = run.lerp(pos, 0.35)
 	return _inside_pitch(run)
+
+
+## Where a forward (10-15) waits in a settled attack: spread wide, on two separate
+## lines, and outside the scoring area. `push` is how far beyond the formation slot the
+## line advances (TacticsData.support_distance) before the hold depth stops it.
+static func hold_position(home: Vector2, ball_pos: Vector2, goal_centre: Vector2,
+		attack_dir: Vector2, jersey: int, width: float, push: float) -> Vector2:
+	var inside := is_high_outlet(jersey)
+	var slide := 0.25 if inside else 0.40
+	var depth := INSIDE_HOLD_DEPTH if inside else HALF_HOLD_DEPTH
+	# Work in "progress toward the goal we attack" so both teams share the same maths.
+	var progress := home.x * attack_dir.x + ball_pos.x * attack_dir.x * slide + push
+	progress = minf(progress, goal_centre.x * attack_dir.x - depth)
+	var y := home.y * FORWARD_SPREAD * width + ball_pos.y * 0.15
+	if is_zero_approx(home.y):
+		# The two centre forwards clear the channel between ball and goal, to opposite
+		# sides, sliding across smoothly as the ball moves so they never flip-flop.
+		var side := 1.0 if inside else -1.0
+		y = side * clampf(CENTRE_CLEAR - side * ball_pos.y, -CENTRE_CLEAR, CENTRE_CLEAR)
+	return _inside_forward_area(Vector2(progress * attack_dir.x, y))
+
+
+## Which run `jersey` is on at this moment of the possession: -1 for none, otherwise
+## the run's sequence number. A pure function of the possession clock, so every player
+## and every peer agrees on whose turn it is without any stored state.
+static func run_number(jersey: int, possession_age: float, runner_count: int) -> int:
+	var slot := RUN_ORDER.find(jersey)
+	if slot == -1 or runner_count <= 0:
+		return -1
+	var interval := RUN_WINDOW / float(runner_count)
+	var since_first := possession_age - float(slot) * interval
+	if since_first < 0.0:
+		return -1   # their first turn has not come round yet
+	var cycle := interval * float(RUN_ORDER.size())
+	var lap := int(since_first / cycle)
+	if since_first - float(lap) * cycle >= RUN_TIME:
+		return -1   # turn over — come back out and hold width
+	# One extra step per lap, so a forward's runs vary instead of repeating.
+	return lap * (RUN_ORDER.size() + 1) + slot
+
+
+## Destination for a forward in a settled attack: their timed run when it is their
+## turn, otherwise their holding position. `directness` is the share of runs that go in
+## behind; the rest come short to show for the ball.
+static func attack_target(home: Vector2, ball_pos: Vector2, goal_centre: Vector2,
+		attack_dir: Vector2, jersey: int, possession_age: float,
+		tactics: TacticsData) -> Vector2:
+	var hold := hold_position(home, ball_pos, goal_centre, attack_dir, jersey,
+			tactics.attacking_width, tactics.support_distance)
+	var run := run_number(jersey, possession_age, tactics.runner_count)
+	if run == -1:
+		return hold
+	var d := tactics.directness
+	if floorf(float(run + 1) * d) > floorf(float(run) * d):
+		var behind := _run_in_behind(hold, goal_centre, attack_dir, jersey)
+		if behind.distance_to(ball_pos) <= MAX_RUN_PASS:
+			return behind
+	return _show_for_ball(hold, ball_pos)
+
+
+## True when a forward at `pos` should burst: on a run with real ground still to cover.
+## The change of pace is what loses a marker who otherwise matches them stride for stride.
+static func should_burst(jersey: int, possession_age: float, runner_count: int,
+		pos: Vector2, target: Vector2) -> bool:
+	return run_number(jersey, possession_age, runner_count) != -1 \
+			and pos.distance_to(target) > BURST_MIN_DISTANCE
+
+
+## A diagonal in behind the marker. Inside forwards attack the channel beside the
+## posts, half-forwards the space the inside line has left in front of them.
+static func _run_in_behind(hold: Vector2, goal_centre: Vector2, attack_dir: Vector2,
+		jersey: int) -> Vector2:
+	var inside := is_high_outlet(jersey)
+	var depth := 150.0 if inside else 250.0
+	return Vector2(goal_centre.x - attack_dir.x * depth, hold.y * 0.55)
+
+
+## Come off the marker toward the ball to offer a short pass.
+static func _show_for_ball(hold: Vector2, ball_pos: Vector2) -> Vector2:
+	var gap := hold.distance_to(ball_pos)
+	return hold.move_toward(ball_pos, clampf(gap - SHOW_MIN_GAP, 0.0, SHOW_DISTANCE))
 
 
 ## Initial recovery targets favour the central corridor and own-goal side of the
@@ -57,6 +162,12 @@ static func recovery_target(home: Vector2, ball_pos: Vector2, own_goal: Vector2)
 	var goal_side := signf(own_goal.x - ball_pos.x)
 	screen_x = ball_pos.x + goal_side * absf(screen_x - ball_pos.x)
 	return _inside_pitch(Vector2(screen_x, home.y * 0.62 + ball_pos.y * 0.18))
+
+
+static func _inside_forward_area(pos: Vector2) -> Vector2:
+	return Vector2(
+		clampf(pos.x, -PitchGeometry.HALF_LENGTH + PITCH_INSET, PitchGeometry.HALF_LENGTH - PITCH_INSET),
+		clampf(pos.y, -PitchGeometry.HALF_WIDTH + PITCH_INSET, PitchGeometry.HALF_WIDTH - PITCH_INSET))
 
 
 static func _inside_pitch(pos: Vector2) -> Vector2:

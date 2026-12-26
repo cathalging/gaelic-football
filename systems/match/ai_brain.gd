@@ -34,14 +34,10 @@ const SEP_PUSH_MAX := 90.0   # cap on the separation steering offset
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 
-# Off-ball positioning — the zonal block's slide toward the ball, and the off-ball
-# runner's receiving-spot fan.
+# Off-ball positioning — the zonal block's slide toward the ball. Forwards' holding
+# spots and runs live in TeamPlanner.
 const SHIFT_X_MAX := 200.0   # how far the zonal block slides toward the ball (x)
 const SHIFT_Y_MAX := 110.0   # …and (y)
-const RECEIVE_ANGLES : Array[float] = [-1.0, -0.55, -0.25, 0.0, 0.25, 0.55, 1.0]
-const RECEIVE_DISTS  : Array[float] = [100.0, 210.0, 320.0]
-const MAX_RECEIVE_DIST     := 540.0      # ignore a run needing an unrealistically long pass
-const RECEIVE_LANE_PENALTY := 100000.0   # a blocked passing lane all but rules a spot out
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
 
@@ -193,46 +189,6 @@ static func tactical_position(home_position: Vector2, ball_pos: Vector2, width: 
 	var tx := clampf(home_position.x + shift_x, -860.0, 860.0)
 	var ty := clampf(home_position.y * width + shift_y, -540.0, 540.0)
 	return Vector2(tx, ty)
-
-
-## Score a candidate receiving spot for a runner: reward open space and getting
-## goalside of the carrier; all but rule out a spot whose passing lane from the carrier
-## is cut, or one so far the pass would be unrealistic. `enemy_positions` are all opponents.
-static func receive_spot_score(spot: Vector2, carrier_pos: Vector2, goal_centre: Vector2,
-		w_goal: float, enemy_positions: Array) -> float:
-	var openness := nearest_distance(spot, enemy_positions)
-	var goal_gain := carrier_pos.distance_to(goal_centre) - spot.distance_to(goal_centre)
-	var score := openness + maxf(0.0, goal_gain) * w_goal
-	if pass_lane_blocked(carrier_pos, spot, enemy_positions):
-		score -= RECEIVE_LANE_PENALTY
-	if carrier_pos.distance_to(spot) > MAX_RECEIVE_DIST:
-		score -= RECEIVE_LANE_PENALTY
-	return score
-
-
-## Pick a spot for an off-ball runner at `pos` to break onto: sample a fan of points
-## goalside of itself and choose the most open one in a clear passing lane from the
-## carrier, biased toward getting in behind (stronger with `directness`). Deterministic
-## — geometric scoring, no RNG. Separation is added by the caller.
-static func run_into_space(pos: Vector2, goal_centre: Vector2, attack_dir: Vector2,
-		carrier_pos: Vector2, directness: float, enemy_positions: Array) -> Vector2:
-	var goal_dir := goal_centre - pos
-	goal_dir = goal_dir.normalized() if goal_dir.length() > 0.01 else attack_dir
-	var w_goal := 0.4 + directness * 0.6   # direct sides favour the run in behind
-	var best := pos
-	var best_score := -INF
-	for ang in RECEIVE_ANGLES:
-		var dir := goal_dir.rotated(ang)
-		for dist in RECEIVE_DISTS:
-			var spot := pos + dir * dist
-			if absf(spot.x) > PitchGeometry.HALF_LENGTH - EDGE_MARGIN \
-					or absf(spot.y) > PitchGeometry.HALF_WIDTH - EDGE_MARGIN:
-				continue   # would run off the pitch
-			var score := receive_spot_score(spot, carrier_pos, goal_centre, w_goal, enemy_positions)
-			if score > best_score:
-				best_score = score
-				best       = spot
-	return best
 
 
 ## Score a team-mate at `candidate` as a pass option for a carrier at `from`: rewards

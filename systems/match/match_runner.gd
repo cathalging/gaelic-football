@@ -49,6 +49,10 @@ var _sp_taker: SimPlayer = null
 var _save_rolled := false
 var _match_over := false
 
+# Which side last held the ball and for how long — times the forwards' runs.
+var _possession_team := -1
+var _possession_age := 0.0
+
 
 ## Entry point: simulate `home` v `away` with `seed` and return the canonical result.
 static func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
@@ -85,6 +89,7 @@ func _tick(dt: float) -> void:
 
 
 func _tick_live(dt: float) -> void:
+	_update_possession_age(dt)
 	_update_ball_chasers()
 	_ai_tackles()
 	if _play != Play.LIVE:
@@ -476,7 +481,7 @@ func _off_ball_target(p: SimPlayer) -> Vector2:
 		return _pressure_cover_target(p)
 	if _should_mark(p):
 		return _marking_position(p)
-	if _team_in_possession() == p.team and not p.is_keeper and not p.is_carrying:
+	if _is_team_attacking(p) and not p.is_keeper and not p.is_carrying:
 		return _attack_off_ball_target(p)
 	return _tactical_position(p, 1.0)
 
@@ -522,50 +527,39 @@ func _marking_position(p: SimPlayer) -> Vector2:
 
 
 func _attack_off_ball_target(p: SimPlayer) -> Vector2:
-	var carrier := _own_carrier(p)
-	if carrier != null and _is_attacker(p) and _is_active_runner(p, carrier):
-		return _run_into_space(p, carrier)
-	return _support_shape_position(p)
+	if _is_attacker(p):
+		var target := TeamPlanner.attack_target(p.home_position, _st.ball.pos, p.goal_centre,
+				p.attack_dir, p.jersey, _possession_age, _tactics(p))
+		if TeamPlanner.should_burst(p.jersey, _possession_age, _tactics(p).runner_count,
+				p.pos, target):
+			_maybe_dash(p, target - p.pos)
+		return target + _separation(p)
+	return _tactical_position(p, _tactics(p).attacking_width)
 
 
-func _own_carrier(p: SimPlayer) -> SimPlayer:
-	return _st.team_carrier(p.team)
+## Run the possession clock the forwards' runs are timed from. Only the other side
+## winning the ball restarts it (mirrors match_scene._update_team_phases).
+func _update_possession_age(dt: float) -> void:
+	var possession := _team_in_possession()
+	if possession != -1 and possession != _possession_team:
+		_possession_team = possession
+		_possession_age = 0.0
+	else:
+		_possession_age += dt
+
+
+## True while `p`'s side has the ball or one of its passes is in the air (mirrors
+## AIPlayer._is_team_attacking).
+func _is_team_attacking(p: SimPlayer) -> bool:
+	if _team_in_possession() == p.team:
+		return true
+	var b := _st.ball
+	return b.state == SimBall.State.FLYING and b.intended_receiver != null \
+			and b.intended_receiver.team == p.team
 
 
 func _is_attacker(p: SimPlayer) -> bool:
 	return not p.is_keeper and p.mark_target == null
-
-
-## True if `p` is one of its team's `runner_count` attackers nearest the opposition goal
-## (deterministic, tie-broken by jersey), so every team-mate agrees who runs (mirrors
-## AIPlayer._is_active_runner).
-func _is_active_runner(p: SimPlayer, carrier: SimPlayer) -> bool:
-	var rc := _tactics(p).runner_count
-	if rc <= 0:
-		return false
-	var my_d := p.pos.distance_to(p.goal_centre)
-	var ahead := 0
-	for t in _st.teammates_of(p):
-		if t == p or t == carrier or not _is_attacker(t):
-			continue
-		var d := t.pos.distance_to(p.goal_centre)
-		if d < my_d or (is_equal_approx(d, my_d) and t.jersey < p.jersey):
-			ahead += 1
-	return ahead < rc
-
-
-func _run_into_space(p: SimPlayer, carrier: SimPlayer) -> Vector2:
-	return AIBrain.run_into_space(p.pos, p.goal_centre, p.attack_dir,
-			carrier.pos, _tactics(p).directness, _st.enemy_positions(p)) + _separation(p)
-
-
-func _support_shape_position(p: SimPlayer) -> Vector2:
-	var base := _tactical_position(p, _tactics(p).attacking_width)
-	if _is_attacker(p):
-		var to_goal := p.goal_centre - p.pos
-		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
-			base += to_goal.normalized() * _tactics(p).support_distance
-	return base
 
 
 func _tactical_position(p: SimPlayer, width: float) -> Vector2:

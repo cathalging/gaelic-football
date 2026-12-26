@@ -286,6 +286,11 @@ tunables, with their home file:
   `SHOOT_MAX_HOLD` in `ai_player.gd`; `OVERCHARGE_KNEE`/`OVERCHARGE_SPREAD` add
   spray when held past the sweet spot. `MAX_SHOT_SPREAD` is the base difficulty
   spread.
+- **Off-ball attack.** `TeamPlanner` (`systems/match/team_planner.gd`) holds forwards
+  wide and outside `INSIDE_HOLD_DEPTH` / `HALF_HOLD_DEPTH`, which keeps their markers
+  out of the goalmouth. They take turns to run (`RUN_ORDER`, `RUN_TIME`), timed from the
+  possession clock. `TacticsData.runner_count` sets how often runs start and
+  `directness` how many go in behind. The played match and `MatchRunner` share it.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
   step counter fills (lower = fills faster, forcing a solo/bounce sooner).
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms

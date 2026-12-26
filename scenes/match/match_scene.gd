@@ -357,18 +357,22 @@ func _update_team_phases(delta: float) -> void:
 	var possession := -1
 	if _ball.carrier != null:
 		possession = (_ball.carrier as AIPlayer).team
-	if possession != _phase_possession_team:
+	# Only the other side winning the ball restarts the clock. A loose ball or a pass in
+	# flight keeps it running, otherwise every completed pass would look like a turnover
+	# and the attack would never settle.
+	if possession != -1 and possession != _phase_possession_team:
 		_phase_possession_team = possession
 		_phase_possession_age = 0.0
 	else:
 		_phase_possession_age += delta
 	for team_id in [0, 1]:
 		var tactics := _tactics_a if team_id == 0 else _tactics_b
-		var phase := TeamPlanner.phase_for(team_id, possession, _phase_possession_age,
+		var phase := TeamPlanner.phase_for(team_id, _phase_possession_team, _phase_possession_age,
 				tactics.counter_window)
 		var roster: Array = _team_a if team_id == 0 else _team_b
 		for player in roster:
 			(player as AIPlayer).team_phase = phase
+			(player as AIPlayer).possession_age = _phase_possession_age
 
 
 func _process(delta: float) -> void:
@@ -1235,6 +1239,8 @@ func _freeze_all(on: bool) -> void:
 ## Send both teams back to their formation spots and drop the ball on the centre
 ## spot for a fresh contest — the second-half restart.
 func _reset_to_centre() -> void:
+	_phase_possession_team = -1
+	_phase_possession_age  = 0.0
 	for t in _team_a + _team_b:
 		var ai := t as AIPlayer
 		ai.reset_for_restart(ai.home_position)
