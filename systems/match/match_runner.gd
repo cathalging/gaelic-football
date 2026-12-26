@@ -1,0 +1,1336 @@
+class_name MatchRunner
+extends RefCounted
+## MatchRunner — the headless tick-loop that lets MatchEngine.simulate() resolve a
+## fixture by running the SAME brain the played match uses. It steps a node-free
+## MatchState at a fixed dt, each tick: assigning ball-chasers, running every player's
+## AI through AIBrain decisions + the ported movement model, integrating the ball with
+## BallPhysics, resolving pickups/passes/shots/tackles, judging plays with Referee
+## (scoring / keeper saves / out-of-bounds / fouls) and handling simple restarts, while
+## a clock ticks and scoring events are recorded. The result is MatchEngine's canonical
+## shape — identical to a played match — so leagues, stats and multiplayer can't tell a
+## simulated fixture from a played one.
+##
+## This is the "one brain for play & sim" goal from CLAUDE.md realised for the sim side:
+## the on-ball geometry (AIBrain), the rules (Referee) and the ball flight (BallPhysics)
+## are shared verbatim with scenes/match/; only the node plumbing (input, rendering, the
+## scene tree) is re-implemented here against plain data. Movement/carry/tackle *tuning*
+## is read straight from AIPlayer's constants, so there is one source of truth for it too.
+##
+## Determinism: every random draw is from the MatchState RNG, seeded from the fixture
+## seed — same (home, away, seed) ⇒ identical result, no wall-clock, no global randf().
+
+# ── Loop timing ───────────────────────────────────────────────────────────────────
+## Fixed gameplay step. Coarser than the live 60 fps so a full match sims quickly while
+## the accel/speed model still settles; the swept scoring/keeper tests cover fast frames.
+const FIXED_DT := 1.0 / 30.0
+## Game-seconds per real second of ticks, and the game-seconds in a half — mirrors
+## match_scene.CLOCK_SPEED / HALF_DURATION so the simulated clock matches the played one.
+const CLOCK_SPEED   := 8.0
+const HALF_DURATION := 30.0 * 60.0
+## Safety cap so the loop always terminates even if play somehow stalls.
+const MAX_TICKS := 400000
+## Off-ball players re-pick their target every this many ticks (staggered by jersey), not
+## every tick. ~0.13 s of reaction time, and it removes most of the sim's cost.
+const THINK_INTERVAL := 4
+
+# ── Mirrored match_scene constants (that file has no class_name to reference) ──────--
+const TACKLE_REACH        := 64.0    # px from carrier needed to start a tackle
+const KNOCK_LOOSE_SPEED   := 360.0   # speed the ball spills at when knocked loose
+const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
+const WIND_MAX            := 64.0    # px/s² lateral push at full strength
+const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockable goal shot
+const KEEPER_SAVE_TRIGGER := 70.0    # ball within this of the goal line → resolve the save
+const SHOT_BLOCK_RADIUS   := 20.0    # how close a body must be to the ball to charge it down
+const BLOCK_WINDOW        := 0.18    # seconds after the kick a goal shot can be charged down
+const BLOCK_ALIGN         := 0.5     # the blocker must be roughly in front of the shot line
+const MARK_MAX_X          := Referee.FORTY_FIVE_X + 40.0   # a kickout caught inside this |x| is a mark
+
+enum Play { LIVE, SET_PIECE }
+
+var _st: MatchState
+var _play := Play.LIVE
+var _sp_timer := 0.0
+var _sp_taker: SimPlayer = null
+
+# Swept-score tracking (the ball path between ticks) and the once-per-shot save guard.
+var _save_rolled := false
+var _match_over := false
+var _goal_flight := 0.0        # seconds the current goal attempt has been in flight
+var _kickout_team := -1        # team whose kickout is still uncaught, or -1 (see _check_mark)
+
+var _ticks := 0
+## Players within AIPlayer.AVOID_RADIUS of each player, indexed like MatchState.players.
+## Built by the collision pass and read by the next tick's steering.
+var _neighbours: Array = []
+## Players in the order they act this tick. Alternated every tick so that neither side
+## always moves, or reaches a 50/50 ball, first.
+var _acting: Array[SimPlayer] = []
+var _acting_forward: Array[SimPlayer] = []
+var _acting_reverse: Array[SimPlayer] = []
+
+
+## Man-markers reference each other, and reference counting cannot free a cycle, so break
+## it when the runner goes away — finished or abandoned.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _st != null:
+		for p in _st.players:
+			p.mark_target = null
+
+
+## Entry point: simulate `home` v `away` with `seed` and return the canonical result.
+static func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
+	return MatchRunner.new().run(home, away, seed)
+
+
+## Run a full match to its end and return {home_score, away_score, events}.
+func run(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
+	begin(home, away, seed)
+	while not step(MAX_TICKS):
+		pass
+	return result()
+
+
+## Set up a match to be advanced with step(). Lets a caller spread a match over several
+## frames; the result is identical to run() however the ticks are sliced.
+func begin(home: ClubData, away: ClubData, seed: int = 0) -> void:
+	_st = MatchState.create(home, away, seed)
+	_neighbours.clear()
+	for i in _st.players.size():
+		_st.players[i].index = i
+		_neighbours.append([])
+	_acting_forward.assign(_st.players)
+	_acting_reverse.assign(_st.players)
+	_acting_reverse.reverse()
+	_setup_wind()
+
+
+## Advance up to `max_ticks` ticks. Returns true once the match is over.
+func step(max_ticks: int) -> bool:
+	for _i in max_ticks:
+		if is_finished():
+			break
+		_tick(FIXED_DT)
+		_ticks += 1
+	return is_finished()
+
+
+func is_finished() -> bool:
+	return _match_over or _ticks >= MAX_TICKS
+
+
+## Fraction of the match played so far (0..1), for progress displays.
+func progress() -> float:
+	if is_finished():
+		return 1.0
+	return (float(_st.half - 1) + _st.match_time / HALF_DURATION) * 0.5
+
+
+## The canonical result. Complete only once is_finished().
+func result() -> Dictionary:
+	return _build_result()
+
+
+## Pick a steady match wind from the seeded RNG (mirrors match_scene._setup_wind).
+func _setup_wind() -> void:
+	var angle := _st.rng.randf_range(0.0, TAU)
+	var strength := _st.rng.randf_range(0.4, 1.0) * WIND_MAX
+	_st.ball.wind = Vector2.RIGHT.rotated(angle) * strength
+
+
+# ── Top-level tick ────────────────────────────────────────────────────────────────
+
+func _tick(dt: float) -> void:
+	_acting = _acting_forward if _ticks % 2 == 0 else _acting_reverse
+	_st.refresh_perception()   # snapshot opponent/teammate positions once for the whole tick
+	if _play == Play.SET_PIECE:
+		_tick_set_piece(dt)
+	else:
+		_tick_live(dt)
+	_tick_clock(dt)
+
+
+func _tick_live(dt: float) -> void:
+	_update_ball_chasers()
+	_ai_tackles()
+	if _play != Play.LIVE:
+		return   # a foul during the tackle pass awarded a set piece — don't also run a live frame
+	for p in _acting:
+		_player_tick(p, dt)
+	_resolve_player_collisions()
+	var prev := _st.ball.pos
+	var prev_h := _st.ball.height
+	_integrate_ball(dt)
+	_resolve_pickups()
+	_check_shot_block(dt)
+	_check_keeper_save()
+	if _check_scoring(prev, prev_h) or _check_mark():
+		return
+	_check_out_of_bounds()
+
+
+# ── Clock ───────────────────────────────────────────────────────────────────────--
+
+func _tick_clock(dt: float) -> void:
+	if _play == Play.SET_PIECE:
+		return   # the game clock pauses for set pieces, as in the played match
+	_st.match_time += dt * CLOCK_SPEED
+	if _st.match_time >= HALF_DURATION:
+		_on_half_over()
+
+
+func _on_half_over() -> void:
+	if _st.half == 1:
+		_reset_to_centre()
+		_st.half = 2
+		_st.match_time = 0.0
+	else:
+		_match_over = true
+
+
+## Total game-minutes elapsed (1-based) for stamping an event on the timeline.
+func _current_minute() -> int:
+	var elapsed := float(_st.half - 1) * HALF_DURATION + _st.match_time
+	return int(elapsed / 60.0) + 1
+
+
+# ── Ball-chaser assignment (mirrors match_scene._assign_chaser) ───────────────────--
+
+func _update_ball_chasers() -> void:
+	_assign_chaser(_st.team_a)
+	_assign_chaser(_st.team_b)
+
+
+func _assign_chaser(team: Array) -> void:
+	for t in team:
+		var p := t as SimPlayer
+		p.is_ball_chaser = false
+		p.is_press_support = false
+	for t in team:
+		if (t as SimPlayer).is_carrying:
+			return   # a team-mate has it — everyone else supports, no chaser
+	var enemy_carrier := _st.team_carrier(1 - (team[0] as SimPlayer).team)
+	if enemy_carrier != null:
+		_assign_press_pair(team, enemy_carrier)
+		return
+	var chaser: SimPlayer = null
+	var recovery_point := _ball_recovery_target()
+	if _st.ball.intended_receiver != null and _st.ball.intended_receiver in team:
+		_st.ball.intended_receiver.is_ball_chaser = true
+		return
+	var best := INF
+	for t in team:
+		var p := t as SimPlayer
+		if p.is_keeper:
+			continue
+		var d := p.pos.distance_to(recovery_point)
+		if d < best:
+			best = d
+			chaser = p
+	if chaser != null:
+		chaser.is_ball_chaser = true
+
+
+## The nearest defender presses; the next nearest protects the goalside escape.
+## This mirrors the playable match's compact two-player defensive response.
+func _assign_press_pair(team: Array, carrier: SimPlayer) -> void:
+	var ranked: Array[SimPlayer] = []
+	for t in team:
+		var p := t as SimPlayer
+		if not p.is_keeper:
+			ranked.append(p)
+	ranked.sort_custom(func(a: SimPlayer, b: SimPlayer) -> bool:
+		return a.pos.distance_to(carrier.pos) < b.pos.distance_to(carrier.pos))
+	if not ranked.is_empty():
+		ranked[0].is_ball_chaser = true
+	if ranked.size() > 1:
+		ranked[1].is_press_support = true
+
+
+# ── Per-player tick (the AI branch of AIPlayer._physics_process) ──────────────────--
+
+func _player_tick(p: SimPlayer, dt: float) -> void:
+	p.tackle_immunity = maxf(0.0, p.tackle_immunity - dt)
+	p.tackle_cd       = maxf(0.0, p.tackle_cd - dt)
+	p.stun_timer      = maxf(0.0, p.stun_timer - dt)
+	p.dash_cd         = maxf(0.0, p.dash_cd - dt)
+	p.dash_time       = maxf(0.0, p.dash_time - dt)
+	p.pass_cd         = maxf(0.0, p.pass_cd - dt)
+	p.solo_slow       = maxf(0.0, p.solo_slow - dt)
+
+	if p.stun_timer > 0.0:
+		p.vel = p.vel.lerp(Vector2.ZERO, AIPlayer.DECEL * dt)
+		p.pos += p.vel * dt
+		return
+
+	if p.is_keeper and not p.is_carrying:
+		_run_keeper(p, dt)
+	else:
+		_run_state(p, dt)
+	if p.is_carrying:
+		_process_carry(p, dt)
+	_update_tackle_engagement(p, dt)
+	_update_stamina(p, dt)
+	p.pos += p.vel * dt
+
+
+func _run_state(p: SimPlayer, dt: float) -> void:
+	if p.is_carrying:
+		_run_with_ball(p, dt)
+	elif p.is_ball_chaser:
+		_maybe_ai_dash(p)
+		_move_toward(p, _ball_recovery_target(), _chase_speed(p), dt)
+	else:
+		if not p.has_target or (_ticks + p.jersey) % THINK_INTERVAL == 0:
+			p.target = _off_ball_target(p)
+			p.has_target = true
+		_move_toward(p, p.target, _run_speed(p), dt)
+
+
+## The point an airborne ball will land if no player reaches it first. This gives
+## receivers and loose-ball chasers the same anticipation as the playable match.
+func _ball_recovery_target() -> Vector2:
+	var b := _st.ball
+	if b.state != SimBall.State.FLYING:
+		return b.pos
+	return BallPhysics.landing_point(b.pos, b.vel, b.wind, b.height, b.vertical_speed)
+
+
+func _process_carry(p: SimPlayer, dt: float) -> void:
+	p.steps_taken += p.vel.length() * dt / AIPlayer.STEP_DISTANCE
+	if p.steps_taken < AIPlayer.MAX_STEPS:
+		return
+	_force_drop(p)   # AI overran the carry (no foul; humans give away a steps free)
+
+
+func _force_drop(p: SimPlayer) -> void:
+	p.is_carrying  = false
+	p.carry_timer  = 0.0
+	p.steps_taken  = 0.0
+	p.has_bounced  = false
+	var b := _st.ball
+	b.carrier = null
+	b.state   = SimBall.State.FREE
+	b.vel     = Vector2.ZERO
+
+
+func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
+	if p.is_carrying:
+		p.engage_time = 0.0
+		return
+	var carrier := _enemy_carrier_of(p)
+	if carrier != null and p.pos.distance_to(carrier.pos) <= AIPlayer.TACKLE_ENGAGE_RADIUS:
+		p.engage_time += dt
+	else:
+		p.engage_time = 0.0
+
+
+func _update_stamina(p: SimPlayer, dt: float) -> void:
+	if p.dash_time > 0.0:
+		return
+	var endurance := _attr_mult(p.data.stamina if p.data != null else 50, AIPlayer.STAMINA_SPREAD)
+	if p.vel.length() > AIPlayer.WALK_SPEED * 0.9:
+		p.stamina = maxf(0.0, p.stamina - AIPlayer.STAMINA_RUN_DRAIN * dt / endurance)
+	else:
+		p.stamina = minf(1.0, p.stamina + AIPlayer.STAMINA_REGEN * dt * endurance)
+
+
+# ── Goalkeeper movement (mirrors AIPlayer._run_keeper) ────────────────────────────--
+
+func _run_keeper(p: SimPlayer, dt: float) -> void:
+	var goal_x := -p.goal_centre.x   # the goal this keeper defends
+	if _st.ball.state == SimBall.State.FREE \
+			and p.pos.distance_to(_st.ball.pos) < AIPlayer.KEEPER_CLAIM_DIST:
+		_move_toward(p, _st.ball.pos, AIPlayer.CHASE_SPEED, dt)
+		return
+	var line_x := goal_x - signf(goal_x) * AIPlayer.KEEPER_LINE_INSET
+	var target_y := clampf(_st.ball.pos.y, -AIPlayer.KEEPER_GUARD_Y, AIPlayer.KEEPER_GUARD_Y)
+	_move_toward(p, Vector2(line_x, target_y), AIPlayer.KEEPER_SPEED, dt)
+
+
+# ── Carrier decision-making (mirrors AIPlayer._run_with_ball) ─────────────────────--
+
+func _run_with_ball(p: SimPlayer, dt: float) -> void:
+	p.carry_timer += dt
+	if p.carry_timer < AIPlayer.DECISION_DELAY:
+		_move_dir(p, _carry_steer_dir(p), _carry_speed(p), dt)
+		return
+
+	var dist_goal := p.pos.distance_to(p.goal_centre)
+	if dist_goal < AIPlayer.SHOOT_RANGE:
+		_ai_shoot(p, _goal_lane_clear(p))
+		return
+
+	var pressured := _nearest_enemy_distance(p) < _tactics(p).press_trigger_distance
+	var stuck := _carry_is_stuck(p, dt)
+	if (pressured or stuck) and p.pass_cd <= 0.0:
+		var target := _best_pass_target(p)
+		if target != null:
+			_ai_pass_to(p, target)
+			return
+		if dist_goal < AIPlayer.POINT_RANGE:
+			_ai_shoot(p, false)
+			return
+
+	if p.steps_taken > 2.5:
+		p.steps_taken = 0.0
+		p.solo_slow   = AIPlayer.SOLO_SLOW_DURATION
+		return
+
+	var steer := _carry_steer_dir(p)
+	if pressured:
+		_maybe_dash(p, steer)
+	_move_dir(p, steer, _carry_speed(p), dt)
+
+
+func _carry_is_stuck(p: SimPlayer, dt: float) -> bool:
+	p.stuck_timer += dt
+	if p.stuck_timer < AIPlayer.STUCK_WINDOW:
+		return false
+	var moved := p.pos.distance_to(p.stuck_anchor)
+	p.stuck_anchor = p.pos
+	p.stuck_timer  = 0.0
+	return moved < AIPlayer.STUCK_DISTANCE
+
+
+# ── AI actions: shooting & passing ────────────────────────────────────────────────
+
+func _ai_shoot(p: SimPlayer, go_for_goal: bool) -> void:
+	var aim := _goal_aim_point(p) if go_for_goal else p.goal_centre
+	var dir := (aim - p.pos).normalized()
+	p.is_carrying = false
+	p.carry_timer = 0.0
+	var power := 0.85
+	if not go_for_goal:
+		power = clampf(p.pos.distance_to(p.goal_centre) / AIPlayer.POINT_RANGE, 0.45, 1.0)
+	_shoot_ball(p, dir, power, go_for_goal)
+
+
+## Release a shot in `dir`, applying the accuracy spread (range + pressure + overcharge),
+## crediting `p` as the shooter so a score can be attributed (mirrors AIPlayer._shoot_ball).
+func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> void:
+	_st.ball.shooter = p
+	_st.ball.last_touch_team = p.team
+	var spread := _shot_spread(p, power)
+	var aimed := dir.rotated(_st.rng.randf_range(-spread, spread))
+	_launch_shot(aimed.normalized(), power, is_goal)
+
+
+func _shot_spread(p: SimPlayer, power: float) -> float:
+	var dist := p.pos.distance_to(p.goal_centre)
+	var range_factor := clampf(dist / AIPlayer.POINT_RANGE, 0.0, 1.0)
+	var pressure := 1.0 - clampf(_nearest_enemy_distance(p) / _tactics(p).press_trigger_distance, 0.0, 1.0)
+	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
+	var overcharge := clampf((power - AIPlayer.OVERCHARGE_KNEE) / (1.0 - AIPlayer.OVERCHARGE_KNEE), 0.0, 1.0)
+	var accuracy := _attr_mult(p.data.shooting if p.data != null else 50, -AIPlayer.SHOOT_ACCURACY_SPREAD)
+	return (difficulty * AIPlayer.MAX_SHOT_SPREAD + overcharge * AIPlayer.OVERCHARGE_SPREAD) * accuracy
+
+
+func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
+	var spot := _pass_spot(p, target)
+	var dir := (spot - p.pos).normalized()
+	p.is_carrying = false
+	p.carry_timer = 0.0
+	p.pass_cd     = AIPlayer.PASS_COOLDOWN
+	var dist := p.pos.distance_to(spot)
+	if dist > AIPlayer.HAND_PASS_RANGE:
+		_launch_kick_pass(dir, BallPhysics.kick_pass_power_for_distance(dist), target)
+	else:
+		_launch_hand_pass(dir, BallPhysics.hand_pass_power_for_distance(dist), target)
+
+
+## The actual destination of an AI pass, including the lead for an attacking run.
+## Candidate scoring uses this exact position rather than the receiver's old feet.
+func _pass_spot(p: SimPlayer, target: SimPlayer) -> Vector2:
+	var spot := target.pos
+	if _is_attacker(target):
+		var to_goal := p.goal_centre - target.pos
+		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
+			spot += to_goal.normalized() * _tactics(p).pass_lead
+	return spot
+
+
+# ── Set-piece kicks (mirrors AIPlayer.take_set_piece / _take_kickout) ─────────────--
+
+func _take_set_piece(p: SimPlayer) -> void:
+	if p.is_keeper:
+		_take_kickout(p)
+		return
+	if p.pos.distance_to(p.goal_centre) < AIPlayer.SHOOT_RANGE:
+		_ai_shoot(p, true)
+		return
+	var target := _best_pass_target(p)
+	if target != null:
+		_ai_pass_to(p, target)
+		return
+	p.is_carrying = false
+	p.carry_timer = 0.0
+	_launch_shot(p.attack_dir, 0.7, false)   # a clearance downfield (shooter stays null)
+
+
+func _take_kickout(p: SimPlayer) -> void:
+	var short_target := _open_short_kickout_target(p)
+	if short_target != null:
+		_ai_pass_to(p, short_target)
+		return
+	p.is_carrying = false
+	p.carry_timer = 0.0
+	# Long and contestable. Placement varies, or identical restarts replay the same passage.
+	var dir := p.attack_dir.rotated(_st.rng.randf_range(-AIPlayer.KICKOUT_SPREAD, AIPlayer.KICKOUT_SPREAD))
+	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, 1.0), false)
+
+
+## The most open team-mate within short-kickout range and a clear lane, or null.
+func _open_short_kickout_target(p: SimPlayer) -> SimPlayer:
+	var best: SimPlayer = null
+	var best_open := AIPlayer.KICKOUT_SHORT_OPEN
+	var enemy_pos := _st.enemy_positions(p)
+	for t in _st.teammates_of(p):
+		if t == p or t.is_keeper:
+			continue
+		if p.pos.distance_to(t.pos) > AIPlayer.KICKOUT_SHORT_RANGE:
+			continue
+		if AIBrain.pass_lane_blocked(p.pos, t.pos, enemy_pos):
+			continue
+		var open := AIBrain.nearest_distance(t.pos, enemy_pos)
+		if open > best_open:
+			best_open = open
+			best = t
+	return best
+
+
+# ── Ball launches (mirror Ball.release_*; the only place the sim mutates ball flight) --
+
+func _launch_hand_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -> void:
+	var b := _st.ball
+	b.carrier = null
+	b.state   = SimBall.State.FLYING
+	b.is_goal_attempt = false
+	b.shooter = null   # a pass is not a shot — it can't score
+	b.intended_receiver = receiver
+	var launch := BallPhysics.hand_pass(dir, power)
+	b.vel = launch["velocity"]
+	b.height = launch["height"]
+	b.vertical_speed = launch["vertical_speed"]
+
+
+func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -> void:
+	var b := _st.ball
+	b.carrier = null
+	b.state   = SimBall.State.FLYING
+	b.is_goal_attempt = false
+	b.shooter = null
+	b.intended_receiver = receiver
+	var launch := BallPhysics.kick_pass(dir, power)
+	b.vel = launch["velocity"]
+	b.vertical_speed = launch["vertical_speed"]
+	b.height = launch["height"]
+
+
+## Charged kick. Mirrors Ball.release_kick — note it does NOT clear `shooter`, so a shot
+## (which set the shooter in _shoot_ball) can score, while a clearance (shooter already
+## null from the last pick-up) cannot.
+func _launch_shot(dir: Vector2, power: float, is_goal: bool) -> void:
+	var b := _st.ball
+	b.carrier = null
+	b.state   = SimBall.State.FLYING
+	b.is_goal_attempt = is_goal
+	b.intended_receiver = null
+	var launch := BallPhysics.shot(dir, power, is_goal)
+	b.vel = launch["velocity"]
+	b.vertical_speed = launch["vertical_speed"]
+	b.height = launch["height"]
+
+
+# ── Off-the-ball movement (mirrors AIPlayer._off_ball_target & friends) ───────────--
+
+func _off_ball_target(p: SimPlayer) -> Vector2:
+	if p.is_press_support:
+		return _pressure_cover_target(p)
+	if _should_mark(p):
+		return _marking_position(p)
+	if _team_in_possession() == p.team and not p.is_keeper and not p.is_carrying:
+		return _attack_off_ball_target(p)
+	return _tactical_position(p, 1.0)
+
+
+## The second defender protects the direct goalside escape while the nearest one
+## presses. It is a cover position, not another player running into the same tackle.
+func _pressure_cover_target(p: SimPlayer) -> Vector2:
+	var carrier := _enemy_carrier_of(p)
+	if carrier == null:
+		return _tactical_position(p, 1.0)
+	var own_goal := Vector2(-p.goal_centre.x, 0.0)
+	var goalside := (own_goal - carrier.pos).normalized()
+	if goalside.length() < 0.01:
+		goalside = -p.attack_dir
+	var lateral := Vector2(-goalside.y, goalside.x)
+	var side := signf(p.pos.y - carrier.pos.y)
+	if side == 0.0:
+		side = 1.0 if p.jersey % 2 == 0 else -1.0
+	return carrier.pos + goalside * 128.0 + lateral * side * 62.0
+
+
+func _team_in_possession() -> int:
+	return _st.ball.carrier.team if _st.ball.carrier != null else -1
+
+
+func _is_defending(p: SimPlayer) -> bool:
+	var poss := _team_in_possession()
+	if poss == p.team:
+		return false
+	if poss != -1:
+		return true
+	var own_goal_x := -p.goal_centre.x
+	return _st.ball.pos.x * own_goal_x > 0.0
+
+
+func _should_mark(p: SimPlayer) -> bool:
+	return p.mark_target != null and not p.is_keeper and _is_defending(p)
+
+
+func _marking_position(p: SimPlayer) -> Vector2:
+	return AIBrain.marking_position(p.mark_target.pos, Vector2(-p.goal_centre.x, 0.0),
+			_tactics(p).mark_goalside) + _separation(p)
+
+
+func _attack_off_ball_target(p: SimPlayer) -> Vector2:
+	var carrier := _own_carrier(p)
+	if carrier != null and _is_attacker(p) and _is_active_runner(p, carrier):
+		return _run_into_space(p, carrier)
+	return _support_shape_position(p)
+
+
+func _own_carrier(p: SimPlayer) -> SimPlayer:
+	return _st.team_carrier(p.team)
+
+
+func _is_attacker(p: SimPlayer) -> bool:
+	return not p.is_keeper and p.mark_target == null
+
+
+## True if `p` is one of its team's `runner_count` attackers nearest the opposition goal
+## (deterministic, tie-broken by jersey), so every team-mate agrees who runs (mirrors
+## AIPlayer._is_active_runner).
+func _is_active_runner(p: SimPlayer, carrier: SimPlayer) -> bool:
+	var rc := _tactics(p).runner_count
+	if rc <= 0:
+		return false
+	var my_d := p.pos.distance_to(p.goal_centre)
+	var ahead := 0
+	for t in _st.teammates_of(p):
+		if t == p or t == carrier or not _is_attacker(t):
+			continue
+		var d := t.pos.distance_to(p.goal_centre)
+		if d < my_d or (is_equal_approx(d, my_d) and t.jersey < p.jersey):
+			ahead += 1
+	return ahead < rc
+
+
+func _run_into_space(p: SimPlayer, carrier: SimPlayer) -> Vector2:
+	return AIBrain.run_into_space(p.pos, p.goal_centre, p.attack_dir,
+			carrier.pos, _tactics(p).directness, _st.enemy_positions(p)) + _separation(p)
+
+
+func _support_shape_position(p: SimPlayer) -> Vector2:
+	var base := _tactical_position(p, _tactics(p).attacking_width)
+	if _is_attacker(p):
+		var to_goal := p.goal_centre - p.pos
+		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
+			base += to_goal.normalized() * _tactics(p).support_distance
+	return base
+
+
+func _tactical_position(p: SimPlayer, width: float) -> Vector2:
+	return AIBrain.tactical_position(p.home_position, _st.ball.pos, width) + _separation(p)
+
+
+func _separation(p: SimPlayer) -> Vector2:
+	return AIBrain.separation(p.pos, _st.teammate_positions(p))
+
+
+# ── Carrier perception helpers (delegate geometry to AIBrain) ─────────────────────--
+
+func _carry_steer_dir(p: SimPlayer) -> Vector2:
+	return AIBrain.carry_steer_dir(p.pos, p.goal_centre, p.attack_dir,
+			_st.enemy_positions(p), _tactics(p).avoidance_strength)
+
+
+func _nearest_enemy_distance(p: SimPlayer) -> float:
+	return AIBrain.nearest_distance(p.pos, _st.enemy_positions(p))
+
+
+func _goal_aim_point(p: SimPlayer) -> Vector2:
+	var keeper := _st.enemy_keeper(p)
+	var keeper_y := keeper.pos.y if keeper != null else NAN
+	return AIBrain.goal_aim_point(p.pos, p.goal_centre, keeper_y)
+
+
+func _goal_lane_clear(p: SimPlayer) -> bool:
+	return AIBrain.goal_lane_clear(p.pos, _goal_aim_point(p), _st.outfield_enemy_positions(p))
+
+
+func _best_pass_target(p: SimPlayer) -> SimPlayer:
+	var best: SimPlayer = null
+	var best_score := -INF
+	var enemy_pos := _st.enemy_positions(p)
+	for t in _st.teammates_of(p):
+		if t == p or t.is_carrying:
+			continue
+		var score := AIBrain.pass_target_score(_pass_spot(p, t), p.pos, p.goal_centre, p.attack_dir, enemy_pos)
+		if score > best_score:
+			best_score = score
+			best = t
+	return best
+
+
+# ── Dash (mirrors AIPlayer._maybe_dash / _maybe_ai_dash) ──────────────────────────--
+
+func _maybe_dash(p: SimPlayer, dir: Vector2) -> void:
+	if p.dash_cd > 0.0 or p.dash_time > 0.0 or p.solo_slow > 0.0:
+		return
+	if p.stamina < AIPlayer.DASH_MIN_STAMINA or dir.length() < 0.01:
+		return
+	p.dash_time = AIPlayer.DASH_DURATION
+	p.dash_cd   = AIPlayer.DASH_COOLDOWN
+	p.dash_dir  = dir.normalized()
+	p.stamina   = maxf(0.0, p.stamina - AIPlayer.STAMINA_DASH_COST)
+
+
+func _maybe_ai_dash(p: SimPlayer) -> void:
+	var b := _st.ball
+	if b.state == SimBall.State.FREE or b.state == SimBall.State.FLYING:
+		var target := _ball_recovery_target()
+		var d := p.pos.distance_to(target)
+		if d >= 70.0 and d <= 340.0:
+			_maybe_dash(p, target - p.pos)
+	elif b.state == SimBall.State.CARRIED and b.carrier != null and b.carrier.team != p.team:
+		var d := p.pos.distance_to(b.carrier.pos)
+		if d >= 30.0 and d <= 130.0:
+			_maybe_dash(p, b.carrier.pos - p.pos)
+
+
+# ── Movement primitives (mirror AIPlayer._move_toward / _move_dir / _avoid_offset) --
+
+func _move_toward(p: SimPlayer, target: Vector2, speed: float, dt: float) -> void:
+	if p.dash_time > 0.0:
+		_move_dir(p, p.dash_dir, speed, dt)
+		return
+	var to_target := target - p.pos
+	var dist := to_target.length()
+	if dist < 10.0:
+		p.vel = p.vel.lerp(Vector2.ZERO, AIPlayer.DECEL * dt)
+		return
+	var dir := to_target / dist
+	_move_dir(p, dir + _avoid_offset(p, dir, dist - AIPlayer.PLAYER_RADIUS * 2.0), speed, dt)
+
+
+func _move_dir(p: SimPlayer, dir: Vector2, speed: float, dt: float) -> void:
+	if p.dash_time > 0.0:
+		p.facing = p.dash_dir
+		p.vel = p.vel.lerp(p.dash_dir * AIPlayer.DASH_SPEED, AIPlayer.DASH_ACCEL * dt)
+		return
+	if dir.length() < 0.01:
+		p.vel = p.vel.lerp(Vector2.ZERO, AIPlayer.DECEL * dt)
+		return
+	dir = dir.normalized()
+	p.facing = dir
+	p.vel = p.vel.lerp(dir * speed, AIPlayer.ACCEL * dt)
+
+
+func _avoid_offset(p: SimPlayer, desired_dir: Vector2, max_along: float) -> Vector2:
+	if p.is_keeper:
+		return Vector2.ZERO
+	var strength := AIPlayer.AVOID_STRENGTH * _tactics(p).avoidance_strength
+	if strength <= 0.0 or desired_dir.length() < 0.01:
+		return Vector2.ZERO
+	var push := Vector2.ZERO
+	for n in _neighbours[p.index]:
+		var rel := (n as SimPlayer).pos - p.pos
+		var d := rel.length()
+		if d < 0.01 or d > AIPlayer.AVOID_RADIUS:
+			continue
+		var along := rel.dot(desired_dir)
+		if along <= 0.0 or along >= max_along:
+			continue
+		var lateral := rel - desired_dir * along
+		var side: Vector2
+		if lateral.length() > 1.0:
+			side = -lateral.normalized()
+		else:
+			side = Vector2(-desired_dir.y, desired_dir.x)
+		push += side * (1.0 - d / AIPlayer.AVOID_RADIUS)
+	return push * strength
+
+
+# ── Player collisions ─────────────────────────────────────────────────────────────
+# The live match's players are CharacterBody2D bodies that depenetrate on move_and_slide,
+# so defenders are real obstacles. The headless sim integrates pos directly, so without
+# this pass players would slide through each other and attacks would reach goal far too
+# easily (inflating scoring). One O(n²) pass per tick pushes any overlapping pair apart —
+# a cheap approximation of the physics depenetration that keeps defending physical.
+
+# The same pass records who is near whom, so steering need not search all 30 players.
+
+func _resolve_player_collisions() -> void:
+	var min_d := AIPlayer.PLAYER_RADIUS * 2.0
+	var near := AIPlayer.AVOID_RADIUS
+	var ps := _st.players
+	var n := ps.size()
+	var pos := PackedVector2Array()
+	pos.resize(n)
+	for i in n:
+		pos[i] = ps[i].pos
+		(_neighbours[i] as Array).clear()
+	for i in n:
+		var here := pos[i]
+		for j in range(i + 1, n):
+			var off := pos[j] - here
+			if off.x > near or off.x < -near or off.y > near or off.y < -near:
+				continue
+			_neighbours[i].append(ps[j])
+			_neighbours[j].append(ps[i])
+			var d := off.length()
+			if d >= min_d:
+				continue
+			var dir: Vector2
+			if d < 0.0001:
+				dir = Vector2(float(i - j), 1.0).normalized()   # exact overlap — split deterministically
+			else:
+				dir = off / d
+			var push := dir * ((min_d - d) * 0.5)
+			here -= push
+			pos[j] += push
+		pos[i] = here
+	for i in n:
+		ps[i].pos = pos[i]
+
+
+# ── Ball integration & pickups ────────────────────────────────────────────────────
+
+func _integrate_ball(dt: float) -> void:
+	var b := _st.ball
+	match b.state:
+		SimBall.State.CARRIED:
+			if b.carrier != null:
+				b.pos = b.carrier.pos
+			b.vel = Vector2.ZERO
+		SimBall.State.FREE:
+			b.vel = BallPhysics.ground_friction_step(b.vel, dt)
+			b.pos += b.vel * dt
+		SimBall.State.FLYING:
+			b.vel += b.wind * dt
+			b.pos += b.vel * dt
+			b.vertical_speed -= BallPhysics.GRAVITY * dt
+			b.height += b.vertical_speed * dt
+			if b.height <= 0.0:
+				b.height = 0.0
+				b.vertical_speed = 0.0
+				b.state = SimBall.State.FREE
+
+
+## A loose ball is gathered by the nearest eligible player within pick-up range.
+func _resolve_pickups() -> void:
+	var b := _st.ball
+	if b.state != SimBall.State.FREE:
+		return
+	var taker: SimPlayer = null
+	var best := AIPlayer.PICK_RADIUS
+	for p in _acting:
+		if p.is_carrying or p.stun_timer > 0.0:
+			continue
+		var d := p.pos.distance_to(b.pos)
+		if d < best:
+			best = d
+			taker = p
+	if taker != null:
+		_pick_up(taker)
+
+
+func _pick_up(p: SimPlayer) -> void:
+	p.is_carrying      = true
+	p.steps_taken      = 0.0
+	p.has_bounced      = false
+	p.carry_timer      = 0.0
+	p.tackle_immunity  = AIPlayer.TACKLE_IMMUNITY
+	p.stuck_timer      = 0.0
+	p.stuck_anchor     = p.pos
+	var b := _st.ball
+	b.state   = SimBall.State.CARRIED
+	b.carrier = p
+	b.shooter = null
+	b.intended_receiver = null
+	b.height  = 0.0
+	b.vertical_speed = 0.0
+	b.vel     = Vector2.ZERO
+	b.last_touch_team = p.team
+
+
+# ── AI tackling (mirrors match_scene._ai_tackles / _ai_attempt_tackle) ────────────--
+
+func _ai_tackles() -> void:
+	var victim := _st.current_carrier()
+	if victim == null or victim.tackle_immunity > 0.0:
+		return
+	for t in _st.enemies_of(victim):
+		var d := t as SimPlayer
+		if not _can_tackle(d):
+			continue
+		if d.pos.distance_to(victim.pos) > TACKLE_REACH:
+			continue
+		if _st.rng.randf() > Referee.AI_TACKLE_CHANCE:
+			continue
+		_ai_attempt_tackle(d, victim)
+		return
+
+
+func _can_tackle(p: SimPlayer) -> bool:
+	return not p.is_carrying and p.stun_timer <= 0.0 and p.tackle_cd <= 0.0 \
+			and p.engage_time >= AIPlayer.TACKLE_ENGAGE_TIME
+
+
+func _ai_attempt_tackle(defender: SimPlayer, victim: SimPlayer) -> void:
+	var roll := _st.rng.randf()
+	var skill := _tackle_skill(defender)
+	var perfect := Referee.AI_PERFECT_CHANCE * skill
+	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
+	if roll < perfect:
+		_steal(defender, victim)
+	elif roll < success:
+		_knock_loose(defender, victim)
+	else:
+		var foul_chance := Referee.AI_FOUL_BEHIND if not _legal_tackle_angle(defender, victim) else Referee.AI_FOUL_FRONT
+		if _st.rng.randf() < foul_chance:
+			defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
+			_on_tackle_foul(victim.team, victim.pos)
+		else:
+			_miss_tackle(defender)
+
+
+func _steal(defender: SimPlayer, victim: SimPlayer) -> void:
+	_drop_carry(victim)
+	victim.stun_timer = maxf(victim.stun_timer, AIPlayer.STUN_LOSE_BALL)
+	_pick_up(defender)
+	defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
+
+
+func _knock_loose(defender: SimPlayer, victim: SimPlayer) -> void:
+	_drop_carry(victim)
+	victim.stun_timer = maxf(victim.stun_timer, AIPlayer.STUN_KNOCK_LOOSE)
+	var b := _st.ball
+	b.carrier = null
+	b.state   = SimBall.State.FREE
+	b.vel     = _loose_dir(victim) * KNOCK_LOOSE_SPEED
+	b.height  = 0.0
+	b.vertical_speed = 0.0
+	defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
+
+
+func _miss_tackle(defender: SimPlayer) -> void:
+	defender.stun_timer = maxf(defender.stun_timer, AIPlayer.STUN_MISS)
+	defender.tackle_cd  = AIPlayer.TACKLE_CD_MISS
+
+
+## Drop possession without any award (the carry-state half of a tackle outcome).
+func _drop_carry(p: SimPlayer) -> void:
+	p.is_carrying = false
+	p.carry_timer = 0.0
+	p.steps_taken = 0.0
+
+
+func _legal_tackle_angle(tackler: SimPlayer, victim: SimPlayer) -> bool:
+	var to_tackler := tackler.pos - victim.pos
+	if to_tackler.length() < 0.01:
+		return true
+	return victim.facing.dot(to_tackler.normalized()) > -0.25
+
+
+func _loose_dir(victim: SimPlayer) -> Vector2:
+	return victim.facing.rotated(_st.rng.randf_range(-0.9, 0.9))
+
+
+func _enemy_carrier_of(p: SimPlayer) -> SimPlayer:
+	var c := _st.ball.carrier
+	return c if c != null and c.team != p.team else null
+
+
+# ── Charge-downs (mirrors match_scene._check_shot_block) ──────────────────────────--
+
+## A body in front of a low goal shot just after the kick charges it down.
+func _check_shot_block(dt: float) -> void:
+	var b := _st.ball
+	if b.state != SimBall.State.FLYING or not b.is_goal_attempt:
+		_goal_flight = 0.0
+		return
+	_goal_flight += dt
+	if _goal_flight > BLOCK_WINDOW or b.height > SHOT_BLOCK_HEIGHT:
+		return
+	var vdir := b.vel.normalized()
+	for p in _st.players:
+		if p == b.shooter or p.is_keeper:
+			continue   # the keeper saves at the line instead
+		var to_p := p.pos - b.pos
+		var d := to_p.length()
+		if d > SHOT_BLOCK_RADIUS + AIPlayer.PLAYER_RADIUS:
+			continue
+		if d > 0.01 and vdir.dot(to_p / d) < BLOCK_ALIGN:
+			continue
+		b.vel = (-to_p / d if d > 0.01 else -vdir) * KNOCK_LOOSE_SPEED
+		b.is_goal_attempt = false
+		b.shooter = null
+		b.last_touch_team = p.team
+		b.height = 0.0
+		b.vertical_speed = 0.0
+		return
+
+
+# ── Kickout mark (mirrors match_scene._check_mark) ────────────────────────────────--
+
+## The first clean catch of a kickout around midfield by the kicking team wins a free.
+## Returns true if one was awarded.
+func _check_mark() -> bool:
+	var catcher := _st.ball.carrier
+	if _kickout_team == -1 or catcher == null:
+		return false
+	var team := _kickout_team
+	_kickout_team = -1
+	if catcher.team != team or catcher.is_keeper or absf(catcher.pos.x) > MARK_MAX_X:
+		return false
+	_award_free(team, catcher.pos)
+	return true
+
+
+# ── Goalkeeper save (mirrors match_scene._check_keeper_save) ──────────────────────--
+
+func _check_keeper_save() -> void:
+	var b := _st.ball
+	if b.state != SimBall.State.FLYING or not b.is_goal_attempt:
+		_save_rolled = false
+		return
+	if _save_rolled or b.height > SHOT_BLOCK_HEIGHT:
+		return
+	var goal_sign := signf(b.vel.x)
+	if goal_sign == 0.0:
+		return
+	if absf(b.pos.x - goal_sign * PitchGeometry.HALF_LENGTH) > KEEPER_SAVE_TRIGGER:
+		return   # not at the goal mouth yet
+	if absf(b.pos.y) >= PitchGeometry.GOAL_HW + 6.0:
+		return   # not on target — let scoring rule it wide
+	var keeper := _st.roster(0 if goal_sign < 0.0 else 1)[0]
+	var gap := absf(keeper.pos.y - b.pos.y)
+	var chance := Referee.keeper_save_chance(gap)
+	_save_rolled = true
+	if _st.rng.randf() >= chance:
+		return   # beaten — runs on to scoring
+	var out := Vector2(-goal_sign, signf(b.pos.y) * 0.4).normalized()
+	b.vel = out * KNOCK_LOOSE_SPEED
+	b.is_goal_attempt = false
+	b.shooter = null
+	b.height  = 0.0
+	b.vertical_speed = 0.0
+	b.last_touch_team = keeper.team
+
+
+# ── Scoring (mirrors match_scene._check_scoring; verdict from Referee) ────────────--
+
+## Judge the ball's swept path prev→cur for a score. Returns true if a score was
+## registered (and the restart awarded), so the caller skips the out-of-bounds check.
+func _check_scoring(prev: Vector2, prev_h: float) -> bool:
+	var b := _st.ball
+	if b.shooter == null:
+		return false
+	if b.state != SimBall.State.FLYING and prev_h <= 0.0:
+		return false
+	var verdict := Referee.scoring_verdict(prev, prev_h, b.pos, b.height)
+	if not verdict["scored"]:
+		return false
+	var attacking: int = verdict["attacking"]
+	var is_goal: bool = verdict["is_goal"]
+	if is_goal and _square_ball(attacking):
+		_award_square_ball(Referee.other_team(attacking))
+		return true
+	_apply_score(attacking, is_goal, b.shooter)
+	return true
+
+
+func _apply_score(attacking: int, is_goal: bool, scorer: SimPlayer) -> void:
+	var kind := "goal" if is_goal else "point"
+	if attacking == 0:
+		if is_goal: _st.home_goals += 1
+		else: _st.home_points += 1
+	else:
+		if is_goal: _st.away_goals += 1
+		else: _st.away_points += 1
+	_st.events.append({
+		"minute": _current_minute(),
+		"team":   attacking,
+		"type":   kind,
+		"scorer": _scorer_name(scorer),
+	})
+	_award_kickout(Referee.other_team(attacking))
+
+
+func _scorer_name(p: SimPlayer) -> String:
+	if p != null and p.data != null and not p.data.display_name.is_empty():
+		return p.data.display_name
+	return "#%d" % (p.jersey if p != null else 0)
+
+
+## True if any attacker is inside the small square they attack (square ball).
+func _square_ball(attacking_team: int) -> bool:
+	var s := signf(Referee.attack_goal_x(attacking_team))
+	for t in _st.roster(attacking_team):
+		if Referee.in_small_square((t as SimPlayer).pos, s):
+			return true
+	return false
+
+
+# ── Out of bounds (mirrors match_scene._check_out_of_bounds) ──────────────────────--
+
+func _check_out_of_bounds() -> void:
+	var b := _st.ball
+	var carried := b.state == SimBall.State.CARRIED
+	var bp: Vector2
+	if carried:
+		if b.carrier == null:
+			return
+		bp = b.carrier.pos
+	else:
+		bp = b.pos
+
+	if absf(bp.y) > PitchGeometry.HALF_WIDTH:
+		var spot := Vector2(clampf(bp.x, -PitchGeometry.HALF_LENGTH, PitchGeometry.HALF_LENGTH),
+				signf(bp.y) * PitchGeometry.HALF_WIDTH)
+		_award_sideline(Referee.other_team(b.last_touch_team), spot)
+		return
+
+	if absf(bp.x) > PitchGeometry.HALF_LENGTH and absf(bp.y) >= PitchGeometry.GOAL_HW:
+		var end_sign := signf(bp.x)
+		var defending := 1 if end_sign > 0 else 0
+		var attacking := Referee.other_team(defending)
+		if b.last_touch_team == defending:
+			_award_45(attacking, end_sign, bp.y)   # defender put it over their own end line
+		else:
+			_award_kickout(defending)               # wide shot / loose ball over the end line
+
+
+# ── Referee awards → set pieces ───────────────────────────────────────────────────--
+
+func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
+	var attack_sign := signf(Referee.attack_goal_x(fouled_team))
+	if Referee.in_large_square(pos, attack_sign):
+		_award_penalty(fouled_team)
+	else:
+		_award_free(fouled_team, pos)
+
+
+func _award_free(team: int, pos: Vector2) -> void:
+	var spot := Referee.clamp_to_pitch(pos)
+	_begin_set_piece(spot, _nearest_player(team, spot), false)
+
+
+func _award_penalty(team: int) -> void:
+	var goal_x := Referee.attack_goal_x(team)
+	var spot := Vector2(goal_x - signf(goal_x) * Referee.PENALTY_DIST, 0.0)
+	_begin_set_piece(spot, _nearest_player(team, spot), false)
+
+
+func _award_45(team: int, end_sign: float, y: float) -> void:
+	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X,
+			clampf(y, -PitchGeometry.HALF_WIDTH + 40.0, PitchGeometry.HALF_WIDTH - 40.0))
+	_begin_set_piece(spot, _nearest_player(team, spot), false)
+
+
+func _award_sideline(team: int, spot: Vector2) -> void:
+	_begin_set_piece(spot, _nearest_player(team, spot), false)
+
+
+func _award_kickout(team: int) -> void:
+	var keeper := _st.roster(team)[0]
+	_begin_set_piece(keeper.home_position, keeper, true)
+	_kickout_team = team   # after the set-piece call, which clears any pending mark
+
+
+func _award_square_ball(defending_team: int) -> void:
+	var s := signf(Referee.defend_goal_x(defending_team))
+	var spot := Vector2(s * (PitchGeometry.HALF_LENGTH - 260.0), 0.0)
+	_begin_set_piece(spot, _nearest_player(defending_team, spot), false)
+
+
+func _nearest_player(team: int, spot: Vector2) -> SimPlayer:
+	var best: SimPlayer = _st.roster(team)[0]
+	var best_d := INF
+	for t in _st.roster(team):
+		var p := t as SimPlayer
+		var d := p.pos.distance_to(spot)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+# ── Set-piece framework (a slimmed match_scene._award_set_piece / _tick_set_piece) --
+# No HUD/countdown: the ball is placed with the taker, opponents stand back, and after a
+# short delay the AI taker kicks. Everyone else keeps moving (and making runs) but cannot
+# win the ball until it is released. Enough fidelity for a believable restart.
+
+func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void:
+	_play     = Play.SET_PIECE
+	_sp_timer = AI_SET_PIECE_DELAY
+	_sp_taker = taker
+	_kickout_team = -1
+	for t in _st.players:
+		var p := t as SimPlayer
+		p.is_carrying    = false
+		p.is_ball_chaser = false
+	if reset_home:
+		for t in _st.players:
+			var p := t as SimPlayer
+			p.pos = p.home_position
+			p.vel = Vector2.ZERO
+			p.dash_time = 0.0
+			p.has_target = false
+	taker.pos = spot
+	_give_ball_to(taker, spot)
+	_push_opponents_back(taker.team, spot)
+
+
+func _tick_set_piece(dt: float) -> void:
+	_sp_timer -= dt
+	if _sp_taker == null:
+		_play = Play.LIVE
+		return
+	if _sp_taker.is_carrying:
+		_st.ball.pos = _sp_taker.pos
+	# Everyone but the taker may move and set up; opponents are held at the retreat line.
+	for p in _acting:
+		if p != _sp_taker:
+			_player_tick(p, dt)
+	_resolve_player_collisions()
+	_push_opponents_back(_sp_taker.team, _sp_taker.pos)
+	if _sp_timer <= 0.0:
+		if _sp_taker.is_carrying:
+			_take_set_piece(_sp_taker)
+		_sp_taker = null
+		_play = Play.LIVE
+
+
+func _give_ball_to(taker: SimPlayer, spot: Vector2) -> void:
+	for t in _st.players:
+		var p := t as SimPlayer
+		p.is_carrying = false
+		p.steps_taken = 0.0
+		p.carry_timer = 0.0
+	taker.is_carrying     = true
+	taker.has_bounced     = false
+	taker.tackle_immunity = AIPlayer.TACKLE_IMMUNITY
+	var b := _st.ball
+	b.pos     = spot
+	b.state   = SimBall.State.CARRIED
+	b.carrier = taker
+	b.shooter = null
+	b.height  = 0.0
+	b.vertical_speed = 0.0
+	b.vel     = Vector2.ZERO
+	b.last_touch_team = taker.team
+
+
+func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
+	var retreat := Referee.SET_PIECE_RETREAT
+	for t in _st.roster(Referee.other_team(taker_team)):
+		var p := t as SimPlayer
+		var off := p.pos - spot
+		var d := off.length()
+		if d < retreat:
+			var dir := off.normalized() if d > 0.01 else Vector2.UP
+			p.pos = Referee.clamp_to_pitch(spot + dir * retreat)
+
+
+# ── Half-time / restart ───────────────────────────────────────────────────────────
+
+func _reset_to_centre() -> void:
+	for t in _st.players:
+		var p := t as SimPlayer
+		_reset_player(p)
+	var b := _st.ball
+	b.carrier = null
+	b.state   = SimBall.State.FREE
+	b.vel     = Vector2.ZERO
+	b.pos     = Vector2.ZERO
+	b.height  = 0.0
+	b.vertical_speed = 0.0
+	b.last_touch_team = -1
+	b.shooter = null
+	b.intended_receiver = null
+	b.is_goal_attempt = false
+	_kickout_team = -1
+	_play = Play.LIVE
+	_sp_taker = null
+
+
+## Send a player back to its formation spot with every transient timer cleared (mirrors
+## AIPlayer.reset_for_restart).
+func _reset_player(p: SimPlayer) -> void:
+	p.pos = p.home_position
+	p.vel = Vector2.ZERO
+	p.facing = p.attack_dir
+	p.is_carrying = false
+	p.is_ball_chaser = false
+	p.is_press_support = false
+	p.steps_taken = 0.0
+	p.has_bounced = false
+	p.carry_timer = 0.0
+	p.stuck_timer = 0.0
+	p.stuck_anchor = p.home_position
+	p.stun_timer = 0.0
+	p.tackle_cd = 0.0
+	p.tackle_immunity = 0.0
+	p.engage_time = 0.0
+	p.dash_time = 0.0
+	p.dash_cd = 0.0
+	p.pass_cd = 0.0
+	p.solo_slow = 0.0
+	p.stamina = 1.0
+	p.has_target = false
+
+
+# ── Attribute scaling (mirrors AIPlayer._attr_mult / _pace_mult / _tackle_skill) ──--
+
+func _attr_mult(value: int, spread: float) -> float:
+	return 1.0 + (clampf(float(value), 0.0, 100.0) - 50.0) / 50.0 * spread
+
+
+func _pace_mult(p: SimPlayer) -> float:
+	return _attr_mult(p.data.pace if p.data != null else 50, AIPlayer.PACE_SPREAD)
+
+
+func _tackle_skill(p: SimPlayer) -> float:
+	return _attr_mult(p.data.tackling if p.data != null else 50, AIPlayer.TACKLE_SKILL_SPREAD)
+
+
+func _run_speed(p: SimPlayer) -> float:
+	return AIPlayer.WALK_SPEED * _pace_mult(p)
+
+
+func _carry_speed(p: SimPlayer) -> float:
+	return (AIPlayer.SOLO_SLOW_SPEED if p.solo_slow > 0.0 else AIPlayer.WALK_SPEED) * _pace_mult(p)
+
+
+func _chase_speed(p: SimPlayer) -> float:
+	var b := _st.ball
+	if b.state == SimBall.State.CARRIED and b.carrier != null and b.carrier.team != p.team:
+		return AIPlayer.PRESS_SPEED * _pace_mult(p)
+	return AIPlayer.CHASE_SPEED * _pace_mult(p)
+
+
+func _tactics(p: SimPlayer) -> TacticsData:
+	return _st.tactics_for(p.team)
+
+
+# ── Result ──────────────────────────────────────────────────────────────────────--
+
+func _build_result() -> Dictionary:
+	return {
+		"home_score": {"goals": _st.home_goals, "points": _st.home_points},
+		"away_score": {"goals": _st.away_goals, "points": _st.away_points},
+		"events": _st.events,
+	}

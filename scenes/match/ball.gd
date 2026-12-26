@@ -21,24 +21,29 @@ var is_goal_attempt := false
 ## The player who took the current shot — set on release, used to credit scorers.
 ## Cleared on pick-up so a score is only credited to whoever actually shot it.
 var shooter: Node2D = null
+## The AI teammate a pass is intended for. Transient scene state only: the
+## receiving player uses the projected landing point to run onto the ball instead
+## of everyone reacting to the ball's old position. Cleared as soon as it is gathered.
+var intended_receiver: Node2D = null
 
 ## Set by match_scene during the goal replay — the ball suspends its own physics
 ## and is positioned frame-by-frame from the recorded buffer.
 var replay_frozen := false
 
-# Horizontal physics
-const H_FRICTION := 4.5       # applied as: vel = vel.move_toward(ZERO, H_FRICTION * |vel| * dt + 30)
+# Horizontal & vertical physics now live in BallPhysics (systems/match/) as pure,
+# node-free maths the headless sim shares — see release_* and _physics_process. GRAVITY
+# is re-exported here so the long-standing Ball.GRAVITY call sites keep working.
 
 # Vertical (arc) simulation — does not affect world position
 var height          := 0.0
 var vertical_speed  := 0.0
-const GRAVITY       := 560.0  # px / s² (gentler = longer hang time so shots carry over the line)
+const GRAVITY       := BallPhysics.GRAVITY  # px / s² (gentler = longer hang time so shots carry over the line)
 
 ## Arc height (px) of the crossbar. A shot crossing the goal line ABOVE this is a
 ## point (over the bar); AT or BELOW it is a goal (driven in under the bar).
 ## match_scene reads this to score, and _draw rings the ball once it clears this
-## height so "over the bar" reads at a glance.
-const CROSSBAR_HEIGHT := 30.0
+## height so "over the bar" reads at a glance. Single source of truth in PitchGeometry.
+const CROSSBAR_HEIGHT := PitchGeometry.CROSSBAR_HEIGHT
 
 ## Steady lateral push (px/s²) applied to a ball in flight, set once per match by
 ## match_scene. Long kicks drift with it; short hand passes barely feel it.
@@ -65,10 +70,23 @@ const CARRY_SIDE   := 5.0    # screen px the held ball sits to the carrier's fac
 ## Texture2D before the first draw and nothing else changes.
 var sprite: Texture2D = null
 
+var _sfx_kick: AudioStreamPlayer = null
+var _sfx_pass: AudioStreamPlayer = null
+
 
 func _ready() -> void:
 	if sprite == null:
 		sprite = MatchSprites.ball()
+
+	_sfx_kick = AudioStreamPlayer.new()
+	_sfx_kick.stream = load("res://assets/audio/kick.wav")
+	_sfx_kick.volume_db = -4.0
+	add_child(_sfx_kick)
+
+	_sfx_pass = AudioStreamPlayer.new()
+	_sfx_pass.stream = load("res://assets/audio/hand_pass.wav")
+	_sfx_pass.volume_db = -6.0
+	add_child(_sfx_pass)
 
 
 func _physics_process(delta: float) -> void:
@@ -83,8 +101,7 @@ func _physics_process(delta: float) -> void:
 	$CollisionShape2D.disabled = ball_state != State.FREE
 	match ball_state:
 		State.FREE:
-			var speed := velocity.length()
-			velocity = velocity.move_toward(Vector2.ZERO, H_FRICTION * speed * delta + 30.0 * delta)
+			velocity = BallPhysics.ground_friction_step(velocity, delta)
 			move_and_slide()
 		State.CARRIED:
 			if carrier:
@@ -102,11 +119,12 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## Called by Player when they pick the ball up.
+## Called by a player node when it picks the ball up.
 func pick_up(new_carrier: Node2D) -> void:
 	ball_state   = State.CARRIED
 	carrier      = new_carrier
 	shooter      = null   # a fresh carry — clear any stale shooter credit
+	intended_receiver = null
 	height       = 0.0
 	vertical_speed = 0.0
 	velocity     = Vector2.ZERO
@@ -115,51 +133,66 @@ func pick_up(new_carrier: Node2D) -> void:
 		last_touch_team = t
 
 
-# Hand pass — short, flat punch. Distance scales with the hold (power 0..1): a
-# quick tap is a short pass to a nearby player; a full hold reaches the old fixed
-# range. Min is kept low so a close hand pass drops to a nearby team-mate instead
-# of flying straight past the receiver.
-const HAND_PASS_MIN := 120.0
-const HAND_PASS_MAX := 560.0
+# Hand pass — short, flat punch. Distance scales with the hold (power 0..1): a quick
+# tap is a short pass to a nearby player; a full hold reaches the old fixed range. The
+# launch profile (speed/loft) lives in BallPhysics so the sim shares it.
 
 ## Hand pass — punched along `direction`; distance scaled by `power` (0..1).
-func release_hand_pass(direction: Vector2, power: float = 1.0) -> void:
+func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D = null) -> void:
+	if _sfx_pass:
+		_sfx_pass.play()
 	carrier      = null
 	ball_state   = State.FLYING
-	velocity     = direction * lerpf(HAND_PASS_MIN, HAND_PASS_MAX, power)
-	height       = 6.0
-	vertical_speed = 40.0   # tiny loft so it reads as airborne
+	var launch := BallPhysics.hand_pass(direction, power)
+	velocity       = launch["velocity"]
+	height         = launch["height"]
+	vertical_speed = launch["vertical_speed"]
 	is_goal_attempt = false
 	shooter      = null     # a pass is not a shot — it can't register a score
+	intended_receiver = receiver
 
 
 ## Kicked pass — flatter than a shot, but with far more range than a hand pass: a
 ## full-power kick pass is a long, raking ball downfield. power 0..1 from the hold.
-func release_kick_pass(direction: Vector2, power: float) -> void:
+func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null) -> void:
+	if _sfx_kick:
+		_sfx_kick.play()
 	carrier        = null
 	ball_state     = State.FLYING
 	is_goal_attempt = false
 	shooter        = null   # a pass is not a shot — it can't register a score
-	velocity       = direction * lerpf(440.0, 900.0, power)
-	vertical_speed = lerpf(120.0, 200.0, power)
-	height         = 5.0
+	intended_receiver = receiver
+	var launch := BallPhysics.kick_pass(direction, power)
+	velocity       = launch["velocity"]
+	vertical_speed = launch["vertical_speed"]
+	height         = launch["height"]
 
 
 ## Charged kick. power 0..1. is_goal drives the scoring branch in match_scene.
 ## A point attempt is lofted so it clears the bar; a goal attempt is driven in
 ## low and hard, so a defender standing in front can block it (see match_scene).
 func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
+	if _sfx_kick:
+		_sfx_kick.volume_db = lerpf(-10.0, 0.0, power)
+		_sfx_kick.play()
 	carrier      = null
 	ball_state   = State.FLYING
 	is_goal_attempt = is_goal
-	if is_goal:
-		velocity       = direction * lerpf(540.0, 820.0, power)
-		vertical_speed = lerpf(50.0, 120.0, power)   # stays low — blockable
-		height         = 4.0
-	else:
-		velocity       = direction * lerpf(360.0, 720.0, power)
-		vertical_speed = lerpf(240.0, 460.0, power)  # lofted to clear the bar
-		height         = 5.0
+	intended_receiver = null
+	# A goal attempt stays low (blockable); a point is lofted to clear the bar. Both
+	# launch profiles live in BallPhysics so the sim resolves shots the same way.
+	var launch := BallPhysics.shot(direction, power, is_goal)
+	velocity       = launch["velocity"]
+	vertical_speed = launch["vertical_speed"]
+	height         = launch["height"]
+
+
+## Where the current airborne ball will land if no player gets there first. Used by
+## AI receivers and loose-ball chasers so they anticipate a pass rather than trail it.
+func predicted_landing_point() -> Vector2:
+	if ball_state != State.FLYING:
+		return global_position
+	return BallPhysics.landing_point(global_position, velocity, wind, height, vertical_speed)
 
 
 func _draw() -> void:

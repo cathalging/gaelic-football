@@ -14,19 +14,37 @@ signal match_finished(result: Dictionary)
 
 
 ## Quickly resolve a fixture without playing it. Deterministic given a seed so
-## multiplayer peers can independently compute the same outcome.
-## Returns a result Dictionary (see _empty_result for the shape).
-func simulate(_home: ClubData, _away: ClubData, _seed: int = 0) -> Dictionary:
-	# TODO: model possession, scoring chances and player ratings.
-	push_warning("MatchEngine.simulate not implemented yet (scaffold).")
-	return _empty_result()
+## multiplayer peers can independently compute the same outcome. Delegates to the
+## headless MatchRunner (pure logic in systems/match/), which drives the SAME brain the
+## played match uses — AIBrain decisions + Referee rules + BallPhysics flight — through a
+## fixed-dt tick-loop, so a simulated and a played fixture reason identically. Returns a
+## result Dictionary in the canonical shape (see _empty_result), identical to a played match.
+##
+## The older statistical MatchSimulator (systems/match/match_simulator.gd) is kept as a
+## fallback while the shared-brain scorelines are validated; it can be retired once parity
+## is confirmed.
+func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
+	return MatchRunner.simulate(home, away, seed)
 
 
-## Hand off to the interactive match scene. The result is delivered later via
-## the match_finished signal when play ends.
-func play(_home: ClubData, _away: ClubData) -> void:
-	# TODO: load scenes/match/match.tscn, feed it the teams, await its result.
-	push_warning("MatchEngine.play not implemented yet (scaffold).")
+## Hand off to the interactive match scene to be played by hand. Builds a single-
+## player MatchConfig for the two teams and routes to the match scene via
+## GameManager (the one place scene changes live). The result is delivered later via
+## the match_finished signal — the match scene calls report_play_result() at full
+## time. `seed` makes the match's deterministic rolls reproducible across peers.
+func play(home: ClubData, away: ClubData, seed: int = 0) -> void:
+	var cfg := MatchConfig.single_player()
+	cfg.home_club  = home
+	cfg.away_club  = away
+	cfg.match_seed = seed
+	GameManager.start_match(cfg)
+
+
+## Called by the interactive match scene when play ends, to deliver the played
+## result in the same shape simulate() returns. Career systems connect to
+## match_finished and treat a played and a simulated fixture identically.
+func report_play_result(result: Dictionary) -> void:
+	match_finished.emit(result)
 
 
 ## The canonical result shape. Gaelic football scoring is goals (worth 3) and

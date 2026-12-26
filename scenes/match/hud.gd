@@ -162,6 +162,18 @@ func clear_status() -> void:
 		_status_label.visible = false
 
 
+## Set the on-screen team names (the labels either side of the score). Quick Play
+## leaves the scene's default HOME / AWAY; a career match passes the real club names
+## from MatchConfig.home_club / away_club.
+func set_team_names(home: String, away: String) -> void:
+	var home_name := $UIRoot/ScoreBox/HomeName as Label
+	var away_name := $UIRoot/ScoreBox/AwayName as Label
+	if home_name != null and not home.is_empty():
+		home_name.text = home
+	if away_name != null and not away.is_empty():
+		away_name.text = away
+
+
 ## Display score in GAA notation: goals-points (e.g. "1-08").
 func update_score(home_g: int, home_p: int, away_g: int, away_p: int) -> void:
 	_home_label.text = "%d-%02d" % [home_g, home_p]

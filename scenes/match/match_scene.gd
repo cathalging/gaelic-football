@@ -8,20 +8,14 @@ extends Node2D
 @onready var _ball: Ball = $Ball
 @onready var _hud:  HUD  = $HUD
 
-const HALF_LENGTH   := 900.0     # must match pitch.gd
-const HALF_WIDTH    := 560.0     # must match pitch.gd
-const GOAL_HW       := 58.0      # must match pitch.gd (widened so low shots can score)
-const SCORE_MARGIN  := 8.0       # px of leeway outside the posts that still counts a score
+const HALF_LENGTH   := PitchGeometry.HALF_LENGTH   # single source of truth: PitchGeometry
+const HALF_WIDTH    := PitchGeometry.HALF_WIDTH
+const GOAL_HW       := PitchGeometry.GOAL_HW       # widened so low shots can score
 const HALF_DURATION := 30.0 * 60.0  # 30 game-minutes in game-seconds
 
-# ── Referee geometry (px from the relevant goal/end line; ~13 px/m) ─────────────
-const SMALL_SQ_DEPTH := 58.0     # small rectangle — kickouts & square-ball checks
-const SMALL_SQ_HW    := 91.0
-const LARGE_SQ_DEPTH := 170.0    # large rectangle (13 m line) — penalty area
-const LARGE_SQ_HW    := 124.0
-const FORTY_FIVE_X   := 315.0    # |x| of the 45 m line (900 − 585; see pitch.gd)
-const PENALTY_DIST   := 143.0    # penalty spot, 11 m out from goal
-const SET_PIECE_RETREAT := 170.0 # opposition must stand 13 m back from the ball
+# Referee geometry (squares, 45 m line, penalty spot, set-piece retreat) and the
+# scoring + keeper-save odds now live in systems/match/referee.gd (Referee) as pure,
+# node-free rules the headless sim can reuse. Reference them as Referee.<NAME>.
 # A player taking a set piece / kickout has no countdown — they take it in their
 # own time. An AI taker instead waits this long before kicking, so the human gets
 # a beat to read the restart and react rather than being caught by an instant kick.
@@ -48,28 +42,24 @@ var _settle_timer        := 0.0
 var _settle_kickout_team := 0
 
 # ── Goal feel: screen shake + slow-motion replay ─────────────────────────────────
-const GOAL_SHAKE     := 16.0    # camera shake magnitude (px) on a goal
+const GOAL_SHAKE     := 16.0    # camera shake magnitude (px) on a goal — see BroadcastCamera
 const FOUL_SHAKE     := 6.0     # smaller jolt when a card is shown
-const SHAKE_DECAY    := 34.0    # px/sec the shake magnitude bleeds off
 const REPLAY_SECONDS := 2.0     # how much footage to replay after a goal
 const REPLAY_SPEED   := 0.3     # 0.3× = slow motion
 const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 
-@onready var _camera: Camera2D = $BroadcastCamera
+@onready var _camera: BroadcastCamera = $BroadcastCamera
 @onready var _crowd_audio: Node = $CrowdAudio
 
-# ── Broadcast camera ──────────────────────────────────────────────────────────--
-# A TV-style camera over the projected (2.5D) scene: it mostly *turns* to follow
-# play left↔right with a loose, smoothed positional follow, staying near the
-# pitch's vertical centre rather than glued to the ball. See _update_camera.
-const CAM_FOLLOW_X  := 5.0    # horizontal follow responsiveness (loose, smoothed)
-const CAM_FOLLOW_Y  := 2.0    # vertical follow responsiveness (gentler)
-const CAM_VERT_BIAS := 0.30   # only drift this fraction toward the ball's screen y
-const CAM_MAX_ROT   := 0.06   # rad of pan/turn at the extremes of the pitch
-const CAM_ROT_LERP  := 2.5    # how quickly the pan eases toward its target angle
+var _sfx: AudioStreamPlayer = null
+const _SFX_WHISTLE  := "res://assets/audio/whistle.wav"
+const _SFX_TACKLE   := "res://assets/audio/tackle.wav"
+const _SFX_SAVE     := "res://assets/audio/save.wav"
+const _SFX_BLOCK    := "res://assets/audio/block.wav"
 
-var _fx_rng := RandomNumberGenerator.new()   # presentation-only (shake) — not the sim RNG
-var _shake_mag := 0.0
+# The TV-style broadcast camera (follow + screen-shake) lives in its own node now —
+# see scenes/match/broadcast_camera.gd. match_scene wires the ball into it on spawn
+# and requests jolts via _camera.add_shake().
 
 # Replay ring buffer of per-frame snapshots and playback cursor.
 var _replay_frames: Array = []
@@ -120,13 +110,9 @@ const KNOCK_LOOSE_SPEED   := 360.0  # speed the ball spills at when knocked loos
 const CONTEST_FOUL_OFF       := 0.46  # |cursor-0.5| at/above this = foul (front/side)
 const CONTEST_FOUL_OFF_BEHIND := 0.36 # …a bit easier to foul when tackling from behind
 
-# AI tackle tuning (stat-scaled later). Per-physics-frame chance an in-range AI
-# defender commits, then the odds of each outcome on an attempt.
-const AI_TACKLE_CHANCE  := 0.05
-const AI_PERFECT_CHANCE := 0.30     # roll < this           → clean steal
-const AI_SUCCESS_CHANCE := 0.65     # roll < this (and ≥ above) → knock loose; else fail
-const AI_FOUL_FRONT     := 0.06     # chance a failed front/side tackle is a foul
-const AI_FOUL_BEHIND    := 0.20     # chance a failed behind tackle is a foul
+# AI tackle odds (per-frame commit chance and the outcome bands) now live in Referee
+# (Referee.AI_TACKLE_CHANCE / AI_PERFECT_CHANCE / AI_SUCCESS_CHANCE / AI_FOUL_*), so the
+# headless sim resolves tackles on the same numbers. Referenced as Referee.<NAME> below.
 
 var _rng := RandomNumberGenerator.new()
 
@@ -226,19 +212,42 @@ var _last_pass_team := -1
 var _tactics_a: TacticsData = TacticsData.new()
 var _tactics_b: TacticsData = TacticsData.new()
 
+# TeamPlanner phase clock. A possession change opens a short counter/recovery
+# window, after which both sides settle into their normal attacking/defensive shape.
+var _phase_possession_team := -1
+var _phase_possession_age := 0.0
+
+# The two clubs contesting this match (from GameManager.match_config). null in Quick
+# Play with no career context — placeholder squads are synthesised (see _resolve_squad).
+var _home_club: ClubData = null
+var _away_club: ClubData = null
+## Seed for this match's deterministic rolls (tackle/save outcomes, wind, shot
+## spread). From MatchConfig.match_seed; 0 = the default Quick Play seed. Mixed into
+## the sim RNGs so a given seed reproduces the match (see CLAUDE.md determinism).
+var _match_seed := 0
+
 # Player switching. switch_player takes the seat's teammate nearest the ball (or
 # the opposition carrier), skipping any player another human already controls;
 # repeated presses within SWITCH_CYCLE_TIME step out to the next-nearest. A
 # right-stick flick instead grabs the nearest player in that direction. The cycle
 # state lives per seat on the PlayerInput.
-const SWITCH_CYCLE_TIME := 1.3
+const SWITCH_CYCLE_TIME := 0.3
 const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
 
 func _ready() -> void:
-	_spawn_team(0, _TEAM_A_POSITIONS, _team_a)
-	_spawn_team(1, _TEAM_B_POSITIONS, _team_b)
+	var cfg: MatchConfig = GameManager.match_config
+	if cfg == null:
+		cfg = MatchConfig.single_player()
+	_home_club  = cfg.home_club
+	_away_club  = cfg.away_club
+	_match_seed = cfg.match_seed
+	if _home_club != null and _away_club != null:
+		_hud.set_team_names(_home_club.club_name, _away_club.club_name)
+
+	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0))
+	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1))
 
 	for ai in _team_a:
 		(ai as AIPlayer).enemies = _team_b
@@ -253,10 +262,13 @@ func _ready() -> void:
 
 	# Seeded RNG for AI tackle resolution — avoids global randf() so the live
 	# scene stays reproducible from a fixed seed (see CLAUDE.md determinism rules).
-	_rng.seed = 0x6AA11
-	# A separate, randomised RNG for purely cosmetic effects (camera shake) so it
-	# never perturbs the seeded simulation rolls above.
-	_fx_rng.randomize()
+	# The match seed is mixed in so different fixtures differ while a given seed
+	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
+	_rng.seed = 0x6AA11 ^ _match_seed
+
+	_sfx = AudioStreamPlayer.new()
+	_sfx.bus = "Master"
+	add_child(_sfx)
 
 	_setup_slots()
 
@@ -266,9 +278,19 @@ func _ready() -> void:
 	_hud.set_clock("H1  00:00")
 	_hud.setup_minimap(_team_a, _team_b, _ball, HALF_LENGTH, HALF_WIDTH)
 
-	# Snap the broadcast camera onto the projected ball so it doesn't swoop in.
+	# Wire the ball into the broadcast camera and snap it onto the projected ball so it
+	# doesn't swoop in. The camera then drives its own follow + shake each frame.
+	_camera.ball = _ball
 	_camera.make_current()
 	_camera.global_position = PitchProjection.ground(_ball.global_position)
+
+
+func _play_sfx(path: String, vol_db: float = 0.0) -> void:
+	if _sfx == null:
+		return
+	_sfx.stream = load(path)
+	_sfx.volume_db = vol_db
+	_sfx.play()
 
 
 ## Pick a steady match wind from the seeded RNG and tell the ball about it. Drawn
@@ -311,6 +333,7 @@ func _physics_process(delta: float) -> void:
 		_update_hud_indicators()
 		return
 	_record_frame()
+	_update_team_phases(delta)
 	_update_ball_chasers()
 	_update_human_assignment()
 	_ai_tackles()
@@ -327,12 +350,31 @@ func _physics_process(delta: float) -> void:
 	_update_hud_indicators()
 
 
+## Assign a shared phase to every player. This is deliberately central rather than
+## every player inferring a phase from local distance, so a transition reads as a
+## coordinated team movement and remains easy to reproduce in MatchRunner.
+func _update_team_phases(delta: float) -> void:
+	var possession := -1
+	if _ball.carrier != null:
+		possession = (_ball.carrier as AIPlayer).team
+	if possession != _phase_possession_team:
+		_phase_possession_team = possession
+		_phase_possession_age = 0.0
+	else:
+		_phase_possession_age += delta
+	for team_id in [0, 1]:
+		var tactics := _tactics_a if team_id == 0 else _tactics_b
+		var phase := TeamPlanner.phase_for(team_id, possession, _phase_possession_age,
+				tactics.counter_window)
+		var roster: Array = _team_a if team_id == 0 else _team_b
+		for player in roster:
+			(player as AIPlayer).team_phase = phase
+
+
 func _process(delta: float) -> void:
 	for s in _slots:
 		var slot := s as PlayerInput
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
-	_update_shake(delta)
-	_update_camera(delta)
 	if _play_state == Play.REPLAY:
 		_tick_replay(delta)
 		return
@@ -346,7 +388,7 @@ func _process(delta: float) -> void:
 
 # ── Spawning ───────────────────────────────────────────────────────────────────
 
-func _spawn_team(team_id: int, positions: Array, roster: Array) -> void:
+func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array) -> void:
 	for i in positions.size():
 		var pos: Vector2 = positions[i]
 		var ai     := AIPlayer.new()
@@ -355,6 +397,8 @@ func _spawn_team(team_id: int, positions: Array, roster: Array) -> void:
 		ai.is_keeper = i == 0   # roster index 0 is the goalkeeper
 		ai.ball    = _ball
 		ai.tactics = _tactics_a if team_id == 0 else _tactics_b
+		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
+		ai.match_seed = _match_seed
 		var shape  := CollisionShape2D.new()
 		var circle := CircleShape2D.new()
 		circle.radius = AIPlayer.PLAYER_RADIUS
@@ -366,6 +410,39 @@ func _spawn_team(team_id: int, positions: Array, roster: Array) -> void:
 		roster.append(ai)
 	for ai in roster:
 		(ai as AIPlayer).teammates = roster
+
+
+## Build the 15-man squad (Array[PlayerData]) for a team, indexed to match the
+## formation arrays: 0 = GK, 1–6 backs, 7–8 midfield, 9–14 forwards. A career match
+## passes a ClubData whose squad supplies each player's attributes; Quick Play has no
+## club, so we synthesise baseline players (every attribute 50). The AIPlayer
+## attribute mapping treats 50 as "play exactly as the pre-attribute build did", so a
+## placeholder squad reproduces today's feel — quality only matters once a career
+## supplies real, varied squads. A partial club squad is padded with placeholders.
+func _resolve_squad(club: ClubData, team_id: int) -> Array:
+	var src: Array = club.squad if club != null else []
+	var out: Array = []
+	for i in _TEAM_A_POSITIONS.size():
+		if i < src.size() and src[i] != null:
+			out.append(src[i])
+		else:
+			var pd := PlayerData.new()
+			pd.position     = _placeholder_position(i)
+			pd.display_name = "%s %d" % ["Home" if team_id == 0 else "Away", i + 1]
+			out.append(pd)
+	return out
+
+
+## The on-pitch position string for formation index `i` (see the formation arrays),
+## used when synthesising a placeholder squad.
+func _placeholder_position(i: int) -> String:
+	if i == 0:
+		return "GK"
+	if i <= 6:
+		return "DEF"
+	if i <= 8:
+		return "MID"
+	return "FWD"
 
 
 # ── Man-marking assignments ──────────────────────────────────────────────────────
@@ -428,7 +505,7 @@ func _slot_controlling(player: AIPlayer) -> PlayerInput:
 
 ## Hand `slot` control of `target`: release the seat's previous player back to AI,
 ## take the target off any other seat, and wire the new one. Dash refills so a
-## switched-to player is always ready (it recovers in the background).
+## switched-to player can immediately make a decisive break after winning the ball.
 func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	if target == null or slot.controlled == target:
 		return
@@ -709,7 +786,9 @@ func _tick_human_contest(delta: float) -> void:
 	elif _contest_cursor <= 0.0:
 		_contest_cursor = 0.0
 		_contest_dir    = 1.0
-	_hud.show_tackle_meter(_contest_cursor, CONTEST_GOOD_HW, CONTEST_PERFECT_HW)
+	# A better defender (higher tackling) gets a wider sweet spot; 50 = the base widths.
+	var skill := _contest_defender.tackle_skill()
+	_hud.show_tackle_meter(_contest_cursor, CONTEST_GOOD_HW * skill, CONTEST_PERFECT_HW * skill)
 
 	var v := _contest_victim
 	# Carrier was dispossessed some other way (steps, another tackler) → call it off.
@@ -734,11 +813,18 @@ func _resolve_human_contest() -> void:
 	var vic := _contest_victim
 	var foul := false
 	if vic != null and vic.is_carrying:
+		# Scale the sweet-spot widths by the defender's tackling (matches the meter
+		# drawn in _tick_human_contest); 50 = the base widths.
+		var skill := def.tackle_skill()
+		var perfect_hw := CONTEST_PERFECT_HW * skill
+		var good_hw := CONTEST_GOOD_HW * skill
 		var foul_off := CONTEST_FOUL_OFF_BEHIND if not def.is_legal_tackle_angle(vic) else CONTEST_FOUL_OFF
-		if off <= CONTEST_PERFECT_HW:
+		if off <= perfect_hw:
+			_play_sfx(_SFX_TACKLE)
 			def.steal_from(vic)
 			_hud.show_event("Clean tackle!", 1.0)
-		elif off <= CONTEST_GOOD_HW:
+		elif off <= good_hw:
+			_play_sfx(_SFX_TACKLE, -4.0)
 			def.knock_loose(vic, _loose_dir(vic), KNOCK_LOOSE_SPEED)
 			_hud.show_event("Ball loose!", 1.0)
 		elif off >= foul_off:
@@ -781,7 +867,7 @@ func _ai_tackles() -> void:
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
-		if _rng.randf() > AI_TACKLE_CHANCE:
+		if _rng.randf() > Referee.AI_TACKLE_CHANCE:
 			continue
 		_ai_attempt_tackle(d, victim)
 		return
@@ -789,14 +875,19 @@ func _ai_tackles() -> void:
 
 func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
-	if roll < AI_PERFECT_CHANCE:
+	# A better tackler (higher tackling attribute) widens both success bands; 50 = the
+	# original constants, so a default squad rolls exactly as before.
+	var skill := defender.tackle_skill()
+	var perfect := Referee.AI_PERFECT_CHANCE * skill
+	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
+	if roll < perfect:
 		defender.steal_from(victim)
-	elif roll < AI_SUCCESS_CHANCE:
+	elif roll < success:
 		defender.knock_loose(victim, _loose_dir(victim), KNOCK_LOOSE_SPEED)
 	else:
 		# Failed tackle — usually just a missed challenge, only occasionally a foul
 		# (and a little more often when coming from behind).
-		var foul_chance := AI_FOUL_BEHIND if not defender.is_legal_tackle_angle(victim) else AI_FOUL_FRONT
+		var foul_chance := Referee.AI_FOUL_BEHIND if not defender.is_legal_tackle_angle(victim) else Referee.AI_FOUL_FRONT
 		if _rng.randf() < foul_chance:
 			defender.begin_tackle_cooldown(AIPlayer.TACKLE_COOLDOWN)
 			_on_tackle_foul(victim.team, victim.global_position)
@@ -817,20 +908,32 @@ func _update_ball_chasers() -> void:
 
 
 func _assign_chaser(team: Array, skip_human: bool) -> void:
-	# Clear all chaser flags first.
+	# Clear both defensive assignments first.
 	for t in team:
 		var ai := t as AIPlayer
 		if not (skip_human and ai.is_human_controlled):
 			ai.is_ball_chaser = false
+			ai.is_press_support = false
 
-	# If any team member is carrying the ball, everyone else should support — no chaser needed.
+	# In possession the team stretches into its attacking shape. When defending a
+	# carrier, assign a primary chaser plus one goalside cover defender; the rest keep
+	# their marks and lanes so pressure stays compact rather than congested.
 	for t in team:
 		if (t as AIPlayer).is_carrying:
 			return
+	var enemy_carrier := _opponent_carrier_of((team[0] as AIPlayer).team)
+	if enemy_carrier != null:
+		_assign_press_pair(team, skip_human, enemy_carrier)
+		return
 
 	# Ball is loose — designate the closest eligible AI as chaser. The keeper is
 	# never the chaser; it holds its line and only gathers balls that come to it.
 	var chaser: AIPlayer = null
+	var recovery_point := _ball.predicted_landing_point() if _ball.ball_state == Ball.State.FLYING else _ball.global_position
+	var receiver := _ball.intended_receiver as AIPlayer
+	if receiver != null and receiver in team and not (skip_human and receiver.is_human_controlled):
+		receiver.is_ball_chaser = true
+		return
 	var best_dist := INF
 	for t in team:
 		var ai := t as AIPlayer
@@ -838,12 +941,29 @@ func _assign_chaser(team: Array, skip_human: bool) -> void:
 			continue
 		if ai.is_keeper:
 			continue
-		var d := ai.global_position.distance_to(_ball.global_position)
+		var d := ai.global_position.distance_to(recovery_point)
 		if d < best_dist:
 			best_dist = d
 			chaser    = ai
 	if chaser:
 		chaser.is_ball_chaser = true
+
+
+## Pick the closest defender to harry the carrier, then a second one to shade the
+## goalside exit. The support role is deliberately not a second full-speed chaser.
+func _assign_press_pair(team: Array, skip_human: bool, carrier: AIPlayer) -> void:
+	var ranked: Array[AIPlayer] = []
+	for t in team:
+		var ai := t as AIPlayer
+		if ai.is_keeper or (skip_human and ai.is_human_controlled):
+			continue
+		ranked.append(ai)
+	ranked.sort_custom(func(a: AIPlayer, b: AIPlayer) -> bool:
+		return a.global_position.distance_to(carrier.global_position) < b.global_position.distance_to(carrier.global_position))
+	if not ranked.is_empty():
+		ranked[0].is_ball_chaser = true
+	if ranked.size() > 1:
+		ranked[1].is_press_support = true
 
 
 # ── Shot blocking (charge-down) ──────────────────────────────────────────────────
@@ -890,7 +1010,8 @@ func _check_shot_block(delta: float) -> void:
 		_ball.last_touch_team = ai.team
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
-		_add_shake(FOUL_SHAKE)
+		_play_sfx(_SFX_BLOCK)
+		_camera.add_shake(FOUL_SHAKE)
 		_hud.show_event("Blocked!", 1.0)
 		return
 
@@ -902,9 +1023,7 @@ func _check_shot_block(delta: float) -> void:
 # keeper is nearly always saved, one placed into the far corner usually beats them.
 # This is what makes placement (and the keeper's positioning) decide goals.
 const KEEPER_SAVE_TRIGGER := 70.0   # ball within this of the goal line → resolve the save
-const KEEPER_SAVE_SPAN    := 95.0   # keeper-to-ball gap over which save odds fall to the floor
-const KEEPER_SAVE_MAX     := 0.85   # best save chance (shot right at the keeper)
-const KEEPER_SAVE_MIN     := 0.08   # floor save chance (perfectly placed corner)
+# Save odds (span/max/min) are Referee.keeper_save_chance — see systems/match/referee.gd.
 
 var _save_rolled := false   # at most one save attempt per shot
 
@@ -931,8 +1050,7 @@ func _check_keeper_save() -> void:
 	# The keeper defending the goal the ball is heading toward.
 	var keeper := (_team_a if goal_sign < 0.0 else _team_b)[0] as AIPlayer
 	var gap := absf(keeper.global_position.y - by)
-	var closeness := clampf(1.0 - gap / KEEPER_SAVE_SPAN, 0.0, 1.0)
-	var chance := lerpf(KEEPER_SAVE_MIN, KEEPER_SAVE_MAX, closeness)
+	var chance := Referee.keeper_save_chance(gap)
 	_save_rolled = true
 	if _rng.randf() >= chance:
 		return   # beaten — the ball runs on to _check_scoring for the goal
@@ -944,7 +1062,8 @@ func _check_keeper_save() -> void:
 	_ball.last_touch_team = keeper.team
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
-	_add_shake(FOUL_SHAKE)
+	_play_sfx(_SFX_SAVE)
+	_camera.add_shake(FOUL_SHAKE)
 	_hud.show_event("Save!", 1.0)
 
 
@@ -968,27 +1087,15 @@ func _check_scoring() -> void:
 	if _ball.ball_state != Ball.State.FLYING and prev_h <= 0.0:
 		return
 
-	# Which goal line, if any, did the path cross this frame?
-	var goal_sign := 0.0
-	if prev.x < HALF_LENGTH and cur.x >= HALF_LENGTH:
-		goal_sign = 1.0
-	elif prev.x > -HALF_LENGTH and cur.x <= -HALF_LENGTH:
-		goal_sign = -1.0
-	else:
-		return
+	# Did the ball's path cross a goal line on target this frame? The swept crossing
+	# point and arc height are judged in Referee (pure rules); we just apply the verdict.
+	var verdict := Referee.scoring_verdict(prev, prev_h, cur, _ball.height)
+	if not verdict["scored"]:
+		return   # no crossing, or wide — _check_out_of_bounds handles the restart
 
-	var line_x := goal_sign * HALF_LENGTH
-	var denom := cur.x - prev.x
-	var t := clampf((line_x - prev.x) / denom, 0.0, 1.0) if absf(denom) > 0.001 else 1.0
-	var cross_y := lerpf(prev.y, cur.y, t)
-	if absf(cross_y) > GOAL_HW + SCORE_MARGIN:
-		return   # wide — _check_out_of_bounds will award the kickout / 45
-
-	var attacking := 0 if goal_sign > 0.0 else 1
+	var attacking: int = verdict["attacking"]
 	var defending := _other_team(attacking)
-	# Over the bar (or a lofted point) = point; driven in under the bar = goal.
-	var cross_h := lerpf(prev_h, _ball.height, t)
-	var is_goal := cross_h <= Ball.CROSSBAR_HEIGHT
+	var is_goal: bool = verdict["is_goal"]   # under the bar = goal, over the bar = point
 	# Square ball only disallows a goal (an attacker fouling the small square).
 	if is_goal and _square_ball(attacking):
 		_award_square_ball(defending)
@@ -1036,7 +1143,7 @@ func _score_for_away(is_goal: bool) -> void:
 ## A goal: jolt the camera, cheer the crowd, then roll the slow-motion replay.
 ## The kickout to `kickout_team` is awarded once the replay finishes.
 func _celebrate_goal(kickout_team: int) -> void:
-	_add_shake(GOAL_SHAKE)
+	_camera.add_shake(GOAL_SHAKE)
 	if _crowd_audio:
 		_crowd_audio.react_score(true)
 	_start_replay(kickout_team)
@@ -1169,6 +1276,7 @@ func _on_half_over() -> void:
 		_ball.global_position = Vector2.ZERO   # park it safely in-bounds for the break
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
+		_play_sfx(_SFX_WHISTLE, 2.0)
 		_hud.show_event("HALF TIME", 3.0)
 		await get_tree().create_timer(3.5).timeout
 		_half       = 2
@@ -1179,10 +1287,15 @@ func _on_half_over() -> void:
 		_halftime_pause = false
 		_clock_frozen = false
 	else:
+		_play_sfx(_SFX_WHISTLE, 2.0)
 		_hud.show_event("FULL TIME", 3.0)
 		_hud.show_scoreboard(
 			_home_goals, _home_points, _away_goals, _away_points, _top_scorers()
 		)
+		# Deliver the played result in MatchEngine's canonical shape, so career
+		# systems treat a played and a simulated fixture identically. Quick Play has
+		# no listener; career flow will connect to match_finished to record it.
+		MatchEngine.report_play_result(_build_result())
 		await get_tree().create_timer(9.0).timeout
 		GameManager.return_to_main_menu()
 
@@ -1231,21 +1344,16 @@ func _predicted_landing(shot: Dictionary) -> Vector2:
 	var dir: Vector2 = shot["dir"]
 	dir = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
 	var power: float = shot["power"]
-	var speed := 0.0
-	var v0    := 0.0
-	var h0    := 0.0
+	# Build the same launch profile the kick will use (BallPhysics — the single source
+	# of truth for every kick), then read off its closed-form landing point. Only the
+	# random shot spread is omitted, as it is applied at release.
+	var launch: Dictionary
 	match shot["kind"]:
-		"point":
-			speed = lerpf(360.0, 720.0, power); v0 = lerpf(240.0, 460.0, power); h0 = 5.0
-		"goal":
-			speed = lerpf(540.0, 820.0, power); v0 = lerpf(50.0, 120.0, power);  h0 = 4.0
-		_:  # "kick_pass"
-			speed = lerpf(440.0, 900.0, power); v0 = lerpf(120.0, 200.0, power); h0 = 5.0
-	# Time of flight until the arc returns to the ground: h0 + v0·t − ½g·t² = 0.
-	var g := Ball.GRAVITY
-	var t := (v0 + sqrt(v0 * v0 + 2.0 * g * h0)) / g
-	var vel := dir * speed
-	return _ball.global_position + vel * t + 0.5 * _ball.wind * t * t
+		"point": launch = BallPhysics.shot(dir, power, false)
+		"goal":  launch = BallPhysics.shot(dir, power, true)
+		_:       launch = BallPhysics.kick_pass(dir, power)
+	return BallPhysics.landing_point(_ball.global_position, launch["velocity"],
+			_ball.wind, launch["height"], launch["vertical_speed"])
 
 
 # ── Events ─────────────────────────────────────────────────────────────────────
@@ -1262,10 +1370,10 @@ func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
 	if _crowd_audio:
 		_crowd_audio.react_foul()
 	var attack_sign := signf(_attack_goal_x(fouled_team))
-	if _in_large_square(pos, attack_sign):
+	if Referee.in_large_square(pos, attack_sign):
 		# A cynical foul denying a goal chance in the square — straight red.
 		_hud.show_card(true)
-		_add_shake(FOUL_SHAKE)
+		_camera.add_shake(FOUL_SHAKE)
 		_award_penalty(fouled_team)
 	else:
 		# A clumsy illegal challenge — yellow card and a free (advantage permitting).
@@ -1322,7 +1430,7 @@ func _check_mark() -> void:
 	_kickout_pending = false
 	if catcher.team != _kickout_team or catcher.is_keeper:
 		return   # opposition broke it up, or the keeper kept it short — no mark
-	if absf(catcher.global_position.x) <= FORTY_FIVE_X + 40.0:
+	if absf(catcher.global_position.x) <= Referee.FORTY_FIVE_X + 40.0:
 		# Caught out around midfield, beyond the 45 — that's a mark.
 		_hud.show_event("Mark!", 1.5)
 		_award_free(catcher.team, catcher.global_position)
@@ -1337,12 +1445,12 @@ func _award_free(team: int, pos: Vector2) -> void:
 
 func _award_penalty(team: int) -> void:
 	var goal_x := _attack_goal_x(team)
-	var spot   := Vector2(goal_x - signf(goal_x) * PENALTY_DIST, 0.0)
+	var spot   := Vector2(goal_x - signf(goal_x) * Referee.PENALTY_DIST, 0.0)
 	_award_set_piece("Penalty!", spot, _nearest_player(team, spot))
 
 
 func _award_45(team: int, end_sign: float, y: float) -> void:
-	var spot := Vector2(end_sign * FORTY_FIVE_X, clampf(y, -HALF_WIDTH + 40.0, HALF_WIDTH - 40.0))
+	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X, clampf(y, -HALF_WIDTH + 40.0, HALF_WIDTH - 40.0))
 	_award_set_piece("45", spot, _nearest_player(team, spot))
 
 
@@ -1382,6 +1490,7 @@ func _award_square_ball(defending_team: int) -> void:
 ## Pass `reset_home` (kickouts) to snap both teams back to their formation spots
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
+	_play_sfx(_SFX_WHISTLE, -4.0)
 	if _contest_active:
 		_end_human_contest()   # a whistle ends any in-progress tackle contest
 	# Any whistle ends a running advantage and clears a pending mark.
@@ -1526,16 +1635,17 @@ func _reset_to_home_positions() -> void:
 		ai._dash_time      = 0.0   # kill any in-flight dash burst so they hold the spot
 
 
-## Shove every opponent of `taker_team` out to SET_PIECE_RETREAT from the ball.
+## Shove every opponent of `taker_team` out to Referee.SET_PIECE_RETREAT from the ball.
 func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
 	var opp: Array = _team_b if taker_team == 0 else _team_a
+	var retreat := Referee.SET_PIECE_RETREAT
 	for t in opp:
 		var ai := t as AIPlayer
 		var off := ai.global_position - spot
 		var d := off.length()
-		if d < SET_PIECE_RETREAT:
+		if d < retreat:
 			var dir := off.normalized() if d > 0.01 else Vector2.UP
-			ai.global_position = _clamp_to_pitch(spot + dir * SET_PIECE_RETREAT)
+			ai.global_position = _clamp_to_pitch(spot + dir * retreat)
 
 
 ## Push any player overlapping the taker out to a clear gap, so a teammate (or the
@@ -1573,19 +1683,22 @@ func _give_ball_to(taker: AIPlayer, spot: Vector2) -> void:
 
 
 # ── Referee geometry helpers ────────────────────────────────────────────────--
+# Thin delegators to the node-free rules in systems/match/referee.gd (Referee), kept
+# so the many in-scene call sites read unchanged while the logic lives in one reusable
+# place. The squares/45/penalty geometry and the scoring + keeper-save odds are there.
 
 func _other_team(team: int) -> int:
-	return 0 if team == 1 else 1
+	return Referee.other_team(team)
 
 
 ## Goal x-coordinate the given team attacks.
 func _attack_goal_x(team: int) -> float:
-	return HALF_LENGTH if team == 0 else -HALF_LENGTH
+	return Referee.attack_goal_x(team)
 
 
 ## Goal x-coordinate the given team defends.
 func _defend_goal_x(team: int) -> float:
-	return -HALF_LENGTH if team == 0 else HALF_LENGTH
+	return Referee.defend_goal_x(team)
 
 
 ## True if any player of `attacking_team` is inside the small square they attack
@@ -1594,24 +1707,13 @@ func _square_ball(attacking_team: int) -> bool:
 	var s: float    = signf(_attack_goal_x(attacking_team))
 	var roster: Array = _team_a if attacking_team == 0 else _team_b
 	for t in roster:
-		if _in_small_square((t as AIPlayer).global_position, s):
+		if Referee.in_small_square((t as AIPlayer).global_position, s):
 			return true
 	return false
 
 
-func _in_small_square(pos: Vector2, goal_sign: float) -> bool:
-	return pos.x * goal_sign >= HALF_LENGTH - SMALL_SQ_DEPTH and absf(pos.y) <= SMALL_SQ_HW
-
-
-func _in_large_square(pos: Vector2, goal_sign: float) -> bool:
-	return pos.x * goal_sign >= HALF_LENGTH - LARGE_SQ_DEPTH and absf(pos.y) <= LARGE_SQ_HW
-
-
 func _clamp_to_pitch(pos: Vector2) -> Vector2:
-	return Vector2(
-		clampf(pos.x, -HALF_LENGTH + 20.0, HALF_LENGTH - 20.0),
-		clampf(pos.y, -HALF_WIDTH + 20.0, HALF_WIDTH - 20.0)
-	)
+	return Referee.clamp_to_pitch(pos)
 
 
 func _nearest_player(team: int, spot: Vector2) -> AIPlayer:
@@ -1640,46 +1742,6 @@ func _update_hud_indicators() -> void:
 		var c := (_slots[i] as PlayerInput).controlled as AIPlayer
 		if c:
 			_hud.set_player_stamina(i, c.stamina)
-
-
-# ── Camera shake ────────────────────────────────────────────────────────────────
-
-## Request a shake of at least `mag` pixels (the strongest pending request wins).
-func _add_shake(mag: float) -> void:
-	_shake_mag = maxf(_shake_mag, mag)
-
-
-## Bleed the shake off each frame, jittering the camera offset while it lasts.
-func _update_shake(delta: float) -> void:
-	if _camera == null:
-		return
-	if _shake_mag <= 0.0:
-		_camera.offset = Vector2.ZERO
-		return
-	_shake_mag = maxf(0.0, _shake_mag - SHAKE_DECAY * delta)
-	_camera.offset = Vector2(
-		_fx_rng.randf_range(-_shake_mag, _shake_mag),
-		_fx_rng.randf_range(-_shake_mag, _shake_mag)
-	)
-
-
-# ── Broadcast camera ──────────────────────────────────────────────────────────--
-
-## Drive the camera over the projected scene like a TV broadcast: a loose, smoothed
-## follow that mostly turns (rotates) to track play left↔right while staying close
-## to the pitch's vertical centre, rather than locking onto the ball.
-func _update_camera(delta: float) -> void:
-	if _camera == null:
-		return
-	var target := PitchProjection.ground(_ball.global_position)
-	var cam := _camera.global_position
-	var fx := lerpf(cam.x, target.x,                   clampf(CAM_FOLLOW_X * delta, 0.0, 1.0))
-	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS,   clampf(CAM_FOLLOW_Y * delta, 0.0, 1.0))
-	_camera.global_position = Vector2(fx, fy)
-	# Pan/turn slightly toward whichever end the play is at — the broadcast "the
-	# camera swings to follow the ball downfield" feel.
-	var pan := clampf(_ball.global_position.x / HALF_LENGTH, -1.0, 1.0)
-	_camera.rotation = lerpf(_camera.rotation, pan * CAM_MAX_ROT, clampf(CAM_ROT_LERP * delta, 0.0, 1.0))
 
 
 # ── Slow-motion goal replay ──────────────────────────────────────────────────────
@@ -1739,7 +1801,7 @@ func _apply_replay_frame(frame: Dictionary) -> void:
 		var ai := players[i] as AIPlayer
 		ai.global_position = positions[i]
 		ai.facing          = facings[i]
-		ai.queue_redraw()
+		ai.redraw()
 
 
 func _finish_replay() -> void:
@@ -1749,6 +1811,20 @@ func _finish_replay() -> void:
 	_replay_frames.clear()
 	_hud.clear_status()
 	_award_kickout(_pending_kickout_team)
+
+
+# ── Result ───────────────────────────────────────────────────────────────────────
+
+## The played match result in MatchEngine's canonical shape (see
+## MatchEngine._empty_result): goals and points per team, reported separately so the
+## UI can show "1-12" lines. A simulated fixture returns the same shape, so leagues,
+## stats and (later) multiplayer never care which path ran.
+func _build_result() -> Dictionary:
+	return {
+		"home_score": {"goals": _home_goals, "points": _home_points},
+		"away_score": {"goals": _away_goals, "points": _away_points},
+		"events": [],  # TODO: emit a scoring/card timeline once events are modelled
+	}
 
 
 # ── Full-time top scorers ────────────────────────────────────────────────────────

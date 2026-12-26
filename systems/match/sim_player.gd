@@ -1,0 +1,47 @@
+class_name SimPlayer
+extends RefCounted
+## SimPlayer — one player's live state as pure, node-free data: the headless mirror of an
+## AIPlayer node (see scenes/match/ai_player.gd). It holds the same pose, possession and
+## timer fields the live match keeps on its nodes, but on a plain object, so the sim can
+## run a full match without a scene tree. Plain data only — the per-tick behaviour that
+## reads and writes it lives in MatchRunner, exactly as AIPlayer's logic does for the node.
+
+var team: int = 0            # 0 = home (attacks +x), 1 = away (attacks −x)
+var jersey: int = 0          # 1 = GK … 15 = full forward
+var is_keeper := false
+var data: PlayerData = null  # attributes (pace/shooting/tackling/stamina); null = treat as 50
+var index: int = 0           # position in MatchState.players
+var mark_target: SimPlayer = null   # opponent this player man-marks, or null (holds a zone)
+
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var facing := Vector2.RIGHT
+var home_position := Vector2.ZERO
+var target := Vector2.ZERO   # off-ball destination, re-picked every MatchRunner.THINK_INTERVAL ticks
+var has_target := false
+
+var is_carrying := false
+var is_ball_chaser := false
+var is_press_support := false
+var steps_taken := 0.0
+var has_bounced := false
+var carry_timer := 0.0
+var solo_slow := 0.0
+var stamina := 1.0
+
+var stun_timer := 0.0
+var tackle_cd := 0.0
+var tackle_immunity := 0.0
+var engage_time := 0.0
+var pass_cd := 0.0
+
+var stuck_timer := 0.0
+var stuck_anchor := Vector2.ZERO
+
+var dash_time := 0.0
+var dash_cd := 0.0
+var dash_dir := Vector2.RIGHT
+
+## Goal centre this player attacks and the unit attack direction (set on spawn).
+var goal_centre := Vector2.ZERO
+var attack_dir := Vector2.RIGHT

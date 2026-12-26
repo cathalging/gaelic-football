@@ -1,0 +1,22 @@
+class_name SimBall
+extends RefCounted
+## SimBall — the match ball as pure, node-free data: the headless mirror of the Ball node
+## (see scenes/match/ball.gd). Same fields (position, the separate arc-height scalar,
+## velocity, possession, the shooter that lets a score be credited), but on a plain object
+## so the sim needs no scene. The flight integration that moves it lives in MatchRunner and
+## shares BallPhysics with the live Ball, so a simulated and a played ball fly identically.
+
+## Mirrors Ball.State: a loose ball on the ground, a held ball, or one in flight.
+enum State { FREE, CARRIED, FLYING }
+
+var state: State = State.FREE
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var height := 0.0            # arc height (px); never moves the 2D position, only scores/landing
+var vertical_speed := 0.0
+var carrier: SimPlayer = null
+var shooter: SimPlayer = null   # who struck the current shot — cleared on pick-up/pass
+var intended_receiver: SimPlayer = null  # transient pass target; mirrors Ball.intended_receiver
+var last_touch_team := -1
+var is_goal_attempt := false
+var wind := Vector2.ZERO
