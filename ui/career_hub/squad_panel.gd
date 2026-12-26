@@ -35,6 +35,7 @@ func show_club(club: ClubData, season: int) -> void:
 		_build(club.squad.size())
 	for i in _buttons.size():
 		_buttons[i].text = _label(i)
+	_show_details(0)
 	_refresh_picked()
 
 
@@ -75,14 +76,14 @@ func _label(place: int) -> String:
 	if place < SquadRules.STARTERS:
 		return "%d %s\n%s %d  %d%%" % [place + 1, surname, p.position,
 				SquadRules.rating(p, _roles[place]), p.condition]
-	return "%s %s %d%s" % [surname, p.position, SquadRules.natural_rating(p),
-			" inj" if p.injury_weeks > 0 else ""]
+	return "%s %s %d  %s" % [surname, p.position, SquadRules.natural_rating(p),
+			"injured" if p.injury_weeks > 0 else "%d%%" % p.condition]
 
 
 func _show_details(place: int) -> void:
 	var p := _club.squad[place]
-	%Details.text = "%s\n%s\nEnergy %d%%, form %s, morale %s" % [p.display_name,
-			PlayerWords.summary(p, _season), p.condition, PlayerWords.form(p).to_lower(),
+	%Details.text = "%s   %s   Form %s, morale %s" % [p.display_name,
+			PlayerWords.summary(p, _season).replace("\n", "   "), PlayerWords.form(p).to_lower(),
 			PlayerWords.morale(p).to_lower()]
 
 

@@ -50,6 +50,8 @@ func _set_up(tree: Tree, titles: Array[String], wide: int) -> void:
 	tree.column_titles_visible = true
 	for i in titles.size():
 		tree.set_column_title(i, titles[i])
+		if i == wide:
+			tree.set_column_title_alignment(i, HORIZONTAL_ALIGNMENT_LEFT)
 		tree.set_column_expand(i, i == wide or titles[i] == "Club")
 		tree.set_column_custom_minimum_width(i, 50 if titles[i] == "" and i == 0 else 110)
 		tree.set_column_expand_ratio(i, 2 if i == wide else 1)

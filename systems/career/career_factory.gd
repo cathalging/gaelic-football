@@ -89,6 +89,8 @@ static func start_next_season(career: Career) -> void:
 		Finance.start_season(career)
 		for i in ClubAI.PRE_SEASON_ROUNDS:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
+		if is_managed:
+			Managers.each_in_turn(career, JobRules.season_ahead.bind(career))
 	else:
 		_turn_counties_over(career, rng)
 		CountyBoard.start_season(career)

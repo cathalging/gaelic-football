@@ -73,7 +73,8 @@ func _show_message(id: int) -> void:
 func _refresh() -> void:
 	for row: Button in %Messages.get_children():
 		var listed := Inbox.by_id(_career, row.get_meta("id"))
-		row.text = "%s%s" % ["" if listed.is_read else "* ", listed.title]
+		var mark := "! " if Inbox.can_answer(listed) else ("" if listed.is_read else "* ")
+		row.text = mark + listed.title
 		row.set_pressed_no_signal(listed.id == _shown_id)
 	for button in %Answers.get_children():
 		%Answers.remove_child(button)
