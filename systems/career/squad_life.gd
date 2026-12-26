@@ -43,6 +43,8 @@ const _INJURIES: Array[Array] = [
 	["knee ligament damage", 6, 10, 4], ["a broken collarbone", 6, 9, 3],
 	["a torn cruciate", 20, 28, 1],
 ]
+## Seasons of statistics kept for each player, so that saves don't grow for ever.
+const SEASONS_KEPT := 5
 ## Weeks of healing between seasons.
 const OFF_SEASON_WEEKS := 20
 
@@ -56,6 +58,9 @@ const _ASKS_BELOW := 42
 const PROMISE_WEEKS := 5
 const PROMISE_STARTS := 3
 const _NEUTRAL := 50
+## How far one match rated a mark above average pulls form, out of 100.
+const _FORM_PER_MARK := 30.0
+const _USUAL_RATING := 6.7
 
 
 ## How well a player will play compared with their ability: 1 when fresh, in ordinary form and
@@ -71,8 +76,10 @@ static func is_available(p: PlayerData) -> bool:
 
 # ── The week ───────────────────────────────────────────────────────────────────
 
-## Move every player on by the week just played. Call once its results are in.
-static func after_week(career: Career) -> void:
+## Move every player on by the week just played. Call once its results are in. `appearances`
+## has what everyone who played did, by player id; without it the starting fifteens count as
+## having played throughout.
+static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchStats] = {}) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([career.career_seed, career.season, career.current_round, "squad life"])
 	var season_weeks := LeagueRules.last_round(career)
@@ -83,11 +90,18 @@ static func after_week(career: Career) -> void:
 		var standard := _starting_standard(club)
 		for i in club.squad.size():
 			var p := club.squad[i]
-			var started := played and i < SquadRules.STARTERS
-			_train(club, p, started, season_weeks, rng)
-			_tire_and_recover(club, p, started, rng)
-			_mood(p, started, played, margin, standard, rng)
-			_health(career, club, p, started, rng)
+			var stats: PlayerMatchStats = appearances.get(p.id)
+			var started := played and i < SquadRules.STARTERS if appearances.is_empty() \
+					else stats != null and stats.came_on == 0
+			var share := float(started)   # of the match, spent on the pitch
+			var rating := _USUAL_RATING + clampf(margin * 0.07, -1.0, 1.0)
+			if stats != null:
+				share = clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
+				rating = stats.rating
+			_train(club, p, share, season_weeks, rng)
+			_tire_and_recover(club, p, share, rng)
+			_mood(p, started, played, rating if share > 0.0 else 0.0, margin, standard)
+			_health(career, club, p, share, rng)
 	_hear_from_players(career, rng)
 
 
@@ -102,6 +116,8 @@ static func new_season(p: PlayerData) -> void:
 	p.weeks_out = 0
 	p.promised_starts = 0
 	p.promise_weeks = 0
+	if p.seasons.size() > SEASONS_KEPT:
+		p.seasons = p.seasons.slice(-SEASONS_KEPT)
 	p.season_start_rating = SquadRules.natural_rating(p)
 
 
@@ -126,11 +142,11 @@ static func _margins(career: Career) -> Dictionary[ClubData, int]:
 	return out
 
 
-static func _train(club: ClubData, p: PlayerData, started: bool, season_weeks: int,
+static func _train(club: ClubData, p: PlayerData, share: float, season_weeks: int,
 		rng: RandomNumberGenerator) -> void:
 	if p.injury_weeks > 0:
 		return
-	var rate := _IMPROVEMENT[club.training_intensity] * (1.12 if started else 0.88)
+	var rate := _IMPROVEMENT[club.training_intensity] * lerpf(0.88, 1.12, share)
 	var focus: Array = FOCUS_ATTRIBUTES[club.training_focus]
 	for attribute in PlayerFactory.ATTRIBUTES:
 		var weight := 1.0
@@ -139,20 +155,20 @@ static func _train(club: ClubData, p: PlayerData, started: bool, season_weeks: i
 		PlayerGrowth.a_week_on(p, attribute, season_weeks, rate * weight, rng)
 
 
-static func _tire_and_recover(club: ClubData, p: PlayerData, started: bool,
+static func _tire_and_recover(club: ClubData, p: PlayerData, share: float,
 		rng: RandomNumberGenerator) -> void:
-	var condition := float(p.condition)
-	if started:
-		condition -= lerpf(_MATCH_DRAIN.x, _MATCH_DRAIN.y, p.stamina / 100.0) * rng.randf_range(0.85, 1.15)
+	var condition := p.condition - share * rng.randf_range(0.85, 1.15) \
+			* lerpf(_MATCH_DRAIN.x, _MATCH_DRAIN.y, p.stamina / 100.0)
 	var recovery := _RECOVERY[club.training_intensity] - maxi(p.age - 30, 0) * 0.02
 	p.condition = clampi(roundi(condition + (100.0 - condition) * recovery), 1, 100)
 
 
-static func _mood(p: PlayerData, started: bool, played: bool, margin: int, standard: int,
-		rng: RandomNumberGenerator) -> void:
+## `rating` is how they played, out of ten, or 0 if they didn't.
+static func _mood(p: PlayerData, started: bool, played: bool, rating: float, margin: int,
+		standard: int) -> void:
 	var target := float(_NEUTRAL)
-	if started:
-		target = clampf(_NEUTRAL + margin * 1.2 + rng.randfn(0.0, 22.0), 0.0, 100.0)
+	if rating > 0.0:
+		target = clampf(_NEUTRAL + (rating - _USUAL_RATING) * _FORM_PER_MARK, 0.0, 100.0)
 	p.form = clampi(roundi(lerpf(p.form, target, 0.3)), 0, 100)
 
 	var morale := lerpf(p.morale, _NEUTRAL, 0.06)
@@ -174,7 +190,7 @@ static func _mood(p: PlayerData, started: bool, played: bool, margin: int, stand
 	p.morale = clampi(roundi(morale), 0, 100)
 
 
-static func _health(career: Career, club: ClubData, p: PlayerData, started: bool,
+static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
 		rng: RandomNumberGenerator) -> void:
 	var is_managed := club == career.managed_club
 	if p.injury_weeks > 0:
@@ -186,7 +202,7 @@ static func _health(career: Career, club: ClubData, p: PlayerData, started: bool
 						"%s has recovered and can be picked." % p.display_name)
 		return
 	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
-	var chance := (_MATCH_INJURY if started else 0.0) + _TRAINING_INJURY
+	var chance := _MATCH_INJURY * share + _TRAINING_INJURY
 	if rng.randf() >= chance * tired * _INJURY_RATE[club.training_intensity]:
 		return
 	var injury := _pick_injury(rng)

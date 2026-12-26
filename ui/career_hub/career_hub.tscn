@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/inbox_panel.tscn" id="inbox"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/players_panel.tscn" id="players"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/training_panel.tscn" id="training"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/stats_panel.tscn" id="8"]
 
 [node name="CareerHub" type="Control"]
 layout_mode = 3
@@ -123,6 +124,13 @@ custom_minimum_size = Vector2(0, 60)
 toggle_mode = true
 text = "Fixtures"
 
+[node name="StatsButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+toggle_mode = true
+text = "Stats"
+
 [node name="Gap" type="Control" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -180,6 +188,11 @@ layout_mode = 2
 visible = false
 
 [node name="TrainingPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("training")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="StatsPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("8")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

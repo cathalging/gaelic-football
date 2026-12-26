@@ -7,17 +7,36 @@ extends RefCounted
 
 
 static func finish_week(career: Career) -> void:
+	var appearances: Dictionary[int, PlayerMatchStats] = {}   # by player id
 	for f in career.fixtures:
-		if f.round_number == career.current_round and not f.played:
+		if f.round_number != career.current_round:
+			continue
+		if not f.played:
 			f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
 			f.played = true
-		f.result.erase("events")   # not shown anywhere, and most of the size of a save
+		var report: MatchReport = f.result.get("report", f.report)
+		if report != null:
+			for s in report.players:
+				appearances[s.player_id] = s
+		file_report(career, f)
 	Inbox.after_week(career)
-	SquadLife.after_week(career)
+	SquadLife.after_week(career, appearances)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	_pick_teams(career)
 	career.current_round += 1
 	career.current_day = Calendar.day_of_round(career.current_round)
+
+
+## Add a finished match to the players' seasons, once. Only the managed club's matches keep the
+## whole report, because it is most of the size of a save.
+static func file_report(career: Career, f: FixtureData) -> void:
+	var report: MatchReport = f.result.get("report")
+	f.result.erase("report")
+	f.result.erase("events")   # careers from before there were reports
+	if report != null:
+		SeasonStats.add_match(career.season, f.home, f.away, report)
+		if f.home == career.managed_club or f.away == career.managed_club:
+			f.report = report
 
 
 ## Other clubs pick their best team for next week. The manager's own is left alone, except

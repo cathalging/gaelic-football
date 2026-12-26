@@ -52,7 +52,7 @@ func progress() -> float:
 
 ## True if the repeated seed gave exactly the same result. Meaningful once is_done().
 func is_deterministic() -> bool:
-	return is_done() and _results[SEEDS.find(REPEAT_SEED)] == _results[-1]
+	return is_done() and MatchReport.same_result(_results[SEEDS.find(REPEAT_SEED)], _results[-1])
 
 
 ## Multi-line printable report. Meaningful once is_done().
@@ -69,7 +69,7 @@ func report() -> String:
 
 ## One "Seed N: Home 1-12  Away 0-14  (26 scores)" line.
 static func _scoreline(seed: int, r: Dictionary) -> String:
-	var n: int = r["events"].size()
+	var n: int = r["report"].events.size()
 	return "seed %3d:  Home %s   Away %s   (%d score events)" % [
 		seed, _score_str(r["home_score"]), _score_str(r["away_score"]), n,
 	]

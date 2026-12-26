@@ -1,0 +1,42 @@
+extends Resource
+class_name MatchReport
+## Everything recorded about a match: who scored and when, and what every player did. Arrives
+## as "report" in a match result, whether the match was played, watched or simulated.
+
+@export var events: Array[MatchEvent] = []
+## Everyone who appeared, home team first, each team in the order of the line-up.
+@export var players: Array[PlayerMatchStats] = []
+## Share of the time on the ball that was the home team's, 0 to 100.
+@export var home_possession: int = 50
+
+
+func of_team(team: int) -> Array[PlayerMatchStats]:
+	var out: Array[PlayerMatchStats] = []
+	for s in players:
+		if s.team == team:
+			out.append(s)
+	return out
+
+
+## A team's total of one of the numbers in PlayerMatchStats.
+func total(team: int, field: StringName) -> int:
+	var sum := 0
+	for s in players:
+		if s.team == team:
+			sum += int(s.get(field))
+	return sum
+
+
+## The highest rated player, or null if nobody was rated.
+func player_of_the_match() -> PlayerMatchStats:
+	var best: PlayerMatchStats = null
+	for s in players:
+		if best == null or s.rating > best.rating:
+			best = s
+	return best
+
+
+## True if two match results are the same in every detail.
+static func same_result(a: Dictionary, b: Dictionary) -> bool:
+	return a["home_score"] == b["home_score"] and a["away_score"] == b["away_score"] \
+			and var_to_str(a["report"]) == var_to_str(b["report"])

@@ -69,8 +69,8 @@ var _replay_pos := 0.0
 var _replay_dt  := 0.016667
 var _pending_kickout_team := 1
 
-# Per-player score tally for the full-time top-scorers panel: AIPlayer → Vector2i(goals, points).
-var _scorers: Dictionary = {}
+# Who scored and what every player did, for the report at the end. It only listens.
+var _recorder := MatchRecorder.new()
 
 # ── Fouls ─────────────────────────────────────────────────────────────────────────
 # A foul is either whistled or played on (FoulAdvantage decides). When it is whistled, play
@@ -127,6 +127,7 @@ var _windup_victim: AIPlayer = null
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
 const CLOCK_SPEED   := 8.0
+const FULL_TIME_WAIT := 3.0   # seconds of the final whistle before the report
 const PHYSICS_RATE  := 60   # physics steps per second of match, as in project.godot
 
 var _home_goals  := 0
@@ -239,6 +240,7 @@ const RS_FLICK_OFF := 0.3       # must fall below this before another flick fire
 
 
 var _full_time := false
+var _team_colors: Array[Color] = []
 var _watched := false   # a manager is watching, and the AI plays for both teams
 
 
@@ -264,6 +266,7 @@ func _ready() -> void:
 	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0), kits.home, kits.home_keeper)
 	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1), kits.away, kits.away_keeper)
 	_crowd.dress(kits.home, kits.away)
+	_team_colors = [kits.home_label, kits.away_label]
 	_hud.set_team_colors(kits.home_label, kits.away_label)
 
 	for ai in _team_a:
@@ -276,6 +279,8 @@ func _ready() -> void:
 	for ai in _team_a + _team_b:
 		(ai as AIPlayer).foul_committed.connect(_on_foul)
 		(ai as AIPlayer).passed.connect(_on_player_passed)
+		(ai as AIPlayer).tackled.connect(func(by: AIPlayer, victim: AIPlayer) -> void:
+			_recorder.tackled(by.stats, victim.stats))
 
 	# Seeded RNG for AI tackle resolution — avoids global randf() so the live
 	# scene stays reproducible from a fixed seed (see CLAUDE.md determinism rules).
@@ -298,6 +303,7 @@ func _ready() -> void:
 
 	add_child(_kick_preview)
 	_ball.released.connect(_on_ball_struck)
+	_ball.gathered.connect(func(by: Node2D) -> void: _recorder.gathered((by as AIPlayer).stats))
 
 	_setup_wind()
 
@@ -346,8 +352,7 @@ func _open_menu() -> void:
 	get_tree().paused = true
 	var warning := "" if GameManager.career_mode == GameManager.CareerMode.NONE \
 			else "This match won't count. Press again to leave."
-	%MatchMenu.open("%s %d-%02d   %d-%02d %s" % [_home_club.club_name, _home_goals, _home_points,
-			_away_goals, _away_points, _away_club.club_name], warning)
+	%MatchMenu.open(_score_line(), warning, _report(), _team_colors)
 
 
 func _on_menu_closed() -> void:
@@ -450,6 +455,8 @@ func _process(delta: float) -> void:
 	if _clock_frozen or _play_state != Play.LIVE:
 		return
 	_match_time += delta * CLOCK_SPEED
+	_recorder.set_clock(_half, _match_time)
+	_recorder.hold(_ball.carrier.team if _ball.carrier != null else -1, delta)
 	_update_clock_display()
 	if _match_time >= HALF_DURATION:
 		_on_half_over()
@@ -470,6 +477,7 @@ func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array,
 		ai.difficulty = _difficulty
 		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
+		ai.stats   = _recorder.add_player(team_id, i, ai.jersey, ai.data)
 		ai.look    = Appearance.look_of(ai.data) if ai.data != null else LookData.new()
 		ai.kit     = keeper_kit if ai.is_keeper else kit
 		var shape  := CollisionShape2D.new()
@@ -1141,6 +1149,7 @@ func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
 			ai.fumble(HighBall.FUMBLE_TIME)
 	match outcome:
 		HighBall.Outcome.CATCH:
+			winner.stats.catches += 1
 			winner.pick_up_ball()
 		HighBall.Outcome.POSITION:
 			winner.pick_up_ball()
@@ -1188,7 +1197,11 @@ func _end_high_ball() -> void:
 
 
 ## Any strike starts a new flight.
-func _on_ball_struck(_by: Node2D, _kind: StringName, _direction: Vector2) -> void:
+func _on_ball_struck(by: Node2D, _kind: StringName, _direction: Vector2) -> void:
+	if by == _ball.shooter:
+		_recorder.shot((by as AIPlayer).stats)
+	else:
+		_recorder.passed((by as AIPlayer).stats)
 	_end_high_ball()
 	_flight_judged = false
 
@@ -1328,6 +1341,7 @@ func _check_shot_block(delta: float) -> void:
 		_ball.is_goal_attempt = false
 		_ball.shooter         = null
 		_ball.last_touch_team = ai.team
+		ai.stats.interceptions += 1
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
 		_audio.play(&"block")
@@ -1365,6 +1379,7 @@ func _check_keeper_save() -> void:
 	_save_rolled = true
 	if _rng.randf() >= Goalkeeping.save_chance(gap):
 		return   # beaten — the ball runs on to _check_scoring for the goal
+	keeper.stats.saves += 1
 	var spot := _prev_ball_pos   # still in front of the line, whatever the ball's pace
 	_audio.play(&"save")
 	_crowd_audio.react_near_miss()
@@ -1421,13 +1436,13 @@ func _score_for_home(is_goal: bool) -> void:
 	_crowd.cheer(0, is_goal)
 	if is_goal:
 		_home_goals += 1
-		_credit_scorer(_ball.shooter, true)
+		_recorder.scored((_ball.shooter as AIPlayer).stats, true)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
 		_celebrate_goal(1)   # away keeper restarts
 	else:
 		_home_points += 1
-		_credit_scorer(_ball.shooter, false)
+		_recorder.scored((_ball.shooter as AIPlayer).stats, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("Point!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
 		_crowd_audio.react_score(0, false)
@@ -1438,13 +1453,13 @@ func _score_for_away(is_goal: bool) -> void:
 	_crowd.cheer(1, is_goal)
 	if is_goal:
 		_away_goals += 1
-		_credit_scorer(_ball.shooter, true)
+		_recorder.scored((_ball.shooter as AIPlayer).stats, true)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
 		_celebrate_goal(0)   # home keeper restarts
 	else:
 		_away_points += 1
-		_credit_scorer(_ball.shooter, false)
+		_recorder.scored((_ball.shooter as AIPlayer).stats, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("Point!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
 		_crowd_audio.react_score(1, false)
@@ -1458,18 +1473,6 @@ func _celebrate_goal(kickout_team: int) -> void:
 	_crowd_audio.react_score(_other_team(kickout_team), true)
 	_ball.in_net = true
 	_begin_settle(kickout_team, true)
-
-
-## Record that `scorer` registered a goal or a point (for the full-time panel).
-func _credit_scorer(scorer: Node2D, is_goal: bool) -> void:
-	if scorer == null or not (scorer is AIPlayer):
-		return
-	var tally: Vector2i = _scorers.get(scorer, Vector2i.ZERO)
-	if is_goal:
-		tally.x += 1
-	else:
-		tally.y += 1
-	_scorers[scorer] = tally
 
 
 # ── Score settle (post-point) ─────────────────────────────────────────────────--
@@ -1559,6 +1562,7 @@ func _freeze_all(on: bool) -> void:
 ## Send both teams back to their formation spots and drop the ball on the centre
 ## spot for a fresh contest — the second-half restart.
 func _reset_to_centre() -> void:
+	_recorder.ball_dead()
 	_end_high_ball()
 	_phase_possession_team = -1
 	_phase_possession_age  = 0.0
@@ -1621,15 +1625,18 @@ func _on_half_over() -> void:
 		_audio.play(&"whistle_full")
 		_crowd_audio.react_break()
 		_hud.show_event("FULL TIME", 3.0)
-		_hud.show_scoreboard(
-			_home_goals, _home_points, _away_goals, _away_points, _top_scorers()
-		)
 		# Deliver the played result in MatchEngine's canonical shape, so career
 		# systems treat a played and a simulated fixture identically. CareerManager
 		# records it; in Quick Play nobody does.
-		MatchEngine.report_play_result(_build_result())
-		await get_tree().create_timer(9.0, false).timeout
-		_leave()
+		var result := _build_result()
+		var report: MatchReport = result["report"]
+		MatchEngine.report_play_result(result)
+		_cancel_tackles()
+		_halftime_pause = true
+		_freeze_all(true)
+		%WatchBar.visible = false
+		await get_tree().create_timer(FULL_TIME_WAIT, false).timeout
+		%MatchMenu.show_full_time(_score_line(), report, _team_colors)
 
 
 # ── HUD updates ────────────────────────────────────────────────────────────────
@@ -1719,6 +1726,7 @@ func _on_foul(pos: Vector2, team: int) -> void:
 ## Illegal tackle. The carrier is knocked over, or rides it and keeps the ball. In the large
 ## square it is a penalty; anywhere else the referee looks for an advantage first.
 func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
+	defender.stats.fouls += 1
 	var spot := victim.global_position
 	var from_behind := not defender.is_legal_tackle_angle(victim)
 	var penalty := Referee.in_large_square(spot, signf(_attack_goal_x(victim.team)))
@@ -1880,6 +1888,7 @@ func _award_square_ball(defending_team: int) -> void:
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
 	if _play_state != Play.WHISTLE:   # already blown for a foul
 		_audio.play(&"whistle_short")
+	_recorder.ball_dead()
 	_cancel_tackles()
 	# Any whistle ends a running advantage and clears a pending mark.
 	_close_foul()
@@ -2269,26 +2278,16 @@ func _build_result() -> Dictionary:
 	return {
 		"home_score": {"goals": _home_goals, "points": _home_points},
 		"away_score": {"goals": _away_goals, "points": _away_points},
-		"events": [],  # TODO: emit a scoring/card timeline once events are modelled
+		"report": _report(),
 	}
 
 
-# ── Full-time top scorers ────────────────────────────────────────────────────────
+## The report up to now.
+func _report() -> MatchReport:
+	return _recorder.up_to_date(_home_goals * 3 + _home_points, _away_goals * 3 + _away_points)
 
-## Scorers sorted by weight (goal = 3, point = 1), best first, capped at five.
-func _top_scorers() -> Array:
-	var entries: Array = []
-	for p in _scorers:
-		var tally: Vector2i = _scorers[p]
-		var ai := p as AIPlayer
-		entries.append({
-			"team":   ai.team,
-			"jersey": ai.jersey,
-			# Only a career has real names; a Quick Play player goes by team and number.
-			"name":   ai.data.display_name if ai.data != null and ai.data.id != 0 else "",
-			"goals":  tally.x,
-			"points": tally.y,
-		})
-	entries.sort_custom(func(a, b):
-		return (a["goals"] * 3 + a["points"]) > (b["goals"] * 3 + b["points"]))
-	return entries.slice(0, 5)
+
+## "Kerry 1-12 : 0-14 Galway"
+func _score_line() -> String:
+	return "%s %d-%02d : %d-%02d %s" % [_home_club.club_name, _home_goals, _home_points,
+			_away_goals, _away_points, _away_club.club_name]

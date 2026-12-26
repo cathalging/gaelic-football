@@ -275,6 +275,7 @@ func _on_match_finished(result: Dictionary) -> void:
 		return   # Quick Play
 	_playing.result = result
 	_playing.played = true
+	WeekRules.file_report(active_career, _playing)
 	save_career()
 	_close_round()
 

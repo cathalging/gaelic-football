@@ -68,5 +68,5 @@ func _empty_result() -> Dictionary:
 	return {
 		"home_score": {"goals": 0, "points": 0},
 		"away_score": {"goals": 0, "points": 0},
-		"events": [],  # timeline of scores, cards, substitutions, etc.
+		"report": MatchReport.new(),   # who scored and what every player did
 	}

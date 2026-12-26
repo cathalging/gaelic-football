@@ -53,6 +53,7 @@ res://
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
 │   ├── settings/          #   difficulty, display, volume
 │   ├── match_menu/        #   the menu over a paused match
+│   ├── match_report/      #   scorers, ratings and team totals of a match
 │   └── watch_bar/         #   speed controls under a watched match
 ├── systems/               # Career/data systems — NON-visual logic & data
 │   ├── appearance/        #   invents looks and kits, picks kits for a match
@@ -138,6 +139,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `LookData`     | `systems/data/look_data.gd`     | What a player looks like               |
 | `RestartRun`   | `systems/data/restart_run.gd`   | One player's run at a kickout or free  |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
+| `MatchReport`  | `systems/data/match_report.gd`  | Scorers and every player's numbers     |
+| `PlayerSeasonStats` | `systems/data/player_season_stats.gd` | A player's totals for a season |
 | `LeagueData`   | `systems/data/league_data.gd`   | One league's name and shape            |
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
@@ -183,8 +186,8 @@ dependency everything can reach into. Prefer plain `Resource`/`Node` classes in
 
 1. **Simulation ≠ presentation.** `MatchEngine.simulate()` is deterministic and
    headless; `MatchEngine.play()` hands off to the match *scene*. Both return the
-   **same result shape** (`{home_score, away_score, events}`, where a score is
-   `{goals, points}`). Leagues, stats and multiplayer never care which path ran.
+   **same result shape** (`{home_score, away_score, report}`, where a score is
+   `{goals, points}` and `report` is a `MatchReport`). Leagues, stats and multiplayer never care which path ran.
 2. **Data is Resources.** Everything persistent (`PlayerData`, `ClubData`,
    `FixtureData`, `Career`) is a `Resource` with `@export`ed fields and no
    behaviour. Free serialisation → easy saves and network transfer.
@@ -356,6 +359,13 @@ manager in charge; with no human seats as well, `is_watched()` is true and the A
   step, not `Engine.physics_ticks_per_second`.
 - **Pause.** The `pause` action opens `MatchMenu`, which stops the scene tree. Timers in the match
   must stop too: `create_timer(seconds, false)`.
+
+- **Reports.** `MatchRecorder` is told what happens by the match scene (from signals),
+  `MatchRunner` and `MatchSimulator`, and keeps each player's `PlayerMatchStats` and the
+  timeline. It never affects the match. `MatchRatings` turns them into a rating out of ten; if
+  the match balance changes, keep each role averaging about 6.7. `WeekRules.file_report()`
+  adds a report to `PlayerData.seasons` through `SeasonStats`, and keeps the whole of it only for
+  the managed club's matches. `MatchReportView` shows one.
 
 Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.gd`.
 

@@ -48,7 +48,7 @@ func _check_match_kits() -> void:
 
 
 func _check_same_every_time() -> void:
-	for row in CareerFactory.COUNTIES:
+	for row in CountyWorld.COUNTIES:
 		_check("%s has its own colours" % row[0], Appearance.COUNTY_KITS.has(row[0]))
 	for i in 3:
 		_check("exhibition side %d is always the same" % i,
