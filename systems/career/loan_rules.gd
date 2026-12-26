@@ -42,7 +42,7 @@ static func borrow(career: Career, p: PlayerData, club: ClubData) -> bool:
 	var owner := TransferRules.club_of(career, p.id)
 	if not can_borrow(career, p, owner, club):
 		return false
-	_lend(p, owner, club)
+	lend(p, owner, club)
 	var talk := TransferRules.talk_with(career, p.id, true)
 	talk.is_signing = true
 	talk.answer = "%s has joined you on loan until the end of the season." % p.display_name
@@ -74,7 +74,7 @@ static func send(career: Career, p: PlayerData) -> bool:
 	var club := best_club_for(career, p)
 	if club == null:
 		return false
-	_lend(p, career.managed_club, club)
+	lend(p, career.managed_club, club)
 	SquadRules.pick_best(club)
 	Inbox.post(career, Inbox.NEWS, "%s goes to %s on loan" % [p.display_name, club.club_name],
 			"%s will play for %s until the end of the season. They pay the wages, and regular football should bring the player on.\n\nYou can see how it is going under Out on loan on the Transfers screen." % [
@@ -82,7 +82,8 @@ static func send(career: Career, p: PlayerData) -> bool:
 	return true
 
 
-static func _lend(p: PlayerData, owner: ClubData, club: ClubData) -> void:
+## Move a player to `club` until the end of the season.
+static func lend(p: PlayerData, owner: ClubData, club: ClubData) -> void:
 	p.loan_from = owner.id
 	_change_squad(p, owner, club)
 

@@ -94,11 +94,16 @@ static func make(career: Career, club: ClubData, role: String, age: int, potenti
 	return p
 
 
+## A first name and a surname from a country.
+static func make_name(nationality: String, rng: RandomNumberGenerator) -> String:
+	var pool: Array = NAMES[nationality]
+	return "%s %s" % [pool[0][rng.randi() % pool[0].size()], pool[1][rng.randi() % pool[1].size()]]
+
+
 ## A name nobody else in the club has.
 static func _unused_name(club: ClubData, nationality: String, rng: RandomNumberGenerator) -> String:
-	var pool: Array = NAMES[nationality]
 	while true:
-		var full := "%s %s" % [pool[0][rng.randi() % pool[0].size()], pool[1][rng.randi() % pool[1].size()]]
+		var full := make_name(nationality, rng)
 		if not club.squad.any(func(p: PlayerData) -> bool: return p.display_name == full):
 			return full
 	return ""

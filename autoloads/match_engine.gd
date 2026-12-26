@@ -40,7 +40,8 @@ func play(home: ClubData, away: ClubData, seed: int = 0, seat: MatchPlayerSlot =
 	cfg.home_club  = home
 	cfg.away_club  = away
 	cfg.match_seed = seed
-	cfg.managed_team = cfg.slots[0].team
+	# A player has no say in the team.
+	cfg.managed_team = cfg.slots[0].team if cfg.slots[0].player_id == 0 else -1
 	GameManager.start_match(cfg)
 
 

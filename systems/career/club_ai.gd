@@ -50,6 +50,8 @@ static func _market(career: Career) -> Dictionary:
 		out[role] = []
 	for club in career.clubs:
 		for p in club.squad:
+			if p == career.controlled_player:
+				continue   # PlayerDeals brings them their offers
 			if p.loan_from == 0 and (p.age <= _OVER_THE_HILL or p.is_listed):
 				out[p.position].append([SquadRules.natural_rating(p), p, club, -1])
 	for p in career.free_agents:

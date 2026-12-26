@@ -16,3 +16,7 @@ class_name MatchPlayerSlot
 
 ## 0 = home (attacks +x).  1 = away (attacks −x).
 @export var team: int = 0
+
+## In a Player Career, PlayerData.id of the one player this seat controls, and nobody else. They
+## may be on the bench or not in the squad at all. 0 = whoever on the team is on the ball.
+@export var player_id: int = 0

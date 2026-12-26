@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://ui/career_start/career_start.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/career_start/club_picker.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/career_start/save_list.tscn" id="4"]
 
 [node name="CareerStart" type="Control"]
 layout_mode = 3
@@ -85,28 +86,11 @@ theme_type_variation = &"SmallLabel"
 text = "Friends can share either kind on this computer. Add them on the Managers screen once you have started."
 autowrap_mode = 2
 
-[node name="Saved" type="VBoxContainer" parent="Margin/Page/SavesView"]
+[node name="SaveList" parent="Margin/Page/SavesView" instance=ExtResource("4")]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.8
-theme_override_constants/separation = 18
-
-[node name="SavedHeading" type="Label" parent="Margin/Page/SavesView/Saved"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"HeadingLabel"
-
-[node name="Scroll" type="ScrollContainer" parent="Margin/Page/SavesView/Saved"]
-layout_mode = 2
-size_flags_vertical = 3
-follow_focus = true
-horizontal_scroll_mode = 0
-
-[node name="SaveList" type="VBoxContainer" parent="Margin/Page/SavesView/Saved/Scroll"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 12
 
 [node name="ClubsView" type="VBoxContainer" parent="Margin/Page"]
 unique_name_in_owner = true
@@ -136,6 +120,8 @@ text = "Back"
 
 [connection signal="pressed" from="Margin/Page/SavesView/New/NewPro" to="." method="_on_new_pro_pressed"]
 [connection signal="pressed" from="Margin/Page/SavesView/New/NewCounty" to="." method="_on_new_county_pressed"]
+[connection signal="opened" from="Margin/Page/SavesView/SaveList" to="." method="_on_save_opened"]
+[connection signal="emptied" from="Margin/Page/SavesView/SaveList" to="Margin/Page/SavesView/New/NewPro" method="grab_focus"]
 [connection signal="club_picked" from="Margin/Page/ClubsView/ClubPicker" to="." method="_on_club_picked"]
 [connection signal="pressed" from="Margin/Page/ClubsView/Start" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="Margin/Page/Back" to="." method="_on_back_pressed"]

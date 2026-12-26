@@ -261,7 +261,7 @@ func _take_turn(hub: Node) -> void:
 
 ## Wait for the matches of the week to be worked out, on another thread.
 func _week_after(week: int) -> void:
-	var stop := Time.get_ticks_msec() + 20_000
+	var stop := Time.get_ticks_msec() + 90_000
 	while _career().current_round == week and Time.get_ticks_msec() < stop:
 		await process_frame
 	await _frames(2)

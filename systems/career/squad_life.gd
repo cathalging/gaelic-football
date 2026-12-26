@@ -104,11 +104,15 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			if stats != null:
 				share = clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
 				rating = stats.rating
-			_train(club, p, share, season_weeks, rng)
+			if p == career.controlled_player:
+				PlayerLife.train(career, share, rating)
+			else:
+				_train(club, p, share, season_weeks, rng)
 			_tire_and_recover(club, p, share, rng)
 			_mood(p, started, played, rating if share > 0.0 else 0.0, margin, standard)
 			_health(career, club, p, share, rng)
-	Managers.each_in_turn(career, _hear_from_players.bind(career, rng))
+	if not career.is_player_career():
+		Managers.each_in_turn(career, _hear_from_players.bind(career, rng))
 
 
 ## Get everyone ready for a new season: rested, mostly healed, and wiping the slate clean.

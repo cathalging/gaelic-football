@@ -65,13 +65,26 @@ func new_career(club_name: String, career_seed: int, world: String = Career.COUN
 	career_started.emit()
 
 
-## Every saved career, the latest first.
-func saves() -> Array[SaveSummary]:
+## Start a Player Career (see PlayerCareerFactory), in a save file of its own. `player` is the
+## player as PlayerCareerFactory.new_player() makes them, and `kind` the kind they are.
+func new_player_career(club_name: String, career_seed: int, player: PlayerData, kind: int) -> void:
+	save_path = _free_path()
+	_set_career(PlayerCareerFactory.create(club_name, career_seed, player.display_name.get_slice(" ", 0),
+			player.display_name.get_slice(" ", 1), player.nationality, player.position, kind, player.look))
+	save_career()
+	career_started.emit()
+
+
+## Every saved career of one kind, the latest first. One that can't be read is in both.
+func saves(of_players: bool = false) -> Array[SaveSummary]:
 	var out: Array[SaveSummary] = []
 	if DirAccess.dir_exists_absolute(SAVE_DIR):
 		for file in DirAccess.get_files_at(SAVE_DIR):
-			if file.get_extension() == "json":
-				out.append(CareerStore.summary(SAVE_DIR.path_join(file)))
+			if file.get_extension() != "json":
+				continue
+			var save := CareerStore.summary(SAVE_DIR.path_join(file))
+			if not save.is_readable or (save.player != "") == of_players:
+				out.append(save)
 	out.sort_custom(func(a: SaveSummary, b: SaveSummary) -> bool:
 		return a.saved_at > b.saved_at if a.saved_at != b.saved_at else a.path > b.path)
 	return out
@@ -125,14 +138,15 @@ func managed_fixture() -> FixtureData:
 ## once both have finished everything else, so it is the second of them who gets the choice.
 func can_kick_off() -> bool:
 	var fixture := managed_fixture()
-	if fixture == null or fixture.played or _closing or active_career.is_sacked:
+	if fixture == null or fixture.played or _closing or _must_choose_club():
 		return false
 	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
 	return opponent == null or opponent.is_ready
 
 
-## Play the managed match by hand from `seat`. Its team is filled in here. Two managers who meet
-## go to the lobby instead, to say who plays with what.
+## Play the managed match by hand from `seat`. Its team is filled in here, and in a Player Career
+## the one player it controls. Two managers who meet go to the lobby instead, to say who plays
+## with what.
 func play_match(seat: MatchPlayerSlot) -> void:
 	if not _kick_off():
 		return
@@ -140,6 +154,7 @@ func play_match(seat: MatchPlayerSlot) -> void:
 		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed)
 		return
 	seat.team = _managed_side()
+	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
 	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat)
 
 
@@ -164,13 +179,18 @@ func _is_between_managers(f: FixtureData) -> bool:
 			and Managers.is_run_by_a_person(active_career, f.away)
 
 
+## A sacked manager, or a player whose contract is up, needs a club before the season goes on.
+func _must_choose_club() -> bool:
+	return active_career.is_sacked or PlayerDeals.must_choose(active_career)
+
+
 func _managed_side() -> int:
 	return 0 if _playing.home == active_career.managed_club else 1
 
 
 ## Finish the round without playing: simulate the managed match, if there is one.
 func simulate_round() -> void:
-	if _closing or active_career.is_sacked or LeagueRules.is_season_over(active_career):
+	if _closing or _must_choose_club() or LeagueRules.is_season_over(active_career):
 		return
 	for m in active_career.managers:
 		var fixture := LeagueRules.club_fixture(active_career, m.club, active_career.current_round)
@@ -381,6 +401,11 @@ func _deal(kind: String, numbers: Array[int]) -> void:
 	decide(ManagerDecision.make(kind, active_career.managed_club, numbers))
 
 
+## Something the person decided in a Player Career: one of the kinds in PlayerDecisions.
+func decide_as_player(kind: String, numbers: Array[int] = []) -> void:
+	decide(ManagerDecision.make(kind, active_career.managed_club, numbers))
+
+
 ## Not a decision, as it changes nothing about the game.
 func mark_read(message_id: int) -> void:
 	var m := Inbox.by_id(active_career, message_id)
@@ -391,7 +416,8 @@ func mark_read(message_id: int) -> void:
 
 ## Move on from a finished season to the next.
 func start_next_season() -> void:
-	if not LeagueRules.is_season_over(active_career):
+	if not LeagueRules.is_season_over(active_career) \
+			or (active_career.is_player_career() and PlayerLife.is_over(active_career)):
 		return
 	CareerFactory.start_next_season(active_career)
 	_prepare_round()
@@ -417,8 +443,8 @@ func _prepare_round() -> void:
 	if active_career.world == Career.COUNTY:
 		for f in LeagueRules.round_fixtures(active_career, active_career.current_round,
 				active_career.managed_club.division):
-			if not f.played and not Managers.is_run_by_a_person(active_career, f.home) \
-					and not Managers.is_run_by_a_person(active_career, f.away):
+			if not f.played and not active_career.managers.any(func(m: ManagerData) -> bool:
+					return m.club == f.home or m.club == f.away):
 				_simulator.add(f)
 	if is_shared():
 		if Managers.everyone_is_ready(active_career):   # saved before the round closed

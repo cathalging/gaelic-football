@@ -1,0 +1,282 @@
+class_name PlayerLife
+extends RefCounted
+## PlayerLife — what a week does to the person's own player in a Player Career: training, what
+## the manager thinks of them, fame, money and the end of a season.
+##
+## Good matches raise `PlayerData.potential`, and training closes the gap to it. So how good a
+## player becomes is down to how they play, and how soon is down to how they train.
+
+# ── The week's choices ─────────────────────────────────────────────────────────
+const FOCUS_NAMES: Array[String] = ["Balanced", "Pace", "Passing", "Shooting", "Tackling", "Stamina"]
+
+enum Effort { LIGHT, NORMAL, EXTRA }
+const EFFORT_NAMES: Array[String] = ["Take it easy", "Normal", "Extra sessions"]
+const EFFORT_HELP: Array[String] = [
+	"Slower progress, but more energy for the match.",
+	"Train with the team.",
+	"Faster progress, and the manager notices. It costs energy, and tired players get hurt.",
+]
+const _EFFORT_RATE: Array[float] = [0.6, 1.0, 1.35]
+const _EFFORT_CONDITION: Array[int] = [6, 0, -7]
+const _EFFORT_TRUST: Array[float] = [-0.5, 0.0, 0.6]
+
+enum FreeTime { REST, TEAM, SUPPORTERS, VIDEO }
+const FREE_TIME_NAMES: Array[String] = ["Rest", "Team-mates", "Supporters", "Match videos"]
+const FREE_TIME_HELP: Array[String] = [
+	"More energy for the match.",
+	"Time with the team lifts your spirits.",
+	"Meet people and get better known. Sponsors and bigger clubs notice.",
+	"Study with the coaches. The manager likes it, and it does your form no harm.",
+]
+
+# ── Growth ─────────────────────────────────────────────────────────────────────
+## Share of the gap to their potential closed in a season, up to each age.
+const _CLOSES: Array[Array] = [[23, 0.34], [27, 0.26], [30, 0.16], [99, 0.08]]
+## How much faster the attribute worked on improves, and how much slower the rest do.
+const _FOCUSED := 2.6
+const _UNFOCUSED := 0.6
+## Potential gained for each mark above an average rating, over a whole match. Bad matches cost
+## half as much, and it gets harder nearer the top.
+const _POTENTIAL_PER_MARK := 0.30
+const _TOP := 96
+const _LAST_LEARNS := 30        ## from this age good matches no longer do
+const _USUAL_RATING := 6.7
+
+# ── Standing ───────────────────────────────────────────────────────────────────
+const _TRUST_PER_MARK := 4.5
+const _TRUST_FADES := 0.03         ## towards the middle, each week
+const _FAME_FADES := 0.012
+
+# ── Helpers ────────────────────────────────────────────────────────────────────
+enum Helper { COACH, PHYSIO, AGENT }
+const HELPER_NAMES: Array[String] = ["Skills coach", "Physio", "Agent"]
+const HELPER_HELP: Array[String] = [
+	"Faster progress in training.",
+	"More energy each week, and quicker back from injury.",
+	"Better wages, and more clubs in touch.",
+]
+const HELPER_LEVELS: Array[String] = ["None", "Part-time", "Full-time", "The best"]
+const HELPER_COST: Array[int] = [0, 150, 900, 4500]   ## a week
+const _COACH_RATE := 0.12
+
+## Seasons can't be started after this age, and from the other they may choose to stop.
+const LAST_AGE := PlayerGrowth.RETIRES_AT - 1
+const MAY_RETIRE_AT := 30
+
+
+# ── Questions ──────────────────────────────────────────────────────────────────
+
+## True once there are no more seasons to play.
+static func is_over(career: Career) -> bool:
+	return career.player_life.has_retired \
+			or (LeagueRules.is_season_over(career) and career.controlled_player.age >= LAST_AGE)
+
+
+static func helpers_cost(life: PlayerLifeData) -> int:
+	var sum := 0
+	for level in life.helpers:
+		sum += HELPER_COST[level]
+	return sum
+
+
+## What sponsors pay each week.
+static func sponsorship(life: PlayerLifeData) -> int:
+	return PlayerMarket.rounded(life.fame * life.fame * 0.6) if life.fame >= 15 else 0
+
+
+## Everything the player has done in league and cup, at every club.
+static func totals(career: Career) -> PlayerSeasonStats:
+	var sum := PlayerSeasonStats.new()
+	for total in career.controlled_player.seasons:
+		sum.appearances += total.appearances
+		sum.goals += total.goals
+		sum.points += total.points
+		sum.assists += total.assists
+	return sum
+
+
+static func trust_text(trust: int) -> String:
+	for step: Array in [[20, "Doesn't rate you"], [40, "Has doubts"], [60, "Fair"], [80, "Trusts you"]]:
+		if trust < step[0]:
+			return step[1]
+	return "Builds the team around you"
+
+
+static func fame_text(fame: int) -> String:
+	for step: Array in [[10, "Unknown"], [25, "Known at the club"], [45, "Known in the league"],
+			[70, "A big name"]]:
+		if fame < step[0]:
+			return step[1]
+	return "World famous"
+
+
+## Whether the player is on the bench for the next match, or in the team.
+static func is_in_squad(career: Career) -> bool:
+	var p := career.controlled_player
+	return career.managed_club.squad.find(p) < SquadRules.STARTERS and SquadLife.is_available(p) \
+			or p in MatchSquad.bench_of(career.managed_club)
+
+
+## Where the player stands for the next match, in a few words.
+static func selection_text(career: Career) -> String:
+	var p := career.controlled_player
+	var place := career.managed_club.squad.find(p)
+	if p.injury_weeks > 0:
+		return "You are out for %s with %s." % [SquadLife.weeks_text(p.injury_weeks), p.injury]
+	if place < SquadRules.STARTERS:
+		return "You are in the team, wearing number %d." % (place + 1)
+	if is_in_squad(career):
+		return "You are on the bench this week."
+	return "You are not in the squad this week."
+
+
+## Rating of the weakest player starting in the player's position, or the lowest bar to clear.
+static func bar_to_clear(career: Career) -> int:
+	return ClubAI.weakest_starter(career.managed_club, career.controlled_player.position)
+
+
+# ── Growing ────────────────────────────────────────────────────────────────────
+
+## A week's training and what the match taught them. `share` of the match was played, at
+## `rating` out of ten. SquadLife calls this instead of its own training.
+static func train(career: Career, share: float, rating: float) -> void:
+	var p := career.controlled_player
+	var life := career.player_life
+	var rng := _rng(career, "training")
+	if share > 0.0:
+		var marks := rating - _USUAL_RATING
+		var gain := marks * share * _POTENTIAL_PER_MARK * (1.0 if marks > 0.0 else 0.5)
+		if marks > 0.0:
+			gain *= clampf((_TOP - p.potential) / 25.0, 0.0, 1.0)
+			if p.age >= _LAST_LEARNS:
+				gain = 0.0
+		p.potential = clampi(p.potential + _roll(gain, rng), 30, _TOP)
+	if p.injury_weeks > 0:
+		return
+	var weeks := float(LeagueRules.last_round(career))
+	var gap := maxf(p.potential - SquadRules.natural_rating(p), 0.0)
+	var closes := 0.0
+	for step in _CLOSES:
+		if p.age <= step[0]:
+			closes = step[1]
+			break
+	var rate := _EFFORT_RATE[life.effort] * (1.0 + _COACH_RATE * life.helpers[Helper.COACH]) \
+			* lerpf(0.7, 1.15, share)
+	for attribute in PlayerFactory.ATTRIBUTES:
+		var weight := 1.0
+		if life.focus > 0:
+			weight = _FOCUSED if attribute == FOCUS_NAMES[life.focus].to_lower() else _UNFOCUSED
+		var change := gap * closes * rate * weight - PlayerGrowth.decline(p.age, attribute)
+		p.set(attribute, clampi(int(p.get(attribute)) + _roll(change / weeks, rng), 1, 99))
+
+
+## A number that is usually a fraction, as a whole one that is right on average.
+static func _roll(amount: float, rng: RandomNumberGenerator) -> int:
+	return floori(amount) + int(rng.randf() < amount - floorf(amount))
+
+
+# ── The week ───────────────────────────────────────────────────────────────────
+
+## Everything but training, once SquadLife has been over the squads. `appearances` has what
+## everyone who played did, by player id.
+static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchStats]) -> void:
+	var p := career.controlled_player
+	var life := career.player_life
+	var rng := _rng(career, "standing")
+	var stats: PlayerMatchStats = appearances.get(p.id)
+	life.last_week.clear()
+	life.talk_wait = maxi(life.talk_wait - 1, 0)
+	_judge(career, stats, rng)
+	_spend_week(career, rng)
+	_pay(career, 1)
+	PlayerEvents.after_week(career, stats)
+	PlayerDeals.after_week(career)
+	if career.current_round == LeagueRules.last_round(career):
+		_end_season(career)
+
+
+## What the match did for them: the manager's trust, and their name.
+static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGenerator) -> void:
+	var p := career.controlled_player
+	var life := career.player_life
+	var trust_before := p.trust
+	var trust := (50 - p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort]
+	var fame := -life.fame * _FAME_FADES
+	if stats != null:
+		var share := clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
+		trust += (stats.rating - _USUAL_RATING) * _TRUST_PER_MARK * maxf(share, 0.4)
+		# The same match makes a bigger name in a bigger league.
+		var stage := career.managed_club.reputation / 60.0
+		fame += maxf(stats.rating - 7.0, 0.0) * stage * share
+	if life.free_time == FreeTime.VIDEO:
+		trust += 0.7
+	elif life.free_time == FreeTime.SUPPORTERS:
+		fame += 0.7
+	if life.wants_move:
+		trust -= 0.8
+	p.trust = clampi(p.trust + _roll(trust, rng), 0, 100)
+	life.fame = clampi(life.fame + _roll(fame, rng), 0, 100)
+	if stats != null:
+		life.last_week.append("You played %d minutes and were rated %.1f." % [stats.minutes, stats.rating])
+	if absi(p.trust - trust_before) >= 2:
+		life.last_week.append("The manager thinks %s of you." % ("more" if p.trust > trust_before else "less"))
+
+
+## Effort, free time and helpers: what they do to energy, spirits, form and injuries.
+static func _spend_week(career: Career, rng: RandomNumberGenerator) -> void:
+	var p := career.controlled_player
+	var life := career.player_life
+	var energy := _EFFORT_CONDITION[life.effort] + life.helpers[Helper.PHYSIO] * 3
+	match life.free_time:
+		FreeTime.REST:  energy += 5
+		FreeTime.TEAM:  p.morale = mini(p.morale + 2, 100)
+		FreeTime.VIDEO: p.form = mini(p.form + 1, 100)
+	p.condition = clampi(p.condition + energy, 1, 100)
+	if p.injury_weeks > 1 and rng.randf() < life.helpers[Helper.PHYSIO] * 0.15:
+		p.injury_weeks -= 1
+		life.last_week.append("Your physio has you ahead of schedule.")
+	if p.injury_weeks > 0:
+		life.last_week.append("You are out for %s with %s." % [SquadLife.weeks_text(p.injury_weeks), p.injury])
+
+
+## Wages and sponsors in, helpers out. Helpers who can't be paid leave.
+static func _pay(career: Career, weeks: int) -> void:
+	var life := career.player_life
+	life.savings += (career.controlled_player.wage + sponsorship(life) - helpers_cost(life)) * weeks
+	if life.savings < 0:
+		life.savings = 0
+		life.helpers.fill(0)
+		Inbox.post(career, Inbox.NEWS, "Your helpers have left",
+				"There was no money left to pay the people who work for you, so they have gone.")
+
+
+## The last match is played: awards, the season's record, and the pay for the months without
+## matches.
+static func _end_season(career: Career) -> void:
+	var p := career.controlled_player
+	var club := career.managed_club
+	var record := PlayerCareerRecord.new()
+	record.season = career.season
+	record.club_name = club.club_name
+	record.league_name = LeagueRules.league_of(career, club).league_name
+	record.league_position = LeagueRules.position_of(career, club)
+	record.rating = SquadRules.natural_rating(p)
+	var marks := 0.0
+	for total in p.seasons:
+		if total.season == career.season:
+			record.appearances += total.appearances
+			record.goals += total.goals
+			record.points += total.points
+			record.assists += total.assists
+			marks += total.rating_total
+	record.average = roundf(marks / maxi(record.appearances, 1) * 100.0) / 100.0
+	record.honours = AwardRules.give(career)
+	career.player_life.records.append(record)
+	career.player_life.fame = mini(career.player_life.fame + record.honours.size() * 4, 100)
+	_pay(career, Finance.WEEKS_IN_YEAR - LeagueRules.last_round(career))
+
+
+static func _rng(career: Career, purpose: String) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career.career_seed, career.season, career.current_round, "player " + purpose])
+	return rng

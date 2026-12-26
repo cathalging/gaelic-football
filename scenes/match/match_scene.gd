@@ -195,9 +195,13 @@ var _match_seed := 0
 # right-stick flick instead grabs the nearest player in that direction. The cycle
 # state lives per seat on the PlayerInput.
 const SWITCH_CYCLE_TIME := 0.3
+## Someone who plays as one person sees more of the pitch, as they are often far from the ball.
+const OWN_PLAYER_ZOOM := 1.7
 const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
+
+var _usual_zoom := 2.0
 
 var _full_time := false
 var _team_colors: Array[Color] = []
@@ -223,7 +227,7 @@ func _ready() -> void:
 	_difficulty = Difficulty.of(cfg.difficulty)
 	_squads = [MatchSquad.of(_home_club, 0, _resolve_squad(_home_club, 0)),
 			MatchSquad.of(_away_club, 1, _resolve_squad(_away_club, 1))]
-	if _watched:
+	if _managed_team != -1 and _watched:
 		_squads[_managed_team].has_assistant = false
 		if _both_managed:
 			_squads[1 - _managed_team].has_assistant = false
@@ -262,6 +266,8 @@ func _ready() -> void:
 	_audio.follow(_ball)
 	_crowd_audio.follow(_ball)
 
+	_usual_zoom = _camera.zoom.x
+	%WatchBar.visible = false
 	_setup_slots()
 
 	_official = MatchOfficial.new()
@@ -277,9 +283,12 @@ func _ready() -> void:
 	_ball.gathered.connect(func(by: Node2D) -> void: _recorder.gathered((by as AIPlayer).stats))
 
 	_setup_wind()
+	var own_seat := _own_player_seat()
+	if own_seat != null:
+		_hud.show_event(_own_player_intro(own_seat), 4.0)
 
-	%WatchBar.visible = _watched
 	if _watched:
+		%WatchBar.visible = true
 		%WatchBar.focus_speed()
 
 	_hud.update_score(0, 0, 0, 0)
@@ -574,6 +583,7 @@ func _make_changes() -> void:
 					event.other_name.get_slice(" ", 1)])
 		if not news.is_empty():
 			_hud.show_event("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)], 3.5)
+	_seat_own_players()
 
 
 ## Everyone plays a little worse as they tire.
@@ -601,13 +611,74 @@ func _setup_slots() -> void:
 		pi.team          = slot_data.team
 		pi.marker_color  = SEAT_COLORS[i % SEAT_COLORS.size()]
 		pi.label         = "P%d" % (i + 1)
+		pi.player_id     = slot_data.player_id
 		add_child(pi)
+		if pi.player_id != 0:
+			for p in _club_of(pi.team).squad:
+				if p.id == pi.player_id:
+					pi.label = p.display_name.get_slice(" ", 1)
+			_slots.append(pi)
+			continue   # _seat_own_players() finds their player
 		var roster: Array = _team_a if slot_data.team == 0 else _team_b
 		var slot_idx: int = _HUMAN_START_SLOTS[used[slot_data.team] % _HUMAN_START_SLOTS.size()]
 		used[slot_data.team] += 1
 		_assign(pi, roster[slot_idx] as AIPlayer)
 		_slots.append(pi)
+	_seat_own_players()
 	_hud.setup_player_hud(_slots)
+
+
+## Give each seat that plays as one person that person, or nobody while they are off the pitch.
+## Call it whenever somebody new comes on. While they are off, the match can be speeded up.
+func _seat_own_players() -> void:
+	for s in _slots:
+		var slot := s as PlayerInput
+		if slot.player_id == 0:
+			continue
+		var own: AIPlayer = null
+		for t in (_team_a if slot.team == 0 else _team_b):
+			if (t as AIPlayer).data.id == slot.player_id:
+				own = t as AIPlayer
+		var was_on := slot.controlled != null
+		if own != slot.controlled:
+			_release(slot)
+			_assign(slot, own)
+		if was_on != (own != null) or _match_time == 0.0:
+			_set_watching(own == null)
+			_camera.zoom = Vector2.ONE * (OWN_PLAYER_ZOOM if own != null else _usual_zoom)
+
+
+## Show or hide the speed controls, for someone with no part in the match for now.
+func _set_watching(on: bool) -> void:
+	_watched = on
+	%WatchBar.visible = on
+	if on:
+		%WatchBar.focus_speed()
+	else:
+		get_viewport().gui_release_focus()
+		_set_speed(1)
+		%WatchBar.show_speed(1)
+
+
+func _own_player_intro(seat: PlayerInput) -> String:
+	if seat.controlled != null:
+		return "You are %s, number %d\nPress pass to call for the ball" % [seat.label,
+				(seat.controlled as AIPlayer).shirt]
+	return "You start on the bench" if _squads[seat.team].bench.any(func(p: PlayerData) -> bool:
+		return p.id == seat.player_id) else "You are not in the squad today"
+
+
+## The seat of somebody who plays as one person, or null.
+func _own_player_seat() -> PlayerInput:
+	for s in _slots:
+		if (s as PlayerInput).player_id != 0:
+			return s as PlayerInput
+	return null
+
+
+## Human seats on `team` that can take over any player, in seat order.
+func _roaming_humans_on(team: int) -> Array:
+	return _humans_on(team).filter(func(s: PlayerInput) -> bool: return s.player_id == 0)
 
 
 ## Human seats playing for `team`, in seat order.
@@ -633,13 +704,7 @@ func _slot_controlling(player: AIPlayer) -> PlayerInput:
 func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	if target == null or slot.controlled == target:
 		return
-	if slot.controlled != null:
-		var prev := slot.controlled as AIPlayer
-		prev.is_human_controlled = false
-		prev.is_selected         = false
-		prev.input               = null
-		prev.marker_color        = AIPlayer.C_MARKER
-		prev.cancel_windup()
+	_release(slot)
 	var other := _slot_controlling(target)
 	if other != null and other != slot:
 		other.controlled = null   # _ensure_seats_assigned will re-seat it next frame
@@ -648,9 +713,24 @@ func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	target.is_selected         = true
 	target.input               = slot
 	target.marker_color        = slot.marker_color
+	target.is_own_player       = slot.player_id != 0
 	target.refill_dash()
 	target.reset_tackle_chance()
 	slot.controlled = target
+
+
+## Give the seat's player back to the AI.
+func _release(slot: PlayerInput) -> void:
+	if slot.controlled == null:
+		return
+	var prev := slot.controlled as AIPlayer
+	prev.is_human_controlled = false
+	prev.is_selected         = false
+	prev.is_own_player       = false
+	prev.input               = null
+	prev.marker_color        = AIPlayer.C_MARKER
+	prev.cancel_windup()
+	slot.controlled = null
 
 
 ## Switching grabs the seat's teammate closest to the ball — or to the opposition
@@ -748,6 +828,8 @@ func _poll_seat_actions() -> void:
 		return
 	for s in _slots:
 		var slot := s as PlayerInput
+		if slot.player_id != 0:
+			continue
 		if slot.just_pressed("switch_player"):
 			_switch_player(slot)
 		var dir := slot.flick(RS_FLICK_ON, RS_FLICK_OFF)
@@ -773,7 +855,7 @@ func _update_human_assignment() -> void:
 		_last_pass_passer = null
 		_last_pass_team   = -1
 	for team in [0, 1]:
-		var humans := _humans_on(team)
+		var humans := _roaming_humans_on(team)
 		if humans.is_empty():
 			continue
 		var carrier := _team_carrier(team)
@@ -836,6 +918,8 @@ func _ensure_seats_assigned() -> void:
 		var slot := s as PlayerInput
 		if slot.controlled != null and is_instance_valid(slot.controlled):
 			continue
+		if slot.player_id != 0:
+			continue   # they have no part in the match for now
 		slot.controlled = null
 		var target := _nearest_free_teammate(slot, _ball.global_position)
 		if target != null:
@@ -1121,7 +1205,7 @@ func _begin_high_ball() -> void:
 ## If nobody on `team` is controlling a player who can get to the ball in time, give one of
 ## them the player who can. After a pass it goes to someone other than the passer, if possible.
 func _send_human_to_high_ball(team: int) -> void:
-	var humans := _humans_on(team)
+	var humans := _roaming_humans_on(team)
 	if humans.is_empty():
 		return
 	for s in humans:
@@ -1306,6 +1390,9 @@ func _assign_chaser(team: Array) -> void:
 	if receiver != null and receiver in team and not receiver.is_human_controlled:
 		receiver.is_ball_chaser = true
 		return
+	if receiver != null and receiver in team and receiver.is_own_player \
+			and _ball.ball_state == Ball.State.FLYING:
+		return   # it is theirs to take
 	var best_dist := INF
 	for t in team:
 		var ai := t as AIPlayer
@@ -1700,6 +1787,9 @@ func _update_power_bar() -> void:
 ## launch it, so only its random aim error is left out, and that is drawn as a spread.
 func _update_kick_preview() -> void:
 	_camera.look_at_spot = Vector2.INF
+	var seat := _own_player_seat()
+	if seat != null and seat.controlled != null:
+		_camera.look_at_spot = (seat.controlled as AIPlayer).global_position
 	if _halftime_pause or (_play_state != Play.LIVE and _play_state != Play.SET_PIECE):
 		_kick_preview.clear()
 		return
@@ -1710,7 +1800,8 @@ func _update_kick_preview() -> void:
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
 		_kick_preview.show_flight(fall, _high_ball)
-		_camera.look_at_spot = fall.landing
+		if seat == null or seat.controlled == null:
+			_camera.look_at_spot = fall.landing
 		return
 	var kicker := _current_carrier()
 	if kicker == null or not kicker.is_human_controlled:
@@ -1938,7 +2029,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	_play_state   = Play.SET_PIECE
 	_sp_timer     = 0.0
 	# No countdown for a human taker; the AI waits a beat before kicking.
-	var human_team := not _humans_on(taker.team).is_empty()
+	var human_team := taker.is_own_player or not _roaming_humans_on(taker.team).is_empty()
 	_sp_countdown = 0.0 if human_team \
 			else AI_SET_PIECE_DELAY + _rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_taker     = taker
@@ -2094,7 +2185,7 @@ func _resume_play() -> void:
 ## whose player is nearest, so it's the natural one). Other seats keep their
 ## players; a seat that loses its player is re-seated by _ensure_seats_assigned.
 func _set_set_piece_controller(taker: AIPlayer) -> void:
-	var humans := _humans_on(taker.team)
+	var humans := _roaming_humans_on(taker.team)
 	if humans.is_empty():
 		return
 	var slot := _slot_controlling(taker)

@@ -1,0 +1,15 @@
+extends Resource
+class_name PlayerCareerRecord
+## How one season of a Player Career went. Pure data, no behaviour.
+
+@export var season: int = 0
+@export var club_name: String = ""      ## the club they finished the season at
+@export var league_name: String = ""
+@export var league_position: int = 0
+@export var rating: int = 0             ## how good they were by the end of it
+@export var appearances: int = 0
+@export var goals: int = 0
+@export var points: int = 0
+@export var assists: int = 0
+@export var average: float = 0.0        ## match rating
+@export var honours: Array[String] = [] ## medals and awards
