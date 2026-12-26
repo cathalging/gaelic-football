@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scenes/match/match_scene.gd"      id="1_root"]
 [ext_resource type="Script" path="res://scenes/match/pitch.gd"            id="2_pitch"]
@@ -6,8 +6,9 @@
 [ext_resource type="Script" path="res://scenes/match/crowd.gd"            id="4_crowd"]
 [ext_resource type="Script" path="res://scenes/match/hud.gd"              id="5_hud"]
 [ext_resource type="Script" path="res://scenes/match/crowd_audio.gd"      id="6_audio"]
-[ext_resource type="Script" path="res://scenes/match/goal_fronts.gd"      id="7_goalfronts"]
+[ext_resource type="Script" path="res://scenes/match/goals.gd"            id="7_goals"]
 [ext_resource type="Script" path="res://scenes/match/broadcast_camera.gd" id="8_camera"]
+[ext_resource type="Script" path="res://scenes/match/match_audio.gd"      id="9_match_audio"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ball"]
 radius = 7.0
@@ -27,26 +28,27 @@ script = ExtResource("4_crowd")
 z_index = -1
 script = ExtResource("2_pitch")
 
-; ── Crowd audio (placeholder event hub) ─────────────────────────────────────────
+; ── Sound ─────────────────────────────────────────────────────────────────────
+; MatchAudio is everything on the pitch, CrowdAudio everything in the stands.
 [node name="CrowdAudio" type="Node" parent="."]
 script = ExtResource("6_audio")
+
+[node name="MatchAudio" type="Node2D" parent="."]
+script = ExtResource("9_match_audio")
 
 ; ── Ball ──────────────────────────────────────────────────────────────────────
 ; Starts at pitch centre. The camera is no longer a child — see BroadcastCamera below.
 [node name="Ball" type="CharacterBody2D" parent="."]
 motion_mode = 1
-z_index = 5
 script = ExtResource("3_ball")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ball"]
 shape = SubResource("CircleShape2D_ball")
 
-; ── Goal fronts ───────────────────────────────────────────────────────────────
-; The camera-side (near) uprights, redrawn above the ball so a shot between the posts
-; is occluded by the near post and reads as "inside the goal" — see goal_fronts.gd.
-[node name="GoalFronts" type="Node2D" parent="."]
-z_index = 6
-script = ExtResource("7_goalfronts")
+; ── Goals ─────────────────────────────────────────────────────────────────────
+; Cut into parts that y-sort with the players and the ball, so keep them all at z_index 0.
+[node name="Goals" type="Node2D" parent="."]
+script = ExtResource("7_goals")
 
 ; ── Broadcast camera ──────────────────────────────────────────────────────────
 ; A free camera (no longer parented to the ball) driven by match_scene as a TV-style

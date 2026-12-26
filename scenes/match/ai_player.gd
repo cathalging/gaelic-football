@@ -194,6 +194,9 @@ var enemies:   Array = []  # all players on the opposing team
 ## Falls back to baseline values when null (see _tactics).
 var tactics: TacticsData = null
 
+## How sharply this match's AI reacts. Set by match_scene on spawn, the same for both teams.
+var difficulty := Difficulty.new()
+
 ## This player's persistent attributes (pace, shooting, tackling, stamina, …). Set by
 ## match_scene on spawn from the team's squad. Every attribute is 0–100 with 50 as the
 ## neutral midpoint: the attribute→behaviour mapping (see _attr_mult) is centred so a
@@ -381,18 +384,6 @@ func _ready() -> void:
 	_render._p = self
 	add_child(_render)
 
-	var sfx_solo := AudioStreamPlayer.new()
-	sfx_solo.name = "SfxSolo"
-	sfx_solo.stream = load("res://assets/audio/solo.wav")
-	sfx_solo.volume_db = -6.0
-	add_child(sfx_solo)
-
-	var sfx_bounce := AudioStreamPlayer.new()
-	sfx_bounce.name = "SfxBounce"
-	sfx_bounce.stream = load("res://assets/audio/bounce_hop.wav")
-	sfx_bounce.volume_db = -6.0
-	add_child(sfx_bounce)
-
 
 ## Shared fallback profile so the node is runnable even if match_scene never wired
 ## one (isolated scene, tests). Construct lazily — every default plays as the old
@@ -532,7 +523,8 @@ func _update_tackle_engagement(delta: float) -> void:
 		if is_human_controlled:
 			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill())
 		else:
-			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance, tackle_degrees(carrier))
+			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance,
+					tackle_degrees(carrier), difficulty.tackle_time)
 	else:
 		_tackle_ring = 0.0
 	if carrier != null \
@@ -821,7 +813,7 @@ func _go_for_shot(delta: float) -> bool:
 		_shot_seen = 0.0
 		return false
 	_shot_seen += delta
-	if _shot_seen < Goalkeeping.REACTION:
+	if _shot_seen < Goalkeeping.REACTION * difficulty.keeper_reaction:
 		_move_dir(Vector2.ZERO, 0.0, delta)
 		return true
 	var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
@@ -959,6 +951,7 @@ func _run_with_ball(delta: float) -> void:
 	if steps_taken > 2.5:
 		steps_taken = 0.0
 		_solo_slow  = SOLO_SLOW_DURATION
+		ball.heard.emit(&"solo", 0.5)
 		return
 
 	# Burst away from a close presser, bursting along the open lane (not blindly
@@ -1463,18 +1456,14 @@ func _process_human_actions(delta: float) -> void:
 	if input != null and input.just_pressed("solo") and is_carrying:
 		steps_taken = 0.0
 		_solo_slow  = SOLO_SLOW_DURATION
-		var s := get_node_or_null("SfxSolo") as AudioStreamPlayer
-		if s:
-			s.play()
+		ball.heard.emit(&"solo", 1.0)
 
 	# BOUNCE / hop — resets step counter (once per possession), no speed cost, so
 	# running and hopping keeps you gliding past a chaser.
 	if input != null and input.just_pressed("bounce") and is_carrying and not has_bounced:
 		has_bounced = true
 		steps_taken = 0.0
-		var s := get_node_or_null("SfxBounce") as AudioStreamPlayer
-		if s:
-			s.play()
+		ball.heard.emit(&"bounce", 0.6)
 
 
 func _human_hand_pass() -> void:

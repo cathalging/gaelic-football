@@ -46,7 +46,14 @@ var career_mode: CareerMode = CareerMode.NONE
 var match_config: MatchConfig = MatchConfig.single_player()
 
 
+## The player's settings on this computer, loaded at start-up. See GameSettings.
+var settings: GameSettings = GameSettings.load_saved()
+
+
 func _ready() -> void:
+	settings.apply_volumes()
+	if settings.fullscreen or settings.window_size != GameSettings.DEFAULT_WINDOW:
+		settings.apply_display(get_window())   # the default comes from the project settings
 	# Autoloads initialise before the main scene. The main scene IS the menu,
 	# so we just record state here; routing happens via the methods below.
 	current_state = State.MAIN_MENU
@@ -82,9 +89,11 @@ func open_match_setup() -> void:
 
 
 ## Launch the match with the given setup. The match scene reads match_config on
-## load and spawns one PlayerInput per seat. Called by the setup lobby.
+## load and spawns one PlayerInput per seat. Called by the setup lobby. The difficulty comes
+## from the settings here, so nothing that starts a match has to think of it.
 func start_match(config: MatchConfig) -> void:
 	match_config = config if config != null else MatchConfig.single_player()
+	match_config.difficulty = settings.difficulty
 	_set_state(State.MATCH)
 	change_scene(SCENE_MATCH)
 

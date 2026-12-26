@@ -25,6 +25,7 @@ config/icon="res://icon.svg"
 GameManager="*res://autoloads/game_manager.gd"
 CareerManager="*res://autoloads/career_manager.gd"
 MatchEngine="*res://autoloads/match_engine.gd"
+UiAudio="*res://autoloads/ui_audio.gd"
 
 [display]
 
@@ -35,6 +36,10 @@ window/size/window_height_override=720
 window/size/resizable=true
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom="res://ui/theme/menu_theme.tres"
 
 [input]
 
@@ -168,5 +173,6 @@ jockey={
 
 [rendering]
 
+environment/defaults/default_clear_color=Color(0.1, 0.11, 0.16, 1)
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

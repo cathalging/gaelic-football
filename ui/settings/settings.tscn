@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/settings/settings.gd" id="1_settings"]
+[ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2_backdrop"]
+[ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="3_row"]
 
 [node name="Settings" type="Control"]
 layout_mode = 3
@@ -11,7 +13,11 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_settings")
 
-[node name="CenterContainer" type="CenterContainer" parent="."]
+[node name="MenuBackdrop" parent="." instance=ExtResource("2_backdrop")]
+layout_mode = 1
+dim = 0.6
+
+[node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,24 +25,86 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer"]
+[node name="Page" type="VBoxContainer" parent="Center"]
 layout_mode = 2
-theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="CenterContainer/VBoxContainer"]
+[node name="Title" type="Label" parent="Center/Page"]
 layout_mode = 2
+theme_type_variation = &"TitleLabel"
 text = "SETTINGS"
 horizontal_alignment = 1
 
-[node name="Placeholder" type="Label" parent="CenterContainer/VBoxContainer"]
+[node name="Panel" type="PanelContainer" parent="Center/Page"]
 layout_mode = 2
-text = "(options coming soon)"
-horizontal_alignment = 1
 
-[node name="BackButton" type="Button" parent="CenterContainer/VBoxContainer"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 48)
+[node name="Rows" type="VBoxContainer" parent="Center/Page/Panel"]
 layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MatchHeading" type="Label" parent="Center/Page/Panel/Rows"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Match"
+
+[node name="Difficulty" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Difficulty"
+
+[node name="DisplayHeading" type="Label" parent="Center/Page/Panel/Rows"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Display"
+
+[node name="Screen" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Screen"
+
+[node name="WindowSize" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Window size"
+
+[node name="SoundHeading" type="Label" parent="Center/Page/Panel/Rows"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Sound"
+
+[node name="MasterVolume" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "All sound"
+as_slider = true
+
+[node name="EffectsVolume" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Match and menus"
+as_slider = true
+
+[node name="CrowdVolume" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Crowd"
+as_slider = true
+
+[node name="Description" type="Label" parent="Center/Page"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BackButton" type="Button" parent="Center/Page"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 4
 text = "Back"
 
-[connection signal="pressed" from="CenterContainer/VBoxContainer/BackButton" to="." method="_on_back_pressed"]
+[connection signal="changed" from="Center/Page/Panel/Rows/Difficulty" to="." method="_on_difficulty_changed"]
+[connection signal="changed" from="Center/Page/Panel/Rows/Screen" to="." method="_on_screen_changed"]
+[connection signal="changed" from="Center/Page/Panel/Rows/WindowSize" to="." method="_on_window_size_changed"]
+[connection signal="pressed" from="Center/Page/BackButton" to="." method="_on_back_pressed"]

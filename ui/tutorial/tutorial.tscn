@@ -1,6 +1,7 @@
 [gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://ui/tutorial/tutorial.gd" id="1_tutorial"]
+[ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2_backdrop"]
 
 [node name="Tutorial" type="Control"]
 layout_mode = 3
@@ -11,6 +12,10 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_tutorial")
 
+[node name="MenuBackdrop" parent="." instance=ExtResource("2_backdrop")]
+layout_mode = 1
+dim = 0.7
+
 [node name="MarginContainer" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -18,9 +23,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 48
+theme_override_constants/margin_left = 120
 theme_override_constants/margin_top = 32
-theme_override_constants/margin_right = 48
+theme_override_constants/margin_right = 120
 theme_override_constants/margin_bottom = 32
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
@@ -29,37 +34,44 @@ theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
+theme_type_variation = &"TitleLabel"
 text = "HOW TO PLAY"
 horizontal_alignment = 1
 
-[node name="TabContainer" type="TabContainer" parent="MarginContainer/VBoxContainer"]
+[node name="Tabs" type="TabContainer" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="Controls" type="ScrollContainer" parent="MarginContainer/VBoxContainer/TabContainer"]
+[node name="Controls" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Tabs"]
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="ControlsText" type="RichTextLabel" parent="MarginContainer/VBoxContainer/TabContainer/Controls"]
+[node name="ControlsGrid" type="GridContainer" parent="MarginContainer/VBoxContainer/Tabs/Controls"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-bbcode_enabled = true
-fit_content = true
+theme_override_constants/h_separation = 40
+columns = 4
 
-[node name="Mechanics" type="ScrollContainer" parent="MarginContainer/VBoxContainer/TabContainer"]
+[node name="Mechanics" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Tabs"]
 visible = false
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="MechanicsText" type="RichTextLabel" parent="MarginContainer/VBoxContainer/TabContainer/Mechanics"]
+[node name="MechanicsText" type="RichTextLabel" parent="MarginContainer/VBoxContainer/Tabs/Mechanics"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 bbcode_enabled = true
 fit_content = true
+
+[node name="Hint" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Left / right: change page     Up / down: scroll"
+horizontal_alignment = 1
 
 [node name="BackButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true

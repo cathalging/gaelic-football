@@ -50,7 +50,8 @@ roll.
   A red shot is going wide.
 
 Once any ball is in the air, a white ring shows where it will come down, and the camera keeps
-that spot in view. The path includes
+that spot in view. The ring is red if a shot is going wide, and dots drop from a shot's ring to the
+ground so you can see which side of the post it is. The path includes
 the wind.
 
 ### Dash
@@ -121,7 +122,7 @@ screen, where each device joins for itself:
 | Leave (or go back if not joined) | Esc           | B                  |
 
 Up to **4 players** can join, on either team in any split. The keyboard and mouse count as
-one player. In the match each player has their own marker colour and stamina bar.
+one player: with a mouse, click a team to join it or to move there. In the match each player has their own marker colour and stamina bar.
 
 ---
 
@@ -132,6 +133,7 @@ one player. In the match each player has their own marker colour and stamina bar
 | Navigate     | Arrow keys / WASD | Left stick / D-pad|
 | Confirm      | Enter / Space     | A button          |
 | Back         | Esc               | B button          |
+| Change a setting | Left / right (or click its arrows, or drag its slider) | Left / right |
 
 ---
 

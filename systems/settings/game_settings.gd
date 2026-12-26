@@ -1,0 +1,87 @@
+class_name GameSettings
+extends RefCounted
+## GameSettings — the player's choices on the settings screen, kept between sessions in
+## user://settings.cfg. GameManager owns the one in use. After changing a value, call save()
+## and the matching apply method. Settings belong to this computer, not to a career.
+
+const PATH := "user://settings.cfg"
+const DEFAULT_WINDOW := Vector2i(1280, 720)
+const WINDOW_SIZES: Array[Vector2i] = [
+	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440),
+	Vector2i(3200, 1800), Vector2i(3840, 2160),
+]
+## Audio buses with a volume setting. A bus that doesn't exist is skipped.
+const BUSES: Array[StringName] = [&"Master", &"Effects", &"Crowd"]
+
+var difficulty := Difficulty.Level.NORMAL
+var fullscreen := false
+var window_size := DEFAULT_WINDOW
+var volumes: Dictionary[StringName, float] = {&"Master": 1.0, &"Effects": 1.0, &"Crowd": 1.0}
+
+
+## The saved settings, or the defaults for anything missing or unreadable.
+static func load_saved(path: String = PATH) -> GameSettings:
+	var s := GameSettings.new()
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return s
+	# Saved by name, so adding a level later doesn't change what a player chose.
+	s.difficulty = Difficulty.Level.get(file.get_value("match", "difficulty", ""), Difficulty.Level.NORMAL)
+	s.fullscreen = file.get_value("display", "fullscreen", false) == true
+	var saved_size: Variant = file.get_value("display", "window_size", DEFAULT_WINDOW)
+	if saved_size is Vector2i and saved_size in WINDOW_SIZES:
+		s.window_size = saved_size
+	for bus in BUSES:
+		var volume: Variant = file.get_value("volume", bus, 1.0)
+		if volume is float or volume is int:
+			s.volumes[bus] = clampf(volume, 0.0, 1.0)
+	return s
+
+
+func save(path: String = PATH) -> void:
+	var file := ConfigFile.new()
+	file.set_value("match", "difficulty", Difficulty.Level.find_key(difficulty))
+	file.set_value("display", "fullscreen", fullscreen)
+	file.set_value("display", "window_size", window_size)
+	for bus in BUSES:
+		file.set_value("volume", bus, volumes[bus])
+	var err := file.save(path)
+	if err != OK:
+		push_error("GameSettings: could not save %s (%s)" % [path, error_string(err)])
+
+
+## Window sizes that fit on the screen the game is on, title bar included.
+func sizes_that_fit(window: Window) -> Array[Vector2i]:
+	var room := DisplayServer.screen_get_usable_rect(window.current_screen).size
+	var out: Array[Vector2i] = []
+	for s in WINDOW_SIZES:
+		if s == DEFAULT_WINDOW or (s.x < room.x and s.y < room.y):
+			out.append(s)
+	return out
+
+
+## False when the game can't change its window: inside the editor's Game tab, or headless.
+static func can_change_window() -> bool:
+	return not Engine.is_embedded_in_editor() and DisplayServer.get_name() != "headless"
+
+
+func apply_display(window: Window) -> void:
+	if not can_change_window():
+		return
+	if fullscreen:
+		window.mode = Window.MODE_FULLSCREEN
+		return
+	window.mode = Window.MODE_WINDOWED
+	window.size = window_size if window_size in sizes_that_fit(window) else DEFAULT_WINDOW
+	window.move_to_center()
+
+
+func apply_volumes() -> void:
+	for bus in BUSES:
+		var index := AudioServer.get_bus_index(bus)
+		if index == -1:
+			continue
+		var volume := volumes[bus]
+		AudioServer.set_bus_mute(index, volume <= 0.0)
+		# Squared, because half the loudness is much less than half the signal. 1 is 0 dB.
+		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(volume * volume, 0.0001)))
