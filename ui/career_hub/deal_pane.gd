@@ -7,6 +7,7 @@ signal bid_made(player_id: int, fee: int)
 signal contract_offered(player_id: int, wage: int, until: int)
 signal listed(player_id: int, for_sale: bool)
 signal released(player_id: int)
+signal scouted(player_id: int, watch: bool)
 
 ## A press of + or - changes a sum by this much.
 const STEP := 1.05
@@ -29,7 +30,12 @@ func show_player(career: Career, p: PlayerData, home: ClubData) -> void:
 	_home = home
 	_release_confirmed = false
 	%PlayerName.text = p.display_name if p != null else ""
-	%Summary.text = PlayerWords.summary(p, career.season) if p != null else ""
+	if p == null:
+		%Summary.text = ""
+	elif home == career.managed_club:
+		%Summary.text = PlayerWords.summary(p, career.season)
+	else:
+		%Summary.text = PlayerWords.scouted_summary(career, p, home)
 	%Actions.visible = p != null and career.world == Career.PRO
 	if %Actions.visible:
 		_refresh()
@@ -45,6 +51,9 @@ func _refresh() -> void:
 	%BidRow.visible = must_bid
 	%ContractRow.visible = not must_bid
 	%OwnRow.visible = is_ours
+	%ScoutRow.visible = not is_ours
+	if not is_ours:
+		_show_scouts(club)
 	%Fee.text = "Fee %s" % PlayerMarket.money_text(_fee)
 	%Wage.text = "%s a week" % PlayerMarket.money_text(_wage)
 	%Until.text = "until %d" % _until
@@ -62,6 +71,23 @@ func _refresh() -> void:
 	if said == "":
 		said = _opening(must_bid, is_ours)
 	%Status.text = said if problem == "" or problem in said else "%s %s" % [said, problem]
+
+
+func _show_scouts(club: ClubData) -> void:
+	var known := Scouting.knowledge(_career, _player, _home)
+	var watched := Scouting.is_watched(club, _player.id)
+	var free := Scouting.free_scouts(club)
+	%Scout.text = "Call scout back" if watched else "Send a scout"
+	%Scout.disabled = not watched and (known >= Scouting.COMPLETE or free == 0)
+	var weeks := SquadLife.weeks_text(Scouting.weeks_needed(known))
+	if known >= Scouting.COMPLETE:
+		%ScoutNote.text = "You know all there is to know."
+	elif watched:
+		%ScoutNote.text = "Full report in %s." % weeks
+	elif free == 0:
+		%ScoutNote.text = "All your scouts are busy."
+	else:
+		%ScoutNote.text = "Takes %s. %d of %d scouts free." % [weeks, free, Scouting.SCOUTS]
 
 
 ## What there is to say before any talks.
@@ -118,6 +144,10 @@ func _on_offer_pressed() -> void:
 
 func _on_list_pressed() -> void:
 	listed.emit(_player.id, not _player.is_listed)
+
+
+func _on_scout_pressed() -> void:
+	scouted.emit(_player.id, not Scouting.is_watched(_career.managed_club, _player.id))
 
 
 func _on_release_pressed() -> void:

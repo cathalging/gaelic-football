@@ -73,6 +73,7 @@ static func start_next_season(career: Career) -> void:
 	if is_pro:
 		career.talks.clear()
 		ProSeason.turn_over(career, rng)
+		Scouting.new_season(career)
 		Finance.start_season(career)
 		for i in ClubAI.PRE_SEASON_ROUNDS:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)

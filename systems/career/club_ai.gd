@@ -64,8 +64,8 @@ static func _market(career: Career) -> Dictionary:
 ## market, or nothing.
 static func _find_signing(career: Career, club: ClubData, market: Dictionary,
 		rng: RandomNumberGenerator) -> Array:
-	var role := _weakest_role(club, rng)
-	var weakest := _weakest_starter(club, role)
+	var role := weakest_role(club, rng)
+	var weakest := weakest_starter(club, role)
 	var room := Finance.wage_room(club)
 	var best := []
 	var best_score := 0.0
@@ -97,7 +97,7 @@ static func _find_signing(career: Career, club: ClubData, market: Dictionary,
 
 
 ## The role where the starters fall furthest short of the rest of the team.
-static func _weakest_role(club: ClubData, rng: RandomNumberGenerator) -> String:
+static func weakest_role(club: ClubData, rng: RandomNumberGenerator) -> String:
 	var sums := {}
 	for i in SquadRules.STARTERS:
 		var role := SquadRules.LINE_UP[i]
@@ -113,7 +113,7 @@ static func _weakest_role(club: ClubData, rng: RandomNumberGenerator) -> String:
 	return weakest
 
 
-static func _weakest_starter(club: ClubData, role: String) -> int:
+static func weakest_starter(club: ClubData, role: String) -> int:
 	var lowest := 100
 	for i in SquadRules.STARTERS:
 		if SquadRules.LINE_UP[i] == role:

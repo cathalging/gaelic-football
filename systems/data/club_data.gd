@@ -40,5 +40,7 @@ class_name ClubData
 ## What the board thinks of the manager (0–100), and the league position it asks for.
 @export var board_confidence: int = 60
 @export var aim_position: int = 0
+## What the manager's scouts know about players elsewhere (see Scouting).
+@export var scouting: Array[ScoutReport] = []
 @export var accounts: ClubAccounts = null
 @export var last_accounts: ClubAccounts = null

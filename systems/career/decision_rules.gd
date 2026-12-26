@@ -21,6 +21,7 @@ const BID := "bid"                    ## and the fee
 const OFFER_CONTRACT := "offer_contract"   ## and the weekly wage, and the last season
 const LIST_PLAYER := "list_player"    ## and 1 to put them up for sale, or 0 not to
 const RELEASE := "release"
+const SCOUT := "scout"                ## and 1 to have them watched, or 0 to stop
 ## Nothing with it: build the academy up a level.
 const BUILD_ACADEMY := "build_academy"
 
@@ -65,6 +66,9 @@ static func _deal(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 				return false
 			p.is_listed = d.numbers[1] == 1
 			return true
+		SCOUT:
+			return d.numbers.size() == 2 \
+					and Scouting.watch(career, club, p, d.numbers[1] == 1)
 		RELEASE:
 			return p in club.squad and ContractRules.release(career, p, club)
 	return false
