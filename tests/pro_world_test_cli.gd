@@ -54,6 +54,12 @@ func _play_season(career: Career) -> void:
 		for row in LeagueRules.table(career, number):
 			_check(row.played == 18, "everyone plays 18")
 		_check(LeagueRules.champion(career, number) != null, "every league has a champion")
+	var seeds := CupRules.seeds(career)
+	_check(seeds.size() == 8 and LeagueRules.champion(career, 7) in seeds, "eight in the cup")
+	_check(CupRules.fixtures(career, 0).size() == 4 and CupRules.fixtures(career, 1).size() == 2
+			and CupRules.fixtures(career, 2).size() == 1, "three cup rounds")
+	_check(CupRules.winner(career) in seeds, "the cup has a winner")
+	_check(career.current_round == 22, "21 weeks")
 
 
 func _check_world(career: Career) -> void:

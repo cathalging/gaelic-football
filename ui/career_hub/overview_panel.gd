@@ -17,11 +17,12 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 	elif fixture != null:
 		_show_match(career, fixture)
 	else:
-		_show_missed_final(career)
+		_show_no_match(career)
 	%Play.visible = fixture != null
 	%Watch.visible = fixture != null
 	%Simulate.visible = not LeagueRules.is_season_over(career)
-	%Simulate.text = "Simulate" if fixture != null else "Simulate final"
+	%Simulate.text = "Simulate" if fixture != null \
+			else "Simulate %s" % LeagueRules.round_name(career, career.current_round).to_lower()
 	%NextSeason.visible = LeagueRules.is_season_over(career)
 	%NextSeason.text = "Start %d season" % (career.season + 1)
 
@@ -32,7 +33,7 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 	var last_round := career.current_round - 1
 	%ResultsHeading.text = "%s results" % LeagueRules.round_name(career, last_round) \
 			if last_round >= 1 else "Round 1"
-	%ResultList.show_fixtures(LeagueRules.round_fixtures(career, maxi(last_round, 1),
+	%ResultList.show_fixtures(LeagueRules.week_fixtures(career, maxi(last_round, 1),
 			club.division), club)
 	%TableHeading.text = LeagueRules.league_of(career, club).league_name
 	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
@@ -55,23 +56,32 @@ func _show_match(career: Career, f: FixtureData) -> void:
 	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name]
 	var detail := "Team ratings: %s %d, %s %d." % [club.club_name, SquadRules.team_rating(club),
 			opponent.club_name, SquadRules.team_rating(opponent)]
-	if career.current_round > 1:
+	if career.current_round > 1 and opponent.division == club.division:
 		detail += " %s are %s in the table." % [opponent.club_name,
 				_ordinal(LeagueRules.position_of(career, opponent))]
 	if f.is_final:
-		detail += " If it ends level, %s win for finishing higher." % f.home.club_name
+		detail += (" If it ends level, %s win for finishing higher." if f.division != 0 \
+				else " If it ends level, %s go through as the better seed.") % f.home.club_name
 	%Detail.text = detail
 
 
-func _show_missed_final(career: Career) -> void:
-	var f := LeagueRules.round_fixtures(career, career.current_round,
-			career.managed_club.division)[0]
-	%Heading.text = f.competition
-	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name]
-	%Detail.text = "%s finished %s, so you are not in the final. The top two play in it." % [
-		career.managed_club.club_name,
-		_ordinal(LeagueRules.position_of(career, career.managed_club)),
-	]
+## The season is still going, but without the managed club.
+func _show_no_match(career: Career) -> void:
+	var club := career.managed_club
+	var matches := LeagueRules.week_fixtures(career, career.current_round, club.division)
+	var names: Array[String] = []
+	for f in matches:
+		names.append("%s v %s" % [f.home.club_name, f.away.club_name])
+	%Heading.text = matches[0].competition if not matches.is_empty() else ""
+	%Match.text = "\n".join(names)
+	%Detail.text = "You finished %s in the league. " \
+			% _ordinal(LeagueRules.position_of(career, club))
+	if career.world == Career.COUNTY:
+		%Detail.text += "The top two play in the final."
+	elif club in CupRules.seeds(career):
+		%Detail.text += "You have been knocked out of the cup."
+	else:
+		%Detail.text += "The champions of each top league play in the World Club Cup, with the runners-up from Ireland, Britain and North America."
 
 
 func _show_season_over(career: Career) -> void:
@@ -92,6 +102,11 @@ func _show_season_over(career: Career) -> void:
 				club.division)[0]
 		if LeagueRules.home_total(final) == LeagueRules.away_total(final):
 			opening += " The final ended level, and %s finished higher." % champion.club_name
+	var cup_winner := CupRules.winner(career)
+	if cup_winner == club:
+		opening += " You won the World Club Cup!"
+	elif cup_winner != null:
+		move += " %s won the World Club Cup." % cup_winner.club_name
 	%Detail.text = ("%s You finished %s in the table. %s" % [opening,
 			_ordinal(LeagueRules.position_of(career, club)), move]).strip_edges()
 

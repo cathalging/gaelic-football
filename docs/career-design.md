@@ -135,12 +135,12 @@ both must report them in the same form.
 
 Each step should be several small pull requests that leave the game playable.
 
-### 1. Foundations — in progress
+### 1. Foundations — done
 
 - [x] Design (this file)
 - [x] Leagues as data, saves with versions, several save slots, decisions as instructions
 - [x] Pro World: clubs, players, contracts, values, a season to play or simulate
-- [ ] World Club Cup
+- [x] World Club Cup
 - [x] Ageing and development towards a player's potential, contracts renewing (a proper youth intake
   comes with step 4; until then a youngster replaces each player who retires)
 
