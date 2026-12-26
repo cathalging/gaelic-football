@@ -67,6 +67,8 @@ static func create(club_name: String, career_seed: int) -> Career:
 	var rng := _season_rng(career)
 	for i in COUNTIES.size():
 		var club := _county(COUNTIES[i], i / LeagueRules.TEAMS_PER_DIVISION + 1)
+		if club.club_name != club_name:
+			_give_style(club, rng)
 		_fill_squad(career, club, rng)
 		SquadRules.pick_best(club)
 		career.clubs.append(club)
@@ -119,6 +121,12 @@ static func _county(row: Array, division: int) -> ClubData:
 	club.division = division
 	club.tactics = TacticsData.new()
 	return club
+
+
+## Give an AI club its own way of playing.
+static func _give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
+	for choice in TacticsChoices.CHOICES.size():
+		TacticsChoices.apply(club.tactics, choice, rng.randi_range(0, 2))
 
 
 static func _fill_squad(career: Career, club: ClubData, rng: RandomNumberGenerator) -> void:
