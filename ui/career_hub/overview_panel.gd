@@ -6,14 +6,20 @@ signal play_requested
 signal watch_requested
 signal simulate_requested
 signal next_season_requested
+## A manager who has finished wants to go back to their week.
+signal reopen_requested
 ## A sacked manager wants to see who will have them.
 signal jobs_requested
 
 const LONGEST_TITLE := 26
 
+var _is_waiting := false
 
-## `can_kick_off` = the match can be played or watched now.
-func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> void:
+
+## `can_kick_off` = the match can be played or watched now. `is_opponent_here` = if the other side
+## has a manager, they are at this computer.
+func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
+		is_opponent_here: bool = true) -> void:
 	var club := career.managed_club
 	var is_shared := Managers.is_shared(career)
 	var opponent := Managers.opponent_in(career, fixture, club)
@@ -26,7 +32,7 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> vo
 	else:
 		_show_no_match(career)
 	if opponent != null and not career.is_sacked:
-		_add_meeting(Managers.name_of(career, career.managers.find(opponent)), can_kick_off)
+		_add_meeting(Managers.name_of(career, career.managers.find(opponent)), can_kick_off, is_opponent_here)
 	%Play.visible = can_kick_off
 	%Watch.visible = can_kick_off
 	%Simulate.visible = not LeagueRules.is_season_over(career) and not career.is_sacked
@@ -37,6 +43,10 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> vo
 		%Simulate.text = "Finish my week"
 	%NextSeason.visible = LeagueRules.is_season_over(career)
 	%NextSeason.text = ("Ready for %d" if is_shared else "Start %d season") % (career.season + 1)
+
+	_is_waiting = is_shared and career.managers[career.seat].is_ready
+	if _is_waiting:
+		_show_waiting(career, fixture)
 
 	# Long club names would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
@@ -57,6 +67,20 @@ func focus_first() -> void:
 		if button.visible:
 			button.grab_focus()
 			return
+
+
+## This manager has finished, and others haven't.
+func _show_waiting(career: Career, fixture: FixtureData) -> void:
+	%Heading.text = "You have finished your week"
+	%Match.text = "Waiting for %s" % Managers.waiting_for(career)
+	%Detail.text = ""
+	if fixture != null and fixture.played:
+		%Detail.text = "%s %s %s" % [fixture.home.club_name, LeagueRules.score_text(fixture),
+				fixture.away.club_name]
+	for button: Button in [%Play, %Watch, %NextSeason, %Jobs]:
+		button.visible = false
+	%Simulate.visible = true
+	%Simulate.text = "Go back to my week"
 
 
 func _show_match(career: Career, f: FixtureData) -> void:
@@ -80,8 +104,10 @@ func _show_match(career: Career, f: FixtureData) -> void:
 
 
 ## The other side has a manager in this career too.
-func _add_meeting(their_name: String, can_kick_off: bool) -> void:
-	if can_kick_off:
+func _add_meeting(their_name: String, can_kick_off: bool, is_here: bool) -> void:
+	if not is_here:
+		%Detail.text += " %s manages them from another computer, so it will be simulated." % their_name
+	elif can_kick_off:
 		%Detail.text += " %s is ready to face you." % their_name
 	else:
 		%Detail.text += " %s manages them, and decides with you how to play it once you finish your week." % their_name
@@ -189,7 +215,10 @@ func _on_watch_pressed() -> void:
 
 
 func _on_simulate_pressed() -> void:
-	simulate_requested.emit()
+	if _is_waiting:
+		reopen_requested.emit()
+	else:
+		simulate_requested.emit()
 
 
 func _on_jobs_pressed() -> void:

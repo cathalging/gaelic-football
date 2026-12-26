@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/career_start/club_picker.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://ui/career_start/save_list.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://ui/career_start/join_view.tscn" id="join"]
 
 [node name="CareerStart" type="Control"]
 layout_mode = 3
@@ -80,10 +81,16 @@ theme_type_variation = &"SmallLabel"
 text = "Take a county through the four divisions of the National League with the players it has."
 autowrap_mode = 2
 
-[node name="FriendsHelp" type="Label" parent="Margin/Page/SavesView/New"]
+[node name="JoinFriend" type="Button" parent="Margin/Page/SavesView/New"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 76)
+text = "Join a friend"
+
+[node name="JoinHelp" type="Label" parent="Margin/Page/SavesView/New"]
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
-text = "Friends can share either kind on this computer. Add them on the Managers screen once you have started."
+text = "Run a club in a career on a friend's computer. To share one of your own, open it and go to Managers."
 autowrap_mode = 2
 
 [node name="SaveList" parent="Margin/Page/SavesView" instance=ExtResource("4")]
@@ -111,6 +118,12 @@ custom_minimum_size = Vector2(760, 64)
 disabled = true
 text = "Start career"
 
+[node name="JoinView" parent="Margin/Page" instance=ExtResource("join")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+visible = false
+
 [node name="Back" type="Button" parent="Margin/Page"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -125,3 +138,4 @@ text = "Back"
 [connection signal="club_picked" from="Margin/Page/ClubsView/ClubPicker" to="." method="_on_club_picked"]
 [connection signal="pressed" from="Margin/Page/ClubsView/Start" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="Margin/Page/Back" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="Margin/Page/SavesView/New/JoinFriend" to="." method="_on_join_friend_pressed"]
