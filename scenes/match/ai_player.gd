@@ -41,22 +41,6 @@ const SOLO_SLOW_SPEED    := 72.0
 const PITCH_HALF_LENGTH := PitchGeometry.HALF_LENGTH
 const PITCH_HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 
-# Dash — a short burst of speed available to any controlled player (trial: not
-# just the carrier), then a cooldown. A colour ring around the player shows when
-# it's ready (see _draw).
-const DASH_SPEED    := 314.0
-const DASH_DURATION := 0.24   # seconds at dash speed — enough to beat first pressure
-const DASH_COOLDOWN := 1.6    # seconds before another dash is available
-const DASH_ACCEL    := 35.0   # snappy acceleration into the burst
-
-# Stamina — a 0..1 reserve the carrier spends to dash and (slowly) to keep
-# sprinting, recovered while walking/idle. A dash needs a minimum reserve, so a
-# tired carrier can't keep bursting away. Displayed on the HUD for the human.
-const STAMINA_DASH_COST   := 0.28   # spent by a single dash burst
-const STAMINA_RUN_DRAIN   := 0.06   # per second while moving near full speed
-const STAMINA_REGEN       := 0.20   # per second while walking slowly / idle
-const DASH_MIN_STAMINA    := 0.20   # can't start a dash below this reserve
-
 # Tackling — resolved in match_scene. These tune reach, recovery and the stun applied on
 # each outcome. A person's reach and timing are in TackleRules.
 # Engagement dwell — before an AI defender can tackle, it must first close
@@ -107,8 +91,7 @@ const RECEIVE_RANGE := 200.0   # a team-mate this close to where a human's pass 
 # Off-the-ball runs — holding positions, whose turn it is to run and where to all live
 # in TeamPlanner (attack_target).
 # Sidestep — dashing while carrying beats a close defender: a lateral kink around
-# them plus a brief window where their tackle can't land.
-const SIDESTEP_IMMUNITY := 0.35
+# them plus a brief window where their tackle can't land (DashRules.shield).
 const SIDESTEP_RANGE    := 42.0
 
 # AI decision timing
@@ -159,7 +142,7 @@ const FIST_RANGE       := 150.0  # within this, a hand pass at goal is a fisted 
 const FIRST_TIME_RANGE := 46.0   # strike a loose / incoming ball first-time within this
 
 # Visual — only the selection-marker default colour lives here now. The 2.5D
-# billboard rendering (sprite, facing chevron, dash/engage rings, aim arrow, step
+# billboard rendering (sprite, facing chevron, stamina bar, tackle rings, aim arrow, step
 # dots, stun) is in the child PlayerVisual node (see _render). This colour stays
 # because marker_color defaults to it and match_scene reads AIPlayer.C_MARKER when a
 # player reverts to AI control.
@@ -174,7 +157,7 @@ const PACE_SPREAD          := 0.18   # ±18% running/chase/carry speed at the ex
 const PASS_ACCURACY_SPREAD  := 0.30  # better passers stray less when they overcharge
 const SHOOT_ACCURACY_SPREAD := 0.70  # better shooters spray less; worse ones more
 const TACKLE_SKILL_SPREAD  := 0.30   # widens/narrows tackle success odds (read in match_scene)
-const STAMINA_SPREAD       := 0.30   # higher = drains slower and recovers faster
+const STAMINA_SPREAD       := 0.30   # higher = the stamina bar refills faster
 
 # ── Configuration (set by match_scene before add_child) ──────────────────────
 
@@ -263,7 +246,7 @@ var is_keeper := false
 ## so the attacking unit stays high to stretch the defence.
 var mark_target: AIPlayer = null
 
-## 0..1 stamina reserve (see the stamina constants above).
+## 0..1 stamina bar, spent by dashing (see DashRules).
 var stamina := 1.0
 
 ## Set by match_scene on the player taking a free/45/sideline/kickout. While
@@ -349,7 +332,9 @@ var _ai_kick_t     := 0.0
 
 # Dash timers — counted down each frame.
 var _dash_time := 0.0   # >0 while the dash burst is active
-var _dash_cd   := 0.0   # >0 while the dash is on cooldown
+var _dash_cd   := 0.0   # >0 for DashRules.GAP after a dash starts: no refill, no tired dash
+var _dash_speed := 0.0  # speed of the current dash
+var _tired_sidestep := false   # the current shield is from a tired dash (DashRules.SHAKE_OFF_STRENGTH)
 var _dash_dir  := Vector2.RIGHT   # locked direction for the current dash
 
 # Team-derived values — computed in _ready.
@@ -449,6 +434,8 @@ func _physics_process(delta: float) -> void:
 		redraw()
 		return
 	_tackle_immunity = maxf(0.0, _tackle_immunity - delta)
+	if _tackle_immunity <= 0.0:
+		_tired_sidestep = false
 	_tackle_cd       = maxf(0.0, _tackle_cd - delta)
 	_stun_timer      = maxf(0.0, _stun_timer - delta)
 	_dash_cd         = maxf(0.0, _dash_cd - delta)
@@ -522,7 +509,7 @@ func _update_tackle_engagement(delta: float) -> void:
 		_tackle_ring  = 0.0
 		return
 	var carrier := _current_enemy_carrier()
-	if carrier != null and not carrier.is_shielded() and _tackle_cd <= 0.0:
+	if carrier != null and not carrier.shakes_off_tacklers() and _tackle_cd <= 0.0:
 		var distance := global_position.distance_to(carrier.global_position)
 		if is_human_controlled:
 			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill(),
@@ -540,18 +527,11 @@ func _update_tackle_engagement(delta: float) -> void:
 		_engage_time = 0.0
 
 
-## Spend stamina while sprinting near full speed, recover it while taking it easy.
-## The dash burst spends a lump up front (see _process_human_movement), so here we
-## only meter the cost of sustained running versus recovery.
+## Refill the stamina bar, except just after a dash. Fitter players refill faster.
 func _update_stamina(delta: float) -> void:
-	if _dash_time > 0.0:
-		return
-	# A fitter player (higher stamina attribute) drains slower and recovers faster.
-	var endurance := _attr_mult(data.stamina if data != null else 50, STAMINA_SPREAD)
-	if velocity.length() > WALK_SPEED * 0.9:
-		stamina = maxf(0.0, stamina - STAMINA_RUN_DRAIN * delta / endurance)
-	else:
-		stamina = minf(1.0, stamina + STAMINA_REGEN * delta * endurance)
+	if _dash_cd <= 0.0:
+		stamina = DashRules.refill(stamina, delta,
+				_attr_mult(data.stamina if data != null else 50, STAMINA_SPREAD))
 
 
 # ── Tackling outcomes ───────────────────────────────────────────────────────--
@@ -596,6 +576,11 @@ func is_shielded() -> bool:
 	return is_human_controlled and _tackle_immunity > 0.0
 
 
+## Whether tackle rings on this player are emptied: shielded, and not just by a tired dash.
+func shakes_off_tacklers() -> bool:
+	return is_shielded() and not _tired_sidestep
+
+
 ## Commit to a tackle on `victim`: dart at them until match_scene lands it.
 func lunge_at(victim: AIPlayer) -> void:
 	_lunge_target = victim
@@ -631,10 +616,10 @@ func begin_tackle_cooldown(t: float) -> void:
 	_tackle_cd = t
 
 
-## Top the dash back up (no cooldown, no active burst). Called when a player comes
-## under human control so a switched-to player always has their dash ready — the
-## dash is the player's reliable tool for escaping immediate pressure after a win.
+## Make sure there is a full dash in the bar. Called when a player comes under human control,
+## because the dash is a person's reliable way out of pressure after a win or a pass.
 func refill_dash() -> void:
+	stamina    = maxf(stamina, DashRules.COST)
 	_dash_cd   = 0.0
 	_dash_time = 0.0
 
@@ -883,18 +868,26 @@ func _carry_speed() -> float:
 	return (SOLO_SLOW_SPEED if _solo_slow > 0.0 else WALK_SPEED) * _pace_mult()
 
 
-## Trigger a dash burst toward `dir` if one is available (off cooldown, enough
-## stamina, not mid-solo). Deterministic — no RNG — so the sim stays reproducible.
+## Trigger a dash burst toward `dir` if a full one is available (not mid-solo). A person can
+## also dash when tired; the AI waits. Deterministic — no RNG — so the sim stays reproducible.
 ## The burst itself is applied in _move_toward while _dash_time > 0.
 func _maybe_dash(dir: Vector2) -> void:
 	if _dash_cd > 0.0 or _dash_time > 0.0 or _solo_slow > 0.0:
 		return
-	if stamina < DASH_MIN_STAMINA or dir.length() < 0.01:
+	if stamina < DashRules.COST or dir.length() < 0.01:
 		return
-	_dash_time = DASH_DURATION
-	_dash_cd   = DASH_COOLDOWN
-	_dash_dir  = dir.normalized()
-	stamina    = maxf(0.0, stamina - STAMINA_DASH_COST)
+	_start_dash(dir)
+
+
+## Dash toward `dir`, as strongly as the stamina bar allows. Returns the strength, 0..1.
+func _start_dash(dir: Vector2) -> float:
+	var strength := DashRules.strength(stamina)
+	_dash_time  = DashRules.duration(strength)
+	_dash_speed = DashRules.speed(strength)
+	_dash_cd    = DashRules.GAP
+	_dash_dir   = dir.normalized()
+	stamina     = DashRules.spend(stamina)
+	return strength
 
 
 ## Off-ball dash decisions: explode onto a loose ball that's a short sprint away
@@ -1428,17 +1421,13 @@ func _aim_in_place() -> void:
 func _process_human_movement(delta: float) -> void:
 	var dir := input.move_vector() if input != null else Vector2.ZERO
 
-	# Dash is a short burst of speed, then a cooldown. Trial: available to any
-	# controlled player (attacker or defender), not just the ball carrier. The
-	# dash-ready ring (see _draw) shows when it's available.
+	# Any controlled player can always dash, with or without the ball. The stamina bar at
+	# their feet shows how strong it will be.
 	if input != null and input.just_pressed("sprint") \
-			and _dash_cd <= 0.0 and _dash_time <= 0.0 and stamina >= DASH_MIN_STAMINA:
-		_dash_time = DASH_DURATION
-		_dash_cd   = DASH_COOLDOWN
-		_dash_dir  = dir.normalized() if dir != Vector2.ZERO else facing
-		stamina    = maxf(0.0, stamina - STAMINA_DASH_COST)
+			and DashRules.can_dash(stamina, _dash_time, _dash_cd):
+		var strength := _start_dash(dir if dir != Vector2.ZERO else facing)
 		if is_carrying:
-			_apply_sidestep()   # a dash with the ball is a beat-your-man sidestep
+			_apply_sidestep(strength)   # a dash with the ball is a beat-your-man sidestep
 
 	# Jockey / contain — hold to shadow the carrier at a controlled (slower) speed
 	# without the ball, keeping square to them so the next tackle commits from the
@@ -1447,7 +1436,7 @@ func _process_human_movement(delta: float) -> void:
 
 	if _dash_time > 0.0:
 		facing   = _dash_dir
-		velocity = velocity.lerp(_dash_dir * DASH_SPEED, DASH_ACCEL * delta)
+		velocity = velocity.lerp(_dash_dir * _dash_speed, DashRules.ACCEL * delta)
 	elif dir != Vector2.ZERO:
 		var spd := _run_speed()
 		if is_carrying:
@@ -1465,8 +1454,10 @@ func _process_human_movement(delta: float) -> void:
 ## Sidestep: a dash with the ball kinks the burst laterally around the nearest
 ## defender ahead and grants a brief tackle-immunity window, so a well-timed dash
 ## beats your man in a 1v1 instead of running straight into the tackle.
-func _apply_sidestep() -> void:
-	_tackle_immunity = maxf(_tackle_immunity, SIDESTEP_IMMUNITY)
+func _apply_sidestep(strength := 1.0) -> void:
+	if _tackle_immunity <= 0.0:
+		_tired_sidestep = strength < DashRules.SHAKE_OFF_STRENGTH
+	_tackle_immunity = maxf(_tackle_immunity, DashRules.shield(strength))
 	var foe := _nearest_enemy_node()
 	if foe == null:
 		return
@@ -1897,7 +1888,7 @@ func _move_toward(target: Vector2, speed: float, delta: float) -> void:
 func _move_dir(dir: Vector2, speed: float, delta: float) -> void:
 	if _dash_time > 0.0:
 		facing   = _dash_dir
-		velocity = velocity.lerp(_dash_dir * DASH_SPEED, DASH_ACCEL * delta)
+		velocity = velocity.lerp(_dash_dir * _dash_speed, DashRules.ACCEL * delta)
 		return
 	if dir.length() < 0.01:
 		velocity = velocity.lerp(Vector2.ZERO, DECEL * delta)

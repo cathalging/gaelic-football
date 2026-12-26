@@ -5,7 +5,7 @@
 | Action       | Keyboard          | Controller                  | Notes                                        |
 |--------------|-------------------|-----------------------------|----------------------------------------------|
 | Move         | WASD              | Left stick / D-pad          |                                              |
-| Dash         | Shift             | Right trigger               | Short burst for any player you control, then a cooldown |
+| Dash         | Shift             | Right trigger               | Short burst for any player you control; weaker when their stamina bar is low |
 | Aim          | Mouse position    | Player's facing direction   | No named action — read directly              |
 | Pass (hand)  | Left click (tap)  | A (tap)                     | Quick punch pass in aim direction            |
 | Pass (kick)  | Left click (double-tap, hold 2nd) | A (double-tap, hold 2nd) | Charged kick pass; power from the second hold |
@@ -70,11 +70,11 @@ ground so you can see which side of the post it is. The path includes
 the wind.
 
 ### Dash
-Any player you control can dash, with or without the ball — a short speed burst followed
-by a cooldown. The ring around the controlled player shows availability: solid **green** =
-ready, a **blue arc filling** = recovering. A dash also spends **stamina** (shown on the
-bottom-left bar) and can't be started once your reserve runs low — sustained sprinting
-drains it, walking/idling recovers it.
+Any player you control can always dash, with or without the ball. The **stamina bar** at
+their feet has two blocks, and a dash uses one. A **green** block is a full dash and an
+**amber** one is still refilling. With no green block left you can still dash, but the burst
+is shorter and slower. Only dashing uses stamina, and the bar refills by itself, even while
+you run. A player you switch to, or pass to, always has at least one full dash.
 
 ### Tackling
 Play never stops for a tackle. Get near the ball carrier and a ring on them starts to
@@ -138,7 +138,7 @@ screen, where each device joins for itself:
 | Leave (or go back if not joined) | Esc           | B                  |
 
 Up to **4 players** can join, on either team in any split. The keyboard and mouse count as
-one player: with a mouse, click a team to join it or to move there. In the match each player has their own marker colour and stamina bar.
+one player: with a mouse, click a team to join it or to move there. In the match each player has their own marker colour, and a stamina bar at their player's feet.
 
 ---
 

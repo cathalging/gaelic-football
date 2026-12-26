@@ -357,13 +357,9 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 
 
 func _update_stamina(p: SimPlayer, dt: float) -> void:
-	if p.dash_time > 0.0:
-		return
-	var endurance := _attr_mult(p.data.stamina if p.data != null else 50, AIPlayer.STAMINA_SPREAD)
-	if p.vel.length() > AIPlayer.WALK_SPEED * 0.9:
-		p.stamina = maxf(0.0, p.stamina - AIPlayer.STAMINA_RUN_DRAIN * dt / endurance)
-	else:
-		p.stamina = minf(1.0, p.stamina + AIPlayer.STAMINA_REGEN * dt * endurance)
+	if p.dash_cd <= 0.0:
+		p.stamina = DashRules.refill(p.stamina, dt,
+				_attr_mult(p.data.stamina if p.data != null else 50, AIPlayer.STAMINA_SPREAD))
 
 
 # ── Goalkeeper movement (mirrors AIPlayer._run_keeper) ────────────────────────────--
@@ -785,12 +781,12 @@ func _best_pass_target(p: SimPlayer) -> SimPlayer:
 func _maybe_dash(p: SimPlayer, dir: Vector2) -> void:
 	if p.dash_cd > 0.0 or p.dash_time > 0.0 or p.solo_slow > 0.0:
 		return
-	if p.stamina < AIPlayer.DASH_MIN_STAMINA or dir.length() < 0.01:
+	if p.stamina < DashRules.COST or dir.length() < 0.01:
 		return
-	p.dash_time = AIPlayer.DASH_DURATION
-	p.dash_cd   = AIPlayer.DASH_COOLDOWN
+	p.dash_time = DashRules.DURATION   # the AI only makes full dashes
+	p.dash_cd   = DashRules.GAP
 	p.dash_dir  = dir.normalized()
-	p.stamina   = maxf(0.0, p.stamina - AIPlayer.STAMINA_DASH_COST)
+	p.stamina   = DashRules.spend(p.stamina)
 
 
 func _maybe_ai_dash(p: SimPlayer) -> void:
@@ -826,7 +822,7 @@ func _move_toward(p: SimPlayer, target: Vector2, speed: float, dt: float) -> voi
 func _move_dir(p: SimPlayer, dir: Vector2, speed: float, dt: float) -> void:
 	if p.dash_time > 0.0:
 		p.facing = p.dash_dir
-		p.vel = p.vel.lerp(p.dash_dir * AIPlayer.DASH_SPEED, AIPlayer.DASH_ACCEL * dt)
+		p.vel = p.vel.lerp(p.dash_dir * DashRules.SPEED, DashRules.ACCEL * dt)
 		return
 	if dir.length() < 0.01:
 		p.vel = p.vel.lerp(Vector2.ZERO, AIPlayer.DECEL * dt)

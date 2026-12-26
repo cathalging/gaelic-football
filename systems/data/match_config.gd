@@ -16,7 +16,7 @@ const MAX_SEATS := 4
 
 ## Human seats for this match (0 = an all-AI exhibition; 1 = the classic solo
 ## game). Order is the seat order — slot 0 is the "primary" seat the shared HUD
-## power bar / stamina readout follows.
+## power bar follows.
 @export var slots: Array[MatchPlayerSlot] = []
 
 ## The two teams contesting this match. The match scene reads each club's squad to
