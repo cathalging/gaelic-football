@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/player_hub/me_panel.gd" id="1"]
+[ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="2"]
+
+[node name="MePanel" type="HBoxContainer"]
+theme_override_constants/separation = 36
+script = ExtResource("1")
+
+[node name="Figure" type="VBoxContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(380, 0)
+theme_override_constants/separation = 8
+
+[node name="Look" type="Control" parent="Figure"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2")
+
+[node name="PlayerName" type="Label" parent="Figure"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+horizontal_alignment = 1
+
+[node name="Who" type="Label" parent="Figure"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+
+[node name="Abilities" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="AbilityHeading" type="Label" parent="Abilities"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+
+[node name="Bars" type="GridContainer" parent="Abilities"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 3
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 12
+
+[node name="Ability" type="Label" parent="Abilities"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="StandingHeading" type="Label" parent="Abilities"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "How things stand"
+
+[node name="Standing" type="GridContainer" parent="Abilities"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 4
+
+[node name="Talk" type="VBoxContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(420, 0)
+theme_override_constants/separation = 12
+
+[node name="TalkHeading" type="Label" parent="Talk"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Speak up"
+
+[node name="Games" type="Button" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+text = "Ask to play more"
+
+[node name="GamesHelp" type="Label" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Loan" type="Button" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+text = "Ask to go on loan"
+
+[node name="LoanHelp" type="Label" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Leave" type="Button" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+text = "Ask to leave"
+
+[node name="LeaveHelp" type="Label" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Retire" type="Button" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
+text = "Retire"
+
+[node name="RetireHelp" type="Label" parent="Talk"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[connection signal="pressed" from="Talk/Games" to="." method="_on_games_pressed"]
+[connection signal="pressed" from="Talk/Loan" to="." method="_on_loan_pressed"]
+[connection signal="pressed" from="Talk/Leave" to="." method="_on_leave_pressed"]
+[connection signal="pressed" from="Talk/Retire" to="." method="_on_retire_pressed"]
+[connection signal="focus_exited" from="Talk/Retire" to="." method="_on_retire_focus_exited"]

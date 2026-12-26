@@ -53,7 +53,7 @@ layout_mode = 2
 size_flags_horizontal = 0
 disabled = true
 focus_mode = 0
-text = "Player Career (coming soon)"
+text = "Player Career"
 
 [node name="QuickPlayButton" type="Button" parent="Margin/Menu" unique_id=1908128388]
 unique_name_in_owner = true

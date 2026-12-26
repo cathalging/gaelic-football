@@ -134,6 +134,8 @@ func _draw() -> void:
 		_draw_stun_stars()
 	if _p.tackle_windup > 0.0 and not _p.replay:
 		_draw_warning()
+	if _p.calling > 0.0 and not _p.replay:
+		_draw_call()
 	if _p.is_human_controlled:
 		if not _p.replay:
 			_draw_dash_bar()
@@ -197,6 +199,16 @@ func _draw_warning() -> void:
 		var edge := 2.0 if pass_color == MatchSprites.OUTLINE else 0.0
 		draw_rect(Rect2(-2.5, SEL_Y - 24.0, 5.0, 13.0).grow(edge), pass_color)
 		draw_rect(Rect2(-2.5, SEL_Y - 8.0, 5.0, 5.0).grow(edge), pass_color)
+
+
+## Lines like a shout above somebody calling for the ball.
+func _draw_call() -> void:
+	for pass_color: Color in [MatchSprites.OUTLINE, Color.WHITE]:
+		var width := 6.0 if pass_color == MatchSprites.OUTLINE else 3.0
+		for angle: float in [-0.7, 0.0, 0.7]:
+			var out := Vector2.UP.rotated(angle)
+			draw_line(Vector2(0.0, SEL_Y - 14.0) + out * 6.0, Vector2(0.0, SEL_Y - 14.0) + out * 15.0,
+					pass_color, width)
 
 
 ## A short arc in the facing direction while containing — a read on who you're

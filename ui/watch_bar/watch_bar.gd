@@ -24,6 +24,11 @@ func _ready() -> void:
 	_speed_buttons[0].button_pressed = true
 
 
+## Show the speed in use, when something else changes it.
+func show_speed(speed: int) -> void:
+	_speed_buttons[SPEEDS.find(speed)].set_pressed_no_signal(true)
+
+
 ## Start a controller or the keyboard on the speed in use.
 func focus_speed() -> void:
 	for button in _speed_buttons:

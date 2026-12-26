@@ -23,3 +23,6 @@ class_name InboxMessage
 ## The clubs offering a job, in the order of `choices`.
 @export var club_ids: Array[int] = []
 @export var amount: int = 0
+## The last season of a contract on offer, and which PlayerEvents event this is.
+@export var until: int = 0
+@export var event: String = ""

@@ -1,0 +1,123 @@
+extends SceneTree
+## Plays whole Player Careers with instant results, answering whatever comes up, and checks that
+## the player always has a club, a contract and somewhere to go. Prints how each career went, to
+## judge the balance by. Exits 1 on any failure.
+##
+##   godot --headless --path . -s tests/player_career_test_cli.gd
+##
+## Takes about a minute. Put "-- 1" after it to play only the second career, to the end.
+
+const CAREERS: Array[Array] = [
+	# Club, position, kind, effort, always moves to a bigger club, seasons
+	["Tobernash", "FWD", 0, PlayerLife.Effort.NORMAL, false, 18],
+	["Coventry Weavers", "MID", 1, PlayerLife.Effort.EXTRA, true, 6],
+	["Cloonagh", "DEF", 0, PlayerLife.Effort.LIGHT, true, 6],
+]
+const ALL_SEASONS := 18
+
+var _failures := 0
+
+
+func _initialize() -> void:
+	var chosen := OS.get_cmdline_user_args()
+	for i in CAREERS.size():
+		if chosen.is_empty():
+			_play_career(CAREERS[i], 11 + i, CAREERS[i][5])
+		elif int(chosen[0]) == i:
+			_play_career(CAREERS[i], 11 + i, ALL_SEASONS)
+	print("player career test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
+	quit(0 if _failures == 0 else 1)
+
+
+func _play_career(plan: Array, career_seed: int, seasons: int) -> void:
+	var career := _new_career(plan, career_seed)
+	_check(CareerStore.to_text(career) == CareerStore.to_text(_new_career(plan, career_seed)),
+			"the same seed gives the same career")
+	print("\n%s at %s: %s" % [career.controlled_player.display_name, plan[0],
+			PlayerLife.selection_text(career)])
+	_check(not _decide(career, DecisionRules.PICK_BEST), "a player can't pick the team")
+	_check(not _decide(career, PlayerDecisions.PLAN_WEEK, [9, 0, 0]), "nonsense is refused")
+	_check(_decide(career, PlayerDecisions.PLAN_WEEK, [0, plan[3], 0]), "a week can be planned")
+	var answers := {}
+	while true:
+		while not LeagueRules.is_season_over(career):
+			_decide_things(career, plan, answers)
+			_check_player(career)
+			WeekRules.finish_week(career)
+		_report(career)
+		if PlayerLife.is_over(career) or career.player_life.records.size() == seasons:
+			break
+		CareerFactory.start_next_season(career)
+		_check(PlayerDeals.must_choose(career) or career.controlled_player.contract_until >= career.season,
+				"a contract, or a choice of one")
+		if career.season % 5 == 0:
+			var text := CareerStore.to_text(career)
+			career = CareerStore.from_text(text)
+			_check(career != null and CareerStore.to_text(career) == text, "save and load")
+	_check(PlayerLife.is_over(career) == (seasons == ALL_SEASONS), "plays until 35")
+	_check(career.player_life.records.size() == seasons, "every season is on record")
+	print("messages answered: %s" % answers)
+
+
+func _new_career(plan: Array, career_seed: int) -> Career:
+	return PlayerCareerFactory.create(plan[0], career_seed, "Test", "de Burgh", "Ireland", plan[1],
+			plan[2], LookData.new())
+
+
+func _decide_things(career: Career, plan: Array, answers: Dictionary) -> void:
+	for m: InboxMessage in career.inbox.duplicate():
+		if not Inbox.can_answer(m):
+			continue
+		var choice := (m.id * 7) % m.choices.size()
+		if m.kind == Inbox.OWN_CONTRACT:
+			choice = m.id % 2
+		elif m.kind == Inbox.TRANSFER_OFFER:
+			choice = 0 if plan[4] else 2
+		var ok := _decide(career, DecisionRules.ANSWER, [m.id, choice])
+		_check(ok, "%s can be answered" % m.kind)
+		_check(not _decide(career, DecisionRules.ANSWER, [m.id, choice]), "but only once")
+		answers[m.kind] = answers.get(m.kind, 0) + 1
+	_check(not PlayerDeals.must_choose(career), "nothing left to choose")
+	var life := career.player_life
+	for helper in 3:
+		var next := life.helpers[helper] + 1
+		if next < PlayerLife.HELPER_COST.size() \
+				and life.savings > PlayerLife.HELPER_COST[next] * 40:
+			_decide(career, PlayerDecisions.SET_HELPER, [helper, next])
+	if career.controlled_player.weeks_out > 3:
+		if _decide(career, PlayerDecisions.ASK_FOR_LOAN):
+			answers["loan"] = answers.get("loan", 0) + 1
+		else:
+			_decide(career, PlayerDecisions.ASK_FOR_GAMES)
+
+
+func _decide(career: Career, kind: String, numbers: Array[int] = []) -> bool:
+	return DecisionRules.apply(career, ManagerDecision.make(kind, career.managed_club, numbers))
+
+
+func _check_player(career: Career) -> void:
+	var p := career.controlled_player
+	_check(p in career.managed_club.squad, "the player is at the club the career follows")
+	var clubs := career.clubs.filter(func(c: ClubData) -> bool: return p in c.squad)
+	_check(clubs.size() == 1 and p not in career.free_agents, "and at no other")
+	_check(p.contract_until >= career.season and p.wage > 0, "and has a contract")
+	_check(career.managed_club.squad.size() <= TransferRules.MOST_PLAYERS + 1, "in a squad of ordinary size")
+	_check(p.injury_weeks == 0 or career.managed_club.squad.find(p) >= SquadRules.STARTERS,
+			"and isn't picked when injured")
+
+
+func _report(career: Career) -> void:
+	var r: PlayerCareerRecord = career.player_life.records[-1]
+	var p := career.controlled_player
+	print("%d age %d rated %d (could be %d), %s %s: %d apps %d-%02d %.2f, trust %d fame %d, %s a week, %s saved. %s" % [
+			r.season, p.age, r.rating, p.potential, r.club_name, PlayerWords.ordinal(r.league_position),
+			r.appearances, r.goals, r.points, r.average, p.trust, career.player_life.fame,
+			PlayerMarket.money_text(p.wage), PlayerMarket.money_text(career.player_life.savings),
+			", ".join(r.honours)])
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_failures += 1
+		if _failures < 20:
+			print("FAILED: %s" % what)

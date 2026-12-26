@@ -20,6 +20,8 @@ var device: int = 0
 var is_keyboard: bool = false
 ## 0 = home, 1 = away — the team this seat plays for.
 var team: int = 0
+## PlayerData.id of the one player this seat may control, or 0 for anyone on the team.
+var player_id: int = 0
 ## This seat's selection-marker colour, applied to whichever player it controls so
 ## seats can be told apart on screen (and matched to their HUD panel). Set on spawn.
 var marker_color: Color = Color(1.0, 0.88, 0.1)

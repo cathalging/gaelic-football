@@ -13,9 +13,9 @@ const LONGEST_NAME := 16
 
 
 ## The manager of a club, or null if the computer runs it. Safe to ask about no club at all,
-## which is where free agents are.
+## which is where free agents are. In a Player Career the computer runs them all.
 static func of(career: Career, club: ClubData) -> ManagerData:
-	if club != null:
+	if club != null and not career.is_player_career():
 		for m in career.managers:
 			if m.club == club:
 				return m

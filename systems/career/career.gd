@@ -34,8 +34,10 @@ const PRO := "pro"
 @export var clubs: Array[ClubData] = []
 @export var fixtures: Array[FixtureData] = []
 
-## The single player the user controls in Player Career.
+## The single player the user controls in Player Career, and what is kept about them. null in a
+## Manager Career.
 @export var controlled_player: PlayerData
+@export var player_life: PlayerLifeData
 ## Seasons already finished, oldest first.
 @export var history: Array[SeasonRecord] = []
 ## What the manager has decided this season, oldest first.
@@ -68,3 +70,9 @@ const PRO := "pro"
 @export var is_sacked: bool:
 	get: return managers[seat].is_sacked
 	set(value): managers[seat].is_sacked = value
+
+
+## True if the user is a player, and the AI manages every club. `managed_club` is then the club
+## the player is at.
+func is_player_career() -> bool:
+	return controlled_player != null

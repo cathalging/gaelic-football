@@ -4,8 +4,8 @@ A 2D Gaelic football game built in **Godot 4** with **GDScript**. Two career mod
 sit on top of one shared simulation core.
 
 > **Status: early development.** Structure, autoloads, input map, menu flow,
-> the playable match scene and Manager Career seasons exist. Player Career is stubbed
-> (push_warning). Quick Play is the quickest way to test the match. Stubs are marked
+> the playable match scene and Manager Career seasons and Player Career exist.
+> Quick Play is the quickest way to test the match. Stubs are marked
 > with `TODO` and emit a `push_warning` so unfinished paths are obvious at runtime.
 
 ---
@@ -19,8 +19,8 @@ sit on top of one shared simulation core.
    career modes are implemented.
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
    tactics, squad, fixtures, transfers. Play matches yourself or simulate them.
-2. **Player Career** — control one player across their whole career: club
-   championship, with county call-ups if they're good enough.
+2. **Player Career** — control one player across their whole career in the Pro World:
+   training, a place in the team, contracts, moves and awards.
 
 Career modes (1 & 2) read from the **same** career save (`Career` resource). The
 mode only changes which slice the UI exposes — not the underlying data model.
@@ -50,6 +50,10 @@ res://
 │   ├── career_start/      #   pick a county, or continue a career
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
+│   ├── player_start/      #   create a player, or continue a Player Career
+│   ├── player_hub/        #   a Player Career's home screen and its panels
+│   ├── player_look/       #   one player, large, for screens about them
+│   ├── choice_row/        #   a row of buttons to pick one of
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
 │   ├── settings/          #   difficulty, display, volume
 │   ├── match_menu/        #   the menu over a paused match
@@ -146,6 +150,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `ScoutReport`  | `systems/data/scout_report.gd` | What scouts know about one player      |
 | `ManagerData`  | `systems/data/manager_data.gd`  | One person managing a club, their inbox and dealings |
+| `PlayerLifeData` | `systems/data/player_life_data.gd` | A Player Career's own player: plans, fame, money |
+| `PlayerCareerRecord` | `systems/data/player_career_record.gd` | How one season of theirs went |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
@@ -382,6 +388,34 @@ Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/pro_w
 
 ---
 
+## Player Career
+
+`GameManager.start_player_career()` opens `ui/player_start/` (continue, or create a player and pick a
+club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and line-up panels with
+`ui/career_hub/`. It is always a `PRO` career.
+
+- **Who runs the club.** `Career.is_player_career()` is true when `Career.controlled_player` is set.
+  `Career.managed_club` is then the club they play for, `Managers.of()` is null for every club, and the
+  computer runs them all. Leave rules that speak to a manager out of these careers.
+- **A week** is `PlayerLife.after_week()`, called by `WeekRules`: trust, fame, energy, pay, then
+  `PlayerEvents` (life around the game), then `PlayerDeals` (bids, contracts, moves). At the end of a season it
+  files a `PlayerCareerRecord` and `AwardRules` gives the awards. `PlayerLife.train()` replaces the usual training.
+- **Growth.** Good matches raise `PlayerData.potential` and training closes the gap to it.
+- **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
+  `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
+- **Decisions** are `PlayerDecisions` kinds, sent with `CareerManager.decide_as_player()`. `DecisionRules`
+  refuses a manager's.
+- **A match.** `MatchPlayerSlot.player_id` ties a seat to one player: `match_scene._seat_own_players()` gives
+  it that player while they are on the pitch, and speed controls while they aren't. Such a seat never switches
+  player (`_roaming_humans_on()` leaves it out). `AIPlayer.is_own_player` lets team-mates pass to a person,
+  `calling` brings the ball, and `_follow_play()` keeps their place when nobody steers. None of it may
+  touch other matches.
+
+Check with `tests/player_career_test_cli.gd` (whole careers, and prints how they went) and
+`godot --headless --fixed-fps 60 --path . -s tests/own_player_test_cli.gd` (screens and matches).
+
+---
+
 ## Matchday as a manager
 
 A career match can be played, watched or simulated. `MatchConfig.managed_team` is the side with a
@@ -615,8 +649,7 @@ tunables, with their home file:
 ## Running
 
 Open the folder in Godot 4.6+. Main scene is `ui/main_menu/main_menu.tscn`.
-The menu routes to Manager Career / Player Career / Settings; career buttons
-currently just set state and warn (scaffold).
+The menu routes to Quick Play / Manager Career / Player Career / Settings.
 
 The project opens in a resizable 1280×720 window (`display/window/size/*_override` in
 `project.godot`); the canvas is still laid out at 1920×1080 and scaled.

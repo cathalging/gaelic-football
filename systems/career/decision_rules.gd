@@ -50,6 +50,8 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 
 
 static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
+	if career.is_player_career():
+		return PlayerDecisions.apply(career, d)
 	if d.kind in TacticsEdits.KINDS:
 		return TacticsEdits.apply(club.tactics, d.kind, d.numbers)
 	match d.kind:

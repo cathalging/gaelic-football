@@ -1,0 +1,142 @@
+extends HBoxContainer
+## The front page of a Player Career: the next match and whether the player is in the team, what
+## last week changed, and the table. At the end of a season, or of the career, it sums it up.
+
+signal play_requested
+signal simulate_requested
+signal next_season_requested
+## The player's contract is up, and they want to see who will have them.
+signal offers_requested
+
+const LONGEST_TITLE := 26
+
+
+func show_career(career: Career, fixture: FixtureData) -> void:
+	var club := career.managed_club
+	var is_over := PlayerLife.is_over(career)
+	var must_choose := PlayerDeals.must_choose(career)
+	var between_seasons := LeagueRules.is_season_over(career)
+	if is_over:
+		_show_career_over(career)
+	elif must_choose:
+		%Heading.text = "Your contract is up"
+		%Match.text = "Time to choose a club"
+		%Detail.text = "The season can't go on until you have signed for somebody. The offers are in your inbox."
+	elif between_seasons:
+		_show_season_over(career)
+	elif fixture != null:
+		_show_match(career, fixture)
+	else:
+		%Heading.text = LeagueRules.round_name(career, career.current_round)
+		%Match.text = "No match this week"
+		%Detail.text = "%s are not involved. A week to train." % club.club_name
+
+	var can_go_on := not is_over and not must_choose
+	%Play.visible = can_go_on and fixture != null
+	%Play.text = _play_text(career)
+	%Simulate.visible = can_go_on and not between_seasons
+	%Simulate.text = "Simulate" if fixture != null else "Next week"
+	%NextSeason.visible = can_go_on and between_seasons
+	%NextSeason.text = "Start %d season" % (career.season + 1)
+	%Choose.visible = must_choose and not is_over
+	# Long club names would push everything else off the panel at the size of a title.
+	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
+			else &"HeadingLabel"
+
+	var news := career.player_life.last_week
+	%NewsHeading.visible = not news.is_empty()
+	%News.visible = not news.is_empty()
+	%News.text = "\n".join(news)
+	var last_round := career.current_round - 1
+	%ResultsHeading.visible = last_round >= 1
+	%ResultList.visible = last_round >= 1
+	if last_round >= 1:
+		%ResultsHeading.text = "%s results" % LeagueRules.round_name(career, last_round)
+		%ResultList.show_fixtures(LeagueRules.followed_fixtures(career, last_round, club), club)
+	%TableHeading.text = LeagueRules.league_of(career, club).league_name
+	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
+
+
+## The button a controller should start on.
+func focus_first() -> void:
+	for button: Button in [%Play, %NextSeason, %Choose, %Simulate]:
+		if button.visible:
+			button.grab_focus()
+			return
+
+
+## Off the pitch there is only watching to do, until they come on.
+func _play_text(career: Career) -> String:
+	if career.managed_club.squad.find(career.controlled_player) < SquadRules.STARTERS \
+			and SquadLife.is_available(career.controlled_player):
+		return "Play match"
+	return "Start on the bench" if PlayerLife.is_in_squad(career) else "Watch match"
+
+
+func _show_match(career: Career, f: FixtureData) -> void:
+	var club := career.managed_club
+	var opponent := f.away if f.home == club else f.home
+	%Heading.text = f.competition if f.is_final \
+			else "%s: round %d of %d" % [Calendar.date_text(career, f.day), f.round_number,
+			LeagueRules.league_rounds(career)]
+	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name]
+	var p := career.controlled_player
+	var detail := PlayerLife.selection_text(career)
+	if p.injury_weeks == 0 and club.squad.find(p) >= SquadRules.STARTERS:
+		var short_by := PlayerLife.bar_to_clear(career) - SquadRules.natural_rating(p)
+		detail += " The weakest %s ahead of you is rated %d, and you are %d." % [
+				PlayerWords.ROLE_NAMES[p.position].to_lower(), PlayerLife.bar_to_clear(career),
+				SquadRules.natural_rating(p)] if short_by > 0 \
+				else " You are good enough. Show the manager that you are ready."
+	detail += "\nTeam ratings: %s %d, %s %d." % [club.club_name, SquadRules.team_rating(club),
+			opponent.club_name, SquadRules.team_rating(opponent)]
+	%Detail.text = detail
+
+
+func _show_season_over(career: Career) -> void:
+	var record: PlayerCareerRecord = career.player_life.records.back()
+	%Heading.text = "The %d season is over" % career.season
+	%Match.text = "%s came %s" % [record.club_name, PlayerWords.ordinal(record.league_position)]
+	var lines: Array[String] = []
+	if record.appearances == 0:
+		lines.append("You didn't get a game. You are rated %d." % record.rating)
+	else:
+		lines.append("You played %d times, scored %d-%02d and had %d assists. Your average was %.1f, and you are rated %d." % [
+				record.appearances, record.goals, record.points, record.assists, record.average, record.rating])
+	if not record.honours.is_empty():
+		lines.append("Won: %s." % ", ".join(record.honours))
+	if PlayerDecisions.can_retire(career):
+		lines.append("You are %d. If you have had enough, you can retire on the You screen." \
+				% career.controlled_player.age)
+	%Detail.text = "\n".join(lines)
+
+
+func _show_career_over(career: Career) -> void:
+	var records := career.player_life.records
+	var totals := PlayerLife.totals(career)
+	var honours := 0
+	var clubs := {}
+	for record in records:
+		honours += record.honours.size()
+		clubs[record.club_name] = true
+	%Heading.text = "The end of a career"
+	%Match.text = "%s retires at %d" % [career.controlled_player.display_name, career.controlled_player.age]
+	%Detail.text = "%d seasons, %d matches and %d-%02d for %s. You won %d medals and awards. They are all on the Career screen." % [
+			records.size(), totals.appearances, totals.goals, totals.points,
+			"one club" if clubs.size() == 1 else "%d clubs" % clubs.size(), honours]
+
+
+func _on_play_pressed() -> void:
+	play_requested.emit()
+
+
+func _on_simulate_pressed() -> void:
+	simulate_requested.emit()
+
+
+func _on_next_season_pressed() -> void:
+	next_season_requested.emit()
+
+
+func _on_choose_pressed() -> void:
+	offers_requested.emit()

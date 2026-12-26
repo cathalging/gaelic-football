@@ -21,6 +21,7 @@ static func finish_week(career: Career) -> void:
 		file_report(career, f)
 	Managers.each_in_turn(career, Inbox.after_week.bind(career))
 	SquadLife.after_week(career, appearances)
+	var is_managed := not career.is_player_career()
 	var confidence := career.managers.map(func(m: ManagerData) -> int:
 		return m.club.board_confidence)
 	if career.world == Career.PRO:
@@ -31,11 +32,15 @@ static func finish_week(career: Career) -> void:
 		Managers.each_in_turn(career, func() -> void:
 			TransferRules.after_week(career)
 			ProSeason.after_week(career)
-			Scouting.after_week(career))
+			if is_managed:
+				Scouting.after_week(career))
 	else:
 		CountyBoard.after_week(career)
-	Managers.each_in_turn(career, func() -> void:
-		JobRules.after_week(career, confidence[career.seat]))
+	if is_managed:
+		Managers.each_in_turn(career, func() -> void:
+			JobRules.after_week(career, confidence[career.seat]))
+	else:
+		PlayerLife.after_week(career, appearances)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	Managers.each_in_turn(career, WorldNews.after_week.bind(career))
 	_pick_teams(career)
@@ -44,15 +49,15 @@ static func finish_week(career: Career) -> void:
 	career.current_day = Calendar.day_of_round(career.world, career.current_round)
 
 
-## Add a finished match to the players' seasons, once. Only the managed clubs' matches keep the
-## whole report, because it is most of the size of a save.
+## Add a finished match to the players' seasons, once. Only the matches of the clubs that
+## people manage or play for keep the whole report, because it is most of the size of a save.
 static func file_report(career: Career, f: FixtureData) -> void:
 	var report: MatchReport = f.result.get("report")
 	f.result.erase("report")
 	f.result.erase("events")   # careers from before there were reports
 	if report != null:
 		SeasonStats.add_match(career.season, f.home, f.away, report)
-		if Managers.is_run_by_a_person(career, f.home) or Managers.is_run_by_a_person(career, f.away):
+		if career.managers.any(func(m: ManagerData) -> bool: return m.club in [f.home, f.away]):
 			f.report = report
 
 

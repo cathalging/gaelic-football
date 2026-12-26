@@ -27,8 +27,9 @@ class SquadChanges:
 ## Turn every squad over into the career's new season.
 static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 	var changes: Dictionary[ClubData, SquadChanges] = {}   # for the clubs that people run
-	for m in career.managers:
-		changes[m.club] = SquadChanges.new()
+	if not career.is_player_career():
+		for m in career.managers:
+			changes[m.club] = SquadChanges.new()
 	var back := LoanRules.end_all(career)
 	var old_free_agents := career.free_agents.duplicate()
 	for club in career.clubs:
@@ -39,7 +40,7 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 				SquadRules.remove(club, p)
 				if changes.has(club):
 					changes[club].retired.append(p)
-			elif p.contract_until < career.season:
+			elif p.contract_until < career.season and p != career.controlled_player:
 				if not changes.has(club) and _is_worth_keeping(club, p):
 					ContractRules.sign_player(p, PlayerMarket.fair_wage(p),
 							career.season + rng.randi_range(1, ContractRules.LONGEST - 1))
@@ -58,12 +59,13 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 			_trim(career, club)
 			SquadRules.pick_best(club)
 	career.free_agents.resize(mini(career.free_agents.size(), _FREE_AGENTS_KEPT * 2))
-	Managers.each_in_turn(career, func() -> void:
-		_tell_manager(career, changes[career.managed_club]))
+	if not career.is_player_career():
+		Managers.each_in_turn(career, func() -> void:
+			_tell_manager(career, changes[career.managed_club]))
 
 
 static func after_week(career: Career) -> void:
-	if career.current_round not in CONTRACT_WARNINGS:
+	if career.is_player_career() or career.current_round not in CONTRACT_WARNINGS:
 		return
 	var names: Array[String] = []
 	for p in career.managed_club.squad:
@@ -114,13 +116,14 @@ static func _trim(career: Career, club: ClubData) -> void:
 		return x < y if x != y else a.id < b.id)
 	for p: PlayerData in by_use:
 		p.is_listed = false
-		if club.squad.size() > _COMFORTABLE and TransferRules.can_spare(club, p):
+		if club.squad.size() > _COMFORTABLE and p != career.controlled_player \
+				and TransferRules.can_spare(club, p):
 			ContractRules.let_go(career, p, club)
 	if club.balance < 0:   # sell people worth something
 		by_use = club.squad.duplicate()
 		by_use.sort_custom(func(a: PlayerData, b: PlayerData) -> bool: return a.wage > b.wage)
 	for p: PlayerData in by_use.slice(0, 4):
-		p.is_listed = p in club.squad and p.age >= 22
+		p.is_listed = p in club.squad and p.age >= 22 and p != career.controlled_player
 
 
 static func _use(p: PlayerData) -> float:
