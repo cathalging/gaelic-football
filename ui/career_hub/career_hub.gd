@@ -5,10 +5,15 @@ extends Control
 ##
 ## The rest of the round is simulated in the background while this screen is open.
 
+## Asks again before the main menu cuts guests off.
+const LEAVE_TEXT := "Cut friends off?"
+
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
-## The club on show, to notice when the manager moves to another.
-var _shown_club: ClubData = null
+## What is on show, to notice when the manager moves to another club, or a host sends the career
+## again.
+var _shown_club_id := 0
+var _shown_career: Career = null
 
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
@@ -37,6 +42,9 @@ func _ready() -> void:
 	CareerManager.round_completed.connect(_on_round_completed)
 	CareerManager.team_changed.connect(_on_team_changed)
 	CareerManager.turn_changed.connect(_on_turn_changed)
+	CareerManager.others_changed.connect(_on_others_changed)
+	%OverviewPanel.reopen_requested.connect(CareerManager.reopen_turn)
+	%ManagersPanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
 	%ManagersPanel.added.connect(CareerManager.add_manager)
 	%ManagersPanel.removed.connect(CareerManager.remove_manager)
@@ -93,7 +101,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	var career := CareerManager.active_career
-	_shown_club = career.managed_club
+	_shown_club_id = career.managed_club.id
+	_shown_career = career
 	_show_heading(career)
 	_show_overview(career)
 	_show_team(career)
@@ -111,7 +120,10 @@ func _show_heading(career: Career) -> void:
 
 func _on_team_changed() -> void:
 	var career := CareerManager.active_career
-	if career.managed_club != _shown_club:   # the manager has taken another job
+	if career != _shown_career:
+		_refresh()
+		return
+	if career.managed_club.id != _shown_club_id:   # the manager has taken another job
 		_refresh()
 		_open(%OverviewButton)
 		%OverviewPanel.focus_first()
@@ -122,13 +134,16 @@ func _on_team_changed() -> void:
 
 
 func _show_overview(career: Career) -> void:
-	%OverviewPanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off())
+	var fixture := CareerManager.managed_fixture()
+	var opponent := Managers.opponent_in(career, fixture, career.managed_club)
+	%OverviewPanel.show_career(career, fixture, CareerManager.can_kick_off(),
+			opponent == null or CareerManager.is_here(opponent))
 
 
 ## The front page, or in a shared career first a page that asks for the right person.
 func _start_turn() -> void:
 	_open(%OverviewButton)
-	if CareerManager.is_shared():
+	if CareerManager.takes_turns():
 		var career := CareerManager.active_career
 		%Margin.visible = false
 		%Handover.show_turn(Managers.name_of(career, career.seat), career.managed_club.club_name)
@@ -146,6 +161,30 @@ func _on_turn_changed() -> void:
 	_start_turn()
 
 
+## Somebody at another computer did something. Only what can show it is filled in again, so that
+## nothing the manager is in the middle of is lost.
+func _on_others_changed() -> void:
+	var career := CareerManager.active_career
+	if career == null:
+		return
+	_show_overview(career)
+	_show_managers(career)
+	%InboxPanel.show_career(career)
+	_show_unread()
+
+
+func _show_managers(career: Career) -> void:
+	%ManagersPanel.show_career(career, career.managers.map(CareerManager.is_here),
+			CareerManager.is_guest(), CareerManager.sharing_code())
+
+
+func _on_sharing_wanted(on: bool) -> void:
+	if not on:
+		CareerManager.stop_sharing()
+	elif not CareerManager.start_sharing():
+		%ManagersPanel.show_problem("Could not open port %d. Is the game already sharing a career on this computer?" % CareerLink.PORT)
+
+
 ## The panels that change with a decision.
 func _show_team(career: Career) -> void:
 	%SquadPanel.show_club(career.managed_club, career.season)
@@ -158,7 +197,7 @@ func _show_team(career: Career) -> void:
 	%InboxPanel.show_career(career)
 	%TransfersPanel.show_career(career)
 	%ClubPanel.show_career(career)
-	%ManagersPanel.show_career(career)
+	_show_managers(career)
 	%BoardPanel.show_career(career)
 	_show_unread()
 
@@ -226,5 +265,10 @@ func _on_jobs_requested() -> void:
 
 
 func _on_menu_pressed() -> void:
+	if CareerManager.guest_count() > 0 and %MenuButton.text != LEAVE_TEXT:
+		%MenuButton.text = LEAVE_TEXT
+		%MenuButton.grab_focus()
+		return
 	CareerManager.pause_background()
+	CareerManager.stop_sharing()
 	GameManager.return_to_main_menu()

@@ -53,7 +53,7 @@ static func _ending(career: Career) -> String:
 				ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND).club_name,
 				ChampionshipRules.winner(career, ChampionshipRules.TAILTEANN).club_name,
 				_provinces(career), out]
-	var winner := CupRules.winner(career)
+	var winner := CupRules.winner(career) if career.world == Career.PRO else null
 	if winner != null:
 		out = "%s won the World Club Cup.\n\n%s" % [winner.club_name, out]
 	var next := LeagueRules.next_divisions(career)

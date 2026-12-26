@@ -15,6 +15,11 @@ extends Node
 ## In a career shared by several managers (see Managers) they take turns at the same computer.
 ## Each finishes their week with finish_turn(), having played their match or not, and the round
 ## closes once everyone has.
+##
+## They can also be at different computers (see CareerSession). The host's CareerManager is the
+## only one that changes the career: a guest's sends each decision to the host, and carries it out
+## on its own copy when the host has. Everyone gets the whole career again when a week ends.
+## Managers whose computer isn't connected are played at the host's.
 
 signal career_started
 ## The managed match has a result, or was not needed, and the rest are being finished.
@@ -24,6 +29,12 @@ signal round_completed
 signal team_changed
 ## Another manager takes the seat, in a shared career.
 signal turn_changed
+## A manager at another computer did something, or came or went.
+signal others_changed
+## For someone joining: what the host has to offer, why the host said no, and that they are in.
+signal lobby_opened(lobby: SessionLobby)
+signal joining_failed(why: String)
+signal joined
 
 const SAVE_DIR := "user://careers"
 
@@ -38,20 +49,38 @@ var _playing: FixtureData = null
 var _closing := false
 ## A line-up or tactics change is waiting to be saved (see pause_background).
 var _unsaved := false
+## The other computers playing this career, or null if there are none.
+var _session: CareerSession = null
+var _next_progress := 0
+## For a guest while the host plays the round.
+var _host_progress := 0.0
+## Why a shared career ended, for the next screen to show once.
+var _parting_words := ""
 
 
 func _ready() -> void:
 	MatchEngine.match_finished.connect(_on_match_finished)
+	process_mode = PROCESS_MODE_ALWAYS   # the others don't stop when a match here is paused
 
 
 func _process(_delta: float) -> void:
-	if _closing and _playing == null and _simulator.is_done():
+	var session := _session   # it may be dropped for what it hears
+	if session != null:
+		session.poll()
+	if not _closing or is_guest() or _playing != null:
+		return
+	if _simulator.is_done():
 		_complete_round()
+	elif _session != null and Time.get_ticks_msec() > _next_progress:
+		_next_progress = Time.get_ticks_msec() + 400
+		_session.tell_progress(_simulator.progress())
 
 
 ## The simulator's thread must have stopped before the engine shuts down.
 func _exit_tree() -> void:
 	pause_background()
+	if _session != null:
+		_session.close()
 
 
 # ── Starting, saving and loading ───────────────────────────────────────────────
@@ -61,6 +90,7 @@ func _exit_tree() -> void:
 func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY) -> void:
 	save_path = _free_path()
 	_set_career(CareerFactory.create(club_name, career_seed, world))
+	JobRules.first_day(active_career)
 	save_career()
 	career_started.emit()
 
@@ -104,6 +134,8 @@ func load_career(path: String) -> bool:
 
 
 func save_career() -> bool:
+	if is_guest():   # the host keeps it
+		return true
 	var ok := active_career != null and CareerStore.write(active_career, save_path)
 	_unsaved = false
 	if not ok:
@@ -144,7 +176,7 @@ func can_kick_off() -> bool:
 	if fixture == null or fixture.played or _closing or _must_choose_club():
 		return false
 	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
-	return opponent == null or opponent.is_ready
+	return opponent == null or (opponent.is_ready and is_here(opponent))
 
 
 ## Play the managed match by hand from `seat`. Its team is filled in here, and in a Player Career
@@ -211,6 +243,8 @@ func is_closing_round() -> bool:
 
 ## How much of the round is simulated so far (0..1).
 func round_progress() -> float:
+	if is_guest():
+		return _host_progress
 	return _simulator.progress()
 
 
@@ -230,9 +264,12 @@ func is_shared() -> bool:
 ## The manager in the seat has finished with this week, or is ready for the next season. The
 ## next one takes the seat, or time moves on if that was the last.
 func finish_turn() -> void:
-	if not _closing and decide(ManagerDecision.make(DecisionRules.READY,
-			active_career.managed_club, [1])):
-		_after_turn()
+	decide(ManagerDecision.make(DecisionRules.READY, active_career.managed_club, [1]))
+
+
+## Go back to a week that isn't over yet, while others are still busy with theirs.
+func reopen_turn() -> void:
+	decide(ManagerDecision.make(DecisionRules.READY, active_career.managed_club, [0]))
 
 
 func _after_turn() -> void:
@@ -244,12 +281,13 @@ func _after_turn() -> void:
 		simulate_round()
 
 
-## Seat the next manager who hasn't finished.
+## Seat the next manager at this computer who hasn't finished. If they all have, the last one waits
+## for the others.
 func _pass_turn() -> void:
 	var managers := active_career.managers
 	for i in range(1, managers.size() + 1):
 		var seat := (active_career.seat + i) % managers.size()
-		if not managers[seat].is_ready:
+		if not managers[seat].is_ready and is_here(managers[seat]):
 			active_career.seat = seat
 			break
 	save_career()
@@ -258,7 +296,7 @@ func _pass_turn() -> void:
 
 ## Put another person in charge of a club the computer runs. Returns false if they can't have it.
 func add_manager(manager_name: String, club_id: int) -> bool:
-	if _closing or Managers.join(active_career, manager_name,
+	if _closing or is_guest() or Managers.join(active_career, manager_name,
 			DecisionRules.club_by_id(active_career, club_id)) == -1:
 		return false
 	if active_career.managers[0].manager_name == "":
@@ -270,7 +308,8 @@ func add_manager(manager_name: String, club_id: int) -> bool:
 ## A manager goes, and the computer takes over their club.
 func remove_manager(seat: int) -> void:
 	var now := active_career.seat
-	if _closing or not Managers.leave(active_career, seat):
+	if _closing or is_guest() or managers_here() == [active_career.managers[seat]] \
+			or not Managers.leave(active_career, seat):
 		return
 	if not is_shared():
 		Managers.new_week(active_career)
@@ -283,11 +322,18 @@ func remove_manager(seat: int) -> void:
 
 
 func rename_manager(seat: int, to: String) -> void:
+	if is_guest():
+		return
 	Managers.rename(active_career, seat, to)
 	_changed_managers()
 
 
 func _changed_managers() -> void:
+	if _session != null:
+		_session.send_career(active_career, false)
+		_open_lobbies()
+	if not is_here(active_career.managers[active_career.seat]):
+		_pass_turn()   # the one whose turn it was has gone, and this is a guest's place
 	save_career()
 	team_changed.emit()
 
@@ -308,16 +354,42 @@ func pause_background() -> void:
 # ── Decisions ──────────────────────────────────────────────────────────────────
 
 ## Carry out something the manager decided (see DecisionRules). Every change a manager makes
-## comes through here. Returns false if it isn't allowed.
+## comes through here. Returns false if it isn't allowed. A guest's is only sent to the host.
 func decide(decision: ManagerDecision) -> bool:
+	if _closing:
+		return false
+	if is_guest():
+		_session.send_decision(decision)
+		return true
+	return _carry_out(active_career.seat, decision)
+
+
+## Carry out the decision of the manager in a seat, tell the other computers, and move on if it was
+## the last thing the week was waiting for.
+func _carry_out(seat: int, decision: ManagerDecision) -> bool:
 	decision.season = active_career.season
 	decision.week = active_career.current_round
-	var club := active_career.managed_club
+	if not _apply(seat, decision):
+		return false
+	if _session != null:
+		_session.tell_decision(seat, decision)
+	if decision.kind == DecisionRules.READY and active_career.managers[seat].is_ready:
+		if seat == active_career.seat or Managers.everyone_is_ready(active_career):
+			_after_turn()
+		else:
+			save_career()
+	return true
+
+
+func _apply(seat: int, decision: ManagerDecision) -> bool:
+	var manager := active_career.managers[seat]
+	var club := manager.club
 	var is_answer := decision.kind == DecisionRules.ANSWER   # which may be to take another job
-	if is_answer and _simulator != null:
+	is_answer = is_answer and _simulator != null and _playing == null
+	if is_answer:
 		_simulator.pause()   # a new club's players may be in a match it is working on
 	var is_done := DecisionRules.apply(active_career, decision)
-	if active_career.managed_club != club:
+	if manager.club != club and not is_guest():
 		_prepare_round()
 	if is_answer:
 		resume_background()
@@ -326,7 +398,10 @@ func decide(decision: ManagerDecision) -> bool:
 	if decision.kind != DecisionRules.READY:
 		active_career.decisions.append(decision)
 	_unsaved = true
-	team_changed.emit()
+	if seat == active_career.seat:
+		team_changed.emit()
+	else:
+		others_changed.emit()
 	return true
 
 
@@ -417,6 +492,8 @@ func mark_read(message_id: int) -> void:
 	if m != null and not m.is_read:
 		m.is_read = true
 		_unsaved = true
+		if is_guest():
+			_session.send_read(message_id)
 
 
 ## Move on from a finished season to the next.
@@ -427,30 +504,24 @@ func start_next_season() -> void:
 	CareerFactory.start_next_season(active_career)
 	_prepare_round()
 	_first_turn()
-	resume_background()
-	save_career()
-	round_completed.emit()
+	_start_week()
 
 
 # ── Internals ──────────────────────────────────────────────────────────────────
 
 func _set_career(career: Career) -> void:
+	stop_sharing()
 	pause_background()
 	active_career = career
 	_playing = null
 	_prepare_round()
 
 
-## Queue the round's other matches. The work starts at resume_background().
+## Get ready for the round to be simulated. Only the managed match goes to the simulator, as
+## WeekRules gives every other match an instant result.
 func _prepare_round() -> void:
 	_closing = false
 	_simulator = RoundSimulator.new()
-	if active_career.world == Career.COUNTY:
-		for f in LeagueRules.round_fixtures(active_career, active_career.current_round,
-				active_career.managed_club.division):
-			if not f.played and not active_career.managers.any(func(m: ManagerData) -> bool:
-					return m.club == f.home or m.club == f.away):
-				_simulator.add(f)
 	if is_shared():
 		if Managers.everyone_is_ready(active_career):   # saved before the round closed
 			_after_turn()
@@ -462,29 +533,53 @@ func _prepare_round() -> void:
 
 func _close_round() -> void:
 	_closing = true
+	if _session != null:
+		_session.tell_closing()
 	if _playing == null:
 		_simulator.resume()
 	round_closing.emit()
 
 
+func _start_week() -> void:
+	resume_background()
+	save_career()
+	if _session != null:
+		_session.send_career(active_career, true)
+		_open_lobbies()
+	round_completed.emit()
+
+
+## Seat the first manager at this computer for a new week.
 func _first_turn() -> void:
-	active_career.seat = 0
+	var here := managers_here()
+	active_career.seat = active_career.managers.find(here[0]) if not here.is_empty() else 0
 
 
 func _on_match_finished(result: Dictionary) -> void:
 	if _playing == null:
 		return   # Quick Play
-	_playing.result = result
-	_playing.played = true
-	WeekRules.file_report(active_career, _playing)
+	if is_guest():
+		_session.send_result(_playing.home.id, _playing.away.id, result)
+		return
+	_file_result(_playing, result)
 	if is_shared():
-		for club: ClubData in [_playing.home, _playing.away]:
-			if Managers.is_run_by_a_person(active_career, club):
-				Managers.of(active_career, club).is_ready = true
 		_after_turn()
 		return
 	save_career()
 	_close_round()
+
+
+## Put down a match that was played. It is the last thing in its managers' week.
+func _file_result(f: FixtureData, result: Dictionary) -> void:
+	if is_sharing():
+		_session.tell_result(f.home.id, f.away.id, result)
+	f.result = result
+	f.played = true
+	WeekRules.file_report(active_career, f)
+	if is_shared():
+		for club: ClubData in [f.home, f.away]:
+			if Managers.is_run_by_a_person(active_career, club):
+				Managers.of(active_career, club).is_ready = true
 
 
 func _complete_round() -> void:
@@ -494,6 +589,248 @@ func _complete_round() -> void:
 	WeekRules.finish_week(career)
 	_first_turn()
 	_prepare_round()
-	resume_background()
-	save_career()
-	round_completed.emit()
+	_start_week()
+
+
+# ── Other computers ────────────────────────────────────────────────────────────
+
+func is_guest() -> bool:
+	return _session != null and not _session.is_host
+
+
+## Whether other computers can join, or have.
+func is_sharing() -> bool:
+	return _session != null and _session.is_host
+
+
+## Whether a manager is played at this computer.
+func is_here(manager: ManagerData) -> bool:
+	if is_guest():
+		return manager == active_career.managers[active_career.seat]
+	return _session == null or not _session.is_away(manager)
+
+
+func managers_here() -> Array[ManagerData]:
+	return active_career.managers.filter(is_here)
+
+
+## Whether managers take turns here, so that each has to be asked for.
+func takes_turns() -> bool:
+	return managers_here().size() > 1 and not active_career.managers[active_career.seat].is_ready
+
+
+## How many managers are at other computers now.
+func guest_count() -> int:
+	return _session.guest_count() if is_sharing() else 0
+
+
+## What a guest needs to type, besides the address.
+func sharing_code() -> String:
+	return _session.code if is_sharing() else ""
+
+
+## Let others join from their own computers. Returns false if the network won't have it.
+func start_sharing(port: int = CareerLink.PORT) -> bool:
+	if _session != null or active_career == null or active_career.is_player_career():
+		return false
+	var session := CareerSession.new()
+	if session.host(port) != OK:
+		session.close()
+		return false
+	_session = session
+	_session.guests_changed.connect(_on_guests_changed)
+	_session.seat_wanted.connect(_on_seat_wanted)
+	_session.club_wanted.connect(_on_club_wanted)
+	_session.decision_sent.connect(_on_decision_sent)
+	_session.result_sent.connect(_on_result_sent)
+	_session.message_read.connect(_on_message_read)
+	_session.career_wanted.connect(func(peer: int) -> void:
+		_session.send_career(active_career, false, peer))
+	_session.guest_left.connect(_on_guest_left)
+	others_changed.emit()
+	return true
+
+
+## Cut the others off, or for a guest, leave.
+func stop_sharing() -> void:
+	if _session == null:
+		return
+	var was_guest := is_guest()
+	_session.close()
+	_session = null
+	if was_guest:
+		active_career = null
+		_closing = false
+		_unsaved = false
+	else:
+		others_changed.emit()
+
+
+## Join a career at another computer. lobby_opened or joining_failed says how it went.
+func join_career(address: String, code: String) -> void:
+	pause_background()
+	stop_sharing()
+	_session = CareerSession.new()
+	_session.lobby_opened.connect(lobby_opened.emit)
+	_session.refused.connect(joining_failed.emit)
+	_session.career_arrived.connect(_on_career_arrived)
+	_session.decided.connect(_on_decided)
+	_session.match_played.connect(_on_match_played)
+	_session.round_closing.connect(_on_host_closing)
+	_session.progress_made.connect(func(progress: float) -> void: _host_progress = progress)
+	_session.ended.connect(_on_session_ended)
+	if _session.join(address, code) != OK:
+		_on_session_ended("That is not an address.")
+
+
+## Take over a manager from the lobby, by their place in it.
+func take_seat(seat: int) -> void:
+	_session.take_seat(seat)
+
+
+func take_club(club_id: int, manager_name: String) -> void:
+	_session.take_club(club_id, manager_name)
+
+
+## Why a shared career ended, once.
+func parting_words() -> String:
+	var words := _parting_words
+	_parting_words = ""
+	return words
+
+
+# As the host.
+
+func _open_lobbies() -> void:
+	for peer in _session.choosing():
+		_session.open_lobby(peer, SessionLobby.of(active_career, _is_taken))
+
+
+## The last manager at this computer can't be taken from it: the host has to be somebody.
+func _is_taken(manager: ManagerData) -> bool:
+	return _session.is_away(manager) or managers_here() == [manager]
+
+
+func _on_guests_changed() -> void:
+	_open_lobbies()
+	others_changed.emit()
+
+
+func _on_seat_wanted(peer: int, seat: int) -> void:
+	if _closing:
+		_session.refuse(peer, "The week is being played. Try again in a moment.")
+	elif seat >= active_career.managers.size() or _is_taken(active_career.managers[seat]):
+		_session.refuse(peer, "Somebody is already playing them.")
+		_open_lobbies()
+	else:
+		_seat_guest(peer, seat)
+
+
+func _on_club_wanted(peer: int, club_id: int, manager_name: String) -> void:
+	if _closing:
+		_session.refuse(peer, "The week is being played. Try again in a moment.")
+	elif add_manager(manager_name, club_id):
+		_seat_guest(peer, active_career.managers.size() - 1)
+	else:
+		_session.refuse(peer, Managers.problem(active_career,
+				DecisionRules.club_by_id(active_career, club_id)))
+
+
+func _seat_guest(peer: int, seat: int) -> void:
+	_session.give_seat(peer, active_career.managers[seat])
+	_session.send_career(active_career, false, peer)
+	if seat == active_career.seat:   # it was their turn here
+		_pass_turn()
+
+
+func _on_decision_sent(manager: ManagerData, decision: ManagerDecision) -> void:
+	if not _closing:
+		decision.club_id = manager.club.id
+		_carry_out(active_career.managers.find(manager), decision)
+
+
+func _on_result_sent(manager: ManagerData, home_id: int, away_id: int, result: Dictionary) -> void:
+	var f := LeagueRules.club_fixture(active_career, manager.club, active_career.current_round)
+	if _closing or f == null or f.played or f.home.id != home_id or f.away.id != away_id \
+			or _is_between_managers(f):
+		return
+	_file_result(f, result)
+	if Managers.everyone_is_ready(active_career):
+		_after_turn()
+	else:
+		save_career()
+		others_changed.emit()
+
+
+func _on_message_read(manager: ManagerData, message_id: int) -> void:
+	for m in manager.inbox:
+		if m.id == message_id:
+			m.is_read = true
+
+
+## Their manager is played at this computer until they are back.
+func _on_guest_left(manager: ManagerData) -> void:
+	if not _closing and active_career.managers[active_career.seat].is_ready and not manager.is_ready \
+			and _playing == null:
+		_pass_turn()
+
+
+# As a guest.
+
+func _on_career_arrived(text: String, seat: int, is_new_week: bool) -> void:
+	var career := CareerStore.from_text(text)
+	if career == null or seat < 0 or seat >= career.managers.size():
+		_on_session_ended("The host's career could not be read.")
+		return
+	var is_first := not _session.is_playing
+	_session.is_playing = true
+	career.seat = seat
+	active_career = career
+	_simulator = null
+	_closing = false
+	if is_first:
+		save_path = ""
+		_playing = null
+	elif _playing != null:
+		_playing = managed_fixture()
+	if is_first:
+		joined.emit()
+	elif is_new_week:
+		round_completed.emit()
+	else:
+		team_changed.emit()
+
+
+func _on_decided(seat: int, decision: ManagerDecision) -> void:
+	if seat < 0 or seat >= active_career.managers.size():
+		return
+	decision.club_id = active_career.managers[seat].club.id
+	if not _apply(seat, decision):
+		_session.ask_for_career()   # this copy has drifted from the host's
+
+
+func _on_match_played(home_id: int, away_id: int, result: Dictionary) -> void:
+	for f in active_career.fixtures:
+		if f.round_number == active_career.current_round and f.home.id == home_id and f.away.id == away_id:
+			_file_result(f, result)
+			others_changed.emit()
+			return
+
+
+func _on_host_closing() -> void:
+	_closing = true
+	_host_progress = 0.0
+	round_closing.emit()
+
+
+## The connection is gone. Someone who was playing goes back to where they can join again.
+func _on_session_ended(why: String) -> void:
+	var was_playing := _session.is_playing
+	stop_sharing()
+	_playing = null
+	if was_playing:
+		_parting_words = why
+		get_tree().paused = false
+		GameManager.start_manager_career()
+	else:
+		joining_failed.emit(why)

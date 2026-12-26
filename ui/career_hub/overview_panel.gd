@@ -6,14 +6,20 @@ signal play_requested
 signal watch_requested
 signal simulate_requested
 signal next_season_requested
+## A manager who has finished wants to go back to their week.
+signal reopen_requested
 ## A sacked manager wants to see who will have them.
 signal jobs_requested
 
-const LONGEST_TITLE := 26
+const LONGEST_TITLE := 19
+
+var _is_waiting := false
 
 
-## `can_kick_off` = the match can be played or watched now.
-func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> void:
+## `can_kick_off` = the match can be played or watched now. `is_opponent_here` = if the other side
+## has a manager, they are at this computer.
+func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
+		is_opponent_here: bool = true) -> void:
 	var club := career.managed_club
 	var is_shared := Managers.is_shared(career)
 	var opponent := Managers.opponent_in(career, fixture, club)
@@ -26,7 +32,7 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> vo
 	else:
 		_show_no_match(career)
 	if opponent != null and not career.is_sacked:
-		_add_meeting(Managers.name_of(career, career.managers.find(opponent)), can_kick_off)
+		_add_meeting(Managers.name_of(career, career.managers.find(opponent)), can_kick_off, is_opponent_here)
 	%Play.visible = can_kick_off
 	%Watch.visible = can_kick_off
 	%Simulate.visible = not LeagueRules.is_season_over(career) and not career.is_sacked
@@ -38,17 +44,45 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> vo
 	%NextSeason.visible = LeagueRules.is_season_over(career)
 	%NextSeason.text = ("Ready for %d" if is_shared else "Start %d season") % (career.season + 1)
 
+	_is_waiting = is_shared and career.managers[career.seat].is_ready
+	if _is_waiting:
+		_show_waiting(career, fixture)
+
 	# Long club names would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
-			else &"HeadingLabel"
+			else &"SubtitleLabel"
 
 	var last_round := career.current_round - 1
-	%ResultsHeading.text = "%s results" % LeagueRules.round_name(career, last_round) \
-			if last_round >= 1 else "Round 1"
-	%ResultList.show_fixtures(LeagueRules.followed_fixtures(career, maxi(last_round, 1),
-			club), club)
+	%ResultsHeading.text = _results_heading(career, last_round) if last_round >= 1 else "Round 1"
+	var results := LeagueRules.followed_fixtures(career, maxi(last_round, 1), club)
+	var own := results.filter(func(f: FixtureData) -> bool: return club in [f.home, f.away])
+	for f: FixtureData in own:   # the manager's comes first, in sight without scrolling
+		if f.cup == results[0].cup:
+			results.erase(f)
+			results.push_front(f)
+	%ResultList.show_fixtures(results, club)
+	var waiting := career.inbox.filter(Inbox.can_answer).size()
+	%Waiting.visible = waiting > 0 and not career.is_sacked
+	%Waiting.text = "%s in your inbox." % ("A question is waiting for your answer" if waiting == 1 \
+			else "%d questions are waiting for your answer" % waiting)
+	%Aim.text = "The board's target: %s" % (CountyBoard.championship_aim_text(club) if club.is_county \
+			and career.current_round > LeagueRules.league_rounds(career) + 1 else Finance.aim_text(club).to_lower())
 	%TableHeading.text = LeagueRules.league_of(career, club).league_name
 	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
+
+
+## The last round, and how the managed club did in it.
+func _results_heading(career: Career, last_round: int) -> String:
+	var round_name := LeagueRules.round_name(career, last_round)
+	var f := LeagueRules.club_fixture(career, career.managed_club, last_round)
+	if f == null or not f.played:
+		return "%s results" % round_name
+	var margin := LeagueRules.home_total(f) - LeagueRules.away_total(f)
+	if f.away == career.managed_club:
+		margin = -margin
+	if margin == 0:
+		return "%s: you drew" % round_name
+	return "%s: you %s by %d" % [round_name, "won" if margin > 0 else "lost", absi(margin)]
 
 
 ## The button a controller should start on.
@@ -57,6 +91,20 @@ func focus_first() -> void:
 		if button.visible:
 			button.grab_focus()
 			return
+
+
+## This manager has finished, and others haven't.
+func _show_waiting(career: Career, fixture: FixtureData) -> void:
+	%Heading.text = "You have finished your week"
+	%Match.text = "Waiting for %s" % Managers.waiting_for(career)
+	%Detail.text = ""
+	if fixture != null and fixture.played:
+		%Detail.text = "%s %s %s" % [fixture.home.club_name, LeagueRules.score_text(fixture),
+				fixture.away.club_name]
+	for button: Button in [%Play, %Watch, %NextSeason, %Jobs]:
+		button.visible = false
+	%Simulate.visible = true
+	%Simulate.text = "Go back to my week"
 
 
 func _show_match(career: Career, f: FixtureData) -> void:
@@ -80,8 +128,10 @@ func _show_match(career: Career, f: FixtureData) -> void:
 
 
 ## The other side has a manager in this career too.
-func _add_meeting(their_name: String, can_kick_off: bool) -> void:
-	if can_kick_off:
+func _add_meeting(their_name: String, can_kick_off: bool, is_here: bool) -> void:
+	if not is_here:
+		%Detail.text += " %s manages them from another computer, so it will be simulated." % their_name
+	elif can_kick_off:
 		%Detail.text += " %s is ready to face you." % their_name
 	else:
 		%Detail.text += " %s manages them, and decides with you how to play it once you finish your week." % their_name
@@ -142,7 +192,8 @@ func _show_season_over(career: Career) -> void:
 	var league := LeagueRules.league_of(career, club)
 	%Match.text = "%s are %s champions" % [champion.club_name, league.league_name]
 	var next: int = LeagueRules.next_divisions(career)[club]
-	var move := "Next season you play in %s." % LeagueRules.league(career, next).league_name
+	var move := "Next season you play in %s%s." % ["" if club.is_county else "the ",
+			LeagueRules.league(career, next).league_name]
 	if next == league.above:
 		move = "You are promoted! " + move
 	elif next == league.below:
@@ -177,7 +228,8 @@ func _championship_text(career: Career, club: ClubData, league_champion: ClubDat
 		won.append(league)
 	if won.is_empty():
 		return "%s won %s." % [league_champion.club_name, league]
-	return "You won %s!" % " and ".join(won)
+	var last: String = won.pop_back()
+	return "You won %s!" % (last if won.is_empty() else "%s and %s" % [", ".join(won), last])
 
 
 func _on_play_pressed() -> void:
@@ -189,7 +241,10 @@ func _on_watch_pressed() -> void:
 
 
 func _on_simulate_pressed() -> void:
-	simulate_requested.emit()
+	if _is_waiting:
+		reopen_requested.emit()
+	else:
+		simulate_requested.emit()
 
 
 func _on_jobs_pressed() -> void:

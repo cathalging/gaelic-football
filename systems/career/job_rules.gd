@@ -196,13 +196,39 @@ static func _move_to(career: Career, club: ClubData) -> void:
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, welcome(career, club))
 
 
+## Tell somebody starting a career what the job is and where to begin.
+static func first_day(career: Career) -> void:
+	var club := career.managed_club
+	var text := welcome(career, club) + "\n\nWhere to start:" \
+			+ "\nLine-up: your fifteen is picked already, but the choice is yours." \
+			+ "\nTactics: the formation, how the team plays, and who runs at kickouts and frees." \
+			+ "\nTraining: harder work improves players faster, but tires and injures them."
+	if not club.is_county:
+		text += "\nTransfers: buy, borrow and scout players. Contracts are on the Squad screen."
+	text += "\n\nWhen you are ready, play your match, watch it from the sideline or simulate it. The game is saved after every week."
+	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, text)
+
+
+## What the board of a professional club wants from the season, and gives for it.
+static func season_ahead(career: Career) -> void:
+	var club := career.managed_club
+	Inbox.post(career, Inbox.NEWS, "What the board wants in %d" % career.season,
+			"In the %s, the board wants you to %s.\n\n%s" % [
+			LeagueRules.league_of(career, club).league_name, _aim(club), _means(career, club)])
+
+
+static func _means(career: Career, club: ClubData) -> String:
+	var advice := " Selling players would give you more to spend." if club.transfer_budget == 0 else ""
+	return "Transfer budget %s, and %s a week to spare for wages.%s %s" % [
+			PlayerMarket.money_text(club.transfer_budget),
+			PlayerMarket.money_text(maxi(Finance.wage_room(club), 0)), advice,
+			TransferRules.window_text(career)]
+
+
 ## What a club tells its new manager.
 static func welcome(career: Career, club: ClubData) -> String:
 	var text := "You are the new manager of %s. The board wants you to %s." % [
 			club.club_name, _aim(club)]
 	if club.is_county:
 		return text
-	return text + "\n\nTransfer budget %s, and %s a week to spare for wages. %s" % [
-			PlayerMarket.money_text(club.transfer_budget),
-			PlayerMarket.money_text(maxi(Finance.wage_room(club), 0)),
-			TransferRules.window_text(career)]
+	return "%s\n\n%s" % [text, _means(career, club)]

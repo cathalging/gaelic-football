@@ -196,14 +196,34 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
 - [ ] Goalkeepers. The match has no way to play as one for long.
 - [ ] A few people with a player each in one world (with step 6).
 
-### 6. Multiplayer careers
+### 6. Multiplayer careers — manager careers done
 
 Friends manage different clubs in one world, a host keeps the save.
 
-*Needs:* `Career.managed_club` becomes one entry in a list of managers, each with a profile name and a
-club; network play that sends `ManagerDecision`s; a ready check that closes the week; a full save
-sent to someone joining. Head-to-head matches played live online are a separate, larger
-job; until then they can be simulated.
+- [x] Up to eight managers in one career, Pro World or county, each with their own inbox, dealings, job
+  and honours (`Managers`). They can bid for each other's players; the answer comes from the inbox.
+- [x] Taking turns at one computer. The week is played when everyone has finished it. Two managers who
+  meet can play each other, watch or simulate.
+- [x] Sharing it between computers: one hosts from the Managers screen, the others use Join a friend with
+  the host's address and a code. Everyone does their week at the same time. The host keeps the only save.
+  A manager whose computer isn't connected is played at the host's until they join again.
+- [ ] Head-to-head matches played live between computers. A separate, larger job; until then they are
+  simulated. Matches against the computer's clubs are played or watched as usual.
+- [ ] Several people with a player each (Player Career).
+
+**Playing over the internet.** The game connects straight to an address, over UDP port 24642. On one home
+network that is all it takes. From another house, something has to let the connection in:
+
+| Way | Cost | What it takes | Drawbacks |
+|---|---|---|---|
+| A private network app such as Tailscale | Free for up to six people | Each friend installs it and signs in; the host's address in it starts with 100 | Nothing to build, but everyone needs the app |
+| Port forwarding on the host's router | Free | Send UDP port 24642 to the host's computer, and give friends the public address | Fiddly, and impossible where the broadband provider shares one address between homes |
+| The game asks the router itself (UPnP, built in to Godot) | Free | A small addition | Many routers have it off, and the same limit as above |
+| Steam | A fee to put the game on Steam | A Steam build and an add-on; friends invite each other | Only worth it if the game is going on Steam |
+| A small relay server of our own | Monthly rent | Writing and looking after it | Something to keep running and pay for |
+
+Recommended: a private network app now, and Steam if the game is ever released there. The connection is
+not encrypted by the game, which is one more reason to prefer the first over an open port.
 
 ### 7. Club and County — championship done
 

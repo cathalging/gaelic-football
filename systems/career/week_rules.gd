@@ -67,14 +67,10 @@ static func file_report(career: Career, f: FixtureData) -> void:
 ## that someone has to stand in for an injured player.
 static func _pick_teams(career: Career) -> void:
 	for club in career.clubs:
-		var manager := Managers.of(career, club)
-		if manager == null:
+		if not Managers.is_run_by_a_person(career, club):
 			SquadRules.pick_best(club)
 			continue
 		for change in SquadRules.replace_unavailable(club):
-			# The message about the injury was written a moment ago, so say it there.
-			for m in manager.inbox:
-				if m.week == career.current_round and m.player_id == change[0].id:
-					m.text += "\n\n%s comes into the team. You can change that on the Line-up screen." \
-							% change[1].display_name
-					break
+			Inbox.team_news(career, club, "%s comes in" % change[1].display_name,
+					"%s takes the place of %s in the team. You can change that on the Line-up screen." % [
+					change[1].display_name, change[0].display_name])
