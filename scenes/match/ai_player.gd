@@ -531,11 +531,12 @@ func _update_tackle_engagement(delta: float) -> void:
 		_tackle_ring  = 0.0
 		return
 	var carrier := _current_enemy_carrier()
-	if carrier != null and not carrier.is_shielded() and _tackle_cd <= 0.0 \
-			and global_position.distance_to(carrier.global_position) <= TackleRules.REACH:
-		# An AI holds a full ring until it commits; a person has to catch the moment.
-		if is_human_controlled or _tackle_ring < 1.0:
-			_tackle_ring = TackleRules.advance(_tackle_ring, delta, tackle_angle(carrier), tackle_skill())
+	if carrier != null and not carrier.is_shielded() and _tackle_cd <= 0.0:
+		var distance := global_position.distance_to(carrier.global_position)
+		if is_human_controlled:
+			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_angle(carrier), tackle_skill())
+		else:
+			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance, tackle_angle(carrier))
 	else:
 		_tackle_ring = 0.0
 	if carrier != null \

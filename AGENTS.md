@@ -289,7 +289,8 @@ tunables, with their home file:
 - **Tackling is real time.** `TackleRules` (`systems/match/tackle_rules.gd`) holds the
   reach, the ring's timing for each angle and the AI wind-up, for tackles involving a person;
   reach and lunge speed scale with the `AIPlayer` constants. Pressing before the ring is
-  full must never pay off, and an AI fills the same ring to tackle a person. `match_scene.gd` resolves them. AI-on-AI tackles use
+  full must never pay off, and an AI fills a slower ring (`AI_FILL_TIME`) to tackle a person. The ring starts at
+  `FILL_RANGE`, out of reach, so that it is full as a carrier running at you arrives. `match_scene.gd` resolves them. AI-on-AI tackles use
   the odds in `Referee`, shared with `MatchRunner`. An AI tackling a person must always show
   its wind-up first. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.

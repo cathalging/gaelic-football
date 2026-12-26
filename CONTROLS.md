@@ -60,14 +60,15 @@ bottom-left bar) and can't be started once your reserve runs low — sustained s
 drains it, walking/idling recovers it.
 
 ### Tackling
-Play never stops for a tackle. Get close to the ball carrier and a ring on them starts to
-fill. When it is full they flash **white**: press **Tackle** once and your player lunges in.
+Play never stops for a tackle. Get near the ball carrier and a ring on them starts to
+fill. When it is full and they are in reach, they flash **white**: press **Tackle** once and
+your player lunges in. If they run straight at you, the ring is full by the time they arrive.
 
 | Where you are | Ring fills in | White lasts | A tackle on white |
 |---------------|---------------|-------------|-------------------|
-| In front, with them facing you | 0.25 s | 0.4 s | Wins the ball |
-| Beside them   | 0.5 s         | 0.3 s       | Wins the ball     |
-| Behind them   | 0.9 s         | 0.2 s       | Knocks it loose   |
+| In front, with them facing you | 0.2 s | 0.33 s | Wins the ball |
+| Beside them   | 0.36 s        | 0.27 s      | Wins the ball     |
+| Behind them   | 0.6 s         | 0.2 s       | Knocks it loose   |
 
 - **Ring still filling** → too early. You stumble, the ring empties and you can't tackle for
   about a second, so spamming the button never works.
@@ -77,7 +78,7 @@ fill. When it is full they flash **white**: press **Tackle** once and your playe
 Better tacklers get a longer white flash. Fouls are rare, and come from mistimed tackles in
 contact, more often from behind.
 
-AI players have to fill the same ring to tackle you, so turning your back shields the ball.
+AI players have to fill a slower ring to tackle you, so turning your back shields the ball.
 When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
 them. **Dash**, pass or shoot in that half second and you beat the tackle.
 

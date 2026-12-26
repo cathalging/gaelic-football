@@ -25,49 +25,59 @@ func _run() -> void:
 	var pad: PlayerInput = _match._slots[1]
 
 	# Seat 0 (home, keyboard) defends against an AI carrier, from each angle in turn.
-	var carrier_ai: AIPlayer = _match._team_b[7]
+	var ai_carrier: AIPlayer = _match._team_b[7]
 	for angle: TackleRules.Angle in OFFSETS:
 		var side: String = TackleRules.Angle.keys()[angle].to_lower()
 		var full := ceili(TackleRules.FILL_TIME[angle] * 60.0)
 		var white := int(TackleRules.WHITE_TIME[angle] * 60.0)
 		var defender := await _stage(keyboard, false, 5, angle)
-		_check("%s: the ring starts by filling" % side, carrier_ai.ring_phase == TackleRules.Phase.FILLING)
+		_check("%s: the ring starts by filling" % side, ai_carrier.ring_phase == TackleRules.Phase.FILLING)
 		await _tap_key(KEY_F)
 		await _frames(12)
-		_check("%s: an early press is mistimed" % side, carrier_ai.is_carrying and defender._tackle_cd > 0.0)
+		_check("%s: an early press is mistimed" % side, ai_carrier.is_carrying and defender._tackle_cd > 0.0)
 		_check("%s: an early press empties the ring" % side, defender._tackle_ring == 0.0)
 		await _stage(keyboard, false, full - 4, angle)
-		_check("%s: not white too soon" % side, carrier_ai.ring_phase == TackleRules.Phase.FILLING)
+		_check("%s: not white too soon" % side, ai_carrier.ring_phase == TackleRules.Phase.FILLING)
 		defender = await _stage(keyboard, false, full + 4, angle)
-		_check("%s: white when full" % side, carrier_ai.ring_phase == TackleRules.Phase.WHITE)
+		_check("%s: white when full" % side, ai_carrier.ring_phase == TackleRules.Phase.WHITE)
 		await _tap_key(KEY_F)
 		_check("%s: play is not frozen" % side, not _match._team_a[3].frozen)
 		await _frames(7)
 		if angle == TackleRules.Angle.BEHIND:
-			_check("behind: only knocks the ball loose", not defender.is_carrying and not carrier_ai.is_carrying)
+			_check("behind: only knocks the ball loose", not defender.is_carrying and not ai_carrier.is_carrying)
 		else:
 			_check("%s: wins the ball" % side, defender.is_carrying)
 		defender = await _stage(keyboard, false, full + white + 8, angle)
-		_check("%s: gold when late" % side, carrier_ai.ring_phase == TackleRules.Phase.FADING)
+		_check("%s: gold when late" % side, ai_carrier.ring_phase == TackleRules.Phase.FADING)
 		await _tap_key(KEY_F)
 		await _frames(7)
-		_check("%s: a late press knocks the ball loose" % side, not defender.is_carrying and not carrier_ai.is_carrying)
+		_check("%s: a late press knocks the ball loose" % side, not defender.is_carrying and not ai_carrier.is_carrying)
 
-	for gap: int in [4, 8, 12]:
+	# The ring starts before the carrier arrives, but a tackle isn't on until they do.
+	var approaching := await _stage(keyboard, false, 30, TackleRules.Angle.FRONT, 1.8)
+	_check("front: full before they arrive, but not white",
+			ai_carrier.ring_phase == TackleRules.Phase.FILLING and ai_carrier.ring_fill >= 1.0)
+	await _hold(approaching, ai_carrier, 3, TackleRules.Angle.FRONT)
+	_check("front: white as they arrive", ai_carrier.ring_phase == TackleRules.Phase.WHITE)
+	approaching = await _stage(keyboard, false, 30, TackleRules.Angle.FRONT, 1.8)
+	await _tap_key(KEY_F)
+	_check("front: a press before they arrive is mistimed", approaching._tackle_cd > 0.0)
+
+	for gap: int in [4, 8, 10]:
 		_check("spamming every %d frames never wins the ball" % gap, await _spam(keyboard, gap) == 0)
 
 	# Seat 1 (away, pad) carries against seat 0, then the other way round.
 	await _stage(keyboard, true, 20)
-	_check("the ring shows on a person too", carrier_ai.ring_phase == TackleRules.Phase.WHITE)
-	carrier_ai._apply_sidestep()
+	_check("the ring shows on a person too", ai_carrier.ring_phase == TackleRules.Phase.WHITE)
+	ai_carrier._apply_sidestep()
 	await _frames(2)
-	_check("a sidestep empties the ring", carrier_ai.ring_phase == TackleRules.Phase.NONE)
+	_check("a sidestep empties the ring", ai_carrier.ring_phase == TackleRules.Phase.NONE)
 	var defender := await _stage(pad, true, 20)
 	await _tap_pad(JOY_BUTTON_RIGHT_SHOULDER)
 	await _frames(12)
 	_check("pad press wins the ball from a person", defender.is_carrying)
 
-	# An AI needs a full ring to tackle a person, so shielding the ball holds it off.
+	# An AI needs a full ring of its own to tackle a person, so shielding the ball holds it off.
 	for angle: TackleRules.Angle in [TackleRules.Angle.FRONT, TackleRules.Angle.BEHIND]:
 		await _stage(pad, true, 1)
 		var tackler: AIPlayer = _match._team_b[7]
@@ -122,7 +132,7 @@ func _start_match() -> void:
 
 ## Put `seat`'s player beside an opposing carrier (AI, or the other person) for `frames`.
 func _stage(seat: PlayerInput, person_carries: bool, frames: int = 15,
-		angle: TackleRules.Angle = TackleRules.Angle.FRONT) -> AIPlayer:
+		angle: TackleRules.Angle = TackleRules.Angle.FRONT, spread: float = 1.0) -> AIPlayer:
 	_match._cancel_tackles()
 	_match._play_state = 0   # LIVE
 	for p: AIPlayer in _match._all_players():
@@ -139,7 +149,7 @@ func _stage(seat: PlayerInput, person_carries: bool, frames: int = 15,
 	if not person_carries:
 		# The match hands a team's carrier to its person, so take that seat out of play.
 		other.team = seat.team
-	await _hold(defender, carrier, frames, angle)
+	await _hold(defender, carrier, frames, angle, spread)
 	other.team = 1 - seat.team
 	return defender
 
@@ -163,10 +173,11 @@ func _spam(seat: PlayerInput, gap: int) -> int:
 
 
 ## Keep `defender` at one angle to `carrier`, who keeps the ball and faces the goal they
-## attack, with everyone else out of the way.
-func _hold(defender: AIPlayer, carrier: AIPlayer, frames: int, angle: TackleRules.Angle) -> void:
+## attack, with everyone else out of the way. `spread` moves them further apart.
+func _hold(defender: AIPlayer, carrier: AIPlayer, frames: int, angle: TackleRules.Angle,
+		spread: float = 1.0) -> void:
 	var forward := 1.0 if carrier.team == 0 else -1.0
-	var offset: Vector2 = OFFSETS[angle] * forward
+	var offset: Vector2 = OFFSETS[angle] * forward * spread
 	for i in frames:
 		for p: AIPlayer in _match._all_players():
 			if p != defender and p != carrier:
