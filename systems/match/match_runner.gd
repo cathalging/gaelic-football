@@ -34,14 +34,14 @@ const MAX_TICKS := 400000
 const THINK_INTERVAL := 4
 
 # ── Mirrored match_scene constants (that file has no class_name to reference) ──────--
-const TACKLE_REACH        := 64.0    # px from carrier needed to start a tackle
-const KNOCK_LOOSE_SPEED   := 360.0   # speed the ball spills at when knocked loose
+const TACKLE_REACH        := 45.0    # px from carrier needed to start a tackle
+const KNOCK_LOOSE_SPEED   := 270.0   # speed the ball spills at when knocked loose
 const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
-const WIND_MAX            := 64.0    # px/s² lateral push at full strength
+const WIND_MAX            := 36.0    # px/s² lateral push at full strength
 const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockable goal shot
 const KEEPER_SAVE_TRIGGER := 70.0    # ball within this of the goal line → resolve the save
-const SHOT_BLOCK_RADIUS   := 20.0    # how close a body must be to the ball to charge it down
-const BLOCK_WINDOW        := 0.18    # seconds after the kick a goal shot can be charged down
+const SHOT_BLOCK_RADIUS   := 14.0    # how close a body must be to the ball to charge it down
+const BLOCK_WINDOW        := 0.24    # seconds after the kick a goal shot can be charged down
 const BLOCK_ALIGN         := 0.5     # the blocker must be roughly in front of the shot line
 const MARK_MAX_X          := Referee.FORTY_FIVE_X + 40.0   # a kickout caught inside this |x| is a mark
 
@@ -284,7 +284,7 @@ func _run_state(p: SimPlayer, dt: float) -> void:
 		_run_with_ball(p, dt)
 	elif p.is_ball_chaser:
 		_maybe_ai_dash(p)
-		_move_toward(p, _ball_recovery_target(), _chase_speed(p), dt)
+		_move_toward(p, _chase_target(p), _chase_speed(p), dt)
 	else:
 		if not p.has_target or (_ticks + p.jersey) % THINK_INTERVAL == 0:
 			p.target = _off_ball_target(p)
@@ -299,6 +299,27 @@ func _ball_recovery_target() -> Vector2:
 	if b.state != SimBall.State.FLYING:
 		return b.pos
 	return BallPhysics.landing_point(b.pos, b.vel, b.wind, b.height, b.vertical_speed)
+
+
+## Where a ball-chaser heads: the ball, or a holding spot goalside of it when an opponent
+## has only just gathered it or will clearly reach it first.
+func _chase_target(p: SimPlayer) -> Vector2:
+	var b := _st.ball
+	var own_goal := Vector2(-p.goal_centre.x, 0.0)
+	if b.carrier != null and b.carrier.team != p.team:
+		return AIBrain.press_target(b.carrier.pos, own_goal, b.carried_for,
+				_tactics(p).press_patience, _tactics(p).contain_distance)
+	var target := _ball_recovery_target()
+	if _is_beaten_to_pass(p, target):
+		return AIBrain.marking_position(target, own_goal, _tactics(p).contain_distance)
+	return target
+
+
+## True when the ball is on its way to an opponent who will get there first.
+func _is_beaten_to_pass(p: SimPlayer, landing: Vector2) -> bool:
+	var receiver := _st.ball.intended_receiver
+	return _st.ball.state == SimBall.State.FLYING and receiver != null and receiver.team != p.team \
+			and receiver.pos.distance_to(landing) < p.pos.distance_to(landing)
 
 
 func _process_carry(p: SimPlayer, dt: float) -> void:
@@ -365,10 +386,15 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if dist_goal < AIPlayer.SHOOT_RANGE:
 		_ai_shoot(p, _goal_lane_clear(p))
 		return
+	if dist_goal < AIPlayer.EASY_POINT_RANGE and not _goal_lane_clear(p):
+		_ai_shoot(p, false)
+		return
 
-	var pressured := _nearest_enemy_distance(p) < _tactics(p).press_trigger_distance
+	var pressured := _nearest_enemy_distance(p) < AIBrain.pressure_range(dist_goal, AIPlayer.POINT_RANGE,
+			_tactics(p).press_trigger_distance)
+	p.pressured_for = p.pressured_for + dt if pressured else 0.0
 	var stuck := _carry_is_stuck(p, dt)
-	if (pressured or stuck) and p.pass_cd <= 0.0:
+	if (p.pressured_for >= _tactics(p).composure or stuck) and p.pass_cd <= 0.0:
 		var target := _best_pass_target(p)
 		if target != null:
 			_ai_pass_to(p, target)
@@ -424,7 +450,7 @@ func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> voi
 func _shot_spread(p: SimPlayer, power: float) -> float:
 	var dist := p.pos.distance_to(p.goal_centre)
 	var range_factor := clampf(dist / AIPlayer.POINT_RANGE, 0.0, 1.0)
-	var pressure := 1.0 - clampf(_nearest_enemy_distance(p) / _tactics(p).press_trigger_distance, 0.0, 1.0)
+	var pressure := 1.0 - clampf(_nearest_enemy_distance(p) / AIBrain.SHOT_PRESSURE, 0.0, 1.0)
 	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
 	var overcharge := clampf((power - AIPlayer.OVERCHARGE_KNEE) / (1.0 - AIPlayer.OVERCHARGE_KNEE), 0.0, 1.0)
 	var accuracy := _attr_mult(p.data.shooting if p.data != null else 50, -AIPlayer.SHOOT_ACCURACY_SPREAD)
@@ -566,14 +592,10 @@ func _pressure_cover_target(p: SimPlayer) -> Vector2:
 	if carrier == null:
 		return _tactical_position(p, 1.0)
 	var own_goal := Vector2(-p.goal_centre.x, 0.0)
-	var goalside := (own_goal - carrier.pos).normalized()
-	if goalside.length() < 0.01:
-		goalside = -p.attack_dir
-	var lateral := Vector2(-goalside.y, goalside.x)
 	var side := signf(p.pos.y - carrier.pos.y)
 	if side == 0.0:
 		side = 1.0 if p.jersey % 2 == 0 else -1.0
-	return carrier.pos + goalside * 128.0 + lateral * side * 62.0
+	return AIBrain.cover_position(carrier.pos, own_goal, side)
 
 
 func _team_in_possession() -> int:
@@ -596,7 +618,8 @@ func _should_mark(p: SimPlayer) -> bool:
 
 func _marking_position(p: SimPlayer) -> Vector2:
 	return AIBrain.marking_position(p.mark_target.pos, Vector2(-p.goal_centre.x, 0.0),
-			_tactics(p).mark_goalside) + _separation(p)
+			AIBrain.mark_gap(p.mark_target.pos, _st.ball.pos, Vector2(-p.goal_centre.x, 0.0),
+			_tactics(p).mark_goalside, _tactics(p).mark_goalside_far)) + _separation(p)
 
 
 func _attack_off_ball_target(p: SimPlayer) -> Vector2:
@@ -696,11 +719,13 @@ func _maybe_ai_dash(p: SimPlayer) -> void:
 	if b.state == SimBall.State.FREE or b.state == SimBall.State.FLYING:
 		var target := _ball_recovery_target()
 		var d := p.pos.distance_to(target)
-		if d >= 70.0 and d <= 340.0:
+		if d >= 50.0 and d <= 240.0 and not _is_beaten_to_pass(p, target):
 			_maybe_dash(p, target - p.pos)
-	elif b.state == SimBall.State.CARRIED and b.carrier != null and b.carrier.team != p.team:
+	elif b.state == SimBall.State.CARRIED and b.carrier != null and b.carrier.team != p.team \
+			and b.carried_for >= AIBrain.patience_at(
+				b.carrier.pos, Vector2(-p.goal_centre.x, 0.0), _tactics(p).press_patience):
 		var d := p.pos.distance_to(b.carrier.pos)
-		if d >= 30.0 and d <= 130.0:
+		if d >= 21.0 and d <= 91.0:
 			_maybe_dash(p, b.carrier.pos - p.pos)
 
 
@@ -808,6 +833,7 @@ func _integrate_ball(dt: float) -> void:
 		SimBall.State.CARRIED:
 			if b.carrier != null:
 				b.pos = b.carrier.pos
+			b.carried_for += dt
 			b.vel = Vector2.ZERO
 		SimBall.State.FREE:
 			b.vel = BallPhysics.ground_friction_step(b.vel, dt)
@@ -846,12 +872,14 @@ func _pick_up(p: SimPlayer) -> void:
 	p.steps_taken      = 0.0
 	p.has_bounced      = false
 	p.carry_timer      = 0.0
+	p.pressured_for    = 0.0
 	p.tackle_immunity  = AIPlayer.TACKLE_IMMUNITY
 	p.stuck_timer      = 0.0
 	p.stuck_anchor     = p.pos
 	var b := _st.ball
 	b.state   = SimBall.State.CARRIED
 	b.carrier = p
+	b.carried_for = 0.0
 	b.shooter = null
 	b.intended_receiver = null
 	b.height  = 0.0
@@ -1225,6 +1253,7 @@ func _give_ball_to(taker: SimPlayer, spot: Vector2) -> void:
 	b.pos     = spot
 	b.state   = SimBall.State.CARRIED
 	b.carrier = taker
+	b.carried_for = 0.0
 	b.shooter = null
 	b.height  = 0.0
 	b.vertical_speed = 0.0
@@ -1317,7 +1346,8 @@ func _carry_speed(p: SimPlayer) -> float:
 func _chase_speed(p: SimPlayer) -> float:
 	var b := _st.ball
 	if b.state == SimBall.State.CARRIED and b.carrier != null and b.carrier.team != p.team:
-		return AIPlayer.PRESS_SPEED * _pace_mult(p)
+		return lerpf(AIPlayer.PRESS_SPEED, AIPlayer.WALK_SPEED, AIBrain.danger(b.carrier.pos,
+				Vector2(-p.goal_centre.x, 0.0))) * _pace_mult(p)
 	return AIPlayer.CHASE_SPEED * _pace_mult(p)
 
 

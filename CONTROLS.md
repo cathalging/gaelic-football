@@ -63,7 +63,7 @@ drains it, walking/idling recovers it.
 Play never stops for a tackle. Get close to the ball carrier and watch for them to **glow**,
 then press **Tackle** once and your player lunges in:
 
-- **White glow** → you win the ball cleanly. This is the first half second after you get close.
+- **White glow** → you win the ball cleanly. This is the first third of a second after you get close.
 - **Gold glow** → you knock the ball loose for either side to chase. You left it late, or you
   are behind the carrier.
 - **No glow** → mistimed. You stumble briefly and must recover before tackling again. The

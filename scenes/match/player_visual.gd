@@ -14,7 +14,7 @@ extends Node2D
 ## this child renders within that sorted slot).
 
 # Upright billboard sizing (presentation only). Indicators anchor relative to this.
-const SPRITE_HEIGHT := 56.0
+const SPRITE_HEIGHT := 36.0
 const SEL_Y   := -SPRITE_HEIGHT - 2.0     # selection-triangle tip, just above the head
 const DOTS_Y  := -SPRITE_HEIGHT - 18.0    # step dots / stun stars, above the head
 

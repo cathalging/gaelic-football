@@ -24,6 +24,9 @@ var last_touch_team: int = -1
 
 ## Set by match_scene before the first pass/shot so scoring logic can branch.
 var is_goal_attempt := false
+## Seconds the current carrier has held the ball. Defenders hold off a fresh carrier (see
+## AIBrain.press_target).
+var carried_for := 0.0
 
 ## Play is stopped and nobody may gather or strike the ball. Set by match_scene when the
 ## whistle goes; cleared when the ball is next given to a player.
@@ -63,7 +66,7 @@ const CROSSBAR_HEIGHT := PitchGeometry.CROSSBAR_HEIGHT
 var wind := Vector2.ZERO
 
 # Visuals
-const RADIUS  := 11.0
+const RADIUS  := 8.0
 const C_OVER_BAR := Color(1.0, 0.85, 0.25, 0.9)  # halo when the ball is over crossbar height
 
 ## Generated ball billboard (see MatchSprites). Swappable for real art — assign a
@@ -108,6 +111,7 @@ func _physics_process(delta: float) -> void:
 			if carrier:
 				global_position = carrier.global_position
 			velocity = Vector2.ZERO
+			carried_for += delta
 		State.FLYING:
 			velocity += wind * delta   # the ball drifts on the breeze while airborne
 			move_and_slide()
@@ -124,6 +128,7 @@ func _physics_process(delta: float) -> void:
 func pick_up(new_carrier: Node2D) -> void:
 	ball_state   = State.CARRIED
 	carrier      = new_carrier
+	carried_for  = 0.0
 	dead         = false
 	shooter      = null   # a fresh carry — clear any stale shooter credit
 	intended_receiver = null
