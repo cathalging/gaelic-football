@@ -11,6 +11,10 @@ const WANTS_GAMES := "wants_games"
 const BID := "bid"
 ## Contracts are running out. Answers: offer everyone what they ask, or leave it to the manager.
 const CONTRACTS := "contracts"
+## Clubs want the manager. Answers: join one of them, or stay.
+const JOB_OFFER := "job_offer"
+## The manager has lost the job. Answers: the clubs that will have them.
+const SACKED := "sacked"
 
 const KEPT := 60   ## older messages are thrown away
 
@@ -68,6 +72,9 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 		CONTRACTS:
 			if choice == 0:
 				m.text += "\n\n" + ContractRules.renew_all(career)
+		JOB_OFFER, SACKED:
+			if not JobRules.answer(career, m, choice):
+				return false
 		BID:
 			if not ClubAI.answer_bid(career, m, choice):
 				return false

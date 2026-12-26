@@ -43,6 +43,12 @@ unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 2
 
+[node name="Sacking" type="CheckBox" parent="Side"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "The board can sack me"
+
 [node name="AcademyHeading" type="Label" parent="Side"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
@@ -59,4 +65,5 @@ layout_mode = 2
 custom_minimum_size = Vector2(420, 60)
 size_flags_horizontal = 0
 
+[connection signal="toggled" from="Side/Sacking" to="." method="_on_sacking_toggled"]
 [connection signal="pressed" from="Side/Build" to="." method="_on_build_pressed"]

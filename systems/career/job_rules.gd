@@ -1,0 +1,162 @@
+class_name JobRules
+extends RefCounted
+## JobRules — losing a job, being offered another, and moving to it. For professional careers.
+##
+## Offers come as messages, and answering one is how a manager moves. A manager without a job
+## picks from clubs that will have them at once, so nobody is ever left with nothing to do.
+
+## The board acts when its confidence is this low, in mid-season and at the season's end.
+const _SACKED_IN_SEASON := 10
+const _SACKED_AFTER_SEASON := 20
+## What a sacking costs a manager's standing.
+const _DISGRACE := 4
+const _CLUBS_AFTER_SACKING := 3
+## Clubs this far below a manager's standing are glad to have them.
+const _WELCOME_BELOW := 3
+## Most clubs that ask at the end of one season, and the chance that any one does.
+const _MOST_OFFERS := 2
+const _ASKS := 0.25
+## Only a manager the board is this happy with is noticed, by clubs at least this much bigger.
+const _NOTICED_AT := 60
+const _STEP_UP := 2
+## A manager can be wanted by a club this far above their standing.
+const _GAMBLE := 1
+
+
+## How highly the manager is thought of, on the scale of ClubData.reputation.
+static func standing(career: Career) -> int:
+	return career.manager_standing if career.manager_standing > 0 \
+			else career.managed_club.reputation
+
+
+## After a week: the board warns, and may act.
+static func after_week(career: Career, confidence_before: int) -> void:
+	var club := career.managed_club
+	if career.is_sacked or career.current_round >= LeagueRules.last_round(career):
+		return
+	if career.can_be_sacked and club.board_confidence <= _SACKED_IN_SEASON:
+		_sack(career)
+	elif club.board_confidence < Finance.WORRIED and confidence_before >= Finance.WORRIED:
+		Inbox.post(career, Inbox.NEWS, "The board is worried",
+				"The board expected better than this. It asked you to %s%s.\n\n%s" % [
+				_aim(club), ", and the club is in debt" if club.balance < 0 else "",
+				"If things don't improve soon, it will look for another manager." \
+				if career.can_be_sacked else "It will not be generous with next season's budgets."])
+
+
+## When a season has been judged: how the manager's standing changes. Call before clubs move
+## between leagues.
+static func judge_season(career: Career, old_reputation: int) -> void:
+	var club := career.managed_club
+	var position := LeagueRules.position_of(career, club)
+	var change := clampi(club.aim_position - position, -3, 3) + (2 if position == 1 else 0)
+	if CupRules.winner(career) == club:
+		change += 3
+	# A manager who stays at a club comes to be seen as about as big as it is.
+	var pull := clampi(roundi((old_reputation - standing(career)) * 0.25), -2, 2)
+	career.manager_standing = clampi(standing(career) + change + pull, 20, 95)
+
+
+## At the start of a season: the sack, or offers from bigger clubs.
+static func start_season(career: Career) -> void:
+	if career.is_sacked:
+		return
+	if career.can_be_sacked and career.managed_club.board_confidence <= _SACKED_AFTER_SEASON:
+		_sack(career)
+	else:
+		_make_offers(career)
+
+
+static func _sack(career: Career) -> void:
+	var club := career.managed_club
+	career.is_sacked = true
+	career.manager_standing = maxi(standing(career) - _DISGRACE, 20)
+	var target := standing(career) - _WELCOME_BELOW
+	var clubs := career.clubs.filter(func(c: ClubData) -> bool: return c != club)
+	clubs.sort_custom(func(a: ClubData, b: ClubData) -> bool:
+		var x := absi(a.reputation - target)
+		var y := absi(b.reputation - target)
+		return x < y if x != y else a.id < b.id)
+	clubs = clubs.slice(0, _CLUBS_AFTER_SACKING)
+	_ask(career, Inbox.SACKED, "Sacked by %s" % club.club_name,
+			"The board had asked you to %s. These clubs would be glad to have you:" \
+			% _aim(club), clubs, [], 99)
+
+
+static func _make_offers(career: Career) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career.career_seed, career.season, "jobs"])
+	var now := career.managed_club
+	if now.board_confidence < _NOTICED_AT:
+		return
+	var wanted_by: Array[ClubData] = []
+	for club in career.clubs:
+		if club != now and club.reputation >= now.reputation + _STEP_UP \
+				and club.reputation <= standing(career) + _GAMBLE and rng.randf() < _ASKS:
+			wanted_by.append(club)
+	if wanted_by.is_empty():
+		return
+	wanted_by.sort_custom(func(a: ClubData, b: ClubData) -> bool:
+		return a.reputation > b.reputation if a.reputation != b.reputation else a.id < b.id)
+	wanted_by = wanted_by.slice(0, _MOST_OFFERS)
+	_ask(career, Inbox.JOB_OFFER, "%s want you as manager" % wanted_by[0].club_name \
+			if wanted_by.size() == 1 else "Two clubs want you as manager",
+			"Your work at %s has been noticed. You have until the first match to decide." % now.club_name,
+			wanted_by, ["Stay at %s" % now.club_name], 1)
+
+
+static func _ask(career: Career, kind: String, title: String, text: String,
+		clubs: Array[ClubData], more_choices: Array[String], weeks: int) -> void:
+	var choices: Array[String] = []
+	var ids: Array[int] = []
+	for club in clubs:
+		choices.append("Join %s" % club.club_name)
+		ids.append(club.id)
+		text += "\n%s: %s, rated %d. Aim: %s. Budget %s." % [
+				club.club_name, LeagueRules.league_of(career, club).league_name,
+				SquadRules.team_rating(club), _aim(club),
+				PlayerMarket.money_text(club.transfer_budget)]
+	choices.append_array(more_choices)
+	Inbox.ask(career, kind, title, text, choices, weeks).club_ids = ids
+
+
+static func _aim(club: ClubData) -> String:
+	return Finance.aim_text(club).to_lower()
+
+
+## Answer an offer. A choice past the clubs is to stay. Returns false, having changed nothing,
+## if there is no such club.
+static func answer(career: Career, m: InboxMessage, choice: int) -> bool:
+	if choice >= m.club_ids.size():
+		return true
+	var club := DecisionRules.club_by_id(career, m.club_ids[choice])
+	if club == null:
+		return false
+	_move_to(career, club)
+	return true
+
+
+## Take over another club. The old one is run like any other from now on.
+static func _move_to(career: Career, club: ClubData) -> void:
+	var old := career.managed_club
+	for p in old.squad:   # nobody is left to keep a promise
+		p.promised_starts = 0
+		p.promise_weeks = 0
+	for m in career.inbox:   # matters for the next manager
+		if Inbox.can_answer(m):
+			m.weeks_left = 0
+	career.talks.clear()
+	career.managed_club = club
+	career.is_sacked = false
+	club.board_confidence = Finance.START_CONFIDENCE
+	# A manager's own tactics and their scouts' notes go with them.
+	club.saved_tactics = old.saved_tactics
+	old.saved_tactics = []
+	club.scouting = old.scouting
+	old.scouting = []
+	SquadRules.replace_unavailable(club)
+	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,
+			"You are the new manager of %s. The board wants you to %s.\n\nTransfer budget %s, and %s a week to spare for wages. %s" % [
+			club.club_name, _aim(club), PlayerMarket.money_text(club.transfer_budget),
+			PlayerMarket.money_text(maxi(Finance.wage_room(club), 0)),
+			TransferRules.window_text(career)])
