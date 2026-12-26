@@ -255,6 +255,7 @@ func _on_match_finished(result: Dictionary) -> void:
 		return   # Quick Play
 	_playing.result = result
 	_playing.played = true
+	_file_report(_playing)
 	save_career()
 	_close_round()
 
@@ -267,7 +268,7 @@ func _complete_round() -> void:
 		if f.round_number == career.current_round and not f.played:
 			f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
 			f.played = true
-		f.result.erase("events")   # not shown anywhere, and most of the size of a save
+		_file_report(f)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	career.current_round += 1
 	career.current_day = Calendar.day_of_round(career.current_round)
@@ -275,3 +276,14 @@ func _complete_round() -> void:
 	resume_background()
 	save_career()
 	round_completed.emit()
+
+
+## Add a finished match to the players' seasons. Only the managed club's matches keep the
+## whole report, because it is most of the size of a save.
+func _file_report(f: FixtureData) -> void:
+	var report: MatchReport = f.result.get("report")
+	f.result.erase("report")
+	if report != null:
+		SeasonStats.add_match(active_career.season, f.home, f.away, report)
+		if f.home == active_career.managed_club or f.away == active_career.managed_club:
+			f.report = report

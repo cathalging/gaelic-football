@@ -15,6 +15,7 @@ var _seat := MatchPlayerSlot.new()
 	%TacticsButton: %TacticsPanel,
 	%TableButton: %TablePanel,
 	%FixturesButton: %FixturesPanel,
+	%StatsButton: %StatsPanel,
 }
 
 
@@ -66,6 +67,7 @@ func _refresh() -> void:
 	%TacticsPanel.show_club(career.managed_club)
 	%TablePanel.show_career(career)
 	%FixturesPanel.show_career(career)
+	%StatsPanel.show_career(career)
 
 
 func _on_team_changed() -> void:

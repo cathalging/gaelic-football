@@ -33,13 +33,9 @@ func _run() -> void:
 
 ## A team's own runs must survive a save, and be used instead of the standard ones.
 func _check_saving() -> void:
-	var career := Career.new()
-	var club := ClubData.new()
-	club.tactics = TacticsData.new()
+	var career := CareerFactory.create("Kerry", 1)
+	var club := career.managed_club
 	club.tactics.kickout_runs = [RestartRun.make(9, Vector2(500, 0), Vector2(400, 100), 1.5)]
-	career.managed_club = club
-	career.clubs = [club]
-	career.fixtures = [FixtureData.new()]
 	var loaded := CareerStore.from_text(CareerStore.to_text(career))
 	var runs := loaded.managed_club.tactics.kickout_runs
 	_check("a team's own runs are saved", runs.size() == 1 and runs[0].jersey == 9

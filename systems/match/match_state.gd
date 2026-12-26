@@ -74,8 +74,6 @@ var away_points := 0
 var match_time := 0.0   # game-seconds elapsed this half
 var half := 1
 
-var events: Array = []
-
 var rng := RandomNumberGenerator.new()
 var match_seed := 0
 

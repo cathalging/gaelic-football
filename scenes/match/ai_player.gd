@@ -14,6 +14,8 @@ signal foul_committed(position: Vector2, team: int)
 ## shot. The match scene uses it to hand control of the receiver to another human
 ## on the team (the turn-based give-and-go when two humans share a side).
 signal passed(by: AIPlayer)
+## Won the ball off `victim`, or knocked it loose.
+signal tackled(by: AIPlayer, victim: AIPlayer)
 
 enum State { IDLE, MOVE_TO_BALL, CHASE }
 
@@ -183,6 +185,8 @@ var difficulty := Difficulty.new()
 ## squad of all-50 players plays *identically* to the pre-attribute build. Quality only
 ## changes the match once a career supplies real, varied squads. null = treat as 50.
 var data: PlayerData = null
+## What they have done in this match so far (see MatchRecorder).
+var stats: PlayerMatchStats = null
 
 ## This match's deterministic seed (see MatchConfig.match_seed), mixed into this
 ## player's shot-spread RNG so a fixture is reproducible across peers while differing
@@ -642,6 +646,7 @@ func refill_dash() -> void:
 ## Outcome: clean steal. The victim loses the ball and is stunned; this defender
 ## takes possession.
 func steal_from(victim: AIPlayer) -> void:
+	tackled.emit(self, victim)
 	victim._drop_carry()
 	victim.apply_stun(STUN_LOSE_BALL)
 	pick_up_ball()
@@ -651,6 +656,7 @@ func steal_from(victim: AIPlayer) -> void:
 ## Outcome: knocked loose. The victim loses the ball (stunned briefly) and the
 ## ball skids away in `dir`. This defender is off balance for a moment too, so it is a race.
 func knock_loose(victim: AIPlayer, dir: Vector2) -> void:
+	tackled.emit(self, victim)
 	victim._drop_carry()
 	victim.apply_stun(STUN_KNOCK_LOOSE)
 	if ball:

@@ -140,7 +140,7 @@ func _test_round_simulator(career: Career) -> void:
 	while not simulator.is_done():
 		OS.delay_msec(20)
 	simulator.apply()
-	_check(f.played and f.result == MatchRunner.simulate(f.home, f.away, f.match_seed),
+	_check(f.played and MatchReport.same_result(f.result, MatchRunner.simulate(f.home, f.away, f.match_seed)),
 			"background result matches a direct one")
 
 

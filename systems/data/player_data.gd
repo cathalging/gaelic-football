@@ -16,6 +16,9 @@ class_name PlayerData
 ## What they look like. Appearance.assign() fills this in; null = worked out from the name.
 @export var look: LookData = null
 
+## Totals for each season and club they have played for, oldest first.
+@export var seasons: Array[PlayerSeasonStats] = []
+
 # Core attributes (0–100). Expand as the gameplay/tactics layer grows.
 @export var pace: int = 50
 @export var passing: int = 50
