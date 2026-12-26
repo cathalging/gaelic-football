@@ -44,11 +44,11 @@ const MECHANICS := [
 	],
 	[
 		"Tackling",
-		"Get close to the carrier and a ring on them starts to fill. When it is full they flash [b]white[/b]: press [b]tackle[/b] then to win the ball. Press early and you stumble and lose the ring. Press late, on [color=#FFB81A]gold[/color], and you only knock the ball loose. The ring fills fastest when you are in front of them, slower from the side and slowest from behind, where you can only knock it loose. [b]Jockey[/b] (hold) helps you stay close and square.",
+		"Get near the carrier and a ring on them starts to fill. When it is full and they are in reach, they flash [b]white[/b]: press [b]tackle[/b] then to win the ball. Press early and you stumble and lose the ring. Press late, on [color=#FFB81A]gold[/color], and you only knock the ball loose. The ring fills fastest when you are in front of them, slower from the side and slowest from behind, where you can only knock it loose. [b]Jockey[/b] (hold) helps you stay close and square.",
 	],
 	[
 		"Beating a tackle",
-		"AI players fill the same ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] past, pass or shoot. Dash in time and they are left behind.",
+		"AI players fill a slower ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] past, pass or shoot. Dash in time and they are left behind.",
 	],
 	[
 		"Charging down a shot",
