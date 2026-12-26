@@ -4,8 +4,11 @@ class_name MatchReport
 ## as "report" in a match result, whether the match was played, watched or simulated.
 
 @export var events: Array[MatchEvent] = []
-## Everyone who appeared, home team first, each team in the order of the line-up.
+## Everyone who appeared, the starting teams first (home, then away), each in the order of the
+## line-up, and then the substitutes as they came on.
 @export var players: Array[PlayerMatchStats] = []
+## What the managers ordered during the match, in order.
+@export var orders: Array[ManagerDecision] = []
 ## Share of the time on the ball that was the home team's, 0 to 100.
 @export var home_possession: int = 50
 

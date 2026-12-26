@@ -8,6 +8,7 @@ class_name PlayerMatchStats
 @export var shirt: int = 0
 @export var role: String = ""         ## the role they played, as in SquadRules.ROLES
 @export var came_on: int = 0          ## minute they came on; 0 for a starter
+@export var went_off: int = 0         ## minute they were taken off; 0 if they weren't
 @export var minutes: int = 0          ## minutes played
 
 @export var goals: int = 0

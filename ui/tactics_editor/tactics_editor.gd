@@ -24,6 +24,7 @@ var _tactics: TacticsData = null
 var _players: Array = []          # 15 PlayerData, or fewer
 var _kits: Array[KitData] = []    # outfield, goalkeeper
 var _saved: Array[TacticsData] = []
+var _can_save := true
 var _tab := 0
 var _picked := [5, -1, 0, 0]      # the selected spot of each tab with a board
 var _who: Array[int] = []         # the jerseys offered for the selected run
@@ -52,15 +53,22 @@ func _ready() -> void:
 
 
 ## Show a team. `players` are its line-up in order, and `kits` the outfield and goalkeeper's.
-## `saved` are the named tactics to choose from; with `can_save` false that page is left out.
+## `saved` are the named tactics to choose from; with `can_save` false they can only be used.
 func show_team(tactics: TacticsData, players: Array, kits: Array[KitData],
 		saved: Array[TacticsData], can_save: bool = true) -> void:
 	_tactics = tactics
 	_players = players
 	_kits = kits
 	_saved = saved
-	%SavedTab.visible = can_save
+	_can_save = can_save
+	%SavedTab.visible = can_save or not saved.is_empty()
+	%SaveLine.visible = can_save
 	_refresh()
+
+
+## True while a player or a run is being moved.
+func is_busy() -> bool:
+	return %Board.is_busy()
 
 
 func _open(tab: int) -> void:
@@ -275,8 +283,10 @@ func _saved_line(i: int) -> Control:
 	shape.text = Formation.shape_of(Formation.places_of(_saved[i]))
 	shape.custom_minimum_size.x = 160.0
 	line.add_child(shape)
-	for what: Array in [["Use", DecisionRules.USE_TACTICS], ["Rename", DecisionRules.RENAME_TACTICS],
-			["Delete", DecisionRules.DELETE_TACTICS]]:
+	var actions := [["Use", DecisionRules.USE_TACTICS]]
+	if _can_save:
+		actions += [["Rename", DecisionRules.RENAME_TACTICS], ["Delete", DecisionRules.DELETE_TACTICS]]
+	for what: Array in actions:
 		var button := Button.new()
 		button.text = what[0]
 		button.pressed.connect(_on_saved_pressed.bind(what[1], i))
@@ -285,7 +295,7 @@ func _saved_line(i: int) -> Control:
 
 
 func _on_saved_pressed(kind: String, i: int) -> void:
-	%SaveButton.grab_focus()   # the pressed button is about to go
+	(%SaveButton if _can_save else %SavedTab).grab_focus()   # the pressed button is about to go
 	_send(kind, [i], [%TitleEdit.text] if kind == DecisionRules.RENAME_TACTICS else [])
 
 

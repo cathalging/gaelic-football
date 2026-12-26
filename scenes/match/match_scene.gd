@@ -201,6 +201,10 @@ const RS_FLICK_OFF := 0.3       # must fall below this before another flick fire
 
 var _full_time := false
 var _team_colors: Array[Color] = []
+var _managed_team := -1
+var _managed_kits: Array[KitData] = []   # outfield, goalkeeper
+## Who is on the pitch and the bench, how tired they are and each team's tactics (home, away).
+var _squads: Array[MatchSquad] = []
 var _watched := false   # a manager is watching, and the AI plays for both teams
 
 
@@ -213,19 +217,21 @@ func _ready() -> void:
 	_match_seed = cfg.match_seed
 	_watched = cfg.is_watched()
 	_hud.set_team_names(_home_club.club_name, _away_club.club_name)
-	if _home_club.tactics != null:
-		_tactics_a = _home_club.tactics
-	if _away_club.tactics != null:
-		_tactics_b = _away_club.tactics
-
+	_managed_team = cfg.managed_team
 	_difficulty = Difficulty.of(cfg.difficulty)
-	_tactics_a  = _difficulty.adjusted(_tactics_a)
-	_tactics_b  = _difficulty.adjusted(_tactics_b)
+	_squads = [MatchSquad.of(_home_club, 0, _resolve_squad(_home_club, 0)),
+			MatchSquad.of(_away_club, 1, _resolve_squad(_away_club, 1))]
+	if _watched:
+		_squads[_managed_team].has_assistant = false
+	_tactics_a = _difficulty.adjusted(_squads[0].tactics)
+	_tactics_b = _difficulty.adjusted(_squads[1].tactics)
 
 	var briefs := Formation.briefs(_tactics_a, _tactics_b)
 	var kits := KitRules.choose(_home_club, _away_club)
-	_spawn_team(0, _team_a, _resolve_squad(_home_club, 0), briefs[0], kits.home, kits.home_keeper)
-	_spawn_team(1, _team_b, _resolve_squad(_away_club, 1), briefs[1], kits.away, kits.away_keeper)
+	_spawn_team(0, _team_a, briefs[0], kits.home, kits.home_keeper)
+	_spawn_team(1, _team_b, briefs[1], kits.away, kits.away_keeper)
+	_managed_kits.assign([kits.away, kits.away_keeper] if _managed_team == 1
+			else [kits.home, kits.home_keeper])
 	_crowd.dress(kits.home, kits.away)
 	_team_colors = [kits.home_label, kits.away_label]
 	_hud.set_team_colors(kits.home_label, kits.away_label)
@@ -235,6 +241,7 @@ func _ready() -> void:
 	for ai in _team_b:
 		(ai as AIPlayer).enemies = _team_a
 	_take_up_tactics()
+	_tire()
 	# Referee signals — both teams can commit steps fouls. Illegal-tackle fouls are
 	# raised directly by the tackle resolution in this script (see _on_tackle_foul).
 	for ai in _team_a + _team_b:
@@ -314,6 +321,12 @@ func _open_menu() -> void:
 	var warning := "" if GameManager.career_mode == GameManager.CareerMode.NONE \
 			else "This match won't count. Press again to leave."
 	%MatchMenu.open(_score_line(), warning, _report(), _team_colors)
+	_show_managed_team()
+
+
+func _show_managed_team() -> void:
+	if _managed_team != -1:
+		%MatchMenu.show_team(_squads[_managed_team], _recorder.minute, _managed_kits)
 
 
 func _on_menu_closed() -> void:
@@ -340,6 +353,7 @@ func _set_speed(speed: int) -> void:
 func _physics_process(delta: float) -> void:
 	# Per-seat switch / tackle / flick (the handlers gate themselves by play state).
 	_poll_seat_actions()
+	_tick_clock(delta)
 	_contest_grace = maxf(0.0, _contest_grace - delta)
 	if _play_state == Play.REPLAY:
 		return
@@ -412,11 +426,18 @@ func _process(delta: float) -> void:
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
 	if _play_state == Play.REPLAY:
 		_tick_replay(delta)
-		return
+
+
+## Run the clock. In step with the physics, not the frames drawn, so that players tire and
+## substitutes come on at the same moment whatever the speed.
+func _tick_clock(delta: float) -> void:
 	if _clock_frozen or _play_state != Play.LIVE:
 		return
 	_match_time += delta * CLOCK_SPEED
+	var before := _recorder.minute
 	_recorder.set_clock(_half, _match_time)
+	if _recorder.minute != before:
+		_tire()
 	_recorder.hold(_ball.carrier.team if _ball.carrier != null else -1, delta)
 	_update_clock_display()
 	if _match_time >= HALF_DURATION:
@@ -425,8 +446,9 @@ func _process(delta: float) -> void:
 
 # ── Spawning ───────────────────────────────────────────────────────────────────
 
-func _spawn_team(team_id: int, roster: Array, squad: Array, places: Array,
+func _spawn_team(team_id: int, roster: Array, places: Array,
 		kit: KitData, keeper_kit: KitData) -> void:
+	_squads[team_id].line_out(_recorder)
 	for i in Formation.SIZE:
 		var ai     := AIPlayer.new()
 		ai.team    = team_id
@@ -435,10 +457,11 @@ func _spawn_team(team_id: int, roster: Array, squad: Array, places: Array,
 		ai.ball    = _ball
 		ai.tactics = _tactics_a if team_id == 0 else _tactics_b
 		ai.difficulty = _difficulty
-		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
+		ai.shirt   = i + 1
+		ai.data    = _squads[team_id].players[i]   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
-		ai.stats   = _recorder.add_player(team_id, (places[i] as PlayerBrief).role(), ai.jersey, ai.data)
-		ai.look    = Appearance.look_of(ai.data) if ai.data != null else LookData.new()
+		ai.stats   = _squads[team_id].stats[i]
+		ai.look    = Appearance.look_of(ai.data)
 		ai.kit     = keeper_kit if ai.is_keeper else kit
 		var shape  := CollisionShape2D.new()
 		var circle := CircleShape2D.new()
@@ -500,6 +523,52 @@ func _take_up_tactics() -> void:
 		ai.brief = briefs[ai.team][ai.jersey - 1]
 		ai.home_position = ai.brief.home
 		ai.mark_target = ai.enemies[ai.brief.opponent - 1] as AIPlayer if ai.brief.marks else null
+
+
+# ── The managers ────────────────────────────────────────────────────────────────
+
+## An order from the manager in the match menu (see MatchSquad).
+func _on_order_given(kind: String, numbers: Array[int]) -> void:
+	var squad := _squads[_managed_team]
+	var d := ManagerDecision.make(kind, _club_of(_managed_team), numbers)
+	if not squad.order(d, _recorder.minute):
+		return
+	_recorder.report.orders.append(d)
+	if _managed_team == 0:
+		_tactics_a = _difficulty.adjusted(squad.tactics)
+	else:
+		_tactics_b = _difficulty.adjusted(squad.tactics)
+	for t in _all_players():
+		(t as AIPlayer).tactics = _tactics_a if (t as AIPlayer).team == 0 else _tactics_b
+	_take_up_tactics()
+	if _play_state == Play.SET_PIECE:
+		_make_changes()
+		_report()   # gives the new players a rating
+	_show_managed_team()
+
+
+## The ball is dead: each team makes its changes.
+func _make_changes() -> void:
+	for squad in _squads:
+		var roster: Array = _team_a if squad.team == 0 else _team_b
+		var seen := _recorder.report.events.size()
+		for place in squad.make_changes(_recorder):
+			var p := squad.players[place]
+			(roster[place] as AIPlayer).become(p, squad.stats[place], squad.shirt_of(p))
+			(roster[place] as AIPlayer).ability = squad.ability(place, _recorder.minute)
+		var news: PackedStringArray = []
+		for event in _recorder.report.events.slice(seen):
+			news.append("%s on for %s" % [event.player_name.get_slice(" ", 1),
+					event.other_name.get_slice(" ", 1)])
+		if not news.is_empty():
+			_hud.show_event("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)], 3.5)
+
+
+## Everyone plays a little worse as they tire.
+func _tire() -> void:
+	for t in _all_players():
+		var ai := t as AIPlayer
+		ai.ability = _squads[ai.team].ability(ai.jersey - 1, _recorder.minute)
 
 
 # ── Human seats & control ──────────────────────────────────────────────────────
@@ -954,7 +1023,7 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
 	# A tackler who is better than the carrier widens both success bands; evenly matched
 	# players roll with the constants as they are.
-	var skill := Referee.tackle_contest(defender.data, victim.data)
+	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability)
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
@@ -1572,6 +1641,7 @@ func _on_half_over() -> void:
 		await get_tree().create_timer(3.5, false).timeout
 		_half       = 2
 		_match_time = 0.0
+		_make_changes()
 		_reset_to_centre()
 		# TODO: teams swap ends at half-time
 		_freeze_all(false)
@@ -1847,6 +1917,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	if _play_state != Play.WHISTLE:   # already blown for a foul
 		_audio.play(&"whistle_short")
 	_recorder.ball_dead()
+	_make_changes()
 	_cancel_tackles()
 	# Any whistle ends a running advantage and clears a pending mark.
 	_close_foul()

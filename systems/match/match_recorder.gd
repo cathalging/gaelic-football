@@ -32,6 +32,23 @@ func add_player(team: int, role: String, shirt: int, data: PlayerData) -> Player
 	return s
 
 
+## `off` is replaced by a substitute.
+func substituted(off: PlayerMatchStats, shirt: int, data: PlayerData, role: String) -> PlayerMatchStats:
+	var on := add_player(off.team, role, shirt, data)
+	on.came_on = minute
+	off.went_off = minute
+	var event := MatchEvent.new()
+	event.minute = minute
+	event.team = off.team
+	event.kind = MatchEvent.Kind.SUBSTITUTION
+	event.player_id = on.player_id
+	event.player_name = on.player_name
+	event.other_id = off.player_id
+	event.other_name = off.player_name
+	report.events.append(event)
+	return on
+
+
 ## Set the clock: the half, and the game-seconds played in it.
 func set_clock(half: int, seconds: float) -> void:
 	minute = (half - 1) * HALF_MINUTES + mini(int(seconds / 60.0) + 1, HALF_MINUTES)
@@ -103,7 +120,7 @@ func scored(by: PlayerMatchStats, is_goal: bool) -> void:
 ## points. Can be called during a match too.
 func up_to_date(home_score: int, away_score: int) -> MatchReport:
 	for s in report.players:
-		s.minutes = minute - s.came_on
+		s.minutes = (s.went_off if s.went_off > 0 else minute) - s.came_on
 	var held := _time_on_ball[0] + _time_on_ball[1]
 	report.home_possession = roundi(100.0 * _time_on_ball[0] / held) if held > 0.0 else 50
 	MatchRatings.rate(report, home_score, away_score)

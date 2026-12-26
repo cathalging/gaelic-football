@@ -20,6 +20,7 @@ var players: Array[SimPlayer] = []   # all 30 (team_a then team_b)
 var team_a: Array[SimPlayer] = []
 var team_b: Array[SimPlayer] = []
 var ball: SimBall = SimBall.new()
+var squads: Array[MatchSquad] = []   # home, away
 var tactics_a: TacticsData = null
 var tactics_b: TacticsData = null
 
@@ -50,10 +51,12 @@ static func create(home: ClubData, away: ClubData, seed: int = 0) -> MatchState:
 	var st := MatchState.new()
 	st.match_seed = seed
 	st.rng.seed = seed
-	st.tactics_a = _resolve_tactics(home)
-	st.tactics_b = _resolve_tactics(away)
-	st._spawn_team(0, st.team_a, _resolve_squad(home, 0))
-	st._spawn_team(1, st.team_b, _resolve_squad(away, 1))
+	st.squads = [MatchSquad.of(home, 0, _resolve_squad(home, 0)),
+			MatchSquad.of(away, 1, _resolve_squad(away, 1))]
+	st.tactics_a = st.squads[0].tactics
+	st.tactics_b = st.squads[1].tactics
+	st._spawn_team(0, st.team_a)
+	st._spawn_team(1, st.team_b)
 	st.players.assign(st.team_a + st.team_b)
 	st.take_up_tactics()
 	for p in st.players:
@@ -64,13 +67,13 @@ static func create(home: ClubData, away: ClubData, seed: int = 0) -> MatchState:
 	return st
 
 
-func _spawn_team(team_id: int, roster_out: Array[SimPlayer], squad: Array) -> void:
+func _spawn_team(team_id: int, roster_out: Array[SimPlayer]) -> void:
 	for i in Formation.SIZE:
 		var p := SimPlayer.new()
 		p.team = team_id
 		p.jersey = i + 1
 		p.is_keeper = i == 0
-		p.data = squad[i] if i < squad.size() else null
+		p.data = squads[team_id].players[i]
 		if team_id == 0:
 			p.goal_centre = Vector2(PitchGeometry.HALF_LENGTH, 0.0)
 			p.attack_dir = Vector2.RIGHT
@@ -89,11 +92,6 @@ func take_up_tactics() -> void:
 		p.brief = briefs[p.team][p.jersey - 1]
 		p.home_position = p.brief.home
 		p.mark_target = enemies_of(p)[p.brief.opponent - 1] if p.brief.marks else null
-
-
-## The club's own tactics, or the baseline default.
-static func _resolve_tactics(club: ClubData) -> TacticsData:
-	return club.tactics if club != null and club.tactics != null else TacticsData.new()
 
 
 ## Build a 15-man squad indexed to the formation (0 GK, 1–6 backs, 7–8 mid, 9–14 fwd),

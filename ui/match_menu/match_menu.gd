@@ -6,6 +6,8 @@ extends CanvasLayer
 
 signal resumed
 signal leave_requested
+## The manager wants a change: a MatchSquad order. Call show_team() again once it is carried out.
+signal ordered(kind: String, numbers: Array[int])
 
 ## Seconds the report ignores buttons at full time, so that a press meant for the match
 ## doesn't skip it.
@@ -18,6 +20,8 @@ var _is_over := false
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
 	%StatsButton: %Report,
+	%BenchButton: %Bench,
+	%TacticsButton: %Tactics,
 }
 
 
@@ -25,6 +29,9 @@ func _ready() -> void:
 	visible = false
 	for button in _panels:
 		button.pressed.connect(_open.bind(button))
+	%Bench.ordered.connect(func(kind: String, numbers: Array[int]) -> void: ordered.emit(kind, numbers))
+	%Tactics.edited.connect(func(kind: String, numbers: Array[int], _words: Array[String]) -> void:
+		ordered.emit(kind, numbers))
 
 
 ## Show the menu for a match in progress. `leave_warning` is shown on the first press of Leave;
@@ -39,6 +46,14 @@ func open(score: String, leave_warning: String, report: MatchReport, colors: Arr
 	%ResumeButton.grab_focus()
 
 
+## Show the manager their own team, to change. Without this the menu has only the report.
+func show_team(squad: MatchSquad, minute: int, kits: Array[KitData]) -> void:
+	%BenchButton.visible = true
+	%TacticsButton.visible = true
+	%Bench.show_squad(squad, minute)
+	%Tactics.show_team(squad.tactics, squad.players, kits, squad.saved_tactics, false)
+
+
 ## Show the final report, with nothing to do but leave.
 func show_full_time(score: String, report: MatchReport, colors: Array[Color]) -> void:
 	_is_over = true
@@ -46,6 +61,8 @@ func show_full_time(score: String, report: MatchReport, colors: Array[Color]) ->
 	%Title.text = "Full time"
 	%ResumeButton.visible = false
 	%StatsButton.visible = false
+	%BenchButton.visible = false
+	%TacticsButton.visible = false
 	%LeaveButton.text = "Continue"
 	%LeaveButton.disabled = true
 	await get_tree().create_timer(FULL_TIME_GUARD).timeout
@@ -60,6 +77,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if %Tactics.is_busy():
+		return   # cancel puts back the player being moved
 	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		close()
