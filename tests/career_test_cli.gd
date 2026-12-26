@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_dealings()
 	_test_scouting()
 	_test_jobs()
+	_test_county_board()
 	_test_loans()
 	_test_old_saves()
 	_test_decisions(career)
@@ -49,6 +50,21 @@ func _test_old_saves() -> void:
 	_check(LeagueRules.table(career, 1)[0].played == 3, "its results still count")
 	for p in career.managed_club.squad:
 		_check(p.potential >= SquadRules.natural_rating(p), "players get a potential")
+	_play_season(career)
+
+	file = FileAccess.open_compressed("res://tests/saves/county_v3.sav", FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	career = CareerStore.from_text(file.get_as_text())
+	_check(career != null and career.current_round == 9 and not LeagueRules.is_season_over(career)
+			and career.fixtures[-1].cup != "", "a finished version 3 season goes on to the championship")
+	_play_season(career)
+
+	file = FileAccess.open_compressed("res://tests/saves/county_v4.sav", FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	career = CareerStore.from_text(file.get_as_text())
+	_check(career != null and career.current_round == 13 and career.managed_club.aim_championship > 0
+			and career.managed_club.board_confidence == Finance.START_CONFIDENCE
+			and career.managed_club.reputation > 0, "a version 4 county gets a board")
 	_play_season(career)
 
 
@@ -249,6 +265,38 @@ func _test_jobs() -> void:
 			"offers can be turned down")
 
 
+## A county board's targets, the sack, and moving to another county.
+func _test_county_board() -> void:
+	var career := CareerFactory.create("Kerry", 12)
+	var kerry := career.managed_club
+	_check(kerry.aim_championship == CountyBoard.Reached.FINAL and kerry.aim_position == 1
+			and career.inbox[0].title.begins_with("What the board wants"), "the best are asked for most")
+	for club in career.clubs:
+		_check(club.aim_position in range(1, 8) and club.aim_championship > 0, "every county has targets")
+	_check(_decide(career, DecisionRules.SET_SACKING, [0]) and not career.can_be_sacked, "no sacking")
+	kerry.board_confidence = 0
+	WeekRules.finish_week(career)
+	_check(not career.is_sacked, "no county sacks where that is turned off")
+	_decide(career, DecisionRules.SET_SACKING, [1])
+	kerry.board_confidence = 0
+	WeekRules.finish_week(career)
+	var m := career.inbox[0]
+	_check(career.is_sacked and m.kind == Inbox.SACKED and "€" not in m.text, "a county board acts")
+	_check(_decide(career, DecisionRules.ANSWER, [m.id, 0]) and career.managed_club != kerry
+			and not career.is_sacked and "€" not in career.inbox[0].text, "another county takes them")
+	while not LeagueRules.is_season_over(career):
+		career.managed_club.board_confidence = 70
+		WeekRules.finish_week(career)
+	for club in career.clubs:
+		var got := CountyBoard.reached(career, club)
+		_check((got == CountyBoard.Reached.WON) == (ChampionshipRules.winner(career,
+				ChampionshipRules.ALL_IRELAND) == club), "only the champions win")
+		_check((got == CountyBoard.Reached.TAILTEANN_WON) == (ChampionshipRules.winner(career,
+				ChampionshipRules.TAILTEANN) == club), "only the Tailteann Cup winners win it")
+	CareerFactory.start_next_season(career)
+	_check(career.history[-1].managed_club == career.managed_club or career.is_sacked, "in the record")
+
+
 func _test_loans() -> void:
 	var career := CareerFactory.create("Frisco Foghorns", 11, Career.PRO)
 	var club := career.managed_club
@@ -330,6 +378,7 @@ func _play_season(career: Career) -> void:
 			_check(row.played == 7, "everyone plays 7")
 		_check(points == 56, "two points a match")
 		_check(LeagueRules.champion(career, division) in [rows[0].club, rows[1].club], "champion")
+	_check_championship(career)
 
 	var text := CareerStore.to_text(career)
 	var loaded := CareerStore.from_text(text)
@@ -343,6 +392,34 @@ func _play_season(career: Career) -> void:
 	for club in career.clubs:
 		_check(club.squad.size() == 26, "full panel")
 	_check(career.next_player_id > ids, "youngsters replace retired players")
+
+
+func _check_championship(career: Career) -> void:
+	var sizes: Array[int] = []
+	var played := {}   # competition → matches each county had in it
+	for cup_round in ChampionshipRules.rounds(career):
+		var week := LeagueRules.round_fixtures(career, ChampionshipRules.week_of(career, cup_round), 0)
+		sizes.append(week.size())
+		var busy := {}
+		for f in week:
+			for club: ClubData in [f.home, f.away]:
+				_check(not busy.has(club), "one match a week")
+				busy[club] = true
+				var key := "%s %s" % [f.cup, club.club_name]
+				played[key] = played.get(key, 0) + 1
+	_check(sizes == [4, 12, 8, 4, 16, 16, 8, 8, 4, 2], "matches in each championship round %s" % [sizes])
+	for cup: String in CountyWorld.PROVINCES.keys() + [ChampionshipRules.ALL_IRELAND, ChampionshipRules.TAILTEANN]:
+		_check(ChampionshipRules.winner(career, cup) != null, "%s has a winner" % cup)
+	var ranked := ChampionshipRules.ranking(career)
+	var best := ChampionshipRules.qualifiers(career, ranked)
+	_check(ranked.size() == 32 and best.size() == 16, "sixteen in each competition")
+	for club in career.clubs:
+		var cup := ChampionshipRules.ALL_IRELAND if club in best else ChampionshipRules.TAILTEANN
+		_check(played.get("%s %s" % [cup, club.club_name], 0) >= 2, "%s get a second chance" % club.club_name)
+	_check(not ChampionshipRules.is_out(career, ChampionshipRules.winner(career, ChampionshipRules.TAILTEANN)),
+			"winners are not out")
+	if not career.history.is_empty():
+		_check(career.history[-1].second_cup_winner in best, "the Tailteann Cup winners are promoted")
 
 
 func _check_fixtures(career: Career) -> void:

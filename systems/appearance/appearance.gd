@@ -147,6 +147,23 @@ static func away_kit_of(club: ClubData) -> KitData:
 	return _away_kit(home_kit_of(club), _seeded("away " + club.club_name))
 
 
+## The skin colours players have, lightest first.
+static func skin_colors() -> Array[Color]:
+	return _colors_in(_SKINS)
+
+
+## The hair colours players have.
+static func hair_colors() -> Array[Color]:
+	return _colors_in(_HAIR_COLORS + _DARK_HAIR)
+
+
+static func _colors_in(table: Array[Array]) -> Array[Color]:
+	var out: Array[Color] = []
+	for row in table:
+		out.append(row[0])
+	return out
+
+
 static func make_look(rng: RandomNumberGenerator) -> LookData:
 	var look := LookData.new()
 	var skin := _pick(_SKINS, rng)

@@ -6,22 +6,20 @@ signal training_chosen(intensity: int, focus: int)
 
 const MOVERS := 5
 
-var _intensity: Array[Button] = []
-var _focus: Array[Button] = []
 var _club: ClubData = null
 
 
 func _ready() -> void:
-	_intensity = _buttons(%Intensity, SquadLife.INTENSITY_NAMES, func(i: int) -> void:
-		training_chosen.emit(i, _club.training_focus))
-	_focus = _buttons(%Focus, SquadLife.FOCUS_NAMES, func(i: int) -> void:
-		training_chosen.emit(_club.training_intensity, i))
+	%Intensity.set_options(SquadLife.INTENSITY_NAMES)
+	%Focus.set_options(SquadLife.FOCUS_NAMES)
+	%Intensity.chosen.connect(func(i: int) -> void: training_chosen.emit(i, _club.training_focus))
+	%Focus.chosen.connect(func(i: int) -> void: training_chosen.emit(_club.training_intensity, i))
 
 
 func show_club(club: ClubData) -> void:
 	_club = club
-	_intensity[club.training_intensity].set_pressed_no_signal(true)
-	_focus[club.training_focus].set_pressed_no_signal(true)
+	%Intensity.selected = club.training_intensity
+	%Focus.selected = club.training_focus
 	%IntensityHelp.text = SquadLife.INTENSITY_HELP[club.training_intensity]
 	var attributes: Array = SquadLife.FOCUS_ATTRIBUTES[club.training_focus]
 	%FocusHelp.text = "Everything improves at the same rate." if attributes.is_empty() \
@@ -43,18 +41,3 @@ func _list(players: Array) -> String:
 
 func _change(p: PlayerData) -> int:
 	return SquadRules.natural_rating(p) - p.season_start_rating if p.season_start_rating > 0 else 0
-
-
-func _buttons(row: Control, names: Array[String], on_press: Callable) -> Array[Button]:
-	var out: Array[Button] = []
-	var group := ButtonGroup.new()
-	for i in names.size():
-		var button := Button.new()
-		button.text = names[i]
-		button.toggle_mode = true
-		button.button_group = group
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(on_press.bind(i))
-		row.add_child(button)
-		out.append(button)
-	return out

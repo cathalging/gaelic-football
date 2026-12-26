@@ -10,6 +10,8 @@ class_name FixtureData
 @export var is_final: bool = false    ## a knockout match, which must have a winner (see LeagueRules.winner)
 @export var match_seed: int = 0       ## seed for MatchEngine, so a result can be reproduced
 @export var competition: String = "" ## e.g. "Club Championship", "All-Ireland"
+## The championship it is part of: a province, or a name in ChampionshipRules. Empty = none.
+@export var cup: String = ""
 @export var played: bool = false
 @export var result: Dictionary = {}  ## home_score and away_score, as MatchEngine gives them
 @export var report: MatchReport = null ## kept for the managed club's matches only

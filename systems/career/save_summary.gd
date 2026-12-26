@@ -5,6 +5,8 @@ extends RefCounted
 
 var path := ""
 var club := ""
+## The person's own player, or "" for a manager's career.
+var player := ""
 var world := Career.COUNTY
 ## The year, the league and how far the season has got, e.g. "2027, Division 1, round 4".
 var progress := ""
@@ -17,21 +19,23 @@ var saved_at := 0
 static func of(career: Career) -> SaveSummary:
 	var s := SaveSummary.new()
 	s.club = career.managed_club.club_name
+	s.player = career.controlled_player.display_name if career.is_player_career() else ""
 	s.world = career.world
 	s.progress = "%d, %s, %s" % [career.season,
 			LeagueRules.league_of(career, career.managed_club).league_name,
 			"season over" if LeagueRules.is_season_over(career) \
-			else LeagueRules.round_name(career, career.current_round).to_lower()]
+			else LeagueRules.round_name_in_text(career, career.current_round)]
 	return s
 
 
 func to_data() -> Dictionary:
-	return {"club": club, "world": world, "progress": progress}
+	return {"club": club, "player": player, "world": world, "progress": progress}
 
 
 static func from_data(data: Dictionary) -> SaveSummary:
 	var s := SaveSummary.new()
 	s.club = str(data.get("club", ""))
+	s.player = str(data.get("player", ""))
 	s.world = str(data.get("world", Career.COUNTY))
 	s.progress = str(data.get("progress", ""))
 	return s

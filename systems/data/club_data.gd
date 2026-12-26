@@ -30,7 +30,8 @@ class_name ClubData
 @export var training_intensity: int = 1
 @export var training_focus: int = 0
 
-# Money and the board, in professional careers only (see Finance).
+# Money and the board (see Finance). Counties have a reputation and a board (see CountyBoard), and no
+# money.
 ## How big the club is (0–100). Income, budgets and who will join follow it.
 @export var reputation: int = 0
 @export var balance: int = 0
@@ -42,6 +43,8 @@ class_name ClubData
 ## What the board thinks of the manager (0–100), and the league position it asks for.
 @export var board_confidence: int = 60
 @export var aim_position: int = 0
+## How far a county's board wants to get in the championship: a CountyBoard.Reached.
+@export var aim_championship: int = 0
 ## What the manager's scouts know about players elsewhere (see Scouting).
 @export var scouting: Array[ScoutReport] = []
 @export var accounts: ClubAccounts = null

@@ -33,8 +33,8 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 		career.next_club_id += 1
 		club.tactics = TacticsData.new()
 		if club.club_name != club_name:
-			_give_style(club, rng)
-			_give_formation(club, career_seed)
+			give_style(club, rng)
+			give_formation(club, career_seed)
 		_fill_squad(career, club, rng)
 		SquadRules.pick_best(club)
 		career.clubs.append(club)
@@ -44,6 +44,8 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 	LeagueRules.build_fixtures(career, rng)
 	if world == Career.PRO:
 		Finance.set_up(career)
+	else:
+		CountyBoard.set_up(career)
 	return career
 
 
@@ -61,10 +63,15 @@ static func clubs_of(world: String) -> Array[ClubData]:
 static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
 	var is_pro := career.world == Career.PRO
+	var is_managed := not career.is_player_career()
+	var reputations := career.managers.map(func(m: ManagerData) -> int: return m.club.reputation)
 	if is_pro:
-		var reputation := career.managed_club.reputation
 		Finance.end_season(career)
-		JobRules.judge_season(career, reputation)
+	else:
+		CountyBoard.end_season(career)
+	if is_managed:
+		Managers.each_in_turn(career, func() -> void:
+			JobRules.judge_season(career, reputations[career.seat]))
 	var next := LeagueRules.next_divisions(career)
 	career.season += 1
 	career.current_round = 1
@@ -74,17 +81,24 @@ static func start_next_season(career: Career) -> void:
 	for club in career.clubs:
 		club.division = next[club]
 	if is_pro:
-		career.talks.clear()
+		for m in career.managers:
+			m.talks.clear()
 		ProSeason.turn_over(career, rng)
-		Scouting.new_season(career)
+		if is_managed:
+			Managers.each_in_turn(career, Scouting.new_season.bind(career))
 		Finance.start_season(career)
 		for i in ClubAI.PRE_SEASON_ROUNDS:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
 	else:
 		_turn_counties_over(career, rng)
-	SquadRules.replace_unavailable(career.managed_club)
-	if is_pro:
-		JobRules.start_season(career)
+		CountyBoard.start_season(career)
+	Managers.new_week(career)
+	if is_managed:
+		for m in career.managers:
+			SquadRules.replace_unavailable(m.club)
+		Managers.each_in_turn(career, JobRules.start_season.bind(career))
+	else:
+		PlayerDeals.start_season(career)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
 
@@ -136,7 +150,14 @@ static func _season_record(career: Career) -> SeasonRecord:
 	record.season = career.season
 	for number in range(1, career.leagues.size() + 1):
 		record.champions.append(LeagueRules.champion(career, number))
-	record.cup_winner = CupRules.winner(career)
+	if career.world == Career.COUNTY:
+		record.managed_championship = CountyBoard.reached(career, career.managed_club)
+		record.cup_winner = ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND)
+		record.second_cup_winner = ChampionshipRules.winner(career, ChampionshipRules.TAILTEANN)
+		for province: String in CountyWorld.PROVINCES:
+			record.provincial_champions.append(ChampionshipRules.winner(career, province))
+	else:
+		record.cup_winner = CupRules.winner(career)
 	record.managed_club = career.managed_club
 	record.managed_division = career.managed_club.division
 	record.managed_position = LeagueRules.position_of(career, career.managed_club)
@@ -150,13 +171,13 @@ static func _season_rng(career: Career) -> RandomNumberGenerator:
 
 
 ## Give an AI club its own way of playing.
-static func _give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
+static func give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
 	for choice in TacticsChoices.CHOICES.size():
 		TacticsChoices.apply(club.tactics, choice, rng.randi_range(0, 2))
 
 
 ## Half of the AI clubs line out in something other than the traditional formation.
-static func _give_formation(club: ClubData, career_seed: int) -> void:
+static func give_formation(club: ClubData, career_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([career_seed, club.id, "formation"])
 	if rng.randf() < 0.5:

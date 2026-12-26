@@ -36,6 +36,8 @@ const SCENE_MATCH       := "res://scenes/match/MatchScene.tscn"
 const SCENE_MATCH_SETUP := "res://ui/match_setup/match_setup.tscn"
 const SCENE_CAREER_START := "res://ui/career_start/career_start.tscn"
 const SCENE_CAREER_HUB   := "res://ui/career_hub/career_hub.tscn"
+const SCENE_PLAYER_START := "res://ui/player_start/player_start.tscn"
+const SCENE_PLAYER_HUB   := "res://ui/player_hub/player_hub.tscn"
 
 var current_state: State = State.BOOT
 var career_mode: CareerMode = CareerMode.NONE
@@ -66,15 +68,16 @@ func start_manager_career() -> void:
 	change_scene(SCENE_CAREER_START)
 
 
-## The career's home screen. CareerManager must have an active career.
+## The home screen of the career, whichever mode it is. CareerManager must have an active career.
 func open_career_hub() -> void:
-	_set_state(State.MANAGER_CAREER)
-	change_scene(SCENE_CAREER_HUB)
+	var is_player := career_mode == CareerMode.PLAYER
+	_set_state(State.PLAYER_CAREER if is_player else State.MANAGER_CAREER)
+	change_scene(SCENE_PLAYER_HUB if is_player else SCENE_CAREER_HUB)
 
 
 ## Leave the match scene for wherever it was started from.
 func leave_match() -> void:
-	if career_mode == CareerMode.MANAGER:
+	if career_mode != CareerMode.NONE:
 		open_career_hub()
 	else:
 		return_to_main_menu()
@@ -82,9 +85,8 @@ func leave_match() -> void:
 
 func start_player_career() -> void:
 	career_mode = CareerMode.PLAYER
-	# TODO: CareerManager.new_career() then route to the player career scene.
-	push_warning("Player Career not implemented yet (scaffold).")
 	_set_state(State.PLAYER_CAREER)
+	change_scene(SCENE_PLAYER_START)
 
 
 ## Quick Play now routes through the match-setup lobby (single/multiplayer +

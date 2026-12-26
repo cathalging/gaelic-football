@@ -1,0 +1,133 @@
+class_name Managers
+extends RefCounted
+## Managers — the people who run clubs in one career. Any number up to MOST can share a
+## professional career, each with their own club.
+##
+## Career.seat says whose turn it is, and Career.managed_club, inbox, talks and so on are that
+## manager's. So a rule about "the manager" needs to know nothing about the others: run it with
+## each_in_turn(), or as_manager_of() for one club. To ask whether a person decides for a club, use
+## is_run_by_a_person(), never a comparison with Career.managed_club.
+
+const MOST := 8
+const LONGEST_NAME := 16
+
+
+## The manager of a club, or null if the computer runs it. Safe to ask about no club at all,
+## which is where free agents are. In a Player Career the computer runs them all.
+static func of(career: Career, club: ClubData) -> ManagerData:
+	if club != null and not career.is_player_career():
+		for m in career.managers:
+			if m.club == club:
+				return m
+	return null
+
+
+static func is_run_by_a_person(career: Career, club: ClubData) -> bool:
+	return of(career, club) != null
+
+
+static func is_shared(career: Career) -> bool:
+	return career.managers.size() > 1
+
+
+## What to call a manager in front of the others.
+static func name_of(career: Career, seat: int) -> String:
+	var given := career.managers[seat].manager_name
+	return given if given != "" else "Manager %d" % (seat + 1)
+
+
+## Do something once for every manager, as if it was their turn. `work` takes nothing.
+static func each_in_turn(career: Career, work: Callable) -> void:
+	var now := career.seat
+	for i in career.managers.size():
+		career.seat = i
+		work.call()
+	career.seat = now
+
+
+## Do something as the manager of a club and return what it returns. A club nobody manages leaves
+## the turn where it is.
+static func as_manager_of(career: Career, club: ClubData, work: Callable) -> Variant:
+	var now := career.seat
+	var manager := of(career, club)
+	if manager != null:
+		career.seat = career.managers.find(manager)
+	var out: Variant = work.call()
+	career.seat = now
+	return out
+
+
+# ── Coming and going ───────────────────────────────────────────────────────────
+
+## Why somebody can't take over a club, or "" if they can.
+static func problem(career: Career, club: ClubData) -> String:
+	if career.world != Career.PRO:
+		return "Only a Pro World career can be shared."
+	if career.managers.size() >= MOST:
+		return "This career has as many managers as it can take."
+	if club == null:
+		return "There is no such club."
+	if is_run_by_a_person(career, club):
+		return "%s already have a manager." % club.club_name
+	return ""
+
+
+## Put another person in charge of a club the computer runs. Returns their seat, or -1, having
+## changed nothing, if they can't have it.
+static func join(career: Career, manager_name: String, club: ClubData) -> int:
+	if problem(career, club) != "":
+		return -1
+	var m := ManagerData.new()
+	m.manager_name = tidy_name(career, manager_name)
+	m.club = club
+	career.managers.append(m)
+	club.board_confidence = Finance.START_CONFIDENCE
+	var seat := career.managers.size() - 1
+	as_manager_of(career, club, func() -> void:
+		Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, JobRules.welcome(career, club)))
+	return seat
+
+
+## Hand a manager's club back to the computer. The last manager can't leave.
+static func leave(career: Career, seat: int) -> bool:
+	if not is_shared(career) or seat < 0 or seat >= career.managers.size():
+		return false
+	JobRules.leave_club(career.managers[seat])
+	career.managers.remove_at(seat)
+	if career.seat > seat or career.seat >= career.managers.size():
+		career.seat = maxi(career.seat - 1, 0)
+	return true
+
+
+static func rename(career: Career, seat: int, to: String) -> void:
+	career.managers[seat].manager_name = ""   # their own name isn't taken
+	career.managers[seat].manager_name = tidy_name(career, to)
+
+
+## A name no other manager has, and that fits the screen.
+static func tidy_name(career: Career, wanted: String) -> String:
+	wanted = wanted.strip_edges().strip_escapes().left(LONGEST_NAME)
+	if wanted == "":
+		wanted = "Manager %d" % (career.managers.size() + 1)
+	var out := wanted
+	var number := 2
+	while career.managers.any(func(m: ManagerData) -> bool: return m.manager_name == out):
+		out = "%s %d" % [wanted, number]
+		number += 1
+	return out
+
+
+# ── Everyone's week ────────────────────────────────────────────────────────────
+
+## Why a manager can't finish their week yet, or "" if they can.
+static func not_ready_because(m: ManagerData) -> String:
+	return "Pick a new club first." if m.is_sacked else ""
+
+
+static func everyone_is_ready(career: Career) -> bool:
+	return career.managers.all(func(m: ManagerData) -> bool: return m.is_ready)
+
+
+static func new_week(career: Career) -> void:
+	for m in career.managers:
+		m.is_ready = false

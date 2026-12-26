@@ -13,6 +13,19 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_2(career)
 	if from_version < 3 and career.world == Career.PRO:
 		Finance.set_up(career)   # version 3: professional clubs have money
+	if from_version < 4 and career.world == Career.COUNTY:
+		_to_4(career)
+	if from_version < 5 and career.world == Career.COUNTY:
+		CountyBoard.set_up(career)   # version 5: counties have boards
+
+
+## Version 4: the county season goes on after the league, and has free weekends.
+static func _to_4(career: Career) -> void:
+	for f in career.fixtures:
+		f.day = Calendar.day_of_round(career.world, f.round_number)
+	career.current_day = Calendar.day_of_round(career.world, career.current_round)
+	if career.current_round > LeagueRules.league_rounds(career) + 1:   # the season was over
+		LeagueRules.add_fixtures_after(career, career.current_round - 1)
 
 
 ## Version 2: leagues became data, and clubs got ids. Every older career is a county one.

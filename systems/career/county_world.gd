@@ -1,6 +1,6 @@
 class_name CountyWorld
 extends RefCounted
-## CountyWorld — the 32 counties and their four league divisions, for a county career.
+## CountyWorld — the 32 counties and their four league divisions and provinces, for a county career.
 
 const TEAMS_PER_DIVISION := 8
 const DIVISIONS := 4
@@ -17,6 +17,22 @@ const COUNTIES: Array[Array] = [
 	["Wicklow", "WIC", 43], ["Tipperary", "TIP", 41], ["Leitrim", "LEI", 38],
 	["London", "LDN", 37], ["Waterford", "WAT", 34],
 ]
+
+const PROVINCES := {
+	"Connacht": ["Galway", "Leitrim", "London", "Mayo", "Roscommon", "Sligo"],
+	"Leinster": ["Carlow", "Dublin", "Kildare", "Laois", "Longford", "Louth", "Meath", "Offaly",
+			"Westmeath", "Wexford", "Wicklow"],
+	"Munster": ["Clare", "Cork", "Kerry", "Limerick", "Tipperary", "Waterford"],
+	"Ulster": ["Antrim", "Armagh", "Cavan", "Derry", "Donegal", "Down", "Fermanagh", "Monaghan",
+			"Tyrone"],
+}
+
+
+static func province_of(club: ClubData) -> String:
+	for province: String in PROVINCES:
+		if club.club_name in PROVINCES[province]:
+			return province
+	return ""
 
 
 ## Everyone meets once, then the top two play a final. The top two go up and the bottom two

@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## A borrowed player is in the squad of the club they play for, which pays their wages, and
 ## PlayerData.loan_from says whose they are. They can't be sold, released or given a contract
-## until they are back.
+## until they are back. Two managers in the same career can't lend to each other.
 
 ## Clubs lend players up to this age, and older ones they want to be rid of.
 const _YOUNG := 23
@@ -25,6 +25,7 @@ static func borrowed(club: ClubData) -> Array[PlayerData]:
 ## Whether `owner` would lend a player to `club` now, and `club` can take them.
 static func can_borrow(career: Career, p: PlayerData, owner: ClubData, club: ClubData) -> bool:
 	return owner != null and owner != club and p.loan_from == 0 \
+			and not Managers.is_run_by_a_person(career, owner) \
 			and TransferRules.is_window_open(career) \
 			and (p.age <= _YOUNG or p.is_listed) and p.injury_weeks == 0 \
 			and p.contract_until >= career.season \
@@ -41,7 +42,7 @@ static func borrow(career: Career, p: PlayerData, club: ClubData) -> bool:
 	var owner := TransferRules.club_of(career, p.id)
 	if not can_borrow(career, p, owner, club):
 		return false
-	_lend(p, owner, club)
+	lend(p, owner, club)
 	var talk := TransferRules.talk_with(career, p.id, true)
 	talk.is_signing = true
 	talk.answer = "%s has joined you on loan until the end of the season." % p.display_name
@@ -57,7 +58,7 @@ static func best_club_for(career: Career, p: PlayerData) -> ClubData:
 		return null
 	var best: ClubData = null
 	for club in career.clubs:
-		if club == owner or club.squad.size() >= TransferRules.MOST_PLAYERS \
+		if Managers.is_run_by_a_person(career, club) or club.squad.size() >= TransferRules.MOST_PLAYERS \
 				or borrowed(club).size() >= MOST_BORROWED or p.wage > Finance.wage_room(club):
 			continue
 		if SquadRules.natural_rating(p) > ClubAI.weakest_starter(club, p.position) + 1 \
@@ -73,7 +74,7 @@ static func send(career: Career, p: PlayerData) -> bool:
 	var club := best_club_for(career, p)
 	if club == null:
 		return false
-	_lend(p, career.managed_club, club)
+	lend(p, career.managed_club, club)
 	SquadRules.pick_best(club)
 	Inbox.post(career, Inbox.NEWS, "%s goes to %s on loan" % [p.display_name, club.club_name],
 			"%s will play for %s until the end of the season. They pay the wages, and regular football should bring the player on.\n\nYou can see how it is going under Out on loan on the Transfers screen." % [
@@ -81,7 +82,8 @@ static func send(career: Career, p: PlayerData) -> bool:
 	return true
 
 
-static func _lend(p: PlayerData, owner: ClubData, club: ClubData) -> void:
+## Move a player to `club` until the end of the season.
+static func lend(p: PlayerData, owner: ClubData, club: ClubData) -> void:
 	p.loan_from = owner.id
 	_change_squad(p, owner, club)
 
@@ -95,7 +97,7 @@ static func _change_squad(p: PlayerData, from: ClubData, to: ClubData) -> void:
 	p.promised_starts = 0
 
 
-## Send every borrowed player home. Returns those who came back to the managed club.
+## Send every borrowed player home. Returns everyone who went home.
 static func end_all(career: Career) -> Array[PlayerData]:
 	var back: Array[PlayerData] = []
 	for club in career.clubs:
@@ -103,8 +105,7 @@ static func end_all(career: Career) -> Array[PlayerData]:
 			var owner := owner_of(career, p)
 			p.loan_from = 0
 			_change_squad(p, club, owner)
-			if owner == career.managed_club:
-				back.append(p)
+			back.append(p)
 	return back
 
 

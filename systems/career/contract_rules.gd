@@ -49,6 +49,8 @@ static func problem(career: Career, p: PlayerData, club: ClubData, wage: int, un
 		return "That would break your wage budget."
 	if home == club:
 		return "" if until > p.contract_until else "They are already signed until then."
+	if Managers.is_run_by_a_person(career, home) and not TransferRules.can_spare(home, p):
+		return "%s can no longer spare them." % home.club_name
 	if club.squad.size() >= TransferRules.MOST_PLAYERS:
 		return "Your squad is full."
 	if home != null and (talk == null or talk.fee < 0):
@@ -81,6 +83,8 @@ static func offer(career: Career, p: PlayerData, club: ClubData, wage: int, unti
 		talk.answer = "%s has signed a new contract until %d." % [p.display_name, until]
 	else:
 		TransferRules.move(career, p, home, club, maxi(talk.fee, 0))
+		Inbox.tell(career, home, "%s has joined %s" % [p.display_name, club.club_name],
+				"The fee was %s." % PlayerMarket.money_text(maxi(talk.fee, 0)))
 		talk.is_signing = true
 		talk.answer = "%s has joined you!" % p.display_name
 	talk.fee = -1
