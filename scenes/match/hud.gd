@@ -117,17 +117,11 @@ func clear_status() -> void:
 		_status_label.visible = false
 
 
-## Set the on-screen team names (the labels either side of the score). Quick Play
-## leaves the scene's default HOME / AWAY; a career match passes the real club names
-## from MatchConfig.home_club / away_club.
+## Name the teams wherever the HUD mentions them. Call it before setup_player_hud().
 func set_team_names(home: String, away: String) -> void:
 	_team_names = [home, away]
-	var home_name := $UIRoot/ScoreBox/HomeName as Label
-	var away_name := $UIRoot/ScoreBox/AwayName as Label
-	if home_name != null and not home.is_empty():
-		home_name.text = home
-	if away_name != null and not away.is_empty():
-		away_name.text = away
+	($UIRoot/ScoreBox/HomeName as Label).text = home
+	($UIRoot/ScoreBox/AwayName as Label).text = away
 
 
 ## Match the HUD to the kits: the team names, possession, minimap and scorers. Call it
@@ -215,10 +209,10 @@ func set_possession(team: int) -> void:
 	_possession = team
 	match team:
 		0:
-			_poss_label.text = "POSS  HOME"
+			_poss_label.text = "POSS  " + _team_names[0]
 			_poss_label.add_theme_color_override("font_color", _team_colors[0])
 		1:
-			_poss_label.text = "POSS  AWAY"
+			_poss_label.text = "POSS  " + _team_names[1]
 			_poss_label.add_theme_color_override("font_color", _team_colors[1])
 		_:
 			_poss_label.text = "POSS  —"
@@ -249,7 +243,7 @@ func setup_player_hud(slots: Array) -> void:
 		root.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 
 		var label := Label.new()
-		label.text = "%s  %s" % [slot.label, "HOME" if slot.team == 0 else "AWAY"]
+		label.text = "%s  %s" % [slot.label, _team_names[slot.team]]
 		label.add_theme_font_size_override("font_size", 20)
 		label.add_theme_color_override("font_color", slot.marker_color)
 		label.position = Vector2(0.0, -12.0)
@@ -367,8 +361,8 @@ func show_scoreboard(home_g: int, home_p: int, away_g: int, away_p: int, scorers
 	panel.anchor_right  = 0.5
 	panel.anchor_top    = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left   = -260.0
-	panel.offset_right  =  260.0
+	panel.offset_left   = -300.0
+	panel.offset_right  =  300.0
 	panel.offset_top    = -200.0
 	panel.offset_bottom =  200.0
 	dim.add_child(panel)

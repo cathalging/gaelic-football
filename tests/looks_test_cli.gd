@@ -20,7 +20,7 @@ func _initialize() -> void:
 ## Every pair of exhibition sides and of generated clubs, home and away.
 func _check_match_kits() -> void:
 	var clubs: Array[ClubData] = []
-	for i in Appearance.EXHIBITION_KITS.size():
+	for i in Appearance.EXHIBITION_SIDES.size():
 		clubs.append(Appearance.exhibition_club(i))
 	clubs.append_array(CareerFactory.create("Kerry", 1).clubs)
 	for i in CLUBS:
