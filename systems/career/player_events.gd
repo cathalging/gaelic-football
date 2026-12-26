@@ -83,7 +83,7 @@ const EVENTS: Array[Array] = [
 
 static func after_week(career: Career, stats: PlayerMatchStats) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([career.career_seed, career.season, career.current_round, "player events"])
+	rng.seed = PlayerLife.seed_for(career, "events")
 	if rng.randf() >= _CHANCE or career.current_round >= LeagueRules.last_round(career):
 		return
 	var lately: Array[String] = []

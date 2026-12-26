@@ -42,7 +42,7 @@ static func finish_week(career: Career) -> void:
 		Managers.each_in_turn(career, func() -> void:
 			JobRules.after_week(career, confidence[career.seat]))
 	else:
-		PlayerLife.after_week(career, appearances)
+		Managers.each_playing(career, PlayerLife.after_week.bind(career, appearances))
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	Managers.each_in_turn(career, WorldNews.after_week.bind(career))
 	_pick_teams(career)
@@ -59,9 +59,10 @@ static func file_report(career: Career, f: FixtureData) -> void:
 	f.result.erase("report")
 	f.result.erase("events")   # careers from before there were reports
 	if report != null:
+		var teams: Array[ClubData] = []
+		Managers.each_in_turn(career, func() -> void: teams.append(SeriesRules.team_of(career)))
 		SeasonStats.add_match(career.season, f.home, f.away, report)
-		if career.managers.any(func(m: ManagerData) -> bool: return m.club in [f.home, f.away]) \
-				or SeriesRules.team_of(career) in [f.home, f.away]:
+		if f.home in teams or f.away in teams:
 			f.report = report
 
 

@@ -61,7 +61,7 @@ static func between_clubs(career: Career) -> void:
 			continue
 		var best: PlayerData = null
 		for p in owner.squad.slice(SquadRules.STARTERS):
-			if p.age <= _YOUNG and p != career.controlled_player and TransferRules.can_spare(owner, p) \
+			if p.age <= _YOUNG and Managers.owner_of(career, p) == null and TransferRules.can_spare(owner, p) \
 					and (best == null or p.potential > best.potential):
 				best = p
 		var club := _best_club(career, best, owner) if best != null else null

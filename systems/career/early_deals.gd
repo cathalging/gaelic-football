@@ -26,7 +26,7 @@ static func is_open(career: Career) -> bool:
 static func can_approach(career: Career, p: PlayerData, club: ClubData, home: ClubData) -> bool:
 	return p.contract_until == career.season and home != null and home != club \
 			and p.next_club == 0 and p.loan_from == 0 \
-			and p.age + 1 < PlayerGrowth.RETIRES_AT and p != career.controlled_player \
+			and p.age + 1 < PlayerGrowth.RETIRES_AT and Managers.owner_of(career, p) == null \
 			and is_open(career)
 
 
@@ -116,7 +116,7 @@ static func _renew(career: Career, rng: RandomNumberGenerator) -> void:
 		if Managers.is_run_by_a_person(career, club):
 			continue
 		for p in club.squad:
-			if p.contract_until == career.season and p.loan_from == 0 and p != career.controlled_player \
+			if p.contract_until == career.season and p.loan_from == 0 and Managers.owner_of(career, p) == null \
 					and ProSeason.is_worth_keeping(club, p) and rng.randf() < _RENEWS:
 				ContractRules.sign_player(p, PlayerMarket.fair_wage(p),
 						career.season + rng.randi_range(1, ContractRules.LONGEST - 1))

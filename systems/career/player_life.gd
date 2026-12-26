@@ -72,6 +72,20 @@ static func is_over(career: Career) -> bool:
 			or (LeagueRules.is_season_over(career) and career.controlled_player.age >= LAST_AGE)
 
 
+## True once nobody has another season to play.
+static func is_everyone_over(career: Career) -> bool:
+	var over: Array[bool] = []
+	Managers.each_in_turn(career, func() -> void: over.append(is_over(career)))
+	return false not in over
+
+
+## Between seasons, someone who has finished leaves their club while the others play on.
+static func retire_if_over(career: Career) -> void:
+	if is_over(career):
+		career.player_life.has_retired = true
+		SquadRules.remove(TransferRules.club_of(career, career.controlled_player.id), career.controlled_player)
+
+
 static func helpers_cost(life: PlayerLifeData) -> int:
 	var sum := 0
 	for level in life.helpers:
@@ -309,5 +323,11 @@ static func _end_season(career: Career) -> void:
 
 static func _rng(career: Career, purpose: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([career.career_seed, career.season, career.current_round, "player " + purpose])
+	rng.seed = seed_for(career, purpose)
 	return rng
+
+
+## People in the same career have luck of their own.
+static func seed_for(career: Career, purpose: String) -> int:
+	var whose := "player " if career.seat == 0 else "player %d " % career.seat
+	return hash([career.career_seed, career.season, career.current_round, whose + purpose])

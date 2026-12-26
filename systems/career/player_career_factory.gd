@@ -45,7 +45,34 @@ static func create(club_name: String, career_seed: int, first_name: String, surn
 	CareerFactory.give_style(club, rng)
 	CareerFactory.give_formation(club, career_seed)
 
-	var p := new_player(first_name, surname, nationality, position, kind, look)
+	SeriesRules.start_season(career)
+	_settle(career, new_player(first_name, surname, nationality, position, kind, look), province)
+	career.save_name = career.controlled_player.display_name
+	return career
+
+
+## Another person joins a Player Career, with a new player at a club. Returns their seat, or -1,
+## having changed nothing, if there is no room.
+static func join(career: Career, club: ClubData, player: PlayerData, province: String = "") -> int:
+	if not career.is_player_career() or career.managers.size() >= Managers.MOST or not has_room(club):
+		return -1
+	var person := ManagerData.new()
+	person.club = club
+	career.managers.append(person)
+	var now := career.seat
+	career.seat = career.managers.size() - 1
+	_settle(career, player, province)
+	career.seat = now
+	return career.managers.size() - 1
+
+
+static func has_room(club: ClubData) -> bool:
+	return club.squad.size() < TransferRules.MOST_PLAYERS
+
+
+## Give the person in the seat this player, at their club.
+static func _settle(career: Career, p: PlayerData, province: String) -> void:
+	var club := career.managed_club
 	p.id = career.next_player_id
 	career.next_player_id += 1
 	ContractRules.sign_player(p, PlayerMarket.fair_wage(p), career.season + _CONTRACT)
@@ -54,13 +81,10 @@ static func create(club_name: String, career_seed: int, first_name: String, surn
 	career.player_life = PlayerLifeData.new()
 	career.player_life.savings = _START_SAVINGS
 	career.player_life.province = province
-	SeriesRules.start_season(career)
-	career.save_name = p.display_name
 	SquadRules.pick_best(club)
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,
 			"You have signed your first contract: %s a week until %d.\n\n%s Play well and the manager will trust you with more. Good matches also raise how good you can become, and training gets you there.\n\nPlan your week on the Training screen before each match." % [
 			PlayerMarket.money_text(p.wage), p.contract_until, PlayerLife.selection_text(career)])
-	return career
 
 
 ## The player alone, with no club.

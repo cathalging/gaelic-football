@@ -194,7 +194,10 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
 - [x] Call-ups: a World Series after the cup, for the four provinces and four other countries, picked
       from every club. In Player Careers only, so managers' seasons are as long as before.
 - [ ] Goalkeepers. The match has no way to play as one for long.
-- [ ] A few people with a player each in one world (with step 6).
+- [x] A few people with a player each in one career, at one computer. They take turns, and play the same
+      match together when they meet or are team-mates.
+- [ ] The same from several computers. Decisions are sent already, but they name a club, not a person, and
+      two people can be at one club.
 
 ### 6. Multiplayer careers — manager careers done
 

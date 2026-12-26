@@ -1,7 +1,7 @@
 class_name Managers
 extends RefCounted
-## Managers — the people who run clubs in one career. Any number up to MOST can share one, each
-## with their own club or county.
+## Managers — the people in one career. Any number up to MOST can share one, each with their own
+## club or county, or in a Player Career each with a player of their own.
 ##
 ## Career.seat says whose turn it is, and Career.managed_club, inbox, talks and so on are that
 ## manager's. So a rule about "the manager" needs to know nothing about the others: run it with
@@ -32,6 +32,8 @@ static func is_shared(career: Career) -> bool:
 
 ## What to call a manager in front of the others.
 static func name_of(career: Career, seat: int) -> String:
+	if career.managers[seat].player != null:
+		return career.managers[seat].player.display_name
 	var given := career.managers[seat].manager_name
 	return given if given != "" else "Manager %d" % (seat + 1)
 
@@ -47,6 +49,10 @@ static func waiting_for(career: Career) -> String:
 	for i in career.managers.size():
 		if not career.managers[i].is_ready:
 			names.append(name_of(career, i))
+	return names_text(names)
+
+
+static func names_text(names: Array) -> String:
 	if names.size() < 2:
 		return "".join(names)
 	return "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
@@ -70,6 +76,40 @@ static func as_manager_of(career: Career, club: ClubData, work: Callable) -> Var
 		career.seat = career.managers.find(manager)
 	var out: Variant = work.call()
 	career.seat = now
+	return out
+
+
+# ── People with a player of their own ───────────────────────────────────────────
+
+## The person a player belongs to, or null.
+static func owner_of(career: Career, p: PlayerData) -> ManagerData:
+	for m in career.managers:
+		if m.player == p and p != null:
+			return m
+	return null
+
+
+## Do something for everyone whose player still plays, as if it was their turn.
+static func each_playing(career: Career, work: Callable) -> void:
+	each_in_turn(career, func() -> void:
+		if career.player_life != null and not career.player_life.has_retired:
+			work.call())
+
+
+## Do something as the person a player belongs to.
+static func as_owner_of(career: Career, p: PlayerData, work: Callable) -> void:
+	var now := career.seat
+	career.seat = career.managers.find(owner_of(career, p))
+	work.call()
+	career.seat = now
+
+
+## The seats of everyone whose player is in the squad for a match, on either side.
+static func playing_in(career: Career, f: FixtureData) -> Array[int]:
+	var out: Array[int] = []
+	each_playing(career, func() -> void:
+		if f != null and SeriesRules.team_of(career) in [f.home, f.away] and PlayerLife.is_in_squad(career):
+			out.append(career.seat))
 	return out
 
 
@@ -106,7 +146,10 @@ static func join(career: Career, manager_name: String, club: ClubData) -> int:
 static func leave(career: Career, seat: int) -> bool:
 	if not is_shared(career) or seat < 0 or seat >= career.managers.size():
 		return false
-	JobRules.leave_club(career.managers[seat])
+	if career.managers[seat].player == null:
+		JobRules.leave_club(career.managers[seat])
+	else:   # from now on just another player
+		career.managers[seat].player.trust = 50
 	career.managers.remove_at(seat)
 	if career.seat > seat or career.seat >= career.managers.size():
 		career.seat = maxi(career.seat - 1, 0)
@@ -135,7 +178,7 @@ static func tidy_name(career: Career, wanted: String) -> String:
 
 ## Why a manager can't finish their week yet, or "" if they can.
 static func not_ready_because(m: ManagerData) -> String:
-	return "Pick a new club first." if m.is_sacked else ""
+	return "Pick a new club first." if m.is_sacked or PlayerDeals.is_choosing(m) else ""
 
 
 static func everyone_is_ready(career: Career) -> bool:
@@ -144,4 +187,4 @@ static func everyone_is_ready(career: Career) -> bool:
 
 static func new_week(career: Career) -> void:
 	for m in career.managers:
-		m.is_ready = false
+		m.is_ready = m.life != null and m.life.has_retired   # nothing left to do

@@ -73,6 +73,8 @@ static func start_next_season(career: Career) -> void:
 		Managers.each_in_turn(career, func() -> void:
 			JobRules.judge_season(career, reputations[career.seat]))
 	var next := LeagueRules.next_divisions(career)
+	if not is_managed:
+		Managers.each_playing(career, PlayerLife.retire_if_over.bind(career))
 	career.season += 1
 	career.current_round = 1
 	career.current_day = 0
@@ -101,7 +103,7 @@ static func start_next_season(career: Career) -> void:
 			SquadRules.replace_unavailable(m.club)
 		Managers.each_in_turn(career, JobRules.start_season.bind(career))
 	else:
-		PlayerDeals.start_season(career)
+		Managers.each_playing(career, PlayerDeals.start_season.bind(career))
 		SeriesRules.start_season(career)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)

@@ -1,7 +1,7 @@
 extends Control
 ## Player hub — the home screen of a Player Career. The buttons on the left choose the panel on
 ## the right. Panels are handed the career to show and report presses as signals; CareerManager
-## makes every change.
+## makes every change. In a shared career people take turns here, as managers do in the career hub.
 
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
@@ -17,6 +17,7 @@ var _seat := MatchPlayerSlot.new()
 	%TableButton: %TablePanel,
 	%FixturesButton: %FixturesPanel,
 	%StatsButton: %StatsPanel,
+	%PeopleButton: %PeoplePanel,
 }
 
 
@@ -27,6 +28,12 @@ func _ready() -> void:
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
 	CareerManager.team_changed.connect(_refresh)
+	CareerManager.turn_changed.connect(_on_turn_changed)
+	%Handover.taken.connect(_on_turn_taken)
+	%PeoplePanel.join_requested.connect(GameManager.open_player_join)
+	%PeoplePanel.removed.connect(CareerManager.remove_manager)
+	%MatchSeats.chosen.connect(CareerManager.play_match_together)
+	%MatchSeats.cancelled.connect(_on_turn_taken)
 	%InboxButton.pressed.connect(%InboxPanel.open_latest)
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
@@ -44,7 +51,7 @@ func _ready() -> void:
 	if CareerManager.is_closing_round():
 		_show_working()
 	else:
-		_go_home()
+		_start_turn()
 
 
 func _process(_delta: float) -> void:
@@ -62,6 +69,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not %Margin.visible:
+		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		_on_menu_pressed()
 
@@ -71,10 +80,10 @@ func _refresh() -> void:
 	%PlayerName.text = career.controlled_player.display_name
 	%Season.text = "%s   %s %d" % [career.managed_club.club_name,
 			Calendar.date_text(career, career.current_day), career.season]
-	%HomePanel.show_career(career, CareerManager.managed_fixture())
+	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off())
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
 	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %HistoryPanel, %TablePanel,
-			%FixturesPanel, %StatsPanel]:
+			%FixturesPanel, %StatsPanel, %PeoplePanel]:
 		panel.show_career(career)
 	_show_unread()
 
@@ -100,6 +109,27 @@ func _go_home() -> void:
 	%HomePanel.focus_first()
 
 
+## The front page, or in a shared career first a page that asks for the right person.
+func _start_turn() -> void:
+	_open(%HomeButton)
+	if CareerManager.takes_turns():
+		var career := CareerManager.active_career
+		%Margin.visible = false
+		%Handover.show_turn(Managers.name_of(career, career.seat), career.managed_club.club_name)
+	else:
+		_on_turn_taken()
+
+
+func _on_turn_taken() -> void:
+	%Margin.visible = true
+	%HomePanel.focus_first()
+
+
+func _on_turn_changed() -> void:
+	_refresh()
+	_start_turn()
+
+
 ## Cover the panels with a progress bar until the round is done.
 func _show_working() -> void:
 	for button in _panels:
@@ -113,7 +143,7 @@ func _on_round_completed() -> void:
 	for button in _panels:
 		button.disabled = false
 	_refresh()
-	_go_home()
+	_start_turn()
 
 
 ## Ask the manager for something. The answer is a message, so show it.
@@ -129,16 +159,32 @@ func _on_retire_requested() -> void:
 	_go_home()
 
 
+## If anyone else's player is in the match too, first find out who plays with what.
 func _on_play_requested() -> void:
-	CareerManager.play_match(_seat)
+	var career := CareerManager.active_career
+	var seats := Managers.playing_in(career, CareerManager.managed_fixture())
+	if seats.is_empty() or seats == [career.seat]:
+		CareerManager.play_match(_seat)
+		return
+	var players: Array[PlayerData] = []
+	for seat in seats:
+		players.append(career.managers[seat].player)
+	%Margin.visible = false
+	%MatchSeats.ask(players)
 
 
 func _on_simulate_requested() -> void:
-	CareerManager.simulate_round()
+	if CareerManager.is_shared():
+		CareerManager.finish_turn()
+	else:
+		CareerManager.simulate_round()
 
 
 func _on_next_season_requested() -> void:
-	CareerManager.start_next_season()
+	if CareerManager.is_shared():
+		CareerManager.finish_turn()
+	else:
+		CareerManager.start_next_season()
 
 
 func _on_offers_requested() -> void:

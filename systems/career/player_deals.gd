@@ -53,7 +53,11 @@ static func _prospects_at(career: Career, club: ClubData) -> String:
 
 ## True while the player has to pick a club before anything else can happen.
 static func must_choose(career: Career) -> bool:
-	return career.is_player_career() and career.inbox.any(func(m: InboxMessage) -> bool:
+	return is_choosing(career.managers[career.seat])
+
+
+static func is_choosing(person: ManagerData) -> bool:
+	return person.player != null and person.inbox.any(func(m: InboxMessage) -> bool:
 		return m.kind == Inbox.OUT_OF_CONTRACT and Inbox.can_answer(m))
 
 
@@ -353,5 +357,5 @@ static func go_on_loan(career: Career) -> bool:
 
 static func _rng(career: Career, purpose: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([career.career_seed, career.season, career.current_round, "player " + purpose])
+	rng.seed = PlayerLife.seed_for(career, purpose)
 	return rng

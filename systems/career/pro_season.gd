@@ -44,7 +44,7 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 					changes[club].retired.append(p)
 			elif p.next_club != 0:
 				leaving.append([p, club])
-			elif p.contract_until < career.season and p != career.controlled_player:
+			elif p.contract_until < career.season and Managers.owner_of(career, p) == null:
 				if not changes.has(club) and is_worth_keeping(club, p):
 					ContractRules.sign_player(p, PlayerMarket.fair_wage(p),
 							career.season + rng.randi_range(1, ContractRules.LONGEST - 1))
@@ -129,14 +129,14 @@ static func _trim(career: Career, club: ClubData) -> void:
 		return x < y if x != y else a.id < b.id)
 	for p: PlayerData in by_use:
 		p.is_listed = false
-		if club.squad.size() > _COMFORTABLE and p != career.controlled_player \
+		if club.squad.size() > _COMFORTABLE and Managers.owner_of(career, p) == null \
 				and TransferRules.can_spare(club, p):
 			ContractRules.let_go(career, p, club)
 	if club.balance < 0:   # sell people worth something
 		by_use = club.squad.duplicate()
 		by_use.sort_custom(func(a: PlayerData, b: PlayerData) -> bool: return a.wage > b.wage)
 	for p: PlayerData in by_use.slice(0, 4):
-		p.is_listed = p in club.squad and p.age >= 22 and p != career.controlled_player
+		p.is_listed = p in club.squad and p.age >= 22 and Managers.owner_of(career, p) == null
 
 
 static func _use(p: PlayerData) -> float:

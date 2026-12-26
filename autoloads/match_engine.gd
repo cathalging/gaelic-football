@@ -45,6 +45,17 @@ func play(home: ClubData, away: ClubData, seed: int = 0, seat: MatchPlayerSlot =
 	GameManager.start_match(cfg)
 
 
+## Hand off to the match scene with several people who each play as one player.
+func play_as_players(home: ClubData, away: ClubData, seed: int, slots: Array[MatchPlayerSlot]) -> void:
+	var cfg := MatchConfig.new()
+	cfg.mode = MatchConfig.Mode.MULTI
+	cfg.slots = slots
+	cfg.home_club  = home
+	cfg.away_club  = away
+	cfg.match_seed = seed
+	GameManager.start_match(cfg)
+
+
 ## Hand off to the match scene with the AI playing for both teams, for the manager of
 ## `managed_team` to watch, or the managers of both. The result arrives as it does for play().
 func watch(home: ClubData, away: ClubData, seed: int, managed_team: int,

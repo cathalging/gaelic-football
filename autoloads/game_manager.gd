@@ -52,6 +52,9 @@ var match_config: MatchConfig = MatchConfig.single_player()
 ## The match the lobby is for, or null for a Quick Play one with sides made up at kick-off.
 var lobby_match: MatchConfig = null
 
+## The player being created is to join the open Player Career, not to start one.
+var is_joining_career := false
+
 ## The player's settings on this computer, loaded at start-up. See GameSettings.
 var settings: GameSettings = GameSettings.load_saved()
 
@@ -88,7 +91,14 @@ func leave_match() -> void:
 
 func start_player_career() -> void:
 	career_mode = CareerMode.PLAYER
+	is_joining_career = false
 	_set_state(State.PLAYER_CAREER)
+	change_scene(SCENE_PLAYER_START)
+
+
+## Create a player to join the Player Career that is open.
+func open_player_join() -> void:
+	is_joining_career = true
 	change_scene(SCENE_PLAYER_START)
 
 

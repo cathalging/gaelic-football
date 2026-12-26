@@ -104,8 +104,8 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			if stats != null:
 				share = clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
 				rating = stats.rating
-			if p == career.controlled_player:
-				PlayerLife.train(career, share, rating)
+			if Managers.owner_of(career, p) != null:
+				Managers.as_owner_of(career, p, PlayerLife.train.bind(career, share, rating))
 			else:
 				_train(club, p, share, season_weeks, rng)
 			_tire_and_recover(club, p, share, rng)
