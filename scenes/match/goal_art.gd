@@ -7,7 +7,7 @@ extends RefCounted
 ## play, so a ball between the posts passes behind the near one and reads as inside.
 
 const GOAL_HW    := PitchGeometry.GOAL_HW
-const GOAL_DEPTH := 28.0
+const GOAL_DEPTH := PitchGeometry.GOAL_DEPTH
 ## The crossbar sits at the ball's own crossbar height, so "over the bar" lines up with the
 ## ball's arc. The uprights go on well above it, so you can see if a high ball passes
 ## between them.

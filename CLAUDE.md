@@ -307,9 +307,18 @@ tunables, with their home file:
 - **Scoring is accurate and slightly generous.** `_check_scoring()` sweeps the
   ball path between frames (interpolating where it crosses the goal line) so fast
   or just-landed shots can't slip through, with `SCORE_MARGIN` px of leeway
-  outside the posts. Point vs goal is the interpolated arc height at the crossing
-  vs `Ball.CROSSBAR_HEIGHT`. Passes never score (the ball's `shooter` is cleared
-  on release).
+  past the post's centre, which is the drawn post's outer edge. Point vs goal is the
+  interpolated arc height at the crossing vs `Ball.CROSSBAR_HEIGHT`; a shot that rolls in is
+  a goal. Passes never score (the ball's `shooter` is cleared on release). Any other ball over
+  the end line is dead, between the posts too. The preview gets its result from the same
+  `Referee` call. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/goal_test_cli.gd`.
+- **Goals are solid to players.** `PitchGeometry.outside_goals()` keeps everyone out of the
+  goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
+- **The keeper has to get there.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their
+  position, reaction, dive, reach and save odds, for the played match and `MatchRunner`. No
+  ball out of reach is ever saved. `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
+  difficulty settings for goals. A square ball is only given from a set piece.
 - **Shooting is a skill with a sweet spot.** Power-bar fill speed is
   `SHOOT_MAX_HOLD` in `ai_player.gd`; `OVERCHARGE_KNEE`/`OVERCHARGE_SPREAD` add
   spray when held past the sweet spot. `MAX_SHOT_SPREAD` is the base difficulty

@@ -47,6 +47,7 @@ roll.
   shot's ring show how far off line it could go.
 - **Ring and arrow on a teammate:** the player likely to reach the pass first.
 - **Red path and cross:** an opponent is likely to get there first, or the ball goes out.
+  A red shot is going wide.
 
 Once any ball is in the air, a white ring shows where it will come down, and the camera keeps
 that spot in view. The path includes

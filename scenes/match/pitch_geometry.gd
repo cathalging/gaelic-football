@@ -22,8 +22,26 @@ const HALF_WIDTH  := 560.0   # sideline-to-sideline (−HALF_WIDTH … HALF_WIDT
 # GAA goal mouth half-width (post centre to pitch centre). Widened a touch above the
 # real 6.5 m so low shots can score in the tilted view — see pitch.gd / match_scene.gd.
 const GOAL_HW := 58.0
+# How far the net runs back behind the goal line.
+const GOAL_DEPTH := 28.0
 
 # Arc height (world px) of the crossbar. A shot crossing the goal line ABOVE this is
 # a point (over the bar); AT or BELOW it is a goal. The ball and pitch both draw
 # relative to this, and match_scene scores against it.
 const CROSSBAR_HEIGHT := 30.0
+
+
+## `pos` moved out of either goal, for a body of `radius`. Players can't enter the goals: not
+## over the line, nor through the net from the side or behind.
+static func outside_goals(pos: Vector2, radius: float) -> Vector2:
+	var past_front := absf(pos.x) - (HALF_LENGTH - radius)
+	var past_back  := HALF_LENGTH + GOAL_DEPTH + radius - absf(pos.x)
+	var past_side  := GOAL_HW + radius - absf(pos.y)
+	if past_front <= 0.0 or past_back <= 0.0 or past_side <= 0.0:
+		return pos
+	var end_sign := signf(pos.x)
+	if past_front <= past_back and past_front <= past_side:
+		return Vector2(pos.x - end_sign * past_front, pos.y)
+	if past_back <= past_side:
+		return Vector2(pos.x + end_sign * past_back, pos.y)
+	return Vector2(pos.x, pos.y + (past_side if pos.y >= 0.0 else -past_side))

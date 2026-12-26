@@ -11,6 +11,7 @@ const HAND_PASS := &"hand_pass"
 const KICK_PASS := &"kick_pass"
 const POINT     := &"point"
 const GOAL      := &"goal"
+const WIDE      := &"wide"
 
 const MAX_SECONDS := 8.0   # safety stop; no kick stays in play this long
 const REACH_STEP  := 3     # check who reaches the ball every this many ticks of the roll
@@ -25,6 +26,9 @@ var landing := Vector2.ZERO
 var landing_height := 0.0
 ## True if the ball leaves the pitch before it stops, scores included.
 var goes_out := false
+## What a shot that goes out would be, if the keeper doesn't stop it: GOAL, POINT or WIDE.
+## Empty for a pass, or a shot that stops short.
+var result: StringName = &""
 
 var _tick := 1.0 / 60.0
 
@@ -39,8 +43,7 @@ static func launch(kind: StringName, direction: Vector2, power: float) -> Dictio
 
 
 ## Follow a ball that is at `pos` and `height`, moving at `velocity` and `vertical_speed`.
-## `tick` is the physics step. A shot (`is_shot`) ends at the end line even between the posts,
-## because the height it crosses at is what counts.
+## `tick` is the physics step. Only a shot (`is_shot`) gets a `result`.
 static func run(pos: Vector2, velocity: Vector2, height: float, vertical_speed: float,
 		wind: Vector2, tick: float, is_shot: bool = false) -> KickForecast:
 	var f := KickForecast.new()
@@ -49,13 +52,17 @@ static func run(pos: Vector2, velocity: Vector2, height: float, vertical_speed: 
 	var steps_left := int(MAX_SECONDS / tick)
 	while height > 0.0 and steps_left > 0:
 		steps_left -= 1
+		var from := pos
+		var from_height := height
 		velocity += wind * tick
 		pos += velocity * tick
 		vertical_speed -= BallPhysics.GRAVITY * tick
 		height = maxf(0.0, height + vertical_speed * tick)
 		f.flight.append(Vector3(pos.x, pos.y, height))
-		if is_out(pos) or (is_shot and absf(pos.x) > PitchGeometry.HALF_LENGTH):
+		if Referee.is_out(pos):
 			f.goes_out = true
+			if is_shot:
+				f.result = _shot_result(from, from_height, pos, height)
 			break
 	f.landing = pos
 	f.landing_height = height
@@ -64,19 +71,22 @@ static func run(pos: Vector2, velocity: Vector2, height: float, vertical_speed: 
 	while velocity != Vector2.ZERO and steps_left > 0:
 		steps_left -= 1
 		velocity = BallPhysics.ground_friction_step(velocity, tick)
+		var from := pos
 		pos += velocity * tick
-		if is_out(pos):
+		if Referee.is_out(pos):
 			f.goes_out = true
+			if is_shot:
+				f.result = _shot_result(from, 0.0, pos, 0.0)
 			break
 		f.roll.append(pos)
 	return f
 
 
-## True once a ball at `pos` is out of play: over a sideline, or over an end line outside
-## the goal.
-static func is_out(pos: Vector2) -> bool:
-	return absf(pos.y) > PitchGeometry.HALF_WIDTH \
-			or (absf(pos.x) > PitchGeometry.HALF_LENGTH and absf(pos.y) >= PitchGeometry.GOAL_HW)
+static func _shot_result(from: Vector2, from_height: float, to: Vector2, to_height: float) -> StringName:
+	var verdict := Referee.scoring_verdict(from, from_height, to, to_height)
+	if not verdict["scored"]:
+		return WIDE
+	return GOAL if verdict["is_goal"] else POINT
 
 
 ## Index of the player likely to gather the ball: the first who could have run to within

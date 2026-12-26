@@ -25,6 +25,7 @@ const IDLE_FPS   := 6.0
 const REACH_TIME := 0.25    # seconds before a dropping ball lands that the arms go up
 const CATCH_MEMORY := 0.12  # a ball gathered this soon after flying was caught, not picked up
 const FALL_FPS := 11.0      # going down and getting up after a foul
+const DIVE_FPS := 22.0      # a keeper going down for a shot
 const LYING_FRAME := 4
 const TURN_SLACK := 0.12    # rad past a direction's edge before the sprite turns to the next
 
@@ -185,7 +186,7 @@ func _show_wind_up(p: AIPlayer) -> void:
 
 ## Down in the first frames, up in the last, and lying still in between.
 func _show_fall(p: AIPlayer) -> void:
-	var falling := int((AIPlayer.DOWN_TIME - p.down_time_left()) * FALL_FPS)
+	var falling := int(p.down_time_spent() * (DIVE_FPS if p.is_diving() else FALL_FPS))
 	var rising := PlayerFrames.FRAME_COUNT - 1 - int(p.down_time_left() * FALL_FPS)
 	_show(&"knocked_forward" if p.fell_forward else &"knocked_back",
 			maxi(mini(falling, LYING_FRAME), rising))

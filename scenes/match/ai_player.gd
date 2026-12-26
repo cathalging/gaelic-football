@@ -124,12 +124,7 @@ const DECISION_DELAY := 0.5     # seconds after pickup before pass/shoot decisio
 const PASS_COOLDOWN    := 0.8     # min seconds between AI passes (no ping-pong)
 const POINT_RANGE      := 430.0   # will take a point from out to here (GAA long range)
 
-# Goalkeeper — holds the goal line, tracks the ball's y within the posts, and
-# edges out to narrow the angle. The save itself is a seeded roll in match_scene;
-# good positioning here is what makes that roll likely.
-const KEEPER_SPEED      := 171.0   # how fast the keeper slides along its line
-const KEEPER_GUARD_Y    := 70.0    # max |y| the keeper strays from goal centre
-const KEEPER_LINE_INSET := 56.0    # px the keeper stands in front of its goal line
+# Goalkeeper — positioning, dives and saves are in Goalkeeping.
 const KEEPER_CLAIM_DIST := 120.0   # rush out to gather a loose ball this close
 const C_KEEPER_BODY     := Color(0.95, 0.78, 0.16)  # amber — keepers wear a clashing kit
 const STUCK_WINDOW     := 0.6     # window over which carry progress is measured
@@ -304,7 +299,10 @@ var _engage_time     := 0.0  # seconds spent within engage radius of the enemy c
 var _tackle_ring     := 0.0  # how far this defender's ring on the enemy carrier has got (TackleRules.advance)
 var _lunge_time      := 0.0  # >0 while lunging into a tackle
 var _lunge_target: AIPlayer = null
-var _down_time       := 0.0  # >0 while on the ground after being fouled
+var _down_time       := 0.0  # >0 while on the ground after being fouled, or diving for a shot
+var _down_total      := DOWN_TIME   # what _down_time started at
+var _diving          := false       # down because of a dive
+var _shot_seen       := 0.0  # keeper: seconds the current shot on target has been in flight
 
 ## Which way this player went down: true onto their face, false onto their back.
 var fell_forward := true
@@ -469,15 +467,15 @@ func _physics_process(delta: float) -> void:
 		var gap := _lunge_target.global_position - global_position
 		facing   = gap.normalized() if gap.length() > 0.01 else facing
 		velocity = facing * TackleRules.LUNGE_SPEED if gap.length() > PLAYER_RADIUS * 2.2 else Vector2.ZERO
-		move_and_slide()
+		_slide()
 		redraw()
 		return
 
 	# On the ground after a foul.
 	if _down_time > 0.0:
 		_down_time -= delta
-		velocity = velocity.lerp(Vector2.ZERO, DOWN_DRAG * delta)
-		move_and_slide()
+		velocity = velocity.lerp(Vector2.ZERO, (Goalkeeping.DIVE_DRAG if _diving else DOWN_DRAG) * delta)
+		_slide()
 		if _down_time <= 0.0:
 			get_up()
 		redraw()
@@ -487,17 +485,19 @@ func _physics_process(delta: float) -> void:
 	# tackle). No movement, no actions; a carried ball would already be gone.
 	if _stun_timer > 0.0:
 		velocity = velocity.lerp(Vector2.ZERO, DECEL * delta)
-		move_and_slide()
+		_slide()
 		redraw()
 		return
 
 	if ordered_to.is_finite():
 		_move_toward(ordered_to, CHASE_SPEED * _pace_mult(), delta)
-		move_and_slide()
+		_slide()
 		redraw()
 		return
 
-	if is_human_controlled:
+	if is_keeper and not is_carrying and _go_for_shot(delta):
+		pass   # a keeper goes for a shot by themselves, even if a person has them
+	elif is_human_controlled:
 		_update_aim()
 		_process_human_movement(delta)
 		_process_human_actions(delta)
@@ -513,7 +513,7 @@ func _physics_process(delta: float) -> void:
 			_process_carry(delta)
 	_update_tackle_engagement(delta)
 	_update_stamina(delta)
-	move_and_slide()
+	_slide()
 	redraw()
 
 
@@ -699,7 +699,22 @@ func fall(push: Vector2) -> void:
 	fell_forward = facing.dot(push) >= 0.0
 	facing       = push if fell_forward else -push
 	velocity     = push * KNOCK_DOWN_SPEED
-	_down_time   = DOWN_TIME
+	_go_down(DOWN_TIME)
+
+
+## Dive for a shot at `dive_velocity`.
+func dive(dive_velocity: Vector2) -> void:
+	fell_forward = true
+	facing       = dive_velocity.normalized()
+	velocity     = dive_velocity
+	_go_down(Goalkeeping.DIVE_DOWN)
+	_diving = true
+
+
+func _go_down(seconds: float) -> void:
+	_diving      = false
+	_down_time   = seconds
+	_down_total  = seconds
 	_stun_timer  = 0.0
 	_dash_time   = 0.0
 	cancel_windup()
@@ -709,12 +724,23 @@ func fall(push: Vector2) -> void:
 
 func get_up() -> void:
 	_down_time = 0.0
+	_diving    = false
 	collision_layer = BODY_LAYER
 	collision_mask  = BODY_LAYER
 
 
 func is_down() -> bool:
 	return _down_time > 0.0
+
+
+## True while on the ground because of a dive for a shot.
+func is_diving() -> bool:
+	return _diving
+
+
+## Seconds since going to ground.
+func down_time_spent() -> float:
+	return _down_total - _down_time
 
 
 ## Seconds left on the ground.
@@ -776,20 +802,35 @@ func _run_state(delta: float) -> void:
 			_move_toward(_ball_recovery_target(), _chase_speed(), delta)
 
 
-## Goalkeeper movement. Sit just in front of the goal line and track the ball's y
-## (capped to within the posts), so a shot has to beat the keeper's reach. Rush out
-## to gather a loose ball that strays into the area. Shot-stopping itself is a
-## seeded save roll in match_scene — this positioning is what makes saves likely.
+## Goalkeeper movement: gather a loose ball that comes close, otherwise close the angle.
 func _run_keeper(delta: float) -> void:
-	var goal_x := -_goal_centre.x   # the goal this keeper defends
-	# Rush out for a loose ball that has come into the keeper's area.
 	if ball.ball_state == Ball.State.FREE \
 			and global_position.distance_to(ball.global_position) < KEEPER_CLAIM_DIST:
 		_move_toward(ball.global_position, CHASE_SPEED, delta)
 		return
-	var line_x   := goal_x - signf(goal_x) * KEEPER_LINE_INSET
-	var target_y := clampf(ball.global_position.y, -KEEPER_GUARD_Y, KEEPER_GUARD_Y)
-	_move_toward(Vector2(line_x, target_y), KEEPER_SPEED, delta)
+	_move_toward(Goalkeeping.guard_spot(ball.global_position, -_goal_centre.x), Goalkeeping.SPEED, delta)
+
+
+## Go for a shot that is on its way into this keeper's goal: react, run for its line, then
+## dive. Returns false if there isn't one. match_scene decides whether they stop it.
+func _go_for_shot(delta: float) -> bool:
+	var shooter := ball.shooter as AIPlayer
+	if shooter == null or shooter.team == team or ball.ball_state != Ball.State.FLYING \
+			or not Goalkeeping.is_on_target(ball.global_position, ball.velocity, ball.height,
+					ball.vertical_speed, ball.wind, -_goal_centre.x, true):
+		_shot_seen = 0.0
+		return false
+	_shot_seen += delta
+	if _shot_seen < Goalkeeping.REACTION:
+		_move_dir(Vector2.ZERO, 0.0, delta)
+		return true
+	var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
+	var dive_velocity := Goalkeeping.dive(global_position, meeting)
+	if dive_velocity != Vector2.ZERO:
+		dive(dive_velocity)
+	elif meeting.z > 0.0:
+		_move_toward(Vector2(meeting.x, meeting.y), Goalkeeping.SPEED, delta)
+	return true
 
 
 ## Pursuit speed: a full sprint for a loose ball (a 50/50 race), but only a gentle
@@ -1157,8 +1198,7 @@ func _enemy_keeper() -> AIPlayer:
 
 
 ## Aim point inside the goal for a goal attempt: a spot near the post on the side
-## away from the keeper, so a well-placed shot beats their reach (see the save
-## roll in match_scene).
+## away from the keeper, so a well-placed shot beats their reach (see Goalkeeping).
 func _goal_aim_point() -> Vector2:
 	var keeper := _enemy_keeper()
 	var keeper_y := keeper.global_position.y if keeper != null else NAN
@@ -1167,13 +1207,13 @@ func _goal_aim_point() -> Vector2:
 
 ## True if the lane from here to the goal aim point is clear enough to drive a goal
 ## shot through — no outfield opponent sits across its first stretch. The keeper is
-## ignored (beating them is the save roll's job). A blocked lane → take the point.
+## ignored (they save what they can reach). A blocked lane → take the point.
 func _goal_lane_clear() -> bool:
 	return AIBrain.goal_lane_clear(global_position, _goal_aim_point(), _outfield_enemy_positions())
 
 
 ## Positions of every outfield opponent (keeper excluded) — perception for the shot-lane
-## check, which ignores the keeper (beating them is the save roll's job).
+## check, which ignores the keeper (they save what they can reach).
 func _outfield_enemy_positions() -> Array:
 	var out: Array = []
 	for e in enemies:
@@ -1727,6 +1767,15 @@ func _force_drop() -> void:
 		ball.carrier    = null
 		ball.ball_state = Ball.State.FREE
 		ball.velocity   = Vector2.ZERO
+
+
+## Move by `velocity`, colliding with other players and staying out of the goals.
+func _slide() -> void:
+	move_and_slide()
+	var kept_out := PitchGeometry.outside_goals(global_position, PLAYER_RADIUS)
+	if kept_out != global_position:
+		velocity = velocity.slide((kept_out - global_position).normalized())
+		global_position = kept_out
 
 
 ## Seek a point, steering around any body in the way (see _avoid_offset) so movers

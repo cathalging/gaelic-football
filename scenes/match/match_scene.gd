@@ -14,7 +14,7 @@ const GOAL_HW       := PitchGeometry.GOAL_HW       # widened so low shots can sc
 const HALF_DURATION := 30.0 * 60.0  # 30 game-minutes in game-seconds
 
 # Referee geometry (squares, 45 m line, penalty spot, set-piece retreat) and the
-# scoring + keeper-save odds now live in systems/match/referee.gd (Referee) as pure,
+# scoring now live in systems/match/referee.gd (Referee) as pure,
 # node-free rules the headless sim can reuse. Reference them as Referee.<NAME>.
 # A player taking a set piece / kickout has no countdown — they take it in their
 # own time. An AI taker instead waits this long before kicking, so the human gets
@@ -39,8 +39,10 @@ var _sp_label   := ""
 # ── Score settle (post-point) ─────────────────────────────────────────────────--
 ## Seconds a point is left to sail on (real time) before the kickout is awarded.
 const SCORE_SETTLE_TIME := 1.1
+const GOAL_SETTLE_TIME  := 0.6   # after a goal: the ball hits the net before the replay
 var _settle_timer        := 0.0
 var _settle_kickout_team := 0
+var _settle_then_replay := false
 
 # ── Goal feel: screen shake + slow-motion replay ─────────────────────────────────
 const GOAL_SHAKE     := 16.0    # camera shake magnitude (px) on a goal — see BroadcastCamera
@@ -1081,13 +1083,8 @@ func _check_shot_block(delta: float) -> void:
 
 
 # ── Goalkeeper save ──────────────────────────────────────────────────────────────
-# Once a low goal attempt reaches the goal mouth it is the keeper's to stop. The
-# save is a single seeded roll (deterministic — see CLAUDE.md) whose odds depend on
-# how close the keeper is to where the ball is crossing: a shot straight at the
-# keeper is nearly always saved, one placed into the far corner usually beats them.
-# This is what makes placement (and the keeper's positioning) decide goals.
-const KEEPER_SAVE_TRIGGER := 70.0   # ball within this of the goal line → resolve the save
-# Save odds (span/max/min) are Referee.keeper_save_chance — see systems/match/referee.gd.
+# AIPlayer._go_for_shot sends the keeper after the ball. As it passes them, one seeded roll
+# decides whether they stop it, and only if it is within their reach (see Goalkeeping).
 
 var _save_rolled := false   # at most one save attempt per shot
 
@@ -1097,46 +1094,46 @@ var _prev_ball_pos    := Vector2.ZERO
 var _prev_ball_height := 0.0
 
 func _check_keeper_save() -> void:
-	if _ball.ball_state != Ball.State.FLYING or not _ball.is_goal_attempt:
+	if _ball.ball_state != Ball.State.FLYING or _ball.shooter == null:
 		_save_rolled = false
 		return
-	if _save_rolled or _ball.height > SHOT_BLOCK_HEIGHT:
+	if _save_rolled or _ball.height > Ball.CROSSBAR_HEIGHT:
 		return
-	var goal_sign := signf(_ball.velocity.x)
-	if goal_sign == 0.0:
+	var goal_x := signf(_ball.velocity.x) * HALF_LENGTH
+	var keeper := (_team_a if goal_x < 0.0 else _team_b)[0] as AIPlayer
+	if keeper.team == (_ball.shooter as AIPlayer).team \
+			or not Goalkeeping.is_on_target(_prev_ball_pos, _ball.velocity, _ball.height,
+					_ball.vertical_speed, _ball.wind, goal_x, false):
 		return
-	var bx := _ball.global_position.x
-	var by := _ball.global_position.y
-	if absf(bx - goal_sign * HALF_LENGTH) > KEEPER_SAVE_TRIGGER:
-		return   # not at the goal mouth yet
-	if absf(by) >= GOAL_HW + 6.0:
-		return   # not on target — let _check_scoring rule it wide
-	# The keeper defending the goal the ball is heading toward.
-	var keeper := (_team_a if goal_sign < 0.0 else _team_b)[0] as AIPlayer
-	var gap := absf(keeper.global_position.y - by)
-	var chance := Referee.keeper_save_chance(gap)
+	var gap := Goalkeeping.passing_gap(keeper.global_position, _prev_ball_pos, _ball.global_position)
+	if gap == INF:
+		return
 	_save_rolled = true
-	if _rng.randf() >= chance:
+	if _rng.randf() >= Goalkeeping.save_chance(gap):
 		return   # beaten — the ball runs on to _check_scoring for the goal
-	# Saved — the keeper parries the ball back out, away from goal.
-	var out := Vector2(-goal_sign, signf(by) * 0.4).normalized()
-	_ball.velocity        = out * KNOCK_LOOSE_SPEED
+	var spot := _prev_ball_pos   # still in front of the line, whatever the ball's pace
+	_play_sfx(_SFX_SAVE)
+	_camera.add_shake(FOUL_SHAKE)
+	_hud.show_event("Save!", 1.0)
 	_ball.is_goal_attempt = false
+	if gap <= Goalkeeping.HOLD:
+		keeper.get_up()
+		keeper.pick_up_ball()
+		return
+	_ball.global_position = spot
+	_ball.velocity        = Goalkeeping.parry(keeper.global_position, spot, goal_x)
 	_ball.shooter         = null
 	_ball.last_touch_team = keeper.team
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
-	_play_sfx(_SFX_SAVE)
-	_camera.add_shake(FOUL_SHAKE)
-	_hud.show_event("Save!", 1.0)
 
 
 # ── Scoring ────────────────────────────────────────────────────────────────────
 
 ## Register a score by sweeping the ball's path against each goal line. Using the
 ## crossing point (not the post-line position) keeps points that drift on the wind
-## or land right at the line from being lost. Over the crossbar = point; driven in
-## under it = goal. Only a struck shot can score — a pass that drifts over cannot.
+## or land right at the line from being lost. Over the crossbar = point; under it, or
+## rolling in = goal. Only a struck shot can score — a pass that drifts over cannot.
 func _check_scoring() -> void:
 	var cur := _ball.global_position
 	var prev := _prev_ball_pos
@@ -1146,10 +1143,6 @@ func _check_scoring() -> void:
 
 	if _ball.shooter == null:
 		return   # not a shot — passes and clearances can't score
-	# A ball merely rolling on the ground can't score; allow it while airborne or on
-	# the very frame it touches down at the line (prev frame still had height).
-	if _ball.ball_state != Ball.State.FLYING and prev_h <= 0.0:
-		return
 
 	# Did the ball's path cross a goal line on target this frame? The swept crossing
 	# point and arc height are judged in Referee (pure rules); we just apply the verdict.
@@ -1160,7 +1153,6 @@ func _check_scoring() -> void:
 	var attacking: int = verdict["attacking"]
 	var defending := _other_team(attacking)
 	var is_goal: bool = verdict["is_goal"]   # under the bar = goal, over the bar = point
-	# Square ball only disallows a goal (an attacker fouling the small square).
 	if is_goal and _square_ball(attacking):
 		_award_square_ball(defending)
 		return
@@ -1207,12 +1199,13 @@ func _score_for_away(is_goal: bool) -> void:
 
 
 ## A goal: jolt the camera, cheer the crowd, then roll the slow-motion replay.
-## The kickout to `kickout_team` is awarded once the replay finishes.
+## The ball is left to hit the net first. The kickout to `kickout_team` follows the replay.
 func _celebrate_goal(kickout_team: int) -> void:
 	_camera.add_shake(GOAL_SHAKE)
 	if _crowd_audio:
 		_crowd_audio.react_score(true)
-	_start_replay(kickout_team)
+	_ball.in_net = true
+	_begin_settle(kickout_team, true)
 
 
 ## Record that `scorer` registered a goal or a point (for the full-time panel).
@@ -1233,11 +1226,12 @@ func _credit_scorer(scorer: Node2D, is_goal: bool) -> void:
 ## coast on for SCORE_SETTLE_TIME so you actually see it sail over the bar / past the
 ## post (the camera keeps following it), then award the kickout. The ball keeps flying
 ## under its own physics while we wait — we just stop awarding the restart instantly.
-## A goal is unaffected (it runs the slow-motion replay instead).
-func _begin_settle(kickout_team: int) -> void:
+## A goal (`then_replay`) gets a shorter beat and then the slow-motion replay.
+func _begin_settle(kickout_team: int, then_replay: bool = false) -> void:
 	_cancel_tackles()
 	_play_state          = Play.SETTLE
-	_settle_timer        = SCORE_SETTLE_TIME
+	_settle_timer        = GOAL_SETTLE_TIME if then_replay else SCORE_SETTLE_TIME
+	_settle_then_replay  = then_replay
 	_settle_kickout_team = kickout_team
 	_close_foul()                  # the score ends any running advantage
 	_freeze_all(true)              # players hold; the (flying) ball is unaffected
@@ -1246,6 +1240,11 @@ func _begin_settle(kickout_team: int) -> void:
 func _tick_settle(delta: float) -> void:
 	_settle_timer -= delta
 	_update_hud_indicators()
+	if _settle_then_replay:
+		_record_frame()
+		if _settle_timer <= 0.0:
+			_start_replay(_settle_kickout_team)
+		return
 	if _settle_timer <= 0.0:
 		_play_state = Play.LIVE   # _award_kickout re-freezes for the set piece
 		_award_kickout(_settle_kickout_team)
@@ -1267,9 +1266,7 @@ func _check_out_of_bounds() -> void:
 	else:
 		bp = _ball.global_position
 
-	var is_out := absf(bp.y) > HALF_WIDTH \
-			or (absf(bp.x) > HALF_LENGTH and absf(bp.y) >= GOAL_HW)
-	if is_out and _foul.is_open() and _ball.last_touch_team == _foul.team:
+	if Referee.is_out(bp) and _foul.is_open() and _ball.last_touch_team == _foul.team:
 		_rule(_foul.lose_ball())   # the fouled team put it out: no advantage after all
 		return
 
@@ -1279,8 +1276,8 @@ func _check_out_of_bounds() -> void:
 		_award_sideline(_other_team(_ball.last_touch_team), spot)
 		return
 
-	# Crossed an end line outside the posts.
-	if abs(bp.x) > HALF_LENGTH and abs(bp.y) >= GOAL_HW:
+	# Crossed an end line without scoring.
+	if abs(bp.x) >= HALF_LENGTH:
 		var end_sign      := signf(bp.x)
 		var defending     := 1 if end_sign > 0 else 0   # team defending that goal
 		var attacking     := _other_team(defending)
@@ -1421,6 +1418,8 @@ func _update_kick_preview() -> void:
 	if is_pass:
 		receiver = _first_to_ball(forecast, kicker)
 		lost = forecast.goes_out if receiver == null else receiver.team != kicker.team
+	else:
+		lost = forecast.result == KickForecast.WIDE
 	kicker.forecast_receiver = null if lost else receiver
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
 			kick["spread"], kick["committed"])
@@ -1817,7 +1816,7 @@ func _give_ball_to(taker: AIPlayer, spot: Vector2) -> void:
 # ── Referee geometry helpers ────────────────────────────────────────────────--
 # Thin delegators to the node-free rules in systems/match/referee.gd (Referee), kept
 # so the many in-scene call sites read unchanged while the logic lives in one reusable
-# place. The squares/45/penalty geometry and the scoring + keeper-save odds are there.
+# place. The squares/45/penalty geometry and the scoring are there.
 
 func _other_team(team: int) -> int:
 	return Referee.other_team(team)
@@ -1833,13 +1832,15 @@ func _defend_goal_x(team: int) -> float:
 	return Referee.defend_goal_x(team)
 
 
-## True if any player of `attacking_team` is inside the small square they attack
-## (a square ball — score is disallowed).
+## True if a shot from a set piece found a team-mate of the taker already in the small square
+## (a square ball, which disallows a goal). In open play anyone may be there.
 func _square_ball(attacking_team: int) -> bool:
+	if not _ball.from_set_piece:
+		return false
 	var s: float    = signf(_attack_goal_x(attacking_team))
 	var roster: Array = _team_a if attacking_team == 0 else _team_b
 	for t in roster:
-		if Referee.in_small_square((t as AIPlayer).global_position, s):
+		if t != _ball.shooter and Referee.in_small_square((t as AIPlayer).global_position, s):
 			return true
 	return false
 
