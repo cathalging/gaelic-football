@@ -315,7 +315,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   from 1, and is `ClubData.division` and `FixtureData.division`. `Career.current_round` is the week
   being played, the same for every league. `Calendar` turns weeks into dates.
 - **Rules** are pure functions in `systems/career/`: `LeagueRules` (fixtures, tables, finals,
-  promotion), `CupRules` (the World Club Cup), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
+  promotion), `CupRules` (the World Club Cup), `ChampionshipRules` (the counties' provinces, All-Ireland
+  series and Tailteann Cup, whose matches have `FixtureData.cup` set), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
   up and ageing players), `PlayerMarket` (value and wages), `SquadRules` (ratings and picking a team).
   Tables and values are always worked out, never stored.
 - **Decisions.** Everything a manager does is a `ManagerDecision` passed to `CareerManager.decide()`

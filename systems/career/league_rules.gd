@@ -42,20 +42,40 @@ static func league_rounds(career: Career) -> int:
 ## The last week with matches.
 static func last_round(career: Career) -> int:
 	return league_rounds(career) + CupRules.rounds(career) \
-			+ int(career.leagues.any(func(l: LeagueData) -> bool: return l.has_final))
+			+ int(career.leagues.any(func(l: LeagueData) -> bool: return l.has_final)) \
+			+ ChampionshipRules.rounds(career)
 
 
 static func is_season_over(career: Career) -> bool:
 	return career.current_round > last_round(career)
 
 
-## "Round 3", "Semi-final" or "Final".
+## "Round 3", "Semi-final" or "League finals".
 static func round_name(career: Career, round_number: int) -> String:
 	var after := round_number - league_rounds(career)
 	if after <= 0:
 		return "Round %d" % round_number
-	return CupRules.ROUND_NAMES[mini(after, CupRules.ROUND_NAMES.size()) - 1] \
-			if CupRules.rounds(career) > 0 else "Final"
+	if CupRules.rounds(career) > 0:
+		return CupRules.ROUND_NAMES[mini(after, CupRules.ROUND_NAMES.size()) - 1]
+	return "League finals" if after == 1 \
+			else ChampionshipRules.ROUND_NAMES[mini(after - 2, ChampionshipRules.FINAL)]
+
+
+## The same for the middle of a sentence: "round 3", "All-Ireland finals".
+static func round_name_in_text(career: Career, round_number: int) -> String:
+	var name := round_name(career, round_number)
+	return name if name.begins_with(ChampionshipRules.ALL_IRELAND) else name.to_lower()
+
+
+## Two or three letters for a round, for narrow columns: "4", "R2A", "SF", "F".
+static func short_round(f: FixtureData) -> String:
+	if not f.is_final:
+		return str(f.round_number)
+	var name := f.competition.to_lower()
+	for pair: Array in [["quarter-final", "QF"], ["semi-final", "SF"], ["final", "F"], ["first round", "R1"]]:
+		if name.ends_with(pair[0]):
+			return pair[1]
+	return "R" + f.competition.get_slice(" ", f.competition.get_slice_count(" ") - 1)
 
 
 ## Replace the career's fixtures with a new season's league rounds.
@@ -75,16 +95,24 @@ static func add_fixtures_after(career: Career, round_number: int) -> void:
 	rng.seed = hash([career.career_seed, career.season, "finals", after])
 	if after < CupRules.rounds(career):
 		for pair in CupRules.pairs(career, after):
-			var f := _fixture(pair[0], pair[1], round_number + 1, 0, rng)
+			var f := _fixture(career, pair[0], pair[1], round_number + 1, 0, rng)
 			f.is_final = true
 			f.competition = "%s %s" % [CupRules.CUP_NAME, CupRules.ROUND_NAMES[after]]
 			career.fixtures.append(f)
 	if after > 0:
+		var cup_round := after - 1
+		if cup_round < ChampionshipRules.rounds(career):
+			for row in ChampionshipRules.draw(career, cup_round, rng):
+				var f := _fixture(career, row[0], row[1], round_number + 1, 0, rng)
+				f.is_final = true
+				f.cup = row[2]
+				f.competition = row[3]
+				career.fixtures.append(f)
 		return
 	for number in range(1, career.leagues.size() + 1):
 		if league(career, number).has_final:
 			var rows := table(career, number)
-			var f := _fixture(rows[0].club, rows[1].club, round_number + 1, number, rng)
+			var f := _fixture(career, rows[0].club, rows[1].club, round_number + 1, number, rng)
 			f.is_final = true
 			f.competition = "%s Final" % league(career, number).league_name
 			career.fixtures.append(f)
@@ -106,6 +134,16 @@ static func round_fixtures(career: Career, round_number: int, number: int) -> Ar
 static func week_fixtures(career: Career, round_number: int, number: int) -> Array[FixtureData]:
 	var out := round_fixtures(career, round_number, number)
 	return out if not out.is_empty() else round_fixtures(career, round_number, 0)
+
+
+## The matches someone in charge of a club cares about in a week: those of its own championship if
+## it has a match in one, or else all of week_fixtures().
+static func followed_fixtures(career: Career, round_number: int, club: ClubData) -> Array[FixtureData]:
+	var out := week_fixtures(career, round_number, club.division)
+	var own := club_fixture(career, club, round_number)
+	if own == null or own.cup == "":
+		return out
+	return out.filter(func(f: FixtureData) -> bool: return f.cup == own.cup)
 
 
 ## The club's match in a week, or null if it has none.
@@ -258,20 +296,20 @@ static func _add_round_robin(career: Career, number: int, rng: RandomNumberGener
 				var a_is_home := (r % 2 == 0) if i == 0 else (i % 2 == 1)
 				if meeting % 2 == 1:
 					a_is_home = not a_is_home
-				var f := _fixture(a if a_is_home else b, b if a_is_home else a,
+				var f := _fixture(career, a if a_is_home else b, b if a_is_home else a,
 						meeting * (count - 1) + r + 1, number, rng)
 				f.competition = data.league_name
 				career.fixtures.append(f)
 			teams.insert(1, teams.pop_back())
 
 
-static func _fixture(home: ClubData, away: ClubData, round_number: int, number: int,
+static func _fixture(career: Career, home: ClubData, away: ClubData, round_number: int, number: int,
 		rng: RandomNumberGenerator) -> FixtureData:
 	var f := FixtureData.new()
 	f.home = home
 	f.away = away
 	f.round_number = round_number
-	f.day = Calendar.day_of_round(round_number)
+	f.day = Calendar.day_of_round(career.world, round_number)
 	f.division = number
 	f.match_seed = rng.randi() & 0x7FFFFFFF
 	return f

@@ -11,11 +11,19 @@ func _ready() -> void:
 	set_column_expand_ratio(3, 3)
 
 
-## Show matches as home, score and away, with the managed club's marked.
+## Show matches as home, score and away, with the managed club's marked. Matches of more than one
+## championship each get a heading.
 func show_fixtures(fixtures: Array[FixtureData], managed: ClubData) -> void:
 	clear()
 	create_item()
+	var cups := {}
 	for f in fixtures:
+		cups[f.cup] = true
+	var cup := ""
+	for f in fixtures:
+		if cups.size() > 1 and f.cup != cup:
+			cup = f.cup
+			_add_heading(cup)
 		var item := create_item()
 		item.set_text(1, f.home.club_name)
 		item.set_text_alignment(1, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -26,16 +34,25 @@ func show_fixtures(fixtures: Array[FixtureData], managed: ClubData) -> void:
 			item.select(0)
 
 
+func _add_heading(text: String) -> void:
+	var item := create_item()
+	item.set_text(1, text)
+	item.set_text_alignment(1, HORIZONTAL_ALIGNMENT_RIGHT)
+	item.set_custom_color(1, get_theme_color(&"font_color", &"HeadingLabel"))
+	for i in columns:
+		item.set_selectable(i, false)
+
+
 ## Show one club's season as round, opponent, score and where it is played.
 func show_season(fixtures: Array[FixtureData], club: ClubData) -> void:
 	clear()
 	create_item()
-	set_column_custom_minimum_width(0, 56)
+	set_column_custom_minimum_width(0, 88)
 	set_column_expand(3, false)
 	set_column_custom_minimum_width(3, 100)
 	for f in fixtures:
 		var item := create_item()
-		item.set_text(0, "F" if f.is_final else str(f.round_number))
+		item.set_text(0, LeagueRules.short_round(f))
 		item.set_text(1, f.away.club_name if f.home == club else f.home.club_name)
 		item.set_text(2, LeagueRules.score_text(f))
 		item.set_text_alignment(2, HORIZONTAL_ALIGNMENT_CENTER)

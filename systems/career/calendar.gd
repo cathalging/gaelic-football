@@ -2,8 +2,12 @@ class_name Calendar
 extends RefCounted
 ## Calendar — turns a career's day numbers into dates. A career moves a week at a time:
 ## Career.current_round is the week being played, and week 1 is day 0.
+## In a county career there are free weekends between some rounds.
 
 const DAYS_PER_ROUND := 7
+## Weekends from the first match day to each round of a county season: the league, its finals, the
+## provinces and the All-Ireland series.
+const _COUNTY_WEEKENDS: Array[int] = [0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 20, 21, 23, 25]
 const _DAY_SECONDS := 86400
 const _SATURDAY := 6
 ## The first match day is the first Saturday on or after this month and day.
@@ -15,7 +19,11 @@ const _MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
 		"Oct", "Nov", "Dec"]
 
 
-static func day_of_round(round_number: int) -> int:
+static func day_of_round(world: String, round_number: int) -> int:
+	if world == Career.COUNTY:
+		var last := _COUNTY_WEEKENDS.size()
+		return (_COUNTY_WEEKENDS[clampi(round_number, 1, last) - 1] + maxi(round_number - last, 0)) \
+				* DAYS_PER_ROUND
 	return (round_number - 1) * DAYS_PER_ROUND
 
 
