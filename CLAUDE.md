@@ -326,11 +326,16 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   series and Tailteann Cup, whose matches have `FixtureData.cup` set), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
   up and ageing players), `PlayerMarket` (value and wages), `SquadRules` (ratings and picking a team).
   Tables and values are always worked out, never stored.
-- **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight in a `PRO` career, and
+- **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
   `Managers.is_run_by_a_person(career, club)` to know if the computer decides for a club, and tell people things
   with `Inbox.tell()` or `tell_everyone()`. A career with one manager must play exactly as if there were no others.
+- **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
+  round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
+  When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
+  (`GameManager.open_match_lobby()`) to say who plays. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/taking_turns_test_cli.gd`.
 - **Decisions.** Everything a manager does is a `ManagerDecision` passed to `CareerManager.decide()`
   and carried out by `DecisionRules`, which must refuse anything not allowed. Name players and clubs
   by `id`. This is what multiplayer careers will send to each other.

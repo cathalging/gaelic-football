@@ -1,7 +1,7 @@
 class_name Managers
 extends RefCounted
-## Managers — the people who run clubs in one career. Any number up to MOST can share a
-## professional career, each with their own club.
+## Managers — the people who run clubs in one career. Any number up to MOST can share one, each
+## with their own club or county.
 ##
 ## Career.seat says whose turn it is, and Career.managed_club, inbox, talks and so on are that
 ## manager's. So a rule about "the manager" needs to know nothing about the others: run it with
@@ -36,6 +36,22 @@ static func name_of(career: Career, seat: int) -> String:
 	return given if given != "" else "Manager %d" % (seat + 1)
 
 
+## The manager a club meets in a match, if a person runs the other side too. null if not.
+static func opponent_in(career: Career, f: FixtureData, club: ClubData) -> ManagerData:
+	return of(career, f.away if f.home == club else f.home) if f != null else null
+
+
+## "Ann", "Ann and Ben" or "Ann, Ben and Cara": everyone who hasn't finished their week.
+static func waiting_for(career: Career) -> String:
+	var names: Array[String] = []
+	for i in career.managers.size():
+		if not career.managers[i].is_ready:
+			names.append(name_of(career, i))
+	if names.size() < 2:
+		return "".join(names)
+	return "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+
+
 ## Do something once for every manager, as if it was their turn. `work` takes nothing.
 static func each_in_turn(career: Career, work: Callable) -> void:
 	var now := career.seat
@@ -61,8 +77,6 @@ static func as_manager_of(career: Career, club: ClubData, work: Callable) -> Var
 
 ## Why somebody can't take over a club, or "" if they can.
 static func problem(career: Career, club: ClubData) -> String:
-	if career.world != Career.PRO:
-		return "Only a Pro World career can be shared."
 	if career.managers.size() >= MOST:
 		return "This career has as many managers as it can take."
 	if club == null:

@@ -139,7 +139,6 @@ func _on_simulate_requested() -> void:
 
 func _on_next_season_requested() -> void:
 	CareerManager.start_next_season()
-	_on_round_completed()
 
 
 func _on_offers_requested() -> void:

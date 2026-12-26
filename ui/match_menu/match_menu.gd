@@ -8,6 +8,8 @@ signal resumed
 signal leave_requested
 ## The manager wants a change: a MatchSquad order. Call show_team() again once it is carried out.
 signal ordered(kind: String, numbers: Array[int])
+## The manager of the other team wants the menu.
+signal other_team_requested
 
 ## Seconds the report ignores buttons at full time, so that a press meant for the match
 ## doesn't skip it.
@@ -46,8 +48,12 @@ func open(score: String, leave_warning: String, report: MatchReport, colors: Arr
 	%ResumeButton.grab_focus()
 
 
-## Show the manager their own team, to change. Without this the menu has only the report.
-func show_team(squad: MatchSquad, minute: int, kits: Array[KitData]) -> void:
+## Show the manager their own team, to change. Without this the menu has only the report. Where
+## both teams have a manager, `club_name` says whose this is.
+func show_team(squad: MatchSquad, minute: int, kits: Array[KitData], club_name: String = "") -> void:
+	%Team.visible = club_name != ""
+	%Team.text = club_name
+	%OtherTeamButton.visible = club_name != ""
 	%BenchButton.visible = true
 	%TacticsButton.visible = true
 	%Bench.show_squad(squad, minute)
@@ -63,6 +69,8 @@ func show_full_time(score: String, report: MatchReport, colors: Array[Color]) ->
 	%StatsButton.visible = false
 	%BenchButton.visible = false
 	%TacticsButton.visible = false
+	%Team.visible = false
+	%OtherTeamButton.visible = false
 	%LeaveButton.text = "Continue"
 	%LeaveButton.disabled = true
 	await get_tree().create_timer(FULL_TIME_GUARD).timeout
@@ -88,6 +96,10 @@ func _open(button: Button) -> void:
 	for other in _panels:
 		other.button_pressed = other == button
 		_panels[other].visible = other == button
+
+
+func _on_other_team_pressed() -> void:
+	other_team_requested.emit()
 
 
 func _on_leave_pressed() -> void:

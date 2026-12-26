@@ -33,7 +33,7 @@ const PRESETS: Array[Dictionary] = [
 			Vector2(-375, -275), Vector2(-375, 0), Vector2(-375, 275),
 			Vector2(-105, -140), Vector2(-105, 140),
 			Vector2(205, -275), Vector2(205, 0), Vector2(205, 275),
-			Vector2(490, -130), Vector2(490, 130),
+			Vector2(490, -180), Vector2(490, 180),
 		]},
 	{"name": "Extra midfielder", "help": "Three in midfield to win kickouts, with two up front.",
 		"places": [
