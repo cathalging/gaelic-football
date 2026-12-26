@@ -122,7 +122,7 @@ screen, where each device joins for itself:
 | Leave (or go back if not joined) | Esc           | B                  |
 
 Up to **4 players** can join, on either team in any split. The keyboard and mouse count as
-one player. In the match each player has their own marker colour and stamina bar.
+one player: with a mouse, click a team to join it or to move there. In the match each player has their own marker colour and stamina bar.
 
 ---
 
@@ -133,6 +133,7 @@ one player. In the match each player has their own marker colour and stamina bar
 | Navigate     | Arrow keys / WASD | Left stick / D-pad|
 | Confirm      | Enter / Space     | A button          |
 | Back         | Esc               | B button          |
+| Change a setting | Left / right (or click its arrows, or drag its slider) | Left / right |
 
 ---
 

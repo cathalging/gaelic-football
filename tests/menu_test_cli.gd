@@ -6,7 +6,9 @@ extends SceneTree
 const SCRATCH := "user://settings_test.cfg"
 
 var _failures := 0
-# By node, because a script run with -s is compiled before the autoloads have names.
+var _finished := 0   # parts that ran to the end; a script error stops one without a word
+# By node, because a script run with -s is compiled before the autoloads have names. For the
+# same reason, don't name a class here that uses one, such as SettingRow.
 var _game: Node = null
 
 
@@ -25,6 +27,7 @@ func _run() -> void:
 	await _check_settings_screen()
 	await _check_lobby()
 
+	_check("every part ran to the end", _finished == 4)
 	if had_file:
 		FileAccess.open(GameSettings.PATH, FileAccess.WRITE).store_buffer(own_file)
 	else:
@@ -51,6 +54,7 @@ func _check_saving() -> void:
 			and odd.window_size == GameSettings.DEFAULT_WINDOW and odd.volumes[&"Master"] == 1.0)
 	DirAccess.remove_absolute(SCRATCH)
 	_check("no file gives Normal", GameSettings.load_saved(SCRATCH).difficulty == Difficulty.Level.NORMAL)
+	_finished += 1
 
 
 func _check_difficulty() -> void:
@@ -68,12 +72,13 @@ func _check_difficulty() -> void:
 				and b.keeper_reaction < a.keeper_reaction
 	_check("each level is harder than the last", harder)
 	_check("a club's own tactics are left alone", var_to_str(base) == before)
+	_finished += 1
 
 
 func _check_settings_screen() -> void:
 	_game.open_settings()
 	await _frames(3)
-	var row: SettingRow = current_scene.get_node("%Difficulty")
+	var row: Control = current_scene.get_node("%Difficulty")
 	_check("the difficulty has the focus", row.has_focus())
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	_check("D-pad changes it", row.selected == Difficulty.Level.HARD)
@@ -86,7 +91,7 @@ func _check_settings_screen() -> void:
 	await _click(row.get_node("%Next"))
 	_check("a click changes it", row.selected == Difficulty.Level.HARD)
 
-	var volume: SettingRow = current_scene.get_node("%MasterVolume")
+	var volume: Control = current_scene.get_node("%MasterVolume")
 	volume.grab_focus()
 	await _key(KEY_LEFT)
 	_check("the volume turns the sound down", volume.selected == 9 and AudioServer.get_bus_volume_db(0) < -1.0)
@@ -94,6 +99,7 @@ func _check_settings_screen() -> void:
 	_check("the slider follows the mouse", volume.selected in [4, 5, 6])
 	await _pad(JOY_BUTTON_B)
 	_check("B goes back to the main menu", current_scene.name == "MainMenu")
+	_finished += 1
 
 
 func _check_lobby() -> void:
@@ -129,6 +135,7 @@ func _check_lobby() -> void:
 	await _key(KEY_ENTER)
 	await _frames(3)
 	_check("Single Player seats the keyboard", current_scene.name == "MatchScene" and current_scene._slots[0].is_keyboard)
+	_finished += 1
 
 
 # ── Input ─────────────────────────────────────────────────────────────────────

@@ -80,7 +80,7 @@ as_slider = true
 [node name="EffectsVolume" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
 unique_name_in_owner = true
 layout_mode = 2
-title = "Play and whistle"
+title = "Match and menus"
 as_slider = true
 
 [node name="CrowdVolume" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]

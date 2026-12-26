@@ -58,6 +58,7 @@ func _refresh() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	var before := selected
 	if _pressed(event, "ui_left"):
 		_step(-1)
 	elif _pressed(event, "ui_right"):
@@ -67,6 +68,8 @@ func _gui_input(event: InputEvent) -> void:
 	else:
 		return
 	accept_event()
+	if selected != before:
+		UiAudio.play(&"move")
 
 
 ## True if `event` presses `action`. A key may repeat, but a stick, which sends an event for
@@ -89,6 +92,8 @@ func _choose(index: int) -> void:
 
 
 func _show_focus() -> void:
+	if has_focus() and (Input.is_action_pressed("ui_up") or Input.is_action_pressed("ui_down")):
+		UiAudio.play(&"move")   # the same tick that buttons give
 	theme_type_variation = &"FocusedRow" if has_focus() else &"SettingRow"
 
 
@@ -101,4 +106,6 @@ func _on_next_pressed() -> void:
 
 
 func _on_slider_value_changed(value: float) -> void:
+	if int(value) != selected:
+		UiAudio.play(&"move")
 	_choose(int(value))

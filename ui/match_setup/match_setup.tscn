@@ -135,7 +135,7 @@ layout_mode = 2
 theme_override_constants/separation = 40
 alignment = 1
 
-[node name="TeamsBackButton" type="Button" parent="Center/Root/TeamsPanel/Buttons"]
+[node name="BackToModeButton" type="Button" parent="Center/Root/TeamsPanel/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
@@ -163,5 +163,5 @@ horizontal_alignment = 1
 [connection signal="pressed" from="Center/Root/ModePanel/BackButton" to="." method="_on_back_pressed"]
 [connection signal="gui_input" from="Center/Root/TeamsPanel/Teams/HomePanel" to="." method="_on_team_input" binds= [0]]
 [connection signal="gui_input" from="Center/Root/TeamsPanel/Teams/AwayPanel" to="." method="_on_team_input" binds= [1]]
-[connection signal="pressed" from="Center/Root/TeamsPanel/Buttons/TeamsBackButton" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="Center/Root/TeamsPanel/Buttons/BackToModeButton" to="." method="_on_back_pressed"]
 [connection signal="pressed" from="Center/Root/TeamsPanel/Buttons/StartButton" to="." method="_on_start_pressed"]
