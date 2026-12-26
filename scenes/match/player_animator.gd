@@ -173,12 +173,12 @@ func _loop(which: StringName, cycles_per_second: float, delta: float) -> void:
 
 
 func _is_winding_up(p: AIPlayer) -> bool:
-	return p._pass_phase != 0 or p._shoot_phase != 0
+	return p._pass_phase != 0 or p.is_charging_kick()
 
 
 ## Draw the leg back as the power bar fills; a hand pass has no bar and just cocks the fist.
 func _show_wind_up(p: AIPlayer) -> void:
-	if p._shoot_phase == 0 and p._pass_phase != 3:
+	if not p.is_charging_kick():
 		_show(&"hand_pass", 1)
 		return
 	_show(&"kick", int(clampf(p.windup_power() * 4.0, 0.0, STRIKE_FRAME - 1.0)))

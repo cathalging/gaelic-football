@@ -52,6 +52,7 @@ res://
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
 │   └── settings/          #   difficulty, display, volume
 ├── systems/               # Career/data systems — NON-visual logic & data
+│   ├── appearance/        #   invents looks and kits, picks kits for a match
 │   ├── career/            #   Career root save object, league rules, saving
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
@@ -130,6 +131,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `Career`       | `systems/career/career.gd`      | Root save object — owns everything below |
 | `ClubData`     | `systems/data/club_data.gd`     | Club/county identity + squad           |
 | `PlayerData`   | `systems/data/player_data.gd`   | Player attributes                      |
+| `KitData`      | `systems/data/kit_data.gd`      | One jersey, shorts and socks design    |
+| `LookData`     | `systems/data/look_data.gd`     | What a player looks like               |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
@@ -322,7 +325,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 |-------------|------------------|--------------------------------|--------------------------------------------|
 | `move_*`    | WASD             | Left stick + D-pad             |                                            |
 | `pass`      | Left click       | A button                       | Tap = hand pass; double-tap+hold = kick pass (power from hold) |
-| `shoot`     | Right click      | B button                       | Hold = point attempt; double-tap+hold 2nd = goal attempt (power from hold). Power bar fills fast with a sweet spot (green marker on the HUD bar); overcharging — holding to the very top — sprays the shot, so release a touch early for accuracy. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
+| `shoot`     | Right click      | B button                       | Hold = point attempt; double-tap+hold 2nd = goal attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
 | `sprint`    | Shift            | Right trigger                  | Dash burst (any player), then a cooldown. The cooldown is per-player and recovers in the background regardless of who you're controlling; it starts full and is topped up when you take control of a player, so a switched-to player's dash is always ready. Availability shown by the ring around the controlled player |
 | `solo`      | C                | X button                       | Resets carry step counter (unlimited)      |
 | `bounce`    | V                | Y button                       | Resets carry step counter (once/possession)|
@@ -377,10 +380,14 @@ tunables, with their home file:
   position, reaction, dive, reach and save odds, for the played match and `MatchRunner`. No
   ball out of reach is ever saved. `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
   difficulty settings for goals. A square ball is only given from a set piece.
-- **Shooting is a skill with a sweet spot.** Power-bar fill speed is
-  `SHOOT_MAX_HOLD` in `ai_player.gd`; `OVERCHARGE_KNEE`/`OVERCHARGE_SPREAD` add
-  spray when held past the sweet spot. `MAX_SHOT_SPREAD` is the base difficulty
-  spread.
+- **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
+  the fill time, the stages of the power bar and the aim error past the green, for shots, kick
+  passes, the HUD bar and the preview alike. `MAX_SHOT_SPREAD` is a shot's own difficulty. While
+  a carrier charges (`AIPlayer.is_charging_kick()`), tackles come `TackleRules.CHARGING_RATE`
+  times quicker, for both sides; a hand pass never triggers it. The AI charges its kicks for as
+  long as a person would, and with an opponent close it favours a hand pass
+  (`AIBrain.CROWDED_KICK_COST`). A person's hand pass is weighted to a team-mate in line. Check
+  with `godot --headless --fixed-fps 60 --path . -s tests/kick_test_cli.gd`.
 - **Off-ball attack.** `TeamPlanner` (`systems/match/team_planner.gd`) holds forwards
   wide and outside `INSIDE_HOLD_DEPTH` / `HALF_HOLD_DEPTH`, which keeps their markers
   out of the goalmouth. They take turns to run (`RUN_ORDER`, `RUN_TIME`), timed from the
@@ -435,11 +442,20 @@ tunables, with their home file:
   so the player gets a beat to react.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
   must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8
-  frames, 8 directions, separate tinted kit layer), so new art that keeps the layout
-  needs no code. Draw pixel art through `MatchSprites.pixel_art_material()`, which keeps
-  it crisp at any scale; the art style Cathal chose is pixel art. `SPRITE_HEIGHT` in `player_visual.gd` sets the player size. While the ball is
-  held, `PlayerVisual` draws it, not `ball.gd`. To re-render the sheets:
-  `pip install bpy`, then `python tools/sprites/render_player.py [animation ...]`.
+  frames, 8 directions, three builds, separate kit and hair layers), so new art that keeps
+  the layout needs no code. Draw pixel art through `MatchSprites.pixel_art_material()`, which
+  keeps it crisp at any scale; the art style Cathal chose is pixel art. `SPRITE_HEIGHT` in
+  `player_visual.gd` sets the player size. To re-render the sheets: `pip install bpy`, then
+  `python tools/sprites/render_player.py [animation ...]`.
+- **Looks and kits.** Draw anyone on the pitch with a `PlayerFigure`, never from the sheets
+  directly: it colours them through `player_figure.gdshader` and draws the ball while it is
+  held (not `ball.gd`). `LookData` is a player's hair, skin and build, `KitData` a jersey;
+  both are saved on `PlayerData` and `ClubData`. `Appearance.assign(club, rng)` fills them in
+  when a career makes a club, and leaves alone what is already set. `KitRules.choose()` says
+  who wears what in a match, HUD team colours included, so never hard-code a team as blue or
+  red. Counties keep their traditional colours in invented designs: no real crests, sponsors or
+  jerseys. Check with
+  `godot --headless --path . -s tests/looks_test_cli.gd`.
 - **Pixel-art scenery.** The pitch, goals (`goal_art.gd`) and stands (`crowd.gd`) are
   drawn by code from `PitchGeometry` and `PitchProjection`, once at load, into a
   `PixelLayer`, which gives them the same pixel size as the players. So changing the pitch

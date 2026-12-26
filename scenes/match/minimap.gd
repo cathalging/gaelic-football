@@ -5,9 +5,11 @@ extends Control
 ## is handed (presentation only — it never mutates anything).
 
 # Source nodes, wired by HUD.setup_minimap (called from match_scene).
-var _team_a: Array = []   # Array[AIPlayer] — home (blue)
-var _team_b: Array = []   # Array[AIPlayer] — away (red)
+var _team_a: Array = []   # Array[AIPlayer] — home
+var _team_b: Array = []   # Array[AIPlayer] — away
 var _ball: Node2D = null
+## Home and away dots, set by HUD.
+var team_colors: Array[Color] = [Color.WHITE, Color.BLACK]
 # Defaults from the single source of truth; HUD.setup_minimap overrides them with the
 # live match values via configure().
 var _half_length := PitchGeometry.HALF_LENGTH
@@ -16,8 +18,6 @@ var _half_width  := PitchGeometry.HALF_WIDTH
 const C_PANEL := Color(0.04, 0.10, 0.05, 0.78)
 const C_BORDER := Color(1.0, 1.0, 1.0, 0.35)
 const C_LINE := Color(1.0, 1.0, 1.0, 0.20)
-const C_HOME := Color(0.40, 0.62, 1.0)
-const C_AWAY := Color(1.0, 0.42, 0.42)
 const C_BALL := Color(1.0, 0.95, 0.55)
 const C_SELECT := Color(1.0, 0.92, 0.20)
 
@@ -53,9 +53,9 @@ func _draw() -> void:
 	draw_line(Vector2(size.x * 0.5, PAD), Vector2(size.x * 0.5, size.y - PAD), C_LINE, 1.0)
 
 	for t in _team_a:
-		_draw_player(t as Node2D, C_HOME)
+		_draw_player(t as Node2D, team_colors[0])
 	for t in _team_b:
-		_draw_player(t as Node2D, C_AWAY)
+		_draw_player(t as Node2D, team_colors[1])
 
 	if _ball:
 		draw_circle(_to_map(_ball.global_position), DOT_R - 0.5, C_BALL)

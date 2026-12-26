@@ -1,7 +1,7 @@
 extends Node2D
 ## Match scene root — 15 v 15 with a match clock and player switching.
 ##
-## Team A (home, blue) attacks toward +x.  Team B (away, red) attacks toward −x.
+## Team A (home) attacks toward +x.  Team B (away) attacks toward −x.
 ## The human controls one Team A player and can switch to the nearest teammate.
 ## All other players on both teams are AI-driven (same state machine).
 
@@ -172,7 +172,7 @@ const _TEAM_B_POSITIONS: Array = [
 const _HUMAN_START_SLOTS: Array[int] = [7, 8, 10, 9, 11, 5, 4, 6]
 
 # Per-seat marker colours (and HUD accents), chosen to read clearly against both
-# kits (blue / red) and each other. Seat i uses SEAT_COLORS[i].
+# most kits and each other. Seat i uses SEAT_COLORS[i].
 const SEAT_COLORS: Array[Color] = [
 	Color(0.20, 0.92, 0.95),   # P1 — cyan
 	Color(1.00, 0.85, 0.15),   # P2 — yellow
@@ -207,8 +207,8 @@ var _difficulty := Difficulty.new()
 var _phase_possession_team := -1
 var _phase_possession_age := 0.0
 
-# The two clubs contesting this match (from GameManager.match_config). null in Quick
-# Play with no career context — placeholder squads are synthesised (see _resolve_squad).
+# The two clubs contesting this match (from GameManager.match_config), or exhibition
+# sides if it has none.
 var _home_club: ClubData = null
 var _away_club: ClubData = null
 ## Seed for this match's deterministic rolls (tackle/save outcomes, wind, shot
@@ -236,22 +236,24 @@ func _ready() -> void:
 	var cfg: MatchConfig = GameManager.match_config
 	if cfg == null:
 		cfg = MatchConfig.single_player()
-	_home_club  = cfg.home_club
-	_away_club  = cfg.away_club
+	_home_club  = cfg.home_club if cfg.home_club != null else Appearance.exhibition_club(0)
+	_away_club  = cfg.away_club if cfg.away_club != null else Appearance.exhibition_club(1)
 	_match_seed = cfg.match_seed
-	if _home_club != null and _away_club != null:
-		_hud.set_team_names(_home_club.club_name, _away_club.club_name)
-	if _home_club != null and _home_club.tactics != null:
+	_hud.set_team_names(_home_club.club_name, _away_club.club_name)
+	if _home_club.tactics != null:
 		_tactics_a = _home_club.tactics
-	if _away_club != null and _away_club.tactics != null:
+	if _away_club.tactics != null:
 		_tactics_b = _away_club.tactics
 
 	_difficulty = Difficulty.of(cfg.difficulty)
 	_tactics_a  = _difficulty.adjusted(_tactics_a)
 	_tactics_b  = _difficulty.adjusted(_tactics_b)
 
-	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0))
-	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1))
+	var kits := KitRules.choose(_home_club, _away_club)
+	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0), kits.home, kits.home_keeper)
+	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1), kits.away, kits.away_keeper)
+	_crowd.dress(kits.home, kits.away)
+	_hud.set_team_colors(kits.home_label, kits.away_label)
 
 	for ai in _team_a:
 		(ai as AIPlayer).enemies = _team_b
@@ -278,6 +280,7 @@ func _ready() -> void:
 	_official = MatchOfficial.new()
 	_official.ball    = _ball
 	_official.players = _all_players()
+	_official.kit     = kits.referee
 	_official.card_shown.connect(_hud.show_card)
 	add_child(_official)
 	_official.take_position()
@@ -409,7 +412,8 @@ func _process(delta: float) -> void:
 
 # ── Spawning ───────────────────────────────────────────────────────────────────
 
-func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array) -> void:
+func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array,
+		kit: KitData, keeper_kit: KitData) -> void:
 	for i in positions.size():
 		var pos: Vector2 = positions[i]
 		var ai     := AIPlayer.new()
@@ -421,6 +425,8 @@ func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array) ->
 		ai.difficulty = _difficulty
 		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
+		ai.look    = Appearance.look_of(ai.data) if ai.data != null else LookData.new()
+		ai.kit     = keeper_kit if ai.is_keeper else kit
 		var shape  := CollisionShape2D.new()
 		var circle := CircleShape2D.new()
 		circle.radius = AIPlayer.PLAYER_RADIUS
@@ -436,8 +442,8 @@ func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array) ->
 
 ## Build the 15-man squad (Array[PlayerData]) for a team, indexed to match the
 ## formation arrays: 0 = GK, 1–6 backs, 7–8 midfield, 9–14 forwards. A career match
-## passes a ClubData whose squad supplies each player's attributes; Quick Play has no
-## club, so we synthesise baseline players (every attribute 50). The AIPlayer
+## passes a ClubData whose squad supplies each player's attributes; Quick Play's
+## exhibition sides are all baseline players (every attribute 50). The AIPlayer
 ## attribute mapping treats 50 as "play exactly as the pre-attribute build did", so a
 ## placeholder squad reproduces today's feel — quality only matters once a career
 ## supplies real, varied squads. A partial club squad is padded with placeholders.
@@ -541,6 +547,7 @@ func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	var other := _slot_controlling(target)
 	if other != null and other != slot:
 		other.controlled = null   # _ensure_seats_assigned will re-seat it next frame
+	target.cancel_windup()
 	target.is_human_controlled = true
 	target.is_selected         = true
 	target.input               = slot
@@ -1408,7 +1415,7 @@ func _update_power_bar() -> void:
 
 ## Show where the ball is going: for a human carrier, the kick they would make now; for a
 ## ball in the air, where it comes down. The kick is forecast from the values that will
-## launch it, so only a shot's random aim error is left out, and that is drawn as a spread.
+## launch it, so only its random aim error is left out, and that is drawn as a spread.
 func _update_kick_preview() -> void:
 	_camera.look_at_spot = Vector2.INF
 	if _halftime_pause or (_play_state != Play.LIVE and _play_state != Play.SET_PIECE):

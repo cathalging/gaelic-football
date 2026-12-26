@@ -34,6 +34,21 @@ A second press of `pass` or `shoot` within **0.28 s** of releasing the first cou
 double-tap. Holding the first press past 0.28 s commits to a hand pass or a point attempt.
 Power reaches full after a **0.8 s** hold.
 
+### Kick or hand pass?
+The power bar has three stages, for shots and kick passes:
+
+| Stage | Power | What happens |
+|-------|-------|--------------|
+| Green | up to 70% | Goes where you aim (a hard shot can still drift) |
+| Amber | 70 to 88% | Starts to stray |
+| Red   | over 88%  | Can go well wide |
+
+While you charge a kick, defenders get their tackle ready 1.75 times as fast. The same is true
+of AI players, who have to charge their kicks too, so close them down when the leg goes back.
+
+A **hand pass** is short, but it is quick, always accurate and never speeds up a tackle. It
+drops to a teammate you are aiming at, or goes full length if nobody is in line.
+
 ### Seeing where the ball will go
 While you have the ball, a dotted path in your marker colour shows the kick you would make
 if you let go now. More dots means farther, and small dots after the landing ring show the
@@ -43,8 +58,8 @@ roll.
 - **Charging a kick pass or shot:** the path grows with the power, and the camera moves to
   keep the landing spot in view.
 - **Landing ring:** where the ball comes down. A shot that reaches the end line is ringed
-  at the height it crosses, so you can see it against the posts. Dots either side of a
-  shot's ring show how far off line it could go.
+  at the height it crosses, so you can see it against the posts. Dots either side of
+  the ring show how far off line the kick could go.
 - **Ring and arrow on a teammate:** the player likely to reach the pass first.
 - **Red path and cross:** an opponent is likely to get there first, or the ball goes out.
   A red shot is going wide.
@@ -84,6 +99,7 @@ Past 100° you can only knock the ball loose.
 - **Gold** → you left it late, and only knock the ball loose. Then the ring starts again.
 - **A loose ball** skids away from the tackler, and nobody can gather it for the first third of
   a second. You are off balance for a moment too, so it is a race: use a teammate.
+- The ring fills faster while the carrier is charging a kick.
 - The ring changes speed as you move around the carrier, so get between them and the goal.
 
 Better tacklers get a longer white flash. Fouls are rare, and come from mistimed tackles in

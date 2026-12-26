@@ -49,6 +49,10 @@ const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot li
 # spots and runs live in TeamPlanner.
 const SHIFT_X_MAX := 200.0   # how far the zonal block slides toward the ball (x)
 const SHIFT_Y_MAX := 110.0   # …and (y)
+# Choosing a pass. A kick has to be charged, which is when a tackle comes quickest, so with
+# an opponent on top of them a carrier favours a hand pass.
+const CROWDED_RANGE     := 90.0    # an opponent this close starts to put them off a kick
+const CROWDED_KICK_COST := 260.0   # …by this much score, once right on top of them
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
 
@@ -248,7 +252,8 @@ static func tactical_position(home_position: Vector2, ball_pos: Vector2, width: 
 ## Score a team-mate at `candidate` as a pass option for a carrier at `from`: rewards
 ## forward progress (along `attack_dir`), an open receiver, and a through ball nearer
 ## goal. Returns -INF for an ineligible option — a pass too far backwards, a lane an
-## opponent would cut out, or a too-tightly-marked receiver — so the caller skips it.
+## opponent would cut out, a too-tightly-marked receiver, or a kick so long it would be
+## wild — so the caller skips it.
 static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Vector2,
 		attack_dir: Vector2, enemy_positions: Array) -> float:
 	var advance := (candidate - from).dot(attack_dir)
@@ -259,7 +264,18 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	var openness := nearest_distance(candidate, enemy_positions)
 	if openness < MARKED_RADIUS:
 		return -INF   # too tightly marked — the receiver gets tackled at once
+	var kick_cost := 0.0
+	var dist := from.distance_to(candidate)
+	if dist > AIPlayer.HAND_PASS_RANGE:
+		if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM):
+			return -INF   # needs a charge into the red
+		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - nearest_distance(from, enemy_positions) / CROWDED_RANGE)
 	# Reward forwards who have run closer to goal than the carrier — the through ball to
 	# a runner in behind, not the safe square pass.
 	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
-	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5
+	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5 - kick_cost
+
+
+## Power for an AI's point attempt from `dist_goal`: more from further out, never past the green.
+static func point_power(dist_goal: float) -> float:
+	return clampf(dist_goal / AIPlayer.POINT_RANGE, 0.45, KickPower.RISKY_FROM)

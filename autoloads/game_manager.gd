@@ -108,8 +108,19 @@ func open_match_setup() -> void:
 func start_match(config: MatchConfig) -> void:
 	match_config = config if config != null else MatchConfig.single_player()
 	match_config.difficulty = settings.difficulty
+	if match_config.home_club == null and match_config.away_club == null:
+		_pick_exhibition_sides()
 	_set_state(State.MATCH)
 	change_scene(SCENE_MATCH)
+
+
+## No clubs were chosen, so two different made-up sides play. Only their colours and looks
+## differ; every exhibition player is average.
+func _pick_exhibition_sides() -> void:
+	var sides := range(Appearance.EXHIBITION_KITS.size())
+	sides.shuffle()
+	match_config.home_club = Appearance.exhibition_club(sides[0])
+	match_config.away_club = Appearance.exhibition_club(sides[1])
 
 
 func open_settings() -> void:

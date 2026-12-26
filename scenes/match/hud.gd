@@ -12,10 +12,10 @@ var _status_label: Label = null
 
 # Possession indicator (top-left) — built in code.
 var _poss_label: Label = null
+## Team colours for text and the minimap, from set_team_colors().
+var _team_colors: Array[Color] = [Color(0.40, 0.62, 1.0), Color(1.0, 0.42, 0.42)]
 var _team_names: Array[String] = ["HOME", "AWAY"]
 var _possession := -2     # cached so we only restyle on change (-1 loose, 0/1 team)
-const C_POSS_HOME := Color(0.40, 0.62, 1.0)
-const C_POSS_AWAY := Color(1.0, 0.42, 0.42)
 const C_POSS_NONE := Color(0.8, 0.8, 0.8)
 
 # Per-seat player panels (bottom-left, stacked) — colour-coded label + stamina
@@ -33,6 +33,13 @@ var _minimap: Minimap = null
 var _card_rect: ColorRect = null
 var _card_tween: Tween = null
 
+# Power bar stages (see KickPower), in order.
+const POWER_BAR_EDGE := 5.0   # px of the bar's frame left showing
+const POWER_STAGE_ENDS: Array[float] = [KickPower.RISKY_FROM, KickPower.WILD_FROM, 1.0]
+const C_POWER_STAGES: Array[Color] = [
+	Color(0.36, 0.80, 0.36), Color(1.0, 0.72, 0.10), Color(0.92, 0.25, 0.20),
+]
+
 var _event_count := 0   # event messages shown so far
 
 # Full-time scoreboard popup.
@@ -43,7 +50,7 @@ func _ready() -> void:
 	_outline_text()
 	_power_bar.visible   = false
 	_event_label.visible = false
-	_setup_power_marker()
+	_power_bar.draw.connect(_draw_power_stages)
 	update_score(0, 0, 0, 0)
 	_setup_clock_label()
 	_setup_status_label()
@@ -123,6 +130,14 @@ func set_team_names(home: String, away: String) -> void:
 		away_name.text = away
 
 
+## Match the HUD to the kits: the team names, possession, minimap and scorers. Call it
+## before setup_minimap().
+func set_team_colors(home: Color, away: Color) -> void:
+	_team_colors = [home, away]
+	($UIRoot/ScoreBox/HomeName as Label).add_theme_color_override("font_color", home)
+	($UIRoot/ScoreBox/AwayName as Label).add_theme_color_override("font_color", away)
+
+
 ## Display score in GAA notation: goals-points (e.g. "1-08").
 func update_score(home_g: int, home_p: int, away_g: int, away_p: int) -> void:
 	_home_label.text = "%d-%02d" % [home_g, home_p]
@@ -135,21 +150,26 @@ func set_clock(text: String) -> void:
 		_clock_label.text = text
 
 
-## Mark the shot sweet spot on the power bar: release at or just before this line
-## for the most accurate shot; holding past it (overcharging) sprays it. Kept in
-## sync with the shot model via AIPlayer.OVERCHARGE_KNEE so there's one source.
-func _setup_power_marker() -> void:
-	var marker := ColorRect.new()
-	marker.color         = Color(0.20, 0.95, 0.45, 0.95)
-	marker.layout_mode   = 1   # LAYOUT_MODE_ANCHORS
-	marker.anchor_left   = AIPlayer.OVERCHARGE_KNEE
-	marker.anchor_right  = AIPlayer.OVERCHARGE_KNEE
-	marker.anchor_top    = 0.0
-	marker.anchor_bottom = 1.0
-	marker.offset_left   = -2.0
-	marker.offset_right  =  2.0
-	marker.mouse_filter  = Control.MOUSE_FILTER_IGNORE
-	_power_bar.add_child(marker)
+## Paint the KickPower stages over the power bar: dim where the kick hasn't got to, bright
+## where it has. Drawn from the same numbers the kick uses, so the bar can't disagree with it.
+func _draw_power_stages() -> void:
+	var inner := Rect2(Vector2.ZERO, _power_bar.size).grow(-POWER_BAR_EDGE)
+	var power := _power_bar.value / _power_bar.max_value
+	var from := 0.0
+	for i in POWER_STAGE_ENDS.size():
+		var to: float = POWER_STAGE_ENDS[i]
+		_draw_power_span(inner, from, to, C_POWER_STAGES[i].darkened(0.65))
+		_draw_power_span(inner, from, minf(to, power), C_POWER_STAGES[i])
+		if to < 1.0:
+			_power_bar.draw_rect(Rect2(inner.position.x + inner.size.x * to - 1.5, inner.position.y,
+					3.0, inner.size.y), MatchSprites.OUTLINE)
+		from = to
+
+
+func _draw_power_span(inner: Rect2, from: float, to: float, colour: Color) -> void:
+	if to > from:
+		_power_bar.draw_rect(Rect2(inner.position + Vector2(inner.size.x * from, 0.0),
+				Vector2(inner.size.x * (to - from), inner.size.y)), colour)
 
 
 ## Show the power bar filled 0..1. Called every frame while a button is held.
@@ -196,10 +216,10 @@ func set_possession(team: int) -> void:
 	match team:
 		0:
 			_poss_label.text = "POSS  HOME"
-			_poss_label.add_theme_color_override("font_color", C_POSS_HOME)
+			_poss_label.add_theme_color_override("font_color", _team_colors[0])
 		1:
 			_poss_label.text = "POSS  AWAY"
-			_poss_label.add_theme_color_override("font_color", C_POSS_AWAY)
+			_poss_label.add_theme_color_override("font_color", _team_colors[1])
 		_:
 			_poss_label.text = "POSS  —"
 			_poss_label.add_theme_color_override("font_color", C_POSS_NONE)
@@ -281,6 +301,7 @@ func setup_minimap(team_a: Array, team_b: Array, ball: Node2D, half_length: floa
 	_minimap.offset_top    = -MINIMAP_H - 18.0
 	_minimap.offset_bottom = -18.0
 	_minimap.mouse_filter  = Control.MOUSE_FILTER_IGNORE
+	_minimap.team_colors = _team_colors
 	_minimap.configure(team_a, team_b, ball, half_length, half_width)
 	$UIRoot.add_child(_minimap)
 
@@ -392,7 +413,7 @@ func show_scoreboard(home_g: int, home_p: int, away_g: int, away_p: int, scorers
 				s["goals"], s["points"]]
 			row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			row.add_theme_font_size_override("font_size", 18)
-			row.add_theme_color_override("font_color", C_POSS_HOME if s["team"] == 0 else C_POSS_AWAY)
+			row.add_theme_color_override("font_color", _team_colors[s["team"]])
 			vbox.add_child(row)
 
 	$UIRoot.add_child(dim)

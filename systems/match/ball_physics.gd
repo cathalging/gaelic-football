@@ -32,10 +32,11 @@ const GRAVITY := 315.0
 # starting height. These were the magic numbers inside Ball.release_*; centralised here
 # so the node, the landing prediction and the sim share one definition of every kick.
 
-# Hand pass — short, flat punch. Min kept low so a close pass drops to a nearby player.
+# Hand pass — short, flat and quick: about as fast off the hand as a full kick pass, over a
+# fraction of the distance. Min kept low so a close pass drops to a nearby player.
 const HAND_PASS_SPEED_MIN := 90.0
-const HAND_PASS_SPEED_MAX := 420.0
-const HAND_PASS_V0        := 30.0   # tiny loft so it reads as airborne
+const HAND_PASS_SPEED_MAX := 620.0
+const HAND_PASS_V0        := 12.0   # tiny loft so it reads as airborne
 const HAND_PASS_H0        := 6.0
 
 # Kicked pass — flatter than a shot but far more range; a full-power one rakes downfield.
