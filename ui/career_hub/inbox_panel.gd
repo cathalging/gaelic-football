@@ -80,7 +80,7 @@ func _refresh() -> void:
 		button.queue_free()
 	var m := Inbox.by_id(_career, _shown_id)
 	%Date.text = "" if m == null else "%s %d" % [
-			Calendar.date_text(_career, Calendar.day_of_round(m.week), m.season), m.season]
+			Calendar.date_text(_career, Calendar.day_of_round(_career.world, m.week), m.season), m.season]
 	%MessageTitle.text = "No messages yet" if m == null else m.title
 	%Text.text = "" if m == null else m.text
 	if m == null or m.choices.is_empty():

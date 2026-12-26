@@ -27,7 +27,7 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 	%Simulate.visible = not LeagueRules.is_season_over(career) and not career.is_sacked
 	%Jobs.visible = career.is_sacked
 	%Simulate.text = "Simulate" if fixture != null \
-			else "Simulate %s" % LeagueRules.round_name(career, career.current_round).to_lower()
+			else "Simulate %s" % LeagueRules.round_name_in_text(career, career.current_round)
 	%NextSeason.visible = LeagueRules.is_season_over(career)
 	%NextSeason.text = "Start %d season" % (career.season + 1)
 
@@ -38,8 +38,8 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 	var last_round := career.current_round - 1
 	%ResultsHeading.text = "%s results" % LeagueRules.round_name(career, last_round) \
 			if last_round >= 1 else "Round 1"
-	%ResultList.show_fixtures(LeagueRules.week_fixtures(career, maxi(last_round, 1),
-			club.division), club)
+	%ResultList.show_fixtures(LeagueRules.followed_fixtures(career, maxi(last_round, 1),
+			club), club)
 	%TableHeading.text = LeagueRules.league_of(career, club).league_name
 	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
 
@@ -64,7 +64,9 @@ func _show_match(career: Career, f: FixtureData) -> void:
 	if career.current_round > 1 and opponent.division == club.division:
 		detail += " %s are %s in the table." % [opponent.club_name,
 				PlayerWords.ordinal(LeagueRules.position_of(career, opponent))]
-	if f.is_final:
+	if f.cup != "":
+		detail += " If it ends level, %s go through, as the home side." % f.home.club_name
+	elif f.is_final:
 		detail += (" If it ends level, %s win for finishing higher." if f.division != 0 \
 				else " If it ends level, %s go through as the better seed.") % f.home.club_name
 	%Detail.text = detail
@@ -85,6 +87,9 @@ func _show_no_match(career: Career) -> void:
 		names.append("%s v %s" % [f.home.club_name, f.away.club_name])
 	%Heading.text = matches[0].competition if not matches.is_empty() else ""
 	%Match.text = "\n".join(names)
+	if career.world == Career.COUNTY and matches.any(func(f: FixtureData) -> bool: return f.cup != ""):
+		_show_championship(career, club, matches)
+		return
 	%Detail.text = "You finished %s in the league. " \
 			% PlayerWords.ordinal(LeagueRules.position_of(career, club))
 	if career.world == Career.COUNTY:
@@ -93,6 +98,25 @@ func _show_no_match(career: Career) -> void:
 		%Detail.text += "You have been knocked out of the cup."
 	else:
 		%Detail.text += "The champions of each top league play in the World Club Cup, with the runners-up from Ireland, Britain and North America."
+
+
+## A week of the championship without the managed county.
+func _show_championship(career: Career, club: ClubData, matches: Array[FixtureData]) -> void:
+	%Heading.text = "%s: %s" % [Calendar.date_text(career, career.current_day),
+			LeagueRules.round_name(career, career.current_round)]
+	var cup := ChampionshipRules.cup_of(career, club)
+	if career.current_round <= ChampionshipRules.week_of(career, ChampionshipRules.PROVINCIAL_FINAL):
+		var province := CountyWorld.province_of(club)
+		var is_out := cup == province
+		%Match.text = "Out of %s" % province if is_out else "No match this week"
+		%Detail.text = "Your year isn't over. After the provinces you play in the All-Ireland series or the Tailteann Cup." \
+				if is_out else "You are straight into the next round of the %s championship." % province
+		return
+	var is_alive := matches.any(func(f: FixtureData) -> bool: return f.cup == cup) \
+			and not ChampionshipRules.is_out(career, club)
+	%Match.text = "A week to rest" if is_alive else "Your championship is over"
+	%Detail.text = "You are straight through to the quarter-finals of the %s." % cup if is_alive \
+			else "You are out of the %s." % cup
 
 
 func _show_season_over(career: Career) -> void:
@@ -107,19 +131,37 @@ func _show_season_over(career: Career) -> void:
 		move = "You are promoted! " + move
 	elif next == league.below:
 		move = "You are relegated. " + move
-	var opening := "You are the champions!" if champion == club else ""
+	var opening := "You are the league champions!" if champion == club else ""
 	if league.has_final:
-		var final := LeagueRules.round_fixtures(career, LeagueRules.last_round(career),
+		var final := LeagueRules.round_fixtures(career, LeagueRules.league_rounds(career) + 1,
 				club.division)[0]
 		if LeagueRules.home_total(final) == LeagueRules.away_total(final):
 			opening += " The final ended level, and %s finished higher." % champion.club_name
-	var cup_winner := CupRules.winner(career)
+	if career.world == Career.COUNTY:
+		var best := ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND)
+		%Match.text = "%s are All-Ireland champions" % best.club_name
+		opening = _championship_text(career, club, champion)
+	var cup_winner := CupRules.winner(career) if career.world == Career.PRO else null
 	if cup_winner == club:
 		opening += " You won the World Club Cup!"
 	elif cup_winner != null:
 		move += " %s won the World Club Cup." % cup_winner.club_name
 	%Detail.text = ("%s You finished %s in the table. %s" % [opening,
 			PlayerWords.ordinal(LeagueRules.position_of(career, club)), move]).strip_edges()
+
+
+## What the managed county won, and who won its division.
+func _championship_text(career: Career, club: ClubData, league_champion: ClubData) -> String:
+	var won: Array[String] = []
+	for cup: String in [ChampionshipRules.ALL_IRELAND, ChampionshipRules.TAILTEANN, CountyWorld.province_of(club)]:
+		if ChampionshipRules.winner(career, cup) == club:
+			won.append("the %s" % cup if cup != CountyWorld.province_of(club) else cup)
+	var league := LeagueRules.league_of(career, club).league_name
+	if league_champion == club:
+		won.append(league)
+	if won.is_empty():
+		return "%s won %s." % [league_champion.club_name, league]
+	return "You won %s!" % " and ".join(won)
 
 
 func _on_play_pressed() -> void:

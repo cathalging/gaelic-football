@@ -142,7 +142,13 @@ static func _season_record(career: Career) -> SeasonRecord:
 	record.season = career.season
 	for number in range(1, career.leagues.size() + 1):
 		record.champions.append(LeagueRules.champion(career, number))
-	record.cup_winner = CupRules.winner(career)
+	if career.world == Career.COUNTY:
+		record.cup_winner = ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND)
+		record.second_cup_winner = ChampionshipRules.winner(career, ChampionshipRules.TAILTEANN)
+		for province: String in CountyWorld.PROVINCES:
+			record.provincial_champions.append(ChampionshipRules.winner(career, province))
+	else:
+		record.cup_winner = CupRules.winner(career)
 	record.managed_club = career.managed_club
 	record.managed_division = career.managed_club.division
 	record.managed_position = LeagueRules.position_of(career, career.managed_club)
