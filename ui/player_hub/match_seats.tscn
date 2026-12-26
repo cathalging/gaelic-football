@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/player_hub/match_seats.gd" id="1"]
+
+[node name="MatchSeats" type="CenterContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Lines" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 26
+
+[node name="Whose" type="Label" parent="Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+horizontal_alignment = 1
+
+[node name="How" type="Label" parent="Lines"]
+layout_mode = 2
+text = "Press Space on the keyboard, or A on your controller.
+To sit this one out, press X on either."
+horizontal_alignment = 1
+
+[node name="People" type="Label" parent="Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Problem" type="Label" parent="Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Lines"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="SitOut" type="Button" parent="Lines/Buttons"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 64)
+focus_mode = 0
+text = "Sit it out"
+
+[node name="Cancel" type="Button" parent="Lines/Buttons"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 64)
+focus_mode = 0
+text = "Back"
+
+[connection signal="pressed" from="Lines/Buttons/SitOut" to="." method="_on_sit_out_pressed"]
+[connection signal="pressed" from="Lines/Buttons/Cancel" to="." method="_on_cancel_pressed"]

@@ -58,7 +58,7 @@ const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 @onready var _audio: MatchAudio = $MatchAudio
 @onready var _crowd: Node2D = $Crowd
 var _kick_preview := KickPreview.new()
-var _place_guide := PlaceGuide.new()
+var _place_guides: Array[PlaceGuide] = []   # one for each of _own_player_seats()
 
 # The TV-style broadcast camera (follow + screen-shake) lives in its own node now —
 # see scenes/match/broadcast_camera.gd. match_scene wires the ball into it on spawn
@@ -198,6 +198,8 @@ var _match_seed := 0
 const SWITCH_CYCLE_TIME := 0.3
 ## Someone who plays as one person sees more of the pitch, as they are often far from the ball.
 const OWN_PLAYER_ZOOM := 1.7
+## The same with several people like that, who may be far apart.
+const OWN_PLAYERS_ZOOM := 1.45
 const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
@@ -280,14 +282,15 @@ func _ready() -> void:
 	_official.take_position()
 
 	add_child(_kick_preview)
-	add_child(_place_guide)
+	for seat in _own_player_seats():
+		_place_guides.append(PlaceGuide.new())
+		add_child(_place_guides[-1])
 	_ball.released.connect(_on_ball_struck)
 	_ball.gathered.connect(func(by: Node2D) -> void: _recorder.gathered((by as AIPlayer).stats))
 
 	_setup_wind()
-	var own_seat := _own_player_seat()
-	if own_seat != null:
-		_hud.show_event(_own_player_intro(own_seat), 4.0)
+	if not _own_player_seats().is_empty():
+		_hud.show_event(_own_player_intro(), 4.0)
 
 	if _watched:
 		%WatchBar.visible = true
@@ -444,7 +447,7 @@ func _update_team_phases(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_kick_preview()
-	_update_place_guide(delta)
+	_update_place_guides(delta)
 	for s in _slots:
 		var slot := s as PlayerInput
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
@@ -632,8 +635,9 @@ func _setup_slots() -> void:
 
 
 ## Give each seat that plays as one person that person, or nobody while they are off the pitch.
-## Call it whenever somebody new comes on. While they are off, the match can be speeded up.
+## Call it whenever somebody new comes on. While all of them are off, the match can be speeded up.
 func _seat_own_players() -> void:
+	var was_on := _own_players_on()
 	for s in _slots:
 		var slot := s as PlayerInput
 		if slot.player_id == 0:
@@ -642,13 +646,20 @@ func _seat_own_players() -> void:
 		for t in (_team_a if slot.team == 0 else _team_b):
 			if (t as AIPlayer).data.id == slot.player_id:
 				own = t as AIPlayer
-		var was_on := slot.controlled != null
 		if own != slot.controlled:
 			_release(slot)
 			_assign(slot, own)
-		if was_on != (own != null) or _match_time == 0.0:
-			_set_watching(own == null)
-			_camera.zoom = Vector2.ONE * (OWN_PLAYER_ZOOM if own != null else _usual_zoom)
+	var on := _own_players_on()
+	if _own_player_seats().is_empty() or (on == was_on and _match_time > 0.0):
+		return
+	if (on == 0) != (was_on == 0) or _match_time == 0.0:
+		_set_watching(on == 0)
+	_camera.zoom = Vector2.ONE * (_usual_zoom if on == 0 else OWN_PLAYER_ZOOM if on == 1 else OWN_PLAYERS_ZOOM)
+
+
+## How many people who play as one player are on the pitch.
+func _own_players_on() -> int:
+	return _own_player_seats().filter(func(s: PlayerInput) -> bool: return s.controlled != null).size()
 
 
 ## Show or hide the speed controls, for someone with no part in the match for now.
@@ -663,20 +674,29 @@ func _set_watching(on: bool) -> void:
 		%WatchBar.show_speed(1)
 
 
-func _own_player_intro(seat: PlayerInput) -> String:
+func _own_player_intro() -> String:
+	var seats := _own_player_seats()
+	const HOW := "\nPress pass to call for the ball\nWhite arrow: they can find you"
+	if seats.size() > 1:
+		var lines: Array[String] = []
+		for s in seats:
+			lines.append("%s: %s" % [s.label, "number %d" % (s.controlled as AIPlayer).shirt \
+					if s.controlled != null else "on the bench"])
+		return "\n".join(lines) + HOW
+	var seat := seats[0]
 	if seat.controlled != null:
-		return "You are %s, number %d\nPress pass to call for the ball\nWhite arrow: they can find you" % [seat.label,
-				(seat.controlled as AIPlayer).shirt]
+		return "You are %s, number %d" % [seat.label, (seat.controlled as AIPlayer).shirt] + HOW
 	return "You start on the bench" if _squads[seat.team].bench.any(func(p: PlayerData) -> bool:
 		return p.id == seat.player_id) else "You are not in the squad today"
 
 
-## The seat of somebody who plays as one person, or null.
-func _own_player_seat() -> PlayerInput:
+## The seats of people who each play as one player.
+func _own_player_seats() -> Array[PlayerInput]:
+	var out: Array[PlayerInput] = []
 	for s in _slots:
 		if (s as PlayerInput).player_id != 0:
-			return s as PlayerInput
-	return null
+			out.append(s)
+	return out
 
 
 ## Human seats on `team` that can take over any player, in seat order.
@@ -1785,16 +1805,20 @@ func _update_power_bar() -> void:
 	_hud.hide_power()
 
 
-## Show somebody who plays as one person where they are needed.
-func _update_place_guide(delta: float) -> void:
-	var seat := _own_player_seat()
-	var own: AIPlayer = seat.controlled if seat != null else null
+## Show everybody who plays as one player where they are needed.
+func _update_place_guides(delta: float) -> void:
+	var seats := _own_player_seats()
+	for i in seats.size():
+		_update_place_guide(_place_guides[i], seats[i].controlled, delta)
+
+
+func _update_place_guide(guide: PlaceGuide, own: AIPlayer, delta: float) -> void:
 	var place := own.place_to_be() if own != null and _play_state == Play.LIVE \
 			and not _halftime_pause and not Referee.is_out(_ball.global_position) else Vector2.INF
 	if place.is_finite():
-		_place_guide.show_place(own.global_position, place, own.marker_color, delta)
+		guide.show_place(own.global_position, place, own.marker_color, delta)
 	else:
-		_place_guide.clear()
+		guide.clear()
 
 
 ## Show where the ball is going: for a human carrier, the kick they would make now; for a
@@ -1802,9 +1826,11 @@ func _update_place_guide(delta: float) -> void:
 ## launch it, so only its random aim error is left out, and that is drawn as a spread.
 func _update_kick_preview() -> void:
 	_camera.look_at_spot = Vector2.INF
-	var seat := _own_player_seat()
-	if seat != null and seat.controlled != null:
-		_camera.look_at_spot = (seat.controlled as AIPlayer).global_position
+	var on := _own_player_seats().filter(func(s: PlayerInput) -> bool: return s.controlled != null)
+	if not on.is_empty():   # between them, if there are several
+		_camera.look_at_spot = Vector2.ZERO
+		for seat: PlayerInput in on:
+			_camera.look_at_spot += (seat.controlled as AIPlayer).global_position / on.size()
 	if _halftime_pause or (_play_state != Play.LIVE and _play_state != Play.SET_PIECE):
 		_kick_preview.clear()
 		return
@@ -1815,7 +1841,7 @@ func _update_kick_preview() -> void:
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
 		_kick_preview.show_flight(fall, _high_ball)
-		if seat == null or seat.controlled == null:
+		if on.is_empty():
 			_camera.look_at_spot = fall.landing
 		return
 	var kicker := _current_carrier()

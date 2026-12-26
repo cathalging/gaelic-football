@@ -49,6 +49,10 @@ static func waiting_for(career: Career) -> String:
 	for i in career.managers.size():
 		if not career.managers[i].is_ready:
 			names.append(name_of(career, i))
+	return names_text(names)
+
+
+static func names_text(names: Array) -> String:
 	if names.size() < 2:
 		return "".join(names)
 	return "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
@@ -100,6 +104,15 @@ static func as_owner_of(career: Career, p: PlayerData, work: Callable) -> void:
 	career.seat = now
 
 
+## The seats of everyone whose player is in the squad for a match, on either side.
+static func playing_in(career: Career, f: FixtureData) -> Array[int]:
+	var out: Array[int] = []
+	each_playing(career, func() -> void:
+		if f != null and SeriesRules.team_of(career) in [f.home, f.away] and PlayerLife.is_in_squad(career):
+			out.append(career.seat))
+	return out
+
+
 # ── Coming and going ───────────────────────────────────────────────────────────
 
 ## Why somebody can't take over a club, or "" if they can.
@@ -135,6 +148,8 @@ static func leave(career: Career, seat: int) -> bool:
 		return false
 	if career.managers[seat].player == null:
 		JobRules.leave_club(career.managers[seat])
+	else:   # from now on just another player
+		career.managers[seat].player.trust = 50
 	career.managers.remove_at(seat)
 	if career.seat > seat or career.seat >= career.managers.size():
 		career.seat = maxi(career.seat - 1, 0)

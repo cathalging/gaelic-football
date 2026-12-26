@@ -11,7 +11,8 @@ signal offers_requested
 const LONGEST_TITLE := 26
 
 
-func show_career(career: Career, fixture: FixtureData) -> void:
+## `can_kick_off` = the match can be played now, which in a shared career the last person in it does.
+func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> void:
 	var club := SeriesRules.team_of(career)
 	var is_over := PlayerLife.is_over(career)
 	var must_choose := PlayerDeals.must_choose(career)
@@ -34,12 +35,17 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 		%Detail.text = "%s are not involved. A week to train." % club.club_name
 
 	var can_go_on := not is_over and not must_choose
-	%Play.visible = can_go_on and fixture != null
+	var is_shared := Managers.is_shared(career)
+	if is_shared and can_go_on and fixture != null:
+		_add_friends(career, fixture, can_kick_off)
+	%Play.visible = can_go_on and can_kick_off
 	%Play.text = _play_text(career)
 	%Simulate.visible = can_go_on and not between_seasons
-	%Simulate.text = "Simulate" if fixture != null else "Next week"
-	%NextSeason.visible = can_go_on and between_seasons
-	%NextSeason.text = "Start %d season" % (career.season + 1)
+	%Simulate.text = "Finish my week" if is_shared and not can_kick_off \
+			else "Simulate" if fixture != null else "Next week"
+	%NextSeason.visible = (can_go_on and between_seasons) or (is_over and _others_go_on(career))
+	%NextSeason.text = "Hand over" if is_over \
+			else ("Ready for %d" if is_shared else "Start %d season") % (career.season + 1)
 	%Choose.visible = must_choose and not is_over
 	# Long club names would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
@@ -64,6 +70,33 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 	else:
 		%TableHeading.text = LeagueRules.league_of(career, club).league_name
 		%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
+
+
+## Whether anyone else has something to do once this player's career is over: a season to play, or
+## the end of their own to look at.
+func _others_go_on(career: Career) -> bool:
+	return not PlayerLife.is_everyone_over(career) or career.managers.any(func(m: ManagerData) -> bool:
+		return m != career.managers[career.seat] and not m.is_ready)
+
+
+## Who else here has a player in the match, and who starts it.
+func _add_friends(career: Career, f: FixtureData, can_kick_off: bool) -> void:
+	if f.played:
+		%Detail.text = "It finished %s." % LeagueRules.score_text(f)
+		return
+	var own := SeriesRules.team_of(career)
+	var seats := Managers.playing_in(career, f)
+	seats.erase(career.seat)
+	var names: Array[String] = []
+	Managers.each_playing(career, func() -> void:
+		if career.seat in seats:
+			names.append("%s (%s)" % [career.controlled_player.display_name,
+					"your team" if SeriesRules.team_of(career) == own else SeriesRules.team_of(career).club_name]))
+	if names.is_empty():
+		return
+	%Detail.text += "\n%s %s in it too. %s" % [Managers.names_text(names), "is" if names.size() == 1 else "are",
+			"Everyone is ready, so you can start it together." if can_kick_off \
+			else "The last of you to finish the week starts it."]
 
 
 ## The button a controller should start on.

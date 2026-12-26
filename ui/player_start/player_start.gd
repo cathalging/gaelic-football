@@ -1,6 +1,7 @@
 extends Control
 ## Player start — carry on with a saved Player Career, or create a player, pick a club and
-## start a new one. The three views follow each other, and Back goes to the one before.
+## start a new one. With GameManager.is_joining_career, the
+## player joins the open career instead. The three views follow each other, and Back goes to the one before.
 
 const POSITION_NAMES: Array[String] = ["Back", "Midfielder", "Forward"]   # as PlayerCareerFactory.POSITIONS
 const BUILD_NAMES: Array[String] = ["Lean", "Average", "Stocky"]
@@ -25,7 +26,10 @@ func _ready() -> void:
 	%Hair.options = HAIR_NAMES
 	%HairColor.options = _numbers(_hair_colors.size())
 	%Beard.options = BEARD_NAMES
-	_show_saves()
+	if GameManager.is_joining_career:
+		_on_new_player_pressed()
+	else:
+		_show_saves()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -145,7 +149,10 @@ func _show_clubs() -> void:
 	%Start.disabled = true
 	%Start.text = "Start career"
 	%ClubPicker.player_rating = SquadRules.natural_rating(_player())
-	%ClubPicker.show_world(Career.PRO)
+	if GameManager.is_joining_career:
+		%ClubPicker.show_career(CareerManager.active_career)
+	else:
+		%ClubPicker.show_world(Career.PRO)
 
 
 func _on_club_picked(club_name: String) -> void:
@@ -155,14 +162,19 @@ func _on_club_picked(club_name: String) -> void:
 
 
 func _on_start_pressed() -> void:
-	CareerManager.new_player_career(%ClubPicker.picked, randi(), _player(), %Kind.selected,
-			SeriesRules.PROVINCES[%Province.selected] if %Province.visible else "")
+	var province := SeriesRules.PROVINCES[%Province.selected] if %Province.visible else ""
+	if GameManager.is_joining_career:
+		CareerManager.add_player(%ClubPicker.picked, _player(), province)
+	else:
+		CareerManager.new_player_career(%ClubPicker.picked, randi(), _player(), %Kind.selected, province)
 	GameManager.open_career_hub()
 
 
 func _on_back_pressed() -> void:
 	if %ClubsView.visible:
 		_show_create()
+	elif GameManager.is_joining_career:
+		GameManager.open_career_hub()
 	elif %CreateView.visible:
 		_show_saves()
 	else:

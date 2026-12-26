@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_scouting()
 	_test_jobs()
 	_test_county_board()
+	_test_early_deals()
 	_test_loans()
 	_test_old_saves()
 	_test_decisions(career)
@@ -263,6 +264,43 @@ func _test_jobs() -> void:
 	var stayed := career.managed_club
 	_check(_decide(career, DecisionRules.ANSWER, [offers[0].id, 2]) and career.managed_club == stayed,
 			"offers can be turned down")
+
+
+## Signing a player for next season, and losing one that way.
+func _test_early_deals() -> void:
+	var career := CareerFactory.create("Glenvarra", 5, Career.PRO)
+	var club := career.managed_club
+	club.wage_budget = 100000000
+	var home: ClubData = career.clubs[career.clubs.find(club) + 1]
+	var target := home.squad[20]
+	target.contract_until = career.season
+	target.age = 24
+	var until := career.season + 2
+	_check(not _decide(career, DecisionRules.OFFER_CONTRACT, [target.id, 90000, until]), "not in a window")
+	career.current_round = 13
+	_check(not _decide(career, DecisionRules.OFFER_CONTRACT, [home.squad[19].id, 90000, until])
+			or home.squad[19].contract_until == career.season, "only when a contract is ending")
+	_check(not _decide(career, DecisionRules.OFFER_CONTRACT, [target.id, 90000, career.season]),
+			"it has to cover next season")
+	_check(_decide(career, DecisionRules.OFFER_CONTRACT, [target.id, 90000, until])
+			and target.next_club == club.id and target in home.squad, "they agree, and stay for now")
+	_check(not _decide(career, DecisionRules.OFFER_CONTRACT, [target.id, 95000, until])
+			and not TransferRules.can_spare(home, target), "a deal is a deal")
+	var ours := club.squad[18]
+	ours.contract_until = career.season
+	ours.age = 24
+	EarlyDeals.agree(career, ours, club, home, 5000, until)
+	_check("will leave" in career.inbox[0].title, "the manager hears of it")
+	_check(not _decide(career, DecisionRules.OFFER_CONTRACT, [ours.id, 90000, until]), "too late to keep them")
+	career = CareerStore.from_text(CareerStore.to_text(career))
+	club = career.managed_club
+	while not LeagueRules.is_season_over(career):
+		WeekRules.finish_week(career)
+	CareerFactory.start_next_season(career)
+	var place := DecisionRules.place_of(club, target.id)
+	_check(place != -1 and club.squad[place].wage == 90000 and club.squad[place].contract_until == until
+			and club.squad[place].next_club == 0, "they arrive, on the wage agreed")
+	_check(DecisionRules.place_of(club, ours.id) == -1, "and ours has gone")
 
 
 ## A county board's targets, the sack, and moving to another county.

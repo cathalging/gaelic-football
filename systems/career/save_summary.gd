@@ -19,7 +19,9 @@ var saved_at := 0
 static func of(career: Career) -> SaveSummary:
 	var s := SaveSummary.new()
 	s.club = career.managed_club.club_name
-	s.player = career.controlled_player.display_name if career.is_player_career() else ""
+	if career.is_player_career():
+		s.player = Managers.names_text(career.managers.map(func(m: ManagerData) -> String:
+			return m.player.display_name))
 	s.world = career.world
 	s.progress = "%d, %s, %s" % [career.season,
 			LeagueRules.league_of(career, career.managed_club).league_name,

@@ -33,7 +33,6 @@ This is deliberate: it keeps systems shared and makes multiplayer feasible later
 ```
 res://
 ├── project.godot          # Config, autoloads, input map
-├── icon.svg
 ├── CLAUDE.md
 ├── docs/                  # Designs for what comes next (career-design.md)
 ├── autoloads/             # Global singletons (registered in project.godot)
@@ -72,10 +71,11 @@ res://
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
 │   └── sprites/           #   player sheets and crowd, made by tools/sprites/; menu
 │                          #   controls, made by tools/ui/
-└── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
-    ├── audio/             #   Python script that makes the sounds, and one that measures them
-    ├── sprites/           #   Blender script for the players, Pillow script for the crowd
-    └── ui/                #   draws the menu controls and builds the theme
+├── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
+│   ├── audio/             #   Python script that makes the sounds, and one that measures them
+│   ├── sprites/           #   Blender script for the players, Pillow script for the crowd
+│   └── ui/                #   draws the menu controls and builds the theme
+└── icon.svg
 ```
 
 **Rule of thumb for where code goes:**
@@ -370,6 +370,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **County board.** `CountyBoard` sets each county's league and championship targets (`ClubData.aim_position` and
   `aim_championship`, a `CountyBoard.Reached`) and moves its `board_confidence`; `JobRules` acts on it. In `PRO`
   careers `Finance` does the same work.
+- **Early deals.** `EarlyDeals`: once the last window has closed, a player in the last season of their contract can
+  agree to join another club next season (`PlayerData.next_club`). `ProSeason.turn_over()` moves them.
 - **Loans.** A borrowed player is in the squad they play for, with the owner in `PlayerData.loan_from`. Move them
   only through `LoanRules`, and leave them out of anything that sells, signs or releases.
 - **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which
@@ -408,9 +410,14 @@ Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/pro_w
 club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and line-up panels with
 `ui/career_hub/`. It is always a `PRO` career.
 
-- **Who runs the club.** `Career.is_player_career()` is true when `Career.controlled_player` is set.
+- **Who runs the club.** `Career.is_player_career()` is true when its `ManagerData` have a `player`.
   `Career.managed_club` is then the club they play for, `Managers.of()` is null for every club, and the
   computer runs them all. Leave rules that speak to a manager out of these careers.
+- **Several people** can each have a player, taking turns as managers do. `controlled_player`, `player_life` and
+  the inbox belong to whoever is in `Career.seat`. Never ask `p == career.controlled_player` in a rule about
+  everyone: use `Managers.owner_of()`, and `each_playing()` for something that happens to each of them. The last of
+  the people in a match to finish the week starts it (`can_kick_off()`), and `MatchSeats` asks who plays with what.
+  Someone who retires stays in the list with `has_retired` set, and is skipped. Same computer only so far.
 - **A week** is `PlayerLife.after_week()`, called by `WeekRules`: trust, fame, energy, pay, then
   `PlayerEvents` (life around the game), then `PlayerDeals` (bids, contracts, moves). At the end of a season it
   files a `PlayerCareerRecord` and `AwardRules` gives the awards. `PlayerLife.train()` replaces the usual training.
@@ -432,7 +439,7 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   turns white (`is_open`) by the same rule, so the arrow is always true. A one-two has to be run on to
   (`RETURN_AHEAD`), or two players could pass to each other for ever. `PlaceGuide` rings where the team needs them.
 
-Check with `tests/player_career_test_cli.gd` (whole careers, and prints how they went) and
+Check with `tests/shared_player_career_test_cli.gd` (with `--fixed-fps 60`), `tests/player_career_test_cli.gd` (whole careers, and prints how they went) and
 `godot --headless --fixed-fps 60 --path . -s tests/own_player_test_cli.gd` (screens and matches).
 
 ---

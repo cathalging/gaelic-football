@@ -13,13 +13,14 @@ const _ACADEMY_WORTH := 1.5
 const _COMFORTABLE := 27
 const _FREE_AGENTS_KEPT := 90
 ## Weeks into a season when the manager is told whose contracts are running out.
-const CONTRACT_WARNINGS: Array[int] = [6, 14]
+const CONTRACT_WARNINGS: Array[int] = [6, 12]
 
 
 ## What happened to one club's squad between seasons, to tell its manager.
 class SquadChanges:
 	var retired: Array[PlayerData] = []
 	var left: Array[PlayerData] = []
+	var joined: Array[PlayerData] = []
 	var back: Array[PlayerData] = []
 	var intake: Array[PlayerData] = []
 
@@ -32,6 +33,7 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 			changes[m.club] = SquadChanges.new()
 	var back := LoanRules.end_all(career)
 	var old_free_agents := career.free_agents.duplicate()
+	var leaving: Array[Array] = []   # [player, club] of those who agreed to join another
 	for club in career.clubs:
 		for p: PlayerData in club.squad.duplicate():
 			p.age += 1
@@ -40,14 +42,24 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 				SquadRules.remove(club, p)
 				if changes.has(club):
 					changes[club].retired.append(p)
+			elif p.next_club != 0:
+				leaving.append([p, club])
 			elif p.contract_until < career.season and Managers.owner_of(career, p) == null:
-				if not changes.has(club) and _is_worth_keeping(club, p):
+				if not changes.has(club) and is_worth_keeping(club, p):
 					ContractRules.sign_player(p, PlayerMarket.fair_wage(p),
 							career.season + rng.randi_range(1, ContractRules.LONGEST - 1))
 				else:
 					ContractRules.let_go(career, p, club)
 					if changes.has(club):
 						changes[club].left.append(p)
+	for row in leaving:
+		var p: PlayerData = row[0]
+		var from: ClubData = row[1]
+		var to := EarlyDeals.carry_out(career, p, from)
+		if changes.has(from):
+			changes[from].left.append(p)
+		if changes.has(to):
+			changes[to].joined.append(p)
 	_thin_free_agents(career, career.free_agents.filter(func(p: PlayerData) -> bool:
 		return p not in old_free_agents))
 	for club in career.clubs:
@@ -69,12 +81,12 @@ static func after_week(career: Career) -> void:
 		return
 	var names: Array[String] = []
 	for p in career.managed_club.squad:
-		if p.contract_until == career.season and p.loan_from == 0:
+		if p.contract_until == career.season and p.loan_from == 0 and p.next_club == 0:
 			names.append("%s, %d, rated %d" % [p.display_name, p.age, SquadRules.natural_rating(p)])
 	if not names.is_empty():
 		Inbox.ask(career, Inbox.CONTRACTS, ("%d contracts run out this season" % names.size()) if names.size() > 1 \
 				else "A contract runs out this season",
-				"These players leave for nothing at the end of the season unless they get a new contract. You can deal with each one on the Squad screen.\n\n%s" \
+				"These players leave for nothing at the end of the season unless they get a new contract, and other clubs can sign them for next season once the last transfer window has closed. You can deal with each one on the Squad screen.\n\n%s" \
 				% "\n".join(names), ["Offer them all what they ask for", "I'll see to it"], 30)
 
 
@@ -102,7 +114,7 @@ static func _bring_up(career: Career, club: ClubData, rng: RandomNumberGenerator
 	return out
 
 
-static func _is_worth_keeping(club: ClubData, p: PlayerData) -> bool:
+static func is_worth_keeping(club: ClubData, p: PlayerData) -> bool:
 	if p.age < 23:
 		return p.potential >= club.reputation - 8
 	return SquadRules.natural_rating(p) >= club.reputation - 9
@@ -149,7 +161,7 @@ static func _thin_free_agents(career: Career, new_ones: Array[PlayerData]) -> vo
 static func _tell_manager(career: Career, squad: SquadChanges) -> void:
 	var parts: Array[String] = []
 	for group: Array in [["Retired", squad.retired], ["Left when their contracts ran out", squad.left],
-			["Back from loan", squad.back], ["Up from the academy", squad.intake]]:
+			["Joined from other clubs", squad.joined], ["Back from loan", squad.back], ["Up from the academy", squad.intake]]:
 		if not group[1].is_empty():
 			parts.append("%s:\n%s" % [group[0], "\n".join(group[1].map(func(p: PlayerData) -> String:
 				return "%s, %d, %s, rated %d" % [p.display_name, p.age,

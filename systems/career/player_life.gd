@@ -72,6 +72,13 @@ static func is_over(career: Career) -> bool:
 			or (LeagueRules.is_season_over(career) and career.controlled_player.age >= LAST_AGE)
 
 
+## True once nobody has another season to play.
+static func is_everyone_over(career: Career) -> bool:
+	var over: Array[bool] = []
+	Managers.each_in_turn(career, func() -> void: over.append(is_over(career)))
+	return false not in over
+
+
 ## Between seasons, someone who has finished leaves their club while the others play on.
 static func retire_if_over(career: Career) -> void:
 	if is_over(career):

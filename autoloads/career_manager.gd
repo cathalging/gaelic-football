@@ -175,6 +175,9 @@ func can_kick_off() -> bool:
 	var fixture := managed_fixture()
 	if fixture == null or fixture.played or _closing or _must_choose_club():
 		return false
+	if active_career.is_player_career():   # the last of the people in it to finish starts it
+		return Managers.playing_in(active_career, fixture).all(func(seat: int) -> bool:
+			return seat == active_career.seat or active_career.managers[seat].is_ready)
 	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
 	return opponent == null or (opponent.is_ready and is_here(opponent))
 
@@ -191,6 +194,16 @@ func play_match(seat: MatchPlayerSlot) -> void:
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
 	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat)
+
+
+## Play the match with several people's own players in it. Each slot has its player_id, and its team
+## is filled in here.
+func play_match_together(slots: Array[MatchPlayerSlot]) -> void:
+	if slots.is_empty() or not _kick_off():
+		return
+	for slot in slots:
+		slot.team = int(_playing.away.squad.any(func(p: PlayerData) -> bool: return p.id == slot.player_id))
+	MatchEngine.play_as_players(_playing.home, _playing.away, _playing.match_seed, slots)
 
 
 ## Watch the managed match from the sideline, with the AI playing for both teams.
@@ -227,10 +240,9 @@ func _managed_side() -> int:
 func simulate_round() -> void:
 	if _closing or _must_choose_club() or LeagueRules.is_season_over(active_career):
 		return
-	var fixtures := active_career.managers.map(func(m: ManagerData) -> FixtureData:
-		return LeagueRules.club_fixture(active_career, m.club, active_career.current_round))
-	fixtures.append(managed_fixture())   # which may be a World Series team's
-	for fixture: FixtureData in fixtures:
+	var fixtures: Array[FixtureData] = []
+	Managers.each_in_turn(active_career, func() -> void: fixtures.append(managed_fixture()))
+	for fixture in fixtures:
 		if fixture != null and not fixture.played:
 			_simulator.add(fixture)
 	_close_round()
@@ -301,6 +313,16 @@ func add_manager(manager_name: String, club_id: int) -> bool:
 		return false
 	if active_career.managers[0].manager_name == "":
 		Managers.rename(active_career, 0, "Manager 1")   # there is somebody to tell them from now
+	_changed_managers()
+	return true
+
+
+## Another person joins a Player Career with a new player. Returns false if there is no room.
+func add_player(club_name: String, player: PlayerData, province: String) -> bool:
+	var clubs := active_career.clubs.filter(func(c: ClubData) -> bool: return c.club_name == club_name)
+	if _closing or clubs.is_empty() or LeagueRules.is_season_over(active_career) \
+			or PlayerCareerFactory.join(active_career, clubs[0], player, province) == -1:
+		return false
 	_changed_managers()
 	return true
 
@@ -499,7 +521,7 @@ func mark_read(message_id: int) -> void:
 ## Move on from a finished season to the next.
 func start_next_season() -> void:
 	if not LeagueRules.is_season_over(active_career) \
-			or (active_career.is_player_career() and PlayerLife.is_over(active_career)):
+			or (active_career.is_player_career() and PlayerLife.is_everyone_over(active_career)):
 		return
 	CareerFactory.start_next_season(active_career)
 	_prepare_round()
@@ -551,7 +573,7 @@ func _start_week() -> void:
 
 ## Seat the first manager at this computer for a new week.
 func _first_turn() -> void:
-	var here := managers_here()
+	var here := managers_here().filter(func(m: ManagerData) -> bool: return not m.is_ready)
 	active_career.seat = active_career.managers.find(here[0]) if not here.is_empty() else 0
 
 
@@ -576,7 +598,9 @@ func _file_result(f: FixtureData, result: Dictionary) -> void:
 	f.result = result
 	f.played = true
 	WeekRules.file_report(active_career, f)
-	if is_shared():
+	if active_career.is_player_career():
+		active_career.managers[active_career.seat].is_ready = is_shared()
+	elif is_shared():
 		for club: ClubData in [f.home, f.away]:
 			if Managers.is_run_by_a_person(active_career, club):
 				Managers.of(active_career, club).is_ready = true
@@ -616,7 +640,8 @@ func managers_here() -> Array[ManagerData]:
 
 ## Whether managers take turns here, so that each has to be asked for.
 func takes_turns() -> bool:
-	return managers_here().size() > 1 and not active_career.managers[active_career.seat].is_ready
+	return managers_here().filter(func(m: ManagerData) -> bool:
+		return m.life == null or not m.life.has_retired).size() > 1 and not active_career.managers[active_career.seat].is_ready
 
 
 ## How many managers are at other computers now.

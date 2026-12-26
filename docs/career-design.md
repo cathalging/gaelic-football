@@ -170,14 +170,14 @@ team talks, a news feed from around the world.
 *Needs:* step 2's player ratings (for form), an `InboxMessage` resource whose buttons
 are decisions, and a weekly update that runs when a week is completed.
 
-### 4. Transfers and money — mostly done
+### 4. Transfers and money — done
 
 As described above. Pro World comes alive here.
 
 Built: income, wages, budgets, the board's aim and mood, the academy and youth intake, contracts,
 free agents, bids both ways, the other clubs' transfers, scouting, the sack, job offers, loans
-and news of the other leagues. Still to do: signing players early whose contracts are ending, and
-loans between clubs nobody manages.
+(between other clubs too), news of the other leagues, and signing players for next season when
+their contracts are ending (`EarlyDeals`, once the last window has closed).
 
 *Needs:* step 1's contracts and values, and step 3's inbox for bids and answers. If transfers
 come before squad life, build the inbox first.
@@ -194,7 +194,10 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
 - [x] Call-ups: a World Series after the cup, for the four provinces and four other countries, picked
       from every club. In Player Careers only, so managers' seasons are as long as before.
 - [ ] Goalkeepers. The match has no way to play as one for long.
-- [ ] A few people with a player each in one world (with step 6).
+- [x] A few people with a player each in one career, at one computer. They take turns, and play the same
+      match together when they meet or are team-mates.
+- [ ] The same from several computers. Decisions are sent already, but they name a club, not a person, and
+      two people can be at one club.
 
 ### 6. Multiplayer careers — manager careers done
 
