@@ -11,6 +11,9 @@ extends RefCounted
 ## Geometry is in pixels from the relevant goal/end line (~13 px/m); the pitch extents
 ## come from PitchGeometry so the field size has one source of truth.
 
+## A card shown for a foul.
+enum Card { NONE, YELLOW, RED }
+
 # ── Referee geometry (px from the relevant goal/end line) ─────────────────────────
 const SMALL_SQ_DEPTH := 58.0     # small rectangle — kickouts & square-ball checks
 const SMALL_SQ_HW    := 91.0
@@ -39,6 +42,9 @@ const AI_PERFECT_CHANCE := 0.30   # roll < this               → clean steal
 const AI_SUCCESS_CHANCE := 0.65   # roll < this (and ≥ above) → knock loose; else fail
 const AI_FOUL_FRONT     := 0.06   # chance a failed front/side tackle is a foul
 const AI_FOUL_BEHIND    := 0.20   # chance a failed behind tackle is a foul
+# A foul knocks the carrier over and the ball out of their hands, unless they stay on
+# their feet and keep it. Nobody rides a tackle from behind.
+const STAY_UP_CHANCE    := 0.40
 
 
 ## The opposing team id (0 ↔ 1).

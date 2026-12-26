@@ -25,6 +25,10 @@ var last_touch_team: int = -1
 ## Set by match_scene before the first pass/shot so scoring logic can branch.
 var is_goal_attempt := false
 
+## Play is stopped and nobody may gather or strike the ball. Set by match_scene when the
+## whistle goes; cleared when the ball is next given to a player.
+var dead := false
+
 ## The player who took the current shot — set on release, used to credit scorers.
 ## Cleared on pick-up so a score is only credited to whoever actually shot it.
 var shooter: Node2D = null
@@ -120,6 +124,7 @@ func _physics_process(delta: float) -> void:
 func pick_up(new_carrier: Node2D) -> void:
 	ball_state   = State.CARRIED
 	carrier      = new_carrier
+	dead         = false
 	shooter      = null   # a fresh carry — clear any stale shooter credit
 	intended_receiver = null
 	height       = 0.0

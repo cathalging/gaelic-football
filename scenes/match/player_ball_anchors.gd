@@ -87,4 +87,14 @@ const ANCHORS: Dictionary = {
 		Vector3(0, -12, 0), Vector3(0, -7, 0), Vector3(0, -7, 0), Vector3(0, -9, 0), Vector3(0, -14, 0), Vector3(0, -19, 0), Vector3(0, -21, 0), Vector3(0, -21, 0),
 		Vector3(5, -11, 0), Vector3(6, -6, 0), Vector3(6, -6, 0), Vector3(6, -8, 0), Vector3(5, -13, 0), Vector3(4, -18, 0), Vector3(4, -20, 0), Vector3(4, -20, 0),
 	],
+	&"ref_card": [
+		Vector3(3, -20, 1), Vector3(3, -20, 1), Vector3(3, -23, 1), Vector3(4, -27, 1), Vector3(4, -30, 1), Vector3(4, -30, 1), Vector3(4, -30, 1), Vector3(4, -30, 1),
+		Vector3(1, -19, 1), Vector3(1, -20, 1), Vector3(1, -22, 1), Vector3(0, -27, 1), Vector3(0, -29, 1), Vector3(0, -29, 1), Vector3(0, -29, 1), Vector3(0, -29, 1),
+		Vector3(-2, -19, 1), Vector3(-1, -20, 1), Vector3(-2, -22, 1), Vector3(-4, -27, 1), Vector3(-5, -30, 1), Vector3(-5, -30, 1), Vector3(-5, -30, 1), Vector3(-5, -30, 1),
+		Vector3(-3, -21, 1), Vector3(-3, -21, 1), Vector3(-4, -24, 1), Vector3(-6, -29, 1), Vector3(-7, -32, 1), Vector3(-7, -32, 1), Vector3(-7, -32, 1), Vector3(-7, -32, 1),
+		Vector3(-3, -22, 0), Vector3(-3, -22, 0), Vector3(-3, -25, 0), Vector3(-4, -31, 0), Vector3(-4, -35, 0), Vector3(-4, -35, 0), Vector3(-4, -35, 0), Vector3(-4, -35, 0),
+		Vector3(-1, -22, 0), Vector3(-1, -23, 0), Vector3(-1, -26, 0), Vector3(0, -32, 0), Vector3(0, -36, 0), Vector3(0, -36, 0), Vector3(0, -36, 0), Vector3(0, -36, 0),
+		Vector3(2, -22, 0), Vector3(1, -23, 0), Vector3(2, -26, 0), Vector3(4, -31, 0), Vector3(5, -35, 0), Vector3(5, -35, 0), Vector3(5, -35, 0), Vector3(5, -35, 0),
+		Vector3(3, -21, 1), Vector3(3, -22, 0), Vector3(4, -24, 1), Vector3(6, -29, 1), Vector3(7, -32, 1), Vector3(7, -32, 1), Vector3(7, -32, 1), Vector3(7, -32, 1),
+	],
 }

@@ -28,7 +28,8 @@ const AI_SET_PIECE_DELAY := 1.5  # seconds an AI taker waits before kicking
 # SETTLE    — brief post-point pause: players hold, the ball is left to sail through
 #             the posts (the camera follows it) before the kickout is awarded, so a
 #             point isn't whisked off the line the instant it crosses.
-enum Play { LIVE, SET_PIECE, REPLAY, SETTLE }
+# WHISTLE   — a foul was just whistled: the referee signals and the taker walks to the ball.
+enum Play { LIVE, SET_PIECE, REPLAY, SETTLE, WHISTLE }
 var _play_state := Play.LIVE
 var _sp_timer     := 0.0
 var _sp_countdown := 0.0
@@ -72,15 +73,20 @@ var _pending_kickout_team := 1
 # Per-player score tally for the full-time top-scorers panel: AIPlayer → Vector2i(goals, points).
 var _scorers: Dictionary = {}
 
-# ── Advantage rule (Group C) ─────────────────────────────────────────────────────
-# After a foul, play is allowed to continue for a window. If the fouled team keeps
-# the ball they play on; if they lose it the free is pulled back to the foul spot.
-const ADVANTAGE_TIME := 2.5
-var _adv_active := false
-var _adv_timer  := 0.0
-var _adv_team   := -1
-var _adv_pos    := Vector2.ZERO
-var _adv_label  := ""
+# ── Fouls ─────────────────────────────────────────────────────────────────────────
+# A foul is either whistled or played on (FoulAdvantage decides). When it is whistled, play
+# stops for a moment (Play.WHISTLE) so the foul and the referee's signal can be seen while
+# the taker walks to the ball.
+const WHISTLE_TIME     := 1.3    # shortest stop before the free can be taken
+const WHISTLE_MAX_TIME := 2.6    # longest wait for the taker to get there
+const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
+const STAND_BACK_SPEED := 190.0  # how fast the other team is moved back from the spot
+const FOUL_SPILL_SPEED := 170.0  # speed the ball runs loose at when the carrier is knocked over
+var _foul := FoulAdvantage.new()
+var _official: MatchOfficial = null
+var _whistle_timer := 0.0
+var _whistle_label := ""
+var _whistle_spot  := Vector2.ZERO
 
 # ── The mark (Group C) ──────────────────────────────────────────────────────────
 # A clean catch from a kickout that travels beyond the 45 m line wins a free (mark).
@@ -257,6 +263,13 @@ func _ready() -> void:
 
 	_setup_slots()
 
+	_official = MatchOfficial.new()
+	_official.ball    = _ball
+	_official.players = _all_players()
+	_official.card_shown.connect(_hud.show_card)
+	add_child(_official)
+	_official.take_position()
+
 	add_child(_kick_preview)
 
 	_setup_wind()
@@ -305,6 +318,9 @@ func _physics_process(delta: float) -> void:
 	if _play_state == Play.SETTLE:
 		_tick_settle(delta)
 		return
+	if _play_state == Play.WHISTLE:
+		_tick_whistle(delta)
+		return
 	if _play_state == Play.SET_PIECE:
 		_tick_set_piece(delta)
 		return
@@ -327,6 +343,8 @@ func _physics_process(delta: float) -> void:
 		return   # a score just fired (→ SETTLE / REPLAY); don't also run mark/OOB this frame
 	_check_mark()
 	_tick_advantage(delta)
+	if _play_state != Play.LIVE:
+		return   # whistled
 	_check_out_of_bounds()
 	_update_power_bar()
 	_update_hud_indicators()
@@ -365,7 +383,7 @@ func _process(delta: float) -> void:
 	if _play_state == Play.REPLAY:
 		_tick_replay(delta)
 		return
-	if _clock_frozen or _play_state == Play.SET_PIECE or _play_state == Play.SETTLE:
+	if _clock_frozen or _play_state != Play.LIVE:
 		return
 	_match_time += delta * CLOCK_SPEED
 	_update_clock_display()
@@ -756,7 +774,7 @@ func _mistime_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var in_contact := defender.global_position.distance_to(victim.global_position) <= TACKLE_REACH
 	defender.mistime_tackle()
 	if in_contact and _is_foul(defender, victim):
-		_on_tackle_foul(victim.team, victim.global_position)
+		_on_tackle_foul(defender, victim)
 	else:
 		_hud.show_event("Mistimed!", 0.7)
 
@@ -887,8 +905,7 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 		# Failed tackle — usually just a missed challenge, only occasionally a foul
 		# (and a little more often when coming from behind).
 		if _is_foul(defender, victim):
-			defender.begin_tackle_cooldown(AIPlayer.TACKLE_COOLDOWN)
-			_on_tackle_foul(victim.team, victim.global_position)
+			_on_tackle_foul(defender, victim)
 		else:
 			defender.miss_tackle()
 
@@ -970,7 +987,7 @@ func _assign_chaser(team: Array) -> void:
 		var ai := t as AIPlayer
 		if ai.is_human_controlled:
 			continue
-		if ai.is_keeper:
+		if ai.is_keeper or ai.is_down():
 			continue
 		var d := ai.global_position.distance_to(recovery_point)
 		if d < best_dist:
@@ -986,7 +1003,7 @@ func _assign_press_pair(team: Array, carrier: AIPlayer) -> void:
 	var ranked: Array[AIPlayer] = []
 	for t in team:
 		var ai := t as AIPlayer
-		if ai.is_keeper or ai.is_human_controlled:
+		if ai.is_keeper or ai.is_human_controlled or ai.is_down():
 			continue
 		ranked.append(ai)
 	ranked.sort_custom(func(a: AIPlayer, b: AIPlayer) -> bool:
@@ -1206,7 +1223,7 @@ func _begin_settle(kickout_team: int) -> void:
 	_play_state          = Play.SETTLE
 	_settle_timer        = SCORE_SETTLE_TIME
 	_settle_kickout_team = kickout_team
-	_adv_active          = false   # the score ends any running advantage
+	_close_foul()                  # the score ends any running advantage
 	_freeze_all(true)              # players hold; the (flying) ball is unaffected
 
 
@@ -1233,6 +1250,12 @@ func _check_out_of_bounds() -> void:
 		bp = _ball.carrier.global_position
 	else:
 		bp = _ball.global_position
+
+	var is_out := absf(bp.y) > HALF_WIDTH \
+			or (absf(bp.x) > HALF_LENGTH and absf(bp.y) >= GOAL_HW)
+	if is_out and _foul.is_open() and _ball.last_touch_team == _foul.team:
+		_rule(_foul.lose_ball())   # the fouled team put it out: no advantage after all
+		return
 
 	# Sideline — thrown/kicked in by the team that did NOT put it out.
 	if abs(bp.y) > HALF_WIDTH:
@@ -1303,6 +1326,7 @@ func _on_half_over() -> void:
 		# Stop play dead for the interval: end any tackle, freeze everyone,
 		# and kill the ball so a shot in flight can't sneak in during the break.
 		_cancel_tackles()
+		_close_foul()
 		_halftime_pause = true
 		_freeze_all(true)
 		_ball.ball_state      = Ball.State.FREE
@@ -1405,63 +1429,103 @@ func _first_to_ball(forecast: KickForecast, kicker: AIPlayer) -> AIPlayer:
 
 # ── Events ─────────────────────────────────────────────────────────────────────
 
-## Steps violation — free kick to the opposition at the spot (play advantage first).
+## Steps violation — free to the opposition. They didn't have the ball, so there is no
+## advantage to play. If the carrier's own team was playing advantage, they get that free.
 func _on_foul(pos: Vector2, team: int) -> void:
-	_hud.show_event("Steps!", 1.5)
-	_begin_advantage(_other_team(team), pos, "Free kick")
+	if _foul.is_open() and _foul.team == team:
+		_rule(_foul.lose_ball())
+		return
+	_blow_whistle("Steps! Free kick", "Free kick", _other_team(team), pos, Referee.Card.NONE)
 
 
-## Illegal tackle — penalty if it happened in the large square the fouled team
-## is attacking, otherwise a free kick at the spot.
-func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
+## Illegal tackle. The carrier is knocked over, or rides it and keeps the ball. In the large
+## square it is a penalty; anywhere else the referee looks for an advantage first.
+func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
+	var spot := victim.global_position
+	var from_behind := not defender.is_legal_tackle_angle(victim)
+	var penalty := Referee.in_large_square(spot, signf(_attack_goal_x(victim.team)))
 	if _crowd_audio:
 		_crowd_audio.react_foul()
-	var attack_sign := signf(_attack_goal_x(fouled_team))
-	if Referee.in_large_square(pos, attack_sign):
-		# A cynical foul denying a goal chance in the square — straight red.
-		_hud.show_card(true)
-		_camera.add_shake(FOUL_SHAKE)
-		_award_penalty(fouled_team)
+	_play_sfx(_SFX_TACKLE, -2.0)
+	if not penalty and not from_behind and _rng.randf() < Referee.STAY_UP_CHANCE:
+		defender.foul_ridden_by(victim)
 	else:
-		# A clumsy illegal challenge — yellow card and a free (advantage permitting).
-		_hud.show_card(false)
-		_hud.show_event("Free — illegal tackle", 1.5)
-		_begin_advantage(fouled_team, pos, "Free — illegal tackle")
+		defender.knock_down(victim, FOUL_SPILL_SPEED)
+		_camera.add_shake(FOUL_SHAKE)
+	if penalty:
+		_blow_whistle("Penalty!", "Penalty!", victim.team, _penalty_spot(victim.team), Referee.Card.RED)
+		return
+	_hud.show_event("Foul!", 0.9)
+	_foul.open(victim.team, spot, Referee.Card.YELLOW if from_behind else Referee.Card.NONE)
 
 
-# ── Advantage rule ───────────────────────────────────────────────────────────--
-
-## Start playing advantage for `team` after a foul: remember the pending free, then
-## let play run for ADVANTAGE_TIME. _tick_advantage decides whether to wave it on or
-## pull it back. A goal-denying foul in the square goes straight to a penalty and
-## never reaches here.
-func _begin_advantage(team: int, pos: Vector2, label: String) -> void:
-	_adv_active = true
-	_adv_timer  = ADVANTAGE_TIME
-	_adv_team   = team
-	_adv_pos    = pos
-	_adv_label  = label
-	_hud.show_event("Advantage", 1.0)
-
+# ── Advantage and the whistle ─────────────────────────────────────────────────--
 
 func _tick_advantage(delta: float) -> void:
-	if not _adv_active:
-		return
-	_adv_timer -= delta
 	var carrier := _current_carrier()
-	# Opposition won the ball back → no advantage came of it, pull it back now.
-	if carrier != null and carrier.team != _adv_team:
-		_finish_advantage(true)
-		return
-	if _adv_timer <= 0.0:
-		# Window up: if the fouled team has possession, play on; else award the free.
-		_finish_advantage(carrier == null or carrier.team != _adv_team)
+	_rule(_foul.update(delta, carrier.team if carrier != null else -1))
 
 
-func _finish_advantage(award: bool) -> void:
-	_adv_active = false
-	if award:
-		_award_free(_adv_team, _adv_pos)
+## Act on the referee's ruling about the open foul.
+func _rule(ruling: FoulAdvantage.Ruling) -> void:
+	match ruling:
+		FoulAdvantage.Ruling.ADVANTAGE:
+			_official.signal_advantage()
+			_hud.set_status("Advantage — %s" % ("Home" if _foul.team == 0 else "Away"))
+		FoulAdvantage.Ruling.OVER:
+			_official.end_signal()
+			_hud.clear_status()
+		FoulAdvantage.Ruling.FREE:
+			_blow_whistle("Free kick!", "Free kick", _foul.team, _foul.spot, _foul.card)
+		FoulAdvantage.Ruling.CALL_BACK:
+			_blow_whistle("Called back! Free kick", "Free kick", _foul.team, _foul.spot, _foul.card)
+
+
+## Forget any open foul, because a score or another restart has overtaken it.
+func _close_foul() -> void:
+	if _foul.is_open():
+		_foul.close()
+		_official.end_signal()
+		_hud.clear_status()
+
+
+## Stop play for a foul. The referee signals and the taker walks to `spot`; then
+## _tick_whistle hands over to the set piece called `label`.
+func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card: Referee.Card) -> void:
+	_foul.close()
+	_cancel_tackles()
+	_kickout_pending = false
+	_play_state    = Play.WHISTLE
+	_whistle_timer = 0.0
+	_whistle_label = label
+	_whistle_spot  = _clamp_to_pitch(spot)
+	_play_sfx(_SFX_WHISTLE, -2.0)
+	_official.signal_free(team, card)
+	_hud.clear_status()
+	_hud.hide_power()
+	_hud.show_event(event, 1.4)
+	for t in _all_players():
+		var ai := t as AIPlayer
+		ai._drop_carry()
+		ai.cancel_windup()
+		ai.is_ball_chaser   = false
+		ai.is_press_support = false
+	if _ball.ball_state == Ball.State.CARRIED:
+		_ball.ball_state = Ball.State.FREE
+	_ball.carrier = null
+	_ball.dead    = true
+	_sp_taker = _nearest_player(team, _whistle_spot)
+	_sp_taker.ordered_to = _whistle_spot
+	_camera.ball = _sp_taker   # the ball may be far from where the free is
+
+
+func _tick_whistle(delta: float) -> void:
+	_whistle_timer += delta
+	_update_hud_indicators()
+	_push_opponents_back(_sp_taker.team, _whistle_spot, STAND_BACK_SPEED * delta)
+	var there := _sp_taker.global_position.distance_to(_whistle_spot) <= WHISTLE_ARRIVED
+	if (there and _whistle_timer >= WHISTLE_TIME) or _whistle_timer >= WHISTLE_MAX_TIME:
+		_award_set_piece(_whistle_label, _whistle_spot, _sp_taker)
 
 
 # ── The mark ──────────────────────────────────────────────────────────────────--
@@ -1490,10 +1554,9 @@ func _award_free(team: int, pos: Vector2) -> void:
 	_award_set_piece("Free kick", spot, _nearest_player(team, spot))
 
 
-func _award_penalty(team: int) -> void:
+func _penalty_spot(team: int) -> Vector2:
 	var goal_x := _attack_goal_x(team)
-	var spot   := Vector2(goal_x - signf(goal_x) * Referee.PENALTY_DIST, 0.0)
-	_award_set_piece("Penalty!", spot, _nearest_player(team, spot))
+	return Vector2(goal_x - signf(goal_x) * Referee.PENALTY_DIST, 0.0)
 
 
 func _award_45(team: int, end_sign: float, y: float) -> void:
@@ -1537,10 +1600,12 @@ func _award_square_ball(defending_team: int) -> void:
 ## Pass `reset_home` (kickouts) to snap both teams back to their formation spots
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
-	_play_sfx(_SFX_WHISTLE, -4.0)
+	if _play_state != Play.WHISTLE:   # already blown for a foul
+		_play_sfx(_SFX_WHISTLE, -4.0)
 	_cancel_tackles()
 	# Any whistle ends a running advantage and clears a pending mark.
-	_adv_active      = false
+	_close_foul()
+	_camera.ball     = _ball
 	_kickout_pending = false
 	_play_state   = Play.SET_PIECE
 	_sp_timer     = 0.0
@@ -1562,6 +1627,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 		ai.set_piece_locked   = false
 		ai.is_ball_chaser     = false
 		ai.frozen             = false
+		ai.ordered_to         = Vector2.INF
 
 	# A kickout resets both teams to their formation starting spots, so play
 	# restarts from a clean shape rather than wherever the last passage ended.
@@ -1570,6 +1636,8 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 
 	taker.global_position = spot
 	_give_ball_to(taker, spot)
+	if reset_home:
+		_official.take_position()
 	taker.is_set_piece_taker = true
 	taker.set_piece_locked   = true   # can aim during the countdown, but not yet kick
 	taker.frozen             = true   # the taker holds the spot until they release it
@@ -1678,19 +1746,21 @@ func _reset_to_home_positions() -> void:
 		ai.global_position = ai.home_position
 		ai.velocity        = Vector2.ZERO
 		ai._dash_time      = 0.0   # kill any in-flight dash burst so they hold the spot
+		ai.get_up()
 
 
-## Shove every opponent of `taker_team` out to Referee.SET_PIECE_RETREAT from the ball.
-func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
+## Move every opponent of `taker_team` out to Referee.SET_PIECE_RETREAT from the ball, by at
+## most `step` px each.
+func _push_opponents_back(taker_team: int, spot: Vector2, step: float = INF) -> void:
 	var opp: Array = _team_b if taker_team == 0 else _team_a
 	var retreat := Referee.SET_PIECE_RETREAT
 	for t in opp:
 		var ai := t as AIPlayer
 		var off := ai.global_position - spot
 		var d := off.length()
-		if d < retreat:
+		if d < retreat and not ai.is_down():
 			var dir := off.normalized() if d > 0.01 else Vector2.UP
-			ai.global_position = _clamp_to_pitch(spot + dir * retreat)
+			ai.global_position = _clamp_to_pitch(spot + dir * minf(retreat, d + step))
 
 
 ## Push any player overlapping the taker out to a clear gap, so a teammate (or the
@@ -1699,7 +1769,7 @@ func _separate_from_taker(taker: AIPlayer) -> void:
 	var min_d := AIPlayer.PLAYER_RADIUS * 2.4
 	for t in _team_a + _team_b:
 		var ai := t as AIPlayer
-		if ai == taker:
+		if ai == taker or ai.is_down():
 			continue
 		var off := ai.global_position - taker.global_position
 		var d := off.length()
@@ -1767,6 +1837,8 @@ func _nearest_player(team: int, spot: Vector2) -> AIPlayer:
 	var best_dist := INF
 	for t in roster:
 		var ai := t as AIPlayer
+		if ai.is_down():
+			continue
 		var d := ai.global_position.distance_to(spot)
 		if d < best_dist:
 			best_dist = d
@@ -1809,6 +1881,7 @@ func _record_frame() -> void:
 		"pos":    positions,
 		"fac":    facings,
 		"pose":   poses,
+		"official": _official.recorded(),
 	})
 	if _replay_frames.size() > REPLAY_FRAMES:
 		_replay_frames.pop_front()
@@ -1821,10 +1894,12 @@ func _start_replay(kickout_team: int) -> void:
 		_award_kickout(kickout_team)   # not enough footage — skip straight to the kickout
 		return
 	_cancel_tackles()
+	_close_foul()
 	_play_state = Play.REPLAY
 	_replay_pos = 0.0
 	_replay_dt  = maxf(get_physics_process_delta_time(), 0.0001)
 	_ball.replay_frozen = true
+	_official.replay = true
 	for t in _all_players():
 		(t as AIPlayer).replay = true
 	_hud.set_status("REPLAY")
@@ -1848,6 +1923,7 @@ func _apply_replay_frame(frame: Dictionary) -> void:
 	var positions: PackedVector2Array = frame["pos"]
 	var facings:   PackedVector2Array = frame["fac"]
 	var poses:     PackedInt32Array   = frame["pose"]
+	_official.show_recorded(frame["official"])
 	var players := _all_players()
 	for i in players.size():
 		var ai := players[i] as AIPlayer
@@ -1859,6 +1935,7 @@ func _apply_replay_frame(frame: Dictionary) -> void:
 
 func _finish_replay() -> void:
 	_ball.replay_frozen = false
+	_official.replay = false
 	for t in _all_players():
 		(t as AIPlayer).replay = false
 	_replay_frames.clear()

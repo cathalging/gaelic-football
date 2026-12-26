@@ -106,7 +106,7 @@ func _draw() -> void:
 		var left  := tip + Vector2(-7.0, -13.0)
 		var right := tip + Vector2( 7.0, -13.0)
 		draw_colored_polygon(PackedVector2Array([left, right, tip]), _p.marker_color)
-	if _p._stun_timer > 0.0:
+	if _p._stun_timer > 0.0 and not _p.is_down():
 		_draw_stun_stars()
 	if _p.tackle_windup > 0.0 and not _p.replay:
 		_draw_warning()

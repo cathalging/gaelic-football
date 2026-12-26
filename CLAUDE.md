@@ -330,6 +330,16 @@ tunables, with their home file:
   the odds in `Referee`, shared with `MatchRunner`. An AI tackling a person must always show
   its wind-up first. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
+- **Fouls.** A foul knocks the carrier over, or they ride it and keep the ball
+  (`Referee.STAY_UP_CHANCE`). `FoulAdvantage` (`systems/match/foul_advantage.gd`) then rules:
+  play on only if the fouled team has the ball, called back for the free if they lose it
+  within `ADVANTAGE_TIME`. A whistle goes through `_blow_whistle()` and the `WHISTLE` play
+  state, so the signal is seen before the set piece. Fouls are rare on purpose; the odds are
+  `AI_FOUL_*` in `Referee`. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/foul_test_cli.gd`.
+- **The referee on the pitch** is `MatchOfficial` (`scenes/match/match_official.gd`):
+  presentation only, no physics body, and nothing in the match may read it. `Referee` is the
+  rules. Their animations are the `ref_*` sheets.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
   step counter fills (lower = fills faster, forcing a solo/bounce sooner).
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms

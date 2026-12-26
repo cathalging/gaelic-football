@@ -1111,6 +1111,8 @@ func _check_out_of_bounds() -> void:
 
 # ── Referee awards → set pieces ───────────────────────────────────────────────────--
 
+## The played match looks for an advantage first (FoulAdvantage). Here a foul is always a free
+## or penalty at once, which is what most of them come to.
 func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
 	var attack_sign := signf(Referee.attack_goal_x(fouled_team))
 	if Referee.in_large_square(pos, attack_sign):

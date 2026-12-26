@@ -24,6 +24,8 @@ const JOCKEY_FPS := 12.0
 const IDLE_FPS   := 6.0
 const REACH_TIME := 0.25    # seconds before a dropping ball lands that the arms go up
 const CATCH_MEMORY := 0.12  # a ball gathered this soon after flying was caught, not picked up
+const FALL_FPS := 11.0      # going down and getting up after a foul
+const LYING_FRAME := 4
 const TURN_SLACK := 0.12    # rad past a direction's edge before the sprite turns to the next
 
 # One-shot playback speeds, frames per second.
@@ -65,6 +67,13 @@ func update(p: AIPlayer, delta: float) -> void:
 	var speed := p.velocity.length() if not p.frozen else 0.0
 	_moving = speed > (RUN_STOP if _moving else RUN_START)
 
+	if p.is_down():
+		_one_shot = &""
+		_show_fall(p)
+		direction  = turned(direction, p.facing)
+		shows_ball = false
+		return
+
 	if _one_shot != &"":
 		_time += ONE_SHOT_FPS[_one_shot] * delta
 		if _time >= PlayerFrames.FRAME_COUNT or _is_cut_short(p):
@@ -74,7 +83,7 @@ func update(p: AIPlayer, delta: float) -> void:
 	else:
 		_choose_loop(p, speed, delta)
 
-	_turn_to(_visual_facing(p))
+	direction = turned(direction, _visual_facing(p))
 	shows_ball = p.is_carrying
 
 
@@ -174,6 +183,14 @@ func _show_wind_up(p: AIPlayer) -> void:
 	_show(&"kick", int(clampf(p.windup_power() * 4.0, 0.0, STRIKE_FRAME - 1.0)))
 
 
+## Down in the first frames, up in the last, and lying still in between.
+func _show_fall(p: AIPlayer) -> void:
+	var falling := int((AIPlayer.DOWN_TIME - p.down_time_left()) * FALL_FPS)
+	var rising := PlayerFrames.FRAME_COUNT - 1 - int(p.down_time_left() * FALL_FPS)
+	_show(&"knocked_forward" if p.fell_forward else &"knocked_back",
+			maxi(mini(falling, LYING_FRAME), rising))
+
+
 ## Shadowing the carrier, or a goalkeeper set on their line.
 func _is_containing(p: AIPlayer) -> bool:
 	if p.is_carrying or p.frozen:
@@ -213,11 +230,12 @@ func _visual_facing(p: AIPlayer) -> Vector2:
 	return p.facing
 
 
-## Turn to the nearest of the drawn directions, holding on slightly past the edge between
-## two of them so a heading that sits on it doesn't flicker.
-func _turn_to(facing: Vector2) -> void:
-	if facing.length() < 0.01:
-		return
+## The drawn direction nearest `facing`, holding on to `current` slightly past the edge
+## between two of them so a heading that sits on it doesn't flicker.
+static func turned(current: int, toward: Vector2) -> int:
+	if toward.length() < 0.01:
+		return current
 	var sector := TAU / PlayerFrames.DIRECTIONS
-	if absf(angle_difference(direction * sector, facing.angle())) > sector * 0.5 + TURN_SLACK:
-		direction = posmod(roundi(facing.angle() / sector), PlayerFrames.DIRECTIONS)
+	if absf(angle_difference(current * sector, toward.angle())) > sector * 0.5 + TURN_SLACK:
+		return posmod(roundi(toward.angle() / sector), PlayerFrames.DIRECTIONS)
+	return current

@@ -27,6 +27,7 @@ const SHEET_DIR := "res://assets/sprites/player/"
 const ANIMATIONS: Array[StringName] = [
 	&"idle", &"run", &"carry", &"carry_run", &"solo", &"bounce", &"kick", &"hand_pass",
 	&"catch", &"pickup", &"tackle", &"jockey", &"stunned",
+	&"knocked_forward", &"knocked_back",
 ]
 
 # Loaded sheets, animation → [body, kit]. Shared by every player.

@@ -78,6 +78,11 @@ const STUN_KNOCK_LOOSE := 0.6    # carrier stun after the ball is knocked loose
 const SPILL_TIME       := 0.25   # after knocking the ball loose, the tackler can't gather it
 								# for this long, or it would never get clear of their hands
 const STUN_MISS        := 1.0    # tackler stun after a failed tackle
+const STUN_FOUL        := 0.8    # fouler stun, so they can't gain from the foul
+const DOWN_TIME        := 1.7    # how long a fouled player is on the ground, getting up included
+const KNOCK_DOWN_SPEED := 230.0  # how hard they go down …
+const DOWN_DRAG        := 5.0    # … and how quickly they slide to a stop
+const BODY_LAYER       := 1      # physics layer players are on, except while on the ground
 
 # Team shape / spacing — keeps players in distinct lanes instead of clumping. The
 # off-ball spacing nudge (SEP_RADIUS / SEP_PUSH_MAX) and the zonal block's slide toward
@@ -295,6 +300,14 @@ var _spill_time      := 0.0  # >0 just after knocking the ball loose (can't gath
 var _reach_time      := 0.0  # seconds spent within a person's reach of the enemy carrier
 var _lunge_time      := 0.0  # >0 while lunging into a tackle
 var _lunge_target: AIPlayer = null
+var _down_time       := 0.0  # >0 while on the ground after being fouled
+
+## Which way this player went down: true onto their face, false onto their back.
+var fell_forward := true
+
+## Where match_scene has told this player to go, whoever controls them: the taker of a free,
+## walking to the ball. Vector2.INF for nowhere.
+var ordered_to := Vector2.INF
 
 ## Seconds until this AI's tackle on a person lands; 0 when it isn't making one. Set by
 ## match_scene, and shown as a warning.
@@ -456,10 +469,26 @@ func _physics_process(delta: float) -> void:
 		redraw()
 		return
 
+	# On the ground after a foul.
+	if _down_time > 0.0:
+		_down_time -= delta
+		velocity = velocity.lerp(Vector2.ZERO, DOWN_DRAG * delta)
+		move_and_slide()
+		if _down_time <= 0.0:
+			get_up()
+		redraw()
+		return
+
 	# Stunned — frozen in place for a moment (after losing the ball or a missed
 	# tackle). No movement, no actions; a carried ball would already be gone.
 	if _stun_timer > 0.0:
 		velocity = velocity.lerp(Vector2.ZERO, DECEL * delta)
+		move_and_slide()
+		redraw()
+		return
+
+	if ordered_to.is_finite():
+		_move_toward(ordered_to, _run_speed(), delta)
 		move_and_slide()
 		redraw()
 		return
@@ -529,7 +558,7 @@ func _update_stamina(delta: float) -> void:
 ## off cooldown, and having spent enough time pressing the carrier up close (see
 ## _update_tackle_engagement). The proximity dwell is what stops instant steals.
 func can_tackle() -> bool:
-	return not is_carrying and _stun_timer <= 0.0 and _tackle_cd <= 0.0 \
+	return not is_carrying and not is_down() and _stun_timer <= 0.0 and _tackle_cd <= 0.0 \
 			and _engage_time >= TACKLE_ENGAGE_TIME
 
 
@@ -542,7 +571,7 @@ func tackle_chance(carrier: AIPlayer) -> TackleRules.Chance:
 
 ## True if a person controlling this player could tackle, were a chance on.
 func is_ready_to_tackle() -> bool:
-	return not is_carrying and not frozen and _stun_timer <= 0.0 \
+	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 \
 			and _tackle_cd <= 0.0 and _lunge_time <= 0.0
 
 
@@ -619,6 +648,63 @@ func knock_loose(victim: AIPlayer, dir: Vector2, speed: float) -> void:
 		ball.vertical_speed = 0.0
 	_spill_time = SPILL_TIME
 	begin_tackle_cooldown(TACKLE_COOLDOWN)
+
+
+## Outcome: a foul that puts the carrier on the ground. The ball spills ahead of them.
+func knock_down(victim: AIPlayer, ball_speed: float) -> void:
+	var push := victim.global_position - global_position
+	push = push.normalized() if push.length() > 0.01 else victim.facing
+	victim._drop_carry()
+	victim.fall(push)
+	if ball:
+		ball.carrier    = null
+		ball.ball_state = Ball.State.FREE
+		ball.velocity   = push * ball_speed
+		ball.height     = 0.0
+		ball.vertical_speed = 0.0
+	_foul_recovery()
+
+
+## Outcome: a foul the carrier stays on their feet through, still holding the ball.
+func foul_ridden_by(victim: AIPlayer) -> void:
+	victim._solo_slow = SOLO_SLOW_DURATION
+	victim._tackle_immunity = maxf(victim._tackle_immunity, TACKLE_IMMUNITY)
+	_foul_recovery()
+
+
+func _foul_recovery() -> void:
+	apply_stun(STUN_FOUL)
+	begin_tackle_cooldown(TACKLE_COOLDOWN)
+	_reach_time = 0.0
+
+
+## Go to ground, pushed along `push`. Others can run over a player who is down, so the body
+## can't block the free.
+func fall(push: Vector2) -> void:
+	fell_forward = facing.dot(push) >= 0.0
+	facing       = push if fell_forward else -push
+	velocity     = push * KNOCK_DOWN_SPEED
+	_down_time   = DOWN_TIME
+	_stun_timer  = 0.0
+	_dash_time   = 0.0
+	cancel_windup()
+	collision_layer = 0
+	collision_mask  = 0
+
+
+func get_up() -> void:
+	_down_time = 0.0
+	collision_layer = BODY_LAYER
+	collision_mask  = BODY_LAYER
+
+
+func is_down() -> bool:
+	return _down_time > 0.0
+
+
+## Seconds left on the ground.
+func down_time_left() -> float:
+	return _down_time
 
 
 ## Outcome: missed tackle. This defender is stunned and put on a long cooldown.
@@ -1349,7 +1435,7 @@ func _human_shoot(power: float, is_goal: bool) -> void:
 func _try_first_time_shot() -> void:
 	if is_carrying or ball == null:
 		return
-	if ball.ball_state == Ball.State.CARRIED:
+	if ball.ball_state == Ball.State.CARRIED or ball.dead:
 		return
 	if global_position.distance_to(ball.global_position) > FIRST_TIME_RANGE:
 		return
@@ -1531,6 +1617,8 @@ func reset_for_restart(pos: Vector2) -> void:
 	_engage_time     = 0.0
 	_spill_time      = 0.0
 	_reach_time      = 0.0
+	ordered_to       = Vector2.INF
+	get_up()
 	tackle_windup    = 0.0
 	end_lunge()
 	_dash_time       = 0.0
@@ -1545,7 +1633,8 @@ func reset_for_restart(pos: Vector2) -> void:
 ## True if this player could gather a loose ball right now. Who actually gets it is
 ## decided once for both teams in match_scene._resolve_pickups.
 func can_pick_up() -> bool:
-	return not is_carrying and not frozen and _stun_timer <= 0.0 and _spill_time <= 0.0
+	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 \
+			and _spill_time <= 0.0 and not ball.dead
 
 
 ## Take possession of the ball.
