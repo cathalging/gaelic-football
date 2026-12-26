@@ -149,6 +149,7 @@ static func _change(career: Career, change: Change, amount: float) -> void:
 			p.injury = "a sore knee"
 			p.injury_weeks = maxi(p.injury_weeks, by)
 			SquadRules.pick_best(career.managed_club)
+			SeriesRules.replace_injured(career)
 
 
 static func _can_happen(career: Career, when: String, stats: PlayerMatchStats) -> bool:
@@ -172,11 +173,12 @@ static func _can_happen(career: Career, when: String, stats: PlayerMatchStats) -
 
 
 static func _lost(career: Career) -> bool:
-	var f := LeagueRules.club_fixture(career, career.managed_club, career.current_round)
+	var team := SeriesRules.team_of(career)
+	var f := LeagueRules.club_fixture(career, team, career.current_round)
 	if f == null:
 		return false
 	var lead := LeagueRules.home_total(f) - LeagueRules.away_total(f)
-	return lead < 0 if f.home == career.managed_club else lead > 0
+	return lead < 0 if f.home == team else lead > 0
 
 
 ## Somebody else in the squad: an older one if they are to teach the player something.

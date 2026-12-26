@@ -15,8 +15,11 @@ func _ready() -> void:
 func show_career(career: Career) -> void:
 	var records := career.player_life.records
 	var totals := PlayerLife.totals(career)
+	var caps := PlayerLife.caps(career)
 	%Totals.text = "%d matches, %d-%02d, %d assists" % [totals.appearances, totals.goals,
 			totals.points, totals.assists]
+	if caps > 0:
+		%Totals.text += ". %d for %s" % [caps, SeriesRules.name_of_team(career, career.controlled_player)]
 	%Seasons.clear()
 	%Seasons.create_item()
 	var honours: Array[String] = []
@@ -32,7 +35,7 @@ func show_career(career: Career) -> void:
 	%Ranking.create_item()
 	var best := AwardRules.world_ranking(career, RANKED)
 	for i in best.size():
-		var latest: PlayerSeasonStats = best[i].seasons.back()
+		var latest := SeasonStats.of(best[i], career.season, TransferRules.club_of(career, best[i].id))
 		var row := _add_row(%Ranking, [i + 1, best[i].display_name, latest.club.club_name,
 				"%.2f" % latest.average_rating()], [1, 2])
 		if best[i] == career.controlled_player:

@@ -90,7 +90,7 @@ static func _ask_for_games(career: Career) -> bool:
 		return false
 	var p := career.controlled_player
 	career.player_life.talk_wait = _TALK_WAIT
-	var short_by := PlayerLife.bar_to_clear(career) - SquadRules.natural_rating(p)
+	var short_by := PlayerLife.bar_to_clear(career, career.managed_club) - SquadRules.natural_rating(p)
 	if career.managed_club.squad.find(p) < SquadRules.STARTERS:
 		p.trust = mini(p.trust + 1, 100)
 		Inbox.post(career, Inbox.NEWS, "A word with the manager",
