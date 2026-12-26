@@ -111,7 +111,8 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			_tire_and_recover(club, p, share, rng)
 			_mood(p, started, played, rating if share > 0.0 else 0.0, margin, standard)
 			_health(career, club, p, share, rng)
-	_hear_from_players(career, rng)
+	if not career.is_player_career():
+		Managers.each_in_turn(career, _hear_from_players.bind(career, rng))
 
 
 ## Get everyone ready for a new season: rested, mostly healed, and wiping the slate clean.
@@ -201,14 +202,12 @@ static func _mood(p: PlayerData, started: bool, played: bool, rating: float, mar
 
 static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
 		rng: RandomNumberGenerator) -> void:
-	var is_managed := club == career.run_by_person()
 	if p.injury_weeks > 0:
 		p.injury_weeks -= 1
 		if p.injury_weeks == 0:
 			p.injury = ""
-			if is_managed:
-				Inbox.post(career, Inbox.NEWS, "%s is fit again" % p.display_name,
-						"%s has recovered and can be picked." % p.display_name)
+			Inbox.tell(career, club, "%s is fit again" % p.display_name,
+					"%s has recovered and can be picked." % p.display_name)
 		return
 	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
 	var chance := _MATCH_INJURY * share + _TRAINING_INJURY
@@ -217,10 +216,10 @@ static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
 	var injury := _pick_injury(rng)
 	p.injury = injury[0]
 	p.injury_weeks = rng.randi_range(injury[1], injury[2])
-	if is_managed:
-		var m := Inbox.post(career, Inbox.NEWS, "%s is injured" % p.display_name,
-				"%s has %s and will be out for %s." % [p.display_name, p.injury,
-				weeks_text(p.injury_weeks)])
+	var m := Inbox.tell(career, club, "%s is injured" % p.display_name,
+			"%s has %s and will be out for %s." % [p.display_name, p.injury,
+			weeks_text(p.injury_weeks)])
+	if m != null:
 		m.player_id = p.id
 
 
@@ -259,9 +258,7 @@ static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> vo
 			return
 		if m.season == career.season and career.current_round - m.week < _ASKS_AGAIN_AFTER:
 			asked[m.player_id] = true
-	var club := career.run_by_person()
-	if club == null:
-		return
+	var club := career.managed_club
 	var standard := _starting_standard(club)
 	for p in club.squad:
 		if p.weeks_out >= _PATIENCE and p.morale < _ASKS_BELOW and p.promise_weeks == 0 \

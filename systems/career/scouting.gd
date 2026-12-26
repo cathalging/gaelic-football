@@ -103,7 +103,7 @@ static func watch(career: Career, club: ClubData, p: PlayerData, start: bool) ->
 
 ## A manager still knows a player who has just left.
 static func remember(career: Career, club: ClubData, p: PlayerData) -> void:
-	if club == career.run_by_person():
+	if Managers.is_run_by_a_person(career, club):
 		_learn(club, p, COMPLETE)
 
 

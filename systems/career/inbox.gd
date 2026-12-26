@@ -1,7 +1,7 @@
 class_name Inbox
 extends RefCounted
 ## Inbox — writes messages to the manager and carries out their answers. Messages live in
-## Career.inbox, newest first.
+## Career.inbox, newest first, which is the one of the manager whose turn it is.
 
 ## Something that happened, with nothing to answer.
 const NEWS := "news"
@@ -42,6 +42,19 @@ static func post(career: Career, kind: String, title: String, text: String) -> I
 	if career.inbox.size() > KEPT:
 		career.inbox.resize(KEPT)
 	return m
+
+
+## Tell the manager of a club something. Returns null, telling nobody, if no person runs it.
+static func tell(career: Career, club: ClubData, title: String, text: String) -> InboxMessage:
+	if not Managers.is_run_by_a_person(career, club):
+		return null
+	return Managers.as_manager_of(career, club, func() -> InboxMessage:
+		return post(career, NEWS, title, text))
+
+
+## Tell every manager the same.
+static func tell_everyone(career: Career, title: String, text: String) -> void:
+	Managers.each_in_turn(career, func() -> void: post(career, NEWS, title, text))
 
 
 ## A message that asks for an answer within some weeks. Fill in who it is about.

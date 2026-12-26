@@ -122,7 +122,7 @@ static func end_season(career: Career) -> void:
 					roundi((reputations[i] - club.reputation) * 0.35) + int(i == 0), -4, 4)
 			_judge(club, i + 1)
 	for club in career.clubs:
-		_settle_with_owners(club, club == career.run_by_person())
+		_settle_with_owners(club, Managers.is_run_by_a_person(career, club))
 	var idle_weeks := WEEKS_IN_YEAR - LeagueRules.last_round(career)
 	for club in career.clubs:
 		_pay_weeks(club, idle_weeks)

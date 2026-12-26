@@ -145,6 +145,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `LeagueData`   | `systems/data/league_data.gd`   | One league's name and shape            |
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `ScoutReport`  | `systems/data/scout_report.gd` | What scouts know about one player      |
+| `ManagerData`  | `systems/data/manager_data.gd`  | One person managing a club, their inbox and dealings |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
@@ -319,6 +320,11 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   series and Tailteann Cup, whose matches have `FixtureData.cup` set), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
   up and ageing players), `PlayerMarket` (value and wages), `SquadRules` (ratings and picking a team).
   Tables and values are always worked out, never stored.
+- **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight in a `PRO` career, and
+  `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
+  Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
+  `Managers.is_run_by_a_person(career, club)` to know if the computer decides for a club, and tell people things
+  with `Inbox.tell()` or `tell_everyone()`. A career with one manager must play exactly as if there were no others.
 - **Decisions.** Everything a manager does is a `ManagerDecision` passed to `CareerManager.decide()`
   and carried out by `DecisionRules`, which must refuse anything not allowed. Name players and clubs
   by `id`. This is what multiplayer careers will send to each other.
@@ -368,7 +374,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
   `PACE_SPREAD`: twelve rating points are worth about five points a match.
 
-Check with `godot --headless --path . -s tests/career_test_cli.gd` and `tests/pro_world_test_cli.gd`.
+Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/pro_world_test_cli.gd` and
+`tests/shared_career_test_cli.gd`.
 
 ---
 

@@ -16,11 +16,20 @@ const _FREE_AGENTS_KEPT := 90
 const CONTRACT_WARNINGS: Array[int] = [6, 14]
 
 
-## Turn every squad over into the career's new season.
-static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
-	var managed := career.run_by_person()
+## What happened to one club's squad between seasons, to tell its manager.
+class SquadChanges:
 	var retired: Array[PlayerData] = []
 	var left: Array[PlayerData] = []
+	var back: Array[PlayerData] = []
+	var intake: Array[PlayerData] = []
+
+
+## Turn every squad over into the career's new season.
+static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
+	var changes: Dictionary[ClubData, SquadChanges] = {}   # for the clubs that people run
+	if not career.is_player_career():
+		for m in career.managers:
+			changes[m.club] = SquadChanges.new()
 	var back := LoanRules.end_all(career)
 	var old_free_agents := career.free_agents.duplicate()
 	for club in career.clubs:
@@ -29,33 +38,34 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 			SquadLife.new_season(p)
 			if p.age >= PlayerGrowth.RETIRES_AT:
 				SquadRules.remove(club, p)
-				if club == managed:
-					retired.append(p)
+				if changes.has(club):
+					changes[club].retired.append(p)
 			elif p.contract_until < career.season and p != career.controlled_player:
-				if club != managed and _is_worth_keeping(club, p):
+				if not changes.has(club) and _is_worth_keeping(club, p):
 					ContractRules.sign_player(p, PlayerMarket.fair_wage(p),
 							career.season + rng.randi_range(1, ContractRules.LONGEST - 1))
 				else:
 					ContractRules.let_go(career, p, club)
-					if club == managed:
-						left.append(p)
+					if changes.has(club):
+						changes[club].left.append(p)
 	_thin_free_agents(career, career.free_agents.filter(func(p: PlayerData) -> bool:
 		return p not in old_free_agents))
-	var intake: Array[PlayerData] = []
 	for club in career.clubs:
 		var youngsters := _bring_up(career, club, rng)
-		if club == managed:
-			intake = youngsters
+		if changes.has(club):
+			changes[club].intake = youngsters
+			changes[club].back.assign(back.filter(func(p: PlayerData) -> bool: return p in club.squad))
 		else:
 			_trim(career, club)
 			SquadRules.pick_best(club)
 	career.free_agents.resize(mini(career.free_agents.size(), _FREE_AGENTS_KEPT * 2))
-	if managed != null:
-		_tell_manager(career, retired, left, intake, back)
+	if not career.is_player_career():
+		Managers.each_in_turn(career, func() -> void:
+			_tell_manager(career, changes[career.managed_club]))
 
 
 static func after_week(career: Career) -> void:
-	if career.run_by_person() == null or career.current_round not in CONTRACT_WARNINGS:
+	if career.is_player_career() or career.current_round not in CONTRACT_WARNINGS:
 		return
 	var names: Array[String] = []
 	for p in career.managed_club.squad:
@@ -135,11 +145,10 @@ static func _thin_free_agents(career: Career, new_ones: Array[PlayerData]) -> vo
 	career.free_agents.assign(kept.slice(0, _FREE_AGENTS_KEPT))
 
 
-static func _tell_manager(career: Career, retired: Array[PlayerData], left: Array[PlayerData],
-		intake: Array[PlayerData], back: Array[PlayerData]) -> void:
+static func _tell_manager(career: Career, squad: SquadChanges) -> void:
 	var parts: Array[String] = []
-	for group: Array in [["Retired", retired], ["Left when their contracts ran out", left],
-			["Back from loan", back], ["Up from the academy", intake]]:
+	for group: Array in [["Retired", squad.retired], ["Left when their contracts ran out", squad.left],
+			["Back from loan", squad.back], ["Up from the academy", squad.intake]]:
 		if not group[1].is_empty():
 			parts.append("%s:\n%s" % [group[0], "\n".join(group[1].map(func(p: PlayerData) -> String:
 				return "%s, %d, %s, rated %d" % [p.display_name, p.age,

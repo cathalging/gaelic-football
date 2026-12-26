@@ -5,7 +5,7 @@ extends SceneTree
 ## Exits with code 1 if any check fails. The player's own careers are left alone.
 
 const SAVE := "user://own_player_test.json"
-const PARTS := 5
+const PARTS := 6
 
 var _failures := 0
 var _finished := 0   # parts that ran to the end; a script error stops one without a word
@@ -21,6 +21,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = root.get_node("GameManager")
 	_careers = root.get_node("CareerManager")
+	await _check_screens()
 	await _check_playing()
 	await _check_calling()
 	await _check_taken_off()
@@ -30,6 +31,59 @@ func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	print("Own player checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## From the main menu to a week in the life of a new player, by pressing what is on the screen.
+func _check_screens() -> void:
+	_game.start_player_career()
+	await _frames(3)
+	var start := current_scene
+	_check("the entry opens the player careers", start.name == "PlayerStart"
+			and start.get_node("%SavesView").visible)
+	start.get_node("%NewPlayer").pressed.emit()
+	start.get_node("%FirstName").text = "Mary Kate"
+	start.get_node("%Surname").text = "Ó Sé"
+	start.get_node("%Continue").pressed.emit()
+	var picker: Node = start.get_node("%ClubPicker")
+	_check("some clubs are in reach", picker.get_node("%Clubs").get_children().any(
+			func(b: Button) -> bool: return not b.disabled))
+	for button: Button in picker.get_node("%Clubs").get_children():
+		if not button.disabled:
+			button.pressed.emit()
+	start.get_node("%Start").pressed.emit()
+	await _frames(3)
+	var hub := current_scene
+	var career: Career = _careers.active_career
+	var me := career.controlled_player
+	_check("the career starts", hub.name == "PlayerHub" and me.display_name == "Mary-Kate Ó-Sé")
+	_check("it is listed with the players only", _careers.saves(true).any(func(s: SaveSummary) -> bool:
+		return s.path == _careers.save_path and s.player == me.display_name)
+			and not _careers.saves().any(func(s: SaveSummary) -> bool: return s.path == _careers.save_path))
+	hub.get_node("%WeekPanel/%Focus").get_child(3).pressed.emit()
+	hub.get_node("%WeekPanel/%FreeTime").get_child(1).pressed.emit()
+	_check("a week is planned", career.player_life.focus == 3 and career.player_life.free_time == 1
+			and career.player_life.effort == 1)
+	hub.get_node("%WeekPanel")._helper_rows[1].get_child(1).pressed.emit()
+	_check("and a physio taken on", career.player_life.helpers == ([0, 1, 0] as Array[int]))
+	hub.get_node("%MePanel/%Games").pressed.emit()
+	_check("the manager answers a request", hub.get_node("%InboxPanel").visible
+			and hub.get_node("%MePanel/%Games").disabled)
+	var line_up := career.managed_club.squad.duplicate()
+	hub.get_node("%TeamPanel")._buttons[3].pressed.emit()
+	hub.get_node("%TeamPanel")._buttons[20].pressed.emit()
+	_check("the team can only be looked at", career.managed_club.squad == line_up)
+	hub.get_node("%HomePanel/%Simulate").pressed.emit()
+	_check("a simulated week shows its progress", hub.get_node("%Working").visible)
+	while _careers.is_closing_round():
+		await process_frame
+	_check("then goes on to the next", career.current_round == 2 and hub.get_node("%HomePanel").visible
+			and not hub.get_node("%Working").visible)
+	hub.get_node("%MenuButton").pressed.emit()
+	await _frames(3)
+	_check("the save can be opened again", _careers.load_career(_careers.save_path)
+			and _careers.active_career.current_round == 2)
+	_careers.delete_save(_careers.save_path)
+	_finished += 1
 
 
 ## For some minutes of only calling for the ball, their player is the only one they control, finds
