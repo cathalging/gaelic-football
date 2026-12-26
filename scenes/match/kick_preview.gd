@@ -1,0 +1,222 @@
+class_name KickPreview
+extends Node2D
+## KickPreview — shows where the ball is going: a dotted path, a marker where it lands and
+## a ring under the teammate likely to gather it. PRESENTATION ONLY.
+##
+## Before a kick it follows the kick the player would make right now; in flight it marks
+## where the ball will come down. match_scene hands it a KickForecast, so nothing here
+## knows how far a kick goes.
+##
+## Marks on the grass are drawn here, under the players. The path through the air is drawn
+## by a child, over them.
+
+const PIXEL := PlayerFrames.DRAW_SCALE   # one art pixel, the same size as the players'
+
+const C_FLIGHT   := Color(1.0, 0.97, 0.88)   # a ball in flight belongs to nobody yet
+const C_LOST     := Color(1.0, 0.36, 0.28)   # an opponent gets there first, or it goes out
+const IDLE_ALPHA := 0.7                      # the hand pass on offer before pass is pressed
+
+const DOT_SPACING := 26.0   # world px between dots, so more dots means farther
+const DOT_SIZE    := 3      # art px
+const ROLL_DOT    := 2      # art px
+const AIR_Z       := 5      # over the players, under the near goalposts
+
+# Rings on the grass, in art pixels.
+const LANDING_RING  := Vector2i(31, 17)
+const RECEIVER_RING := Vector2i(27, 15)
+
+# Marks as art pixels: # is tinted, o is the dark outline.
+const _CROSS: Array[String] = [
+	".oooo...................oooo.",
+	"o####oo...............oo####o",
+	".oo####oo...........oo####oo.",
+	"...oo####oo.......oo####oo...",
+	".....oo####oo...oo####oo.....",
+	".......oo####ooo####oo.......",
+	".........oo#######oo.........",
+	".......oo####ooo####oo.......",
+	".....oo####oo...oo####oo.....",
+	"...oo####oo.......oo####oo...",
+	".oo####oo...........oo####oo.",
+	"o####oo...............oo####o",
+	".oooo...................oooo.",
+]
+const _ARROW: Array[String] = [
+	"ooooooooooo",
+	"o#########o",
+	".o#######o.",
+	"..o#####o..",
+	"...o###o...",
+	"....o#o....",
+	".....o.....",
+]
+
+static var _textures: Dictionary = {}   # mark name → ImageTexture
+
+var _forecast: KickForecast = null
+var _receiver: AIPlayer = null
+var _colour := C_FLIGHT
+var _spread := 0.0
+var _lost := false
+var _show_path := false
+var _air: Node2D = null
+
+
+func _ready() -> void:
+	z_index = -1   # on the grass: level with the pitch, and later in the tree
+	material = MatchSprites.pixel_art_material()
+	_air = Node2D.new()
+	_air.z_as_relative = false
+	_air.z_index = AIR_Z
+	_air.material = material
+	_air.draw.connect(_draw_air)
+	add_child(_air)
+
+
+## Show a kick that has not been made yet. `colour` is the kicking seat's, `receiver` the
+## teammate likely to gather it (or null), `lost` that the other side would. `spread` is a
+## shot's aim error in radians either way. `committed` is false while no button is down.
+func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: bool,
+		spread: float, committed: bool) -> void:
+	_set_marks(forecast, C_LOST if lost else colour, receiver, lost, spread)
+	_show_path = true
+	modulate.a = 1.0 if committed else IDLE_ALPHA
+
+
+## Show where a ball already in the air will come down.
+func show_flight(forecast: KickForecast) -> void:
+	_set_marks(forecast, C_FLIGHT, null, false, 0.0)
+	_show_path = false
+	modulate.a = 1.0
+
+
+## Hide everything.
+func clear() -> void:
+	if _forecast != null:
+		_set_marks(null, C_FLIGHT, null, false, 0.0)
+
+
+func _set_marks(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: bool,
+		spread: float) -> void:
+	_forecast = forecast
+	_colour   = colour
+	_receiver = receiver
+	_lost     = lost
+	_spread   = spread
+	queue_redraw()
+	_air.queue_redraw()
+
+
+func _draw() -> void:
+	if _forecast == null:
+		return
+	if _show_path:
+		_draw_roll()
+		if _spread > 0.0:
+			_draw_spread()
+	if _forecast.landing_height <= 0.0 or _lost:
+		_stamp(self, &"cross" if _lost else &"landing", _forecast.landing, 0.0)
+	if _receiver != null:
+		_stamp(self, &"receiver", _receiver.global_position, 0.0)
+
+
+## Small dots from the landing spot to where the ball stops rolling.
+func _draw_roll() -> void:
+	var last := _forecast.landing
+	for p in _forecast.roll:
+		if p.distance_to(last) >= DOT_SPACING:
+			last = p
+			_dot(self, PitchProjection.ground(p), PitchProjection.scale_at(p.y), ROLL_DOT)
+
+
+## Dots either side of where a shot ends, covering where its aim error can put it.
+func _draw_spread() -> void:
+	var start := _forecast.flight[0]
+	var from := Vector2(start.x, start.y)
+	var line := _forecast.landing - from
+	var steps := int(line.length() * _spread / DOT_SPACING) + 1
+	for i in range(-steps, steps + 1):
+		if i != 0:
+			var p := from + line.rotated(_spread * i / steps)
+			_dot(self, PitchProjection.at_height(p, _forecast.landing_height),
+					PitchProjection.scale_at(p.y), DOT_SIZE)
+
+
+func _draw_air() -> void:
+	if _forecast == null:
+		return
+	if _show_path:
+		var last := Vector2(_forecast.flight[0].x, _forecast.flight[0].y)
+		for step in _forecast.flight:
+			var p := Vector2(step.x, step.y)
+			# Leave the landing marker itself clear.
+			if p.distance_to(last) >= DOT_SPACING and p.distance_to(_forecast.landing) > DOT_SPACING:
+				last = p
+				_dot(_air, PitchProjection.at_height(p, step.z), PitchProjection.scale_at(p.y), DOT_SIZE)
+	# A shot that reaches the end line is marked at the height it crosses, against the posts.
+	if _forecast.landing_height > 0.0 and not _lost:
+		_stamp(_air, &"landing", _forecast.landing, _forecast.landing_height * PitchProjection.Z_GAIN)
+	if _receiver != null:
+		_stamp(_air, &"arrow", _receiver.global_position, PlayerVisual.SPRITE_HEIGHT + 10.0)
+
+
+## An outlined square dot, `size` art pixels across.
+func _dot(on: CanvasItem, at: Vector2, depth: float, size: int) -> void:
+	var inner := Vector2.ONE * size * PIXEL * depth
+	var outer := inner + Vector2.ONE * 2.0 * PIXEL * depth
+	on.draw_rect(Rect2(at - outer * 0.5, outer), MatchSprites.OUTLINE)
+	on.draw_rect(Rect2(at - inner * 0.5, inner), _colour)
+
+
+## Draw a mark centred on the projected ground at `world`, raised `up` px, sized by depth.
+func _stamp(on: CanvasItem, mark: StringName, world: Vector2, up: float) -> void:
+	var depth := PitchProjection.scale_at(world.y)
+	var tex := _texture(mark)
+	var size := tex.get_size() * PIXEL * depth
+	var at := PitchProjection.ground(world) - Vector2(0.0, up * depth)
+	on.draw_texture_rect(tex, Rect2(at - size * 0.5, size), false, _colour)
+
+
+static func _texture(mark: StringName) -> ImageTexture:
+	if not _textures.has(mark):
+		var img: Image
+		match mark:
+			&"landing":  img = _ring(LANDING_RING, true)
+			&"receiver": img = _ring(RECEIVER_RING, false)
+			&"cross":    img = _from_rows(_CROSS)
+			_:           img = _from_rows(_ARROW)
+		_textures[mark] = ImageTexture.create_from_image(img)
+	return _textures[mark]
+
+
+## An outlined ring lying on the grass, with a spot in the middle if `spot`.
+static func _ring(size: Vector2i, spot: bool) -> Image:
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var half := Vector2(size) * 0.5
+	for y in size.y:
+		for x in size.x:
+			var p := Vector2(x + 0.5, y + 0.5) - half
+			var tinted := _in_ellipse(p, half - Vector2.ONE) and not _in_ellipse(p, half - Vector2(4.0, 3.0))
+			var ring := _in_ellipse(p, half) and not _in_ellipse(p, half - Vector2(5.0, 4.0))
+			if spot:
+				tinted = tinted or _in_ellipse(p, Vector2(3.0, 2.0))
+				ring = ring or _in_ellipse(p, Vector2(4.0, 3.0))
+			if tinted:
+				img.set_pixel(x, y, Color.WHITE)
+			elif ring:
+				img.set_pixel(x, y, MatchSprites.OUTLINE)
+	return img
+
+
+static func _in_ellipse(p: Vector2, radii: Vector2) -> bool:
+	return (p / radii).length() <= 1.0
+
+
+static func _from_rows(rows: Array[String]) -> Image:
+	var img := Image.create_empty(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		for x in rows[y].length():
+			match rows[y][x]:
+				"#": img.set_pixel(x, y, Color.WHITE)
+				"o": img.set_pixel(x, y, MatchSprites.OUTLINE)
+	return img

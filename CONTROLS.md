@@ -34,6 +34,24 @@ A second press of `pass` or `shoot` within **0.28 s** of releasing the first cou
 double-tap. Holding the first press past 0.28 s commits to a hand pass or a point attempt.
 Power reaches full after a **0.8 s** hold.
 
+### Seeing where the ball will go
+While you have the ball, a dotted path in your marker colour shows the kick you would make
+if you let go now. More dots means farther, and small dots after the landing ring show the
+roll.
+
+- **No button held:** a fainter path shows the hand pass a tap would give.
+- **Charging a kick pass or shot:** the path grows with the power, and the camera moves to
+  keep the landing spot in view.
+- **Landing ring:** where the ball comes down. A shot that reaches the end line is ringed
+  at the height it crosses, so you can see it against the posts. Dots either side of a
+  shot's ring show how far off line it could go.
+- **Ring and arrow on a teammate:** the player likely to reach the pass first.
+- **Red path and cross:** an opponent is likely to get there first, or the ball goes out.
+
+Once any ball is in the air, a white ring shows where it will come down, and the camera keeps
+that spot in view. The path includes
+the wind.
+
 ### Dash
 Any player you control can dash, with or without the ball — a short speed burst followed
 by a cooldown. The ring around the controlled player shows availability: solid **green** =

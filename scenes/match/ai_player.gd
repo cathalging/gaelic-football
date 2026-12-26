@@ -151,6 +151,13 @@ const MAX_SHOT_SPREAD  := 0.13   # radians of aim error on the hardest shot
 # just below full power, so you can't mash to max every time; release a touch early.
 const OVERCHARGE_KNEE   := 0.82  # power above which accuracy starts to fall away
 const OVERCHARGE_SPREAD := 0.12  # extra radians of aim error at full (overcharged) power
+# Power a human kick is given at the least, however short the hold. Read both when the kick
+# is made and when it is previewed.
+const HAND_PASS_POWER      := 1.0   # a tap has no hold to charge it
+const KICK_PASS_MIN_POWER  := 0.2
+const SHOT_MIN_POWER       := 0.3
+const QUICK_POINT_POWER    := 0.4   # a single tap of shoot
+const FISTED_POWER         := 0.5   # a hand pass at goal from close in
 const FIST_RANGE       := 150.0  # within this, a hand pass at goal is a fisted finish
 const FIRST_TIME_RANGE := 62.0   # strike a loose / incoming ball first-time within this
 
@@ -692,7 +699,15 @@ func _chase_speed() -> float:
 		var c := ball.carrier as AIPlayer
 		if c != null and c.team != team:
 			return PRESS_SPEED * _pace_mult()
-	return CHASE_SPEED * _pace_mult()
+	return loose_ball_speed()
+
+
+## Speed this player goes for a ball nobody holds: a human runs, the AI sprints, and the
+## keeper waits for it to come.
+func loose_ball_speed() -> float:
+	if is_human_controlled:
+		return _run_speed()
+	return 0.0 if is_keeper else CHASE_SPEED * _pace_mult()
 
 
 ## Chase the place an airborne ball will come down, not its already-passed current
@@ -1168,7 +1183,8 @@ func _update_aim() -> void:
 		aim_dir = facing
 		return
 	# Keyboard + mouse seat: aim toward the mouse cursor.
-	var to_mouse := get_global_mouse_position() - global_position
+	# The cursor is over the drawn, tilted pitch, so find the spot on the pitch under it.
+	var to_mouse := PitchProjection.unproject(get_global_mouse_position()) - global_position
 	if to_mouse.length() > 12.0:
 		aim_dir = to_mouse.normalized()
 	else:
@@ -1301,15 +1317,19 @@ func _process_human_actions(delta: float) -> void:
 
 func _human_hand_pass() -> void:
 	is_carrying = false
-	# Fisted finish: a hand pass taken in close and aimed at goal is a punch at the
-	# net — it can score a goal (low and stoppable, like a shot) instead of a pass.
-	var to_goal := _goal_centre - global_position
-	if to_goal.length() < FIST_RANGE and to_goal.length() > 0.01 \
-			and aim_dir.dot(to_goal.normalized()) > 0.6:
-		_shoot_ball(aim_dir, 0.5, true)
+	if _is_fisted_finish():
+		_shoot_ball(aim_dir, FISTED_POWER, true)
 		return
-	ball.release_hand_pass(aim_dir)
+	ball.release_hand_pass(aim_dir, HAND_PASS_POWER)
 	passed.emit(self)
+
+
+## Fisted finish: a hand pass taken in close and aimed at goal is a punch at the net — it
+## can score a goal (low and stoppable, like a shot) instead of a pass.
+func _is_fisted_finish() -> bool:
+	var to_goal := _goal_centre - global_position
+	return to_goal.length() < FIST_RANGE and to_goal.length() > 0.01 \
+			and aim_dir.dot(to_goal.normalized()) > 0.6
 
 
 func _human_kick_pass(power: float) -> void:
@@ -1372,7 +1392,7 @@ func _process_pass(delta: float) -> void:
 		3:
 			_pass_held_t += delta
 			if not pressed:
-				_fire_kick_pass(clampf(_pass_held_t / SHOOT_MAX_HOLD, 0.2, 1.0))
+				_fire_kick_pass(_held_power(_pass_held_t, KICK_PASS_MIN_POWER))
 
 
 func _fire_hand_pass() -> void:
@@ -1406,7 +1426,7 @@ func _process_shoot(delta: float) -> void:
 			_shoot_held_t += delta
 			if not pressed:
 				# Quick first tap — could be the first half of a double tap.
-				_shoot_tap_power = clampf(_shoot_held_t / SHOOT_MAX_HOLD, 0.0, 1.0)
+				_shoot_tap_power = _held_power(_shoot_held_t, QUICK_POINT_POWER)
 				_shoot_phase  = 2
 				_shoot_wait_t = 0.0
 			elif _shoot_held_t >= SHOOT_DOUBLE_TAP:
@@ -1418,21 +1438,26 @@ func _process_shoot(delta: float) -> void:
 				_shoot_phase  = 3   # second press → goal attempt
 				_shoot_held_t = 0.0
 			elif _shoot_wait_t >= SHOOT_DOUBLE_TAP:
-				_fire_shoot(maxf(_shoot_tap_power, 0.4), false)   # single quick point
+				_fire_shoot(_shoot_tap_power, false)   # single quick point
 		3:
 			_shoot_held_t += delta
 			if not pressed:
-				_fire_shoot(clampf(_shoot_held_t / SHOOT_MAX_HOLD, 0.3, 1.0), true)
+				_fire_shoot(_held_power(_shoot_held_t, SHOT_MIN_POWER), true)
 		4:
 			_shoot_held_t += delta
 			if not pressed:
-				_fire_shoot(clampf(_shoot_held_t / SHOOT_MAX_HOLD, 0.3, 1.0), false)
+				_fire_shoot(_held_power(_shoot_held_t, SHOT_MIN_POWER), false)
 
 
 func _fire_shoot(power: float, is_goal: bool) -> void:
 	_shoot_phase = 0
 	if is_carrying:
 		_human_shoot(power, is_goal)
+
+
+## Kick power for a button held `seconds`, never less than `least`.
+func _held_power(seconds: float, least: float) -> float:
+	return clampf(seconds / SHOOT_MAX_HOLD, least, 1.0)
 
 
 ## 0..1 power currently being charged for a pass or shot; -1 if not winding up.
@@ -1445,22 +1470,33 @@ func windup_power() -> float:
 	return -1.0
 
 
-## While the human is winding up, describe the kick that would fire if released now,
-## so match_scene can project where it lands and mark the spot. Returns
-## {active: bool, dir: Vector2, power: float, kind: String} where kind is one of
-## "point", "goal", "kick_pass". The power floors match the real release clamps in
-## _fire_shoot / _fire_kick_pass so the prediction tracks the actual kick.
-func windup_shot() -> Dictionary:
+## The kick this carrier would make if the button were let go now (or, with no button down,
+## if pass were tapped), so match_scene can show where it goes. Returns
+## {kind: StringName (see KickForecast), dir: Vector2, power: float, spread: float,
+## committed: bool}. `spread` is a shot's aim error in radians either way; `committed` is
+## false while no button is down.
+func next_kick() -> Dictionary:
 	if _pass_phase == 3:
-		return {"active": true, "dir": aim_dir, "kind": "kick_pass",
-			"power": clampf(_pass_held_t / SHOOT_MAX_HOLD, 0.2, 1.0)}
-	if _shoot_phase == 3:
-		return {"active": true, "dir": aim_dir, "kind": "goal",
-			"power": clampf(_shoot_held_t / SHOOT_MAX_HOLD, 0.3, 1.0)}
-	if _shoot_phase == 4:
-		return {"active": true, "dir": aim_dir, "kind": "point",
-			"power": clampf(_shoot_held_t / SHOOT_MAX_HOLD, 0.3, 1.0)}
-	return {"active": false}
+		return _kick(KickForecast.KICK_PASS, _held_power(_pass_held_t, KICK_PASS_MIN_POWER))
+	match _shoot_phase:
+		1: return _kick(KickForecast.POINT, _held_power(_shoot_held_t, QUICK_POINT_POWER))
+		2: return _kick(KickForecast.POINT, _shoot_tap_power)
+		3: return _kick(KickForecast.GOAL, _held_power(_shoot_held_t, SHOT_MIN_POWER))
+		4: return _kick(KickForecast.POINT, _held_power(_shoot_held_t, SHOT_MIN_POWER))
+	if _is_fisted_finish():
+		return _kick(KickForecast.GOAL, FISTED_POWER)
+	return _kick(KickForecast.HAND_PASS, HAND_PASS_POWER)
+
+
+func _kick(kind: StringName, power: float) -> Dictionary:
+	var is_shot := kind == KickForecast.POINT or kind == KickForecast.GOAL
+	return {
+		"kind":      kind,
+		"dir":       aim_dir.normalized(),
+		"power":     power,
+		"spread":    _shot_spread(power) if is_shot else 0.0,
+		"committed": _pass_phase != 0 or _shoot_phase != 0,
+	}
 
 
 ## Cancel any active wind-up — called by match_scene when switching away.

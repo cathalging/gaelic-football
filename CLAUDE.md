@@ -347,6 +347,11 @@ tunables, with their home file:
   `PixelLayer`, which gives them the same pixel size as the players. So changing the pitch
   size, the projection or `SPRITE_HEIGHT` needs no new art. Spectators are one MultiMesh
   animated on the GPU; `cheer(team, is_goal)` makes one side's support jump.
+- **Kick preview.** `KickForecast` (`systems/match/kick_forecast.gd`) steps the ball ahead
+  with `BallPhysics`, and `KickPreview` (`scenes/match/kick_preview.gd`) draws it. The kick
+  comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.
+  Neither holds ball numbers, so retuning `BallPhysics` needs no change here. Turn a mouse
+  position into a spot on the pitch with `PitchProjection.unproject()`.
 - **Visual reads.** The crossbar is drawn in a warm colour (`goal_art.gd`); the ball
   gains a ring when it's above crossbar height (`ball.gd`).
 
