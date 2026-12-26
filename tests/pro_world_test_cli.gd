@@ -86,15 +86,23 @@ func _count_squad_life(career: Career) -> void:
 
 
 func _check_world(career: Career) -> void:
+	var seen := {}
+	for p in career.free_agents:
+		seen[p.id] = true
 	for number in range(1, career.leagues.size() + 1):
 		_check(LeagueRules.clubs_in(career, number).size() == 10, "ten in each league")
 	for club in career.clubs:
-		_check(club.squad.size() == 26, "full panel")
+		_check(club.squad.size() >= 20 and club.squad.size() <= 33, "%d in a panel" % club.squad.size())
+		_check(club.squad.filter(func(p: PlayerData) -> bool: return p.position == "GK").size() >= 2,
+				"two keepers")
+		_check(club.wage_budget > 0 and club.accounts != null and club.aim_position > 0, "budgets")
 		var home := 0
 		for f in LeagueRules.club_fixtures(career, club):
 			home += int(f.home == club)
 		_check(home == 9, "nine home matches")
 		for p in club.squad:
+			_check(not seen.has(p.id), "nobody is in two places")
+			seen[p.id] = true
 			_check(p.contract_until >= career.season and p.wage > 0, "everyone has a contract")
 			_check(PlayerMarket.value(p, career.season) > 0, "everyone has a value")
 			_check(p.condition == 100 and p.season_start_rating > 0, "everyone starts afresh")
@@ -113,6 +121,17 @@ func _report(career: Career) -> void:
 		lines.append("%s %d-%d (%+.1f on strength)" % [LeagueRules.league(career, number).league_name,
 				ratings[0], ratings[-1], gap / 10.0])
 	print("%d: %s" % [career.season, ", ".join(lines)])
+	var broke := 0
+	var fees := 0
+	var spread: Array[float] = []
+	for club in career.clubs:
+		broke += int(club.balance < 0)
+		if club.last_accounts != null:
+			fees += club.last_accounts.fees
+		spread.append(float(club.balance) / Finance.ordinary_wages(club.reputation))
+	spread.sort()
+	print("  %d free agents, %d clubs in debt, %s spent on players last season. Balances of %.0f to %.0f weeks' wages, median %.0f" % [
+			career.free_agents.size(), broke, PlayerMarket.money_text(fees), spread[0], spread[-1], spread[35]])
 	var best := career.clubs[0].squad[0]
 	for club in career.clubs:
 		for p in club.squad:

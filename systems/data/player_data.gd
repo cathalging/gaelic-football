@@ -52,3 +52,5 @@ class_name PlayerData
 @export var wage: int = 0
 ## The last season it covers.
 @export var contract_until: int = 0
+## Their club would like to sell them.
+@export var is_listed: bool = false

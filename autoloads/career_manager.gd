@@ -222,6 +222,33 @@ func answer_message(message_id: int, choice: int) -> void:
 			[message_id, choice]))
 
 
+## Bid for a player at another club (see TransferRules.bid).
+func make_bid(player_id: int, fee: int) -> void:
+	_deal(DecisionRules.BID, [player_id, fee])
+
+
+## Offer a player a contract at the managed club (see ContractRules.offer).
+func offer_contract(player_id: int, wage: int, until: int) -> void:
+	_deal(DecisionRules.OFFER_CONTRACT, [player_id, wage, until])
+
+
+## Put one of the managed club's players up for sale, or take them off the market.
+func list_player(player_id: int, for_sale: bool) -> void:
+	_deal(DecisionRules.LIST_PLAYER, [player_id, int(for_sale)])
+
+
+func release_player(player_id: int) -> void:
+	_deal(DecisionRules.RELEASE, [player_id])
+
+
+func build_academy() -> void:
+	_deal(DecisionRules.BUILD_ACADEMY, [])
+
+
+func _deal(kind: String, numbers: Array[int]) -> void:
+	decide(ManagerDecision.make(kind, active_career.managed_club, numbers))
+
+
 ## Not a decision, as it changes nothing about the game.
 func mark_read(message_id: int) -> void:
 	var m := Inbox.by_id(active_career, message_id)
