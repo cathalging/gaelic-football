@@ -5,7 +5,7 @@ extends RefCounted
 ## It changes only decisions and reactions: how soon defenders press, how closely they mark,
 ## how fast they line up a tackle on a person, how soon an AI on the ball sees a tackler
 ## coming, how long it holds on under pressure
-## and how fast keepers react. Every AI player on both teams follows it, team-mates included.
+## how well players time a catch under a high ball, and how fast keepers react. Every AI player on both teams follows it, team-mates included.
 ## Nobody runs faster, shoots straighter or gets luckier rolls, so neither side is favoured.
 ##
 ## NORMAL leaves the tuning in TacticsData, TackleRules and Goalkeeping as it is, so tune the
@@ -39,20 +39,23 @@ var tackle_time := 1.0
 var tackle_warning := 1.0
 ## Times the seconds before a keeper moves for a shot.
 var keeper_reaction := 1.0
+## Times how far off an AI's timing is when it goes for a high ball (see HighBall).
+var catch_timing := 1.0
 
 
 static func of(wanted: Level) -> Difficulty:
 	var d := Difficulty.new()
 	d.level = wanted
 	match wanted:
-		Level.EASY:        d._set_all(1.7, 1.25, 2.4, 0.85, 1.25, 1.6, 1.45, 1.6)
-		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 1.45, 0.6, 0.65, 0.8, 0.7)
-		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 2.1, 0.25, 0.4, 0.65, 0.4)
+		Level.EASY:        d._set_all(1.7, 1.25, 2.4, 0.85, 1.25, 1.6, 1.45, 1.6, 1.7)
+		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 1.45, 0.6, 0.65, 0.8, 0.7, 0.7)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 2.1, 0.25, 0.4, 0.65, 0.4, 0.45)
 	return d
 
 
 func _set_all(p_patience: float, p_space: float, p_composure: float, p_awareness: float,
-		p_settle: float, p_tackle_time: float, p_tackle_warning: float, p_keeper_reaction: float) -> void:
+		p_settle: float, p_tackle_time: float, p_tackle_warning: float, p_keeper_reaction: float,
+		p_catch_timing: float) -> void:
 	patience        = p_patience
 	space           = p_space
 	composure       = p_composure
@@ -61,6 +64,7 @@ func _set_all(p_patience: float, p_space: float, p_composure: float, p_awareness
 	tackle_time     = p_tackle_time
 	tackle_warning  = p_tackle_warning
 	keeper_reaction = p_keeper_reaction
+	catch_timing    = p_catch_timing
 
 
 ## A copy of a team's tactics as they play them at this level. The original belongs to the

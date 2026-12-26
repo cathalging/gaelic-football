@@ -14,6 +14,8 @@
 | Solo         | C                 | X                           | Toe-tap — resets 4-step counter (unlimited)  |
 | Bounce       | V                 | Y                           | Bounce — resets 4-step counter (once/possession) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
+| Catch a high ball | F            | Right bumper                | Same button as tackle: press as the ring closes (see below) |
+| Punch a high ball | Left click   | A                           | Same button as pass: easier to time, but only sends the ball away |
 | Jockey       | E (hold)          | Left trigger (hold)         | **Defender only** — shadow the carrier at a controlled speed to line up a tackle |
 | Pause / Menu | Esc               | Start                       | Returns to main menu in Quick Play           |
 
@@ -75,6 +77,29 @@ their feet has two blocks, and a dash uses one. A **green** block is a full dash
 **amber** one is still refilling. With no green block left you can still dash, but the burst
 is shorter and slower. Only dashing uses stamina, and the bar refills by itself, even while
 you run. A player you switch to, or pass to, always has at least one full dash.
+
+### High balls
+When a long kick is dropping, a blue ring closes on the spot where it will land. Get under it
+and press once as the ring arrives. When the ring and your player flash **white**, a press
+catches it cleanly.
+
+| Your press | Catch (tackle button) | Punch (pass button) |
+|------------|-----------------------|---------------------|
+| Perfect moment, 0.14 s before it lands | Wins the ball | Sends it the way you aim |
+| Up to 0.10 s early or 0.08 s late      | Wins the ball | Sends it the way you aim |
+| Up to 0.17 s early                     | Breaks loose  | Sends it the way you aim |
+| Up to 0.24 s early, or later than that | Breaks loose  | Breaks loose |
+| Any earlier                            | You miss it   | You miss it |
+
+- If both of you time it well, the better timing wins, helped by being **on the spot** and **in
+  front** of your opponent. There is no luck in it.
+- If nobody presses well enough, the better placed player gets it.
+- You get **one press** per ball, so tapping or holding the button doesn't work.
+- With no opponent near, there is nothing to time: just be there.
+- If you can't get to the ball, you are given the teammate who can, and they run onto it until
+  you steer. After your own long pass that is the receiver.
+
+AI players time their jump too, on both teams. They are better at it on harder difficulty levels.
 
 ### Tackling
 Play never stops for a tackle. Get near the ball carrier and a ring on them starts to
