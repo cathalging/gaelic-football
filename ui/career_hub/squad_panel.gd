@@ -5,6 +5,9 @@ extends VBoxContainer
 signal swap_requested(a: int, b: int)
 signal best_requested
 
+## For somebody who doesn't pick the team, such as a player: it can be looked at, not changed.
+@export var is_read_only := false
+
 const PITCH_WIDTH := 830.0
 const HINT := "Press a player, then another to swap them. The percentage is energy."
 
@@ -15,6 +18,10 @@ var _picked := -1
 var _roles: Array[String] = []
 ## Places in ClubData.squad on each row, from the forwards back to the goalkeeper.
 var _rows: Array[Array] = []
+
+
+func _ready() -> void:
+	%Best.visible = not is_read_only
 
 
 func show_club(club: ClubData, season: int) -> void:
@@ -80,6 +87,9 @@ func _show_details(place: int) -> void:
 
 
 func _on_player_pressed(place: int) -> void:
+	if is_read_only:
+		_refresh_picked()
+		return
 	if _picked == -1:
 		_picked = place
 	elif _picked == place:
@@ -94,7 +104,10 @@ func _on_player_pressed(place: int) -> void:
 func _refresh_picked() -> void:
 	for i in _buttons.size():
 		_buttons[i].set_pressed_no_signal(i == _picked)
-	if _picked == -1:
+	if is_read_only:
+		%Hint.text = "The team for the next match, as the manager has it now. Team rating %d" \
+				% SquadRules.team_rating(_club)
+	elif _picked == -1:
 		%Hint.text = "%s  Team rating %d" % [HINT, SquadRules.team_rating(_club)]
 	else:
 		%Hint.text = "Swap %s with?" % _club.squad[_picked].display_name

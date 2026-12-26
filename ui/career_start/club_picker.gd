@@ -7,6 +7,10 @@ signal club_picked(club_name: String)
 ## The club pressed last, or "" if none has been.
 var picked := ""
 
+## In a Player Career, the rating of the player who is choosing. Clubs then say how much they
+## would play, and those out of reach can't be picked. 0 for a manager.
+var player_rating := 0
+
 var _clubs: Array[ClubData] = []
 
 
@@ -37,6 +41,11 @@ func _show_league(number: int) -> void:
 			continue
 		var button := Button.new()
 		button.text = "%s\nTeam rating %d" % [club.club_name, club.strength]
+		if player_rating > 0:
+			var prospects := PlayerDeals.prospects(player_rating, club.strength)
+			button.disabled = prospects == ""
+			button.text = "%s, rated %d\n%s" % [club.club_name, club.strength,
+					prospects if prospects != "" else "Out of your reach for now"]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_pressed.bind(club.club_name))

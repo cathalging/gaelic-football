@@ -90,6 +90,10 @@ const AVOID_STRENGTH := 1.3    # base lateral weight (× tactics.avoidance_stren
 # A full-power hand pass lands at about 147 px (see BallPhysics), so longer AI
 # options must be kicked rather than falling well short of their target.
 const HAND_PASS_RANGE := 145.0
+const CALL_TIME       := 1.5     # seconds a call for the ball lasts
+const LEFT_ALONE_TIME := 0.6     # …and without steering before a person's own player follows the play
+const CALLED_FOR      := 400.0   # pass score that calling for it is worth
+const OWN_PLAYER_BONUS := 50.0   # …and that being the person's own player is, so they stay involved
 const RECEIVE_RANGE := 200.0   # a team-mate this close to where a human's pass lands goes to meet it
 # Off-the-ball runs — holding positions, whose turn it is to run and where to all live
 # in TeamPlanner (attack_target).
@@ -215,6 +219,12 @@ var possession_age := 0.0
 ## The runs for the kickout or free being taken, or null. Set by match_scene for everyone.
 var restart_runs: RestartRuns = null
 var is_human_controlled := false
+## In a Player Career: the person's own player, who is all they control. Team-mates pass to them,
+## and they find their own place when left alone (see _follow_play). Set by match_scene.
+var is_own_player := false
+## >0 while they call for the ball.
+var calling := 0.0
+var _left_alone := 0.0   # seconds since the person last steered them
 var is_selected         := false  # draw the selection marker
 ## Colour of this player's selection marker — set per human seat so two players on
 ## one team can be told apart. Defaults to the classic yellow for AI / unassigned.
@@ -518,7 +528,8 @@ func _physics_process(delta: float) -> void:
 		pass   # a keeper goes for a shot by themselves, even if a person has them
 	elif is_human_controlled:
 		_update_aim()
-		_process_human_movement(delta)
+		if not _follow_play(delta):
+			_process_human_movement(delta)
 		_process_human_actions(delta)
 		if is_carrying:
 			_process_carry(delta)
@@ -961,6 +972,11 @@ func _run_with_ball(delta: float) -> void:
 		return
 
 	var dist_goal := global_position.distance_to(_goal_centre)
+
+	var caller := _caller()
+	if caller != null and _pass_cd <= 0.0 and dist_goal > SHOOT_RANGE:
+		_begin_ai_pass(caller)
+		return
 
 	# In close — go for goal if there's a clear lane to the corner, otherwise take
 	# the point on (a lofted point clears the bar and can't be blocked low).
@@ -1423,14 +1439,29 @@ func _best_pass_target() -> AIPlayer:
 	var enemy_pos := _enemy_positions()
 	for t in teammates:
 		var tm := t as AIPlayer
-		if tm == self or tm.is_carrying or tm.is_human_controlled:
+		if tm == self or tm.is_carrying or (tm.is_human_controlled and not tm.is_own_player):
 			continue   # node-state eligibility stays here; the geometry is in AIBrain
 		var score := AIBrain.pass_target_score(_pass_spot(tm), global_position,
 				_goal_centre, _attack_dir, enemy_pos)
+		if tm.is_own_player:
+			score += CALLED_FOR if tm.calling > 0.0 else OWN_PLAYER_BONUS
 		if score > best_score:
 			best_score = score
 			best       = tm
 	return best
+
+
+## The team-mate calling for the ball, if a pass would reach them: near enough, and nobody in the
+## way. How closely they are marked is their own business. Null if nobody is.
+func _caller() -> AIPlayer:
+	for t in teammates:
+		var tm := t as AIPlayer
+		if tm.calling > 0.0 and tm != self and not tm.is_down():
+			var spot := _pass_spot(tm)
+			if global_position.distance_to(spot) <= BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
+					and not _pass_lane_blocked(global_position, spot):
+				return tm
+	return null
 
 
 ## True if an opponent stands close enough to the line from→to to intercept a pass.
@@ -1469,6 +1500,32 @@ func _aim_in_place() -> void:
 	var dir := input.move_vector()
 	if dir != Vector2.ZERO:
 		facing = dir.normalized()
+
+
+## In a Player Career, somebody on the pitch who isn't on the ball has nothing to do for much
+## of the match. So when the person lets go for a moment, their player keeps their place in the
+## team and makes their runs as the AI would, and meets a pass meant for them. They never tackle
+## or go for a loose ball by themselves. Returns false when the person is steering.
+func _follow_play(delta: float) -> bool:
+	calling = maxf(0.0, calling - delta)
+	if not is_own_player or input == null:
+		return false
+	if is_carrying:
+		calling = 0.0
+	elif input.just_pressed("pass") and ball.carrier != null and (ball.carrier as AIPlayer).team == team:
+		calling = CALL_TIME
+	var is_steered := input.move_vector() != Vector2.ZERO or input.pressed("jockey") \
+			or input.just_pressed("sprint") or _dash_time > 0.0 or is_carrying
+	_left_alone = 0.0 if is_steered else _left_alone + delta
+	if ball.ball_state == Ball.State.FLYING and ball.intended_receiver == self and not is_steered:
+		_jockeying = false
+		_move_toward(_ball_recovery_target(), loose_ball_speed(), delta)
+		return true
+	if _left_alone < LEFT_ALONE_TIME:
+		return false
+	_jockeying = false
+	_move_toward(_off_ball_target(), _run_speed(), delta)
+	return true
 
 
 func _process_human_movement(delta: float) -> void:

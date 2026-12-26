@@ -240,7 +240,8 @@ func _best_change(minute: int) -> ManagerDecision:
 		for p in bench:
 			if p.position != roles[i] or _is_waiting(p.id):
 				continue
-			var gain := SquadRules.rating_today(p, roles[i]) - now
+			var gain := SquadRules.rating_today(p, roles[i]) - now \
+					+ (p.trust - players[i].trust) * SquadRules.TRUST_WORTH
 			if gain > best_gain:
 				best_gain = gain
 				best = [players[i].id, p.id]
