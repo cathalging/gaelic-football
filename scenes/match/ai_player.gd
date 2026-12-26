@@ -18,9 +18,9 @@ signal passed(by: AIPlayer)
 enum State { IDLE, MOVE_TO_BALL, CHASE }
 
 # Movement / carry.
-const WALK_SPEED    := 130.0   # normal running speed (humans & AI carriers)
-const CHASE_SPEED   := 165.0   # AI sprint when chasing a LOOSE ball (a race for it)
-const PRESS_SPEED   := 117.0   # AI speed when pressing an opponent CARRIER. A
+const WALK_SPEED    := 143.0   # normal running speed (humans & AI carriers)
+const CHASE_SPEED   := 182.0   # AI sprint when chasing a LOOSE ball (a race for it)
+const PRESS_SPEED   := 129.0   # AI speed when pressing an opponent CARRIER. A
 							   # little under WALK_SPEED, so a carrier running into space gets
 							   # away. Rises to WALK_SPEED near goal (AIBrain.danger).
 const ACCEL         := 14.0
@@ -28,13 +28,13 @@ const DECEL         := 10.0
 const PICK_RADIUS   := 32.0
 const PLAYER_RADIUS := 9.0
 const MAX_STEPS     := 4.0
-const STEP_DISTANCE := 90.0   # px of carry per "step" — lower = counter fills faster
+const STEP_DISTANCE := 99.0   # px of carry per "step" — lower = counter fills faster
 
 # Solo dip — a solo (toe-to-hand) is unlimited but momentarily checks your stride,
 # dropping you to a slow speed for a split second. A bounce/hop has no such cost
 # (but is once per possession), so running and hopping is the way to keep gliding.
 const SOLO_SLOW_DURATION := 0.20
-const SOLO_SLOW_SPEED    := 65.0
+const SOLO_SLOW_SPEED    := 72.0
 
 # Pitch half-extents — single source of truth in PitchGeometry. Used so AI carriers
 # steer away from the touchline instead of dribbling out of bounds.
@@ -44,7 +44,7 @@ const PITCH_HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 # Dash — a short burst of speed available to any controlled player (trial: not
 # just the carrier), then a cooldown. A colour ring around the player shows when
 # it's ready (see _draw).
-const DASH_SPEED    := 285.0
+const DASH_SPEED    := 314.0
 const DASH_DURATION := 0.24   # seconds at dash speed — enough to beat first pressure
 const DASH_COOLDOWN := 1.6    # seconds before another dash is available
 const DASH_ACCEL    := 35.0   # snappy acceleration into the burst
@@ -129,7 +129,7 @@ const POINT_RANGE      := 430.0   # will take a point from out to here (GAA long
 # Goalkeeper — holds the goal line, tracks the ball's y within the posts, and
 # edges out to narrow the angle. The save itself is a seeded roll in match_scene;
 # good positioning here is what makes that roll likely.
-const KEEPER_SPEED      := 155.0   # how fast the keeper slides along its line
+const KEEPER_SPEED      := 171.0   # how fast the keeper slides along its line
 const KEEPER_GUARD_Y    := 70.0    # max |y| the keeper strays from goal centre
 const KEEPER_LINE_INSET := 56.0    # px the keeper stands in front of its goal line
 const KEEPER_CLAIM_DIST := 120.0   # rush out to gather a loose ball this close
@@ -144,7 +144,7 @@ const KICKOUT_POWER_MIN  := 0.8    # long kickouts vary from this to full power
 # Jockey / contain — a defender (without the ball) holds `jockey` to shadow the
 # carrier at a controlled, slower speed, staying square to them to line up a clean
 # tackle. Defending becomes positioning, not out-and-out pace.
-const JOCKEY_SPEED := 105.0
+const JOCKEY_SPEED := 116.0
 
 # Human input timing
 const TAP_THRESHOLD    := 0.20  # seconds — tap vs hold for pass and shoot

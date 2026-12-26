@@ -18,7 +18,7 @@ const CATCH_FRAME  := 3
 
 const RUN_START  := 32.0    # speed (px/s) at which a standing player breaks into a run …
 const RUN_STOP   := 16.0    # … and the lower one at which they stop, so it can't flicker
-const STRIDE     := 76.0   # px covered by one full run cycle (two steps)
+const STRIDE     := 84.0   # px covered by one full run cycle (two steps)
 const MAX_CYCLES := 3.0     # run cycles per second at most, so a dash isn't a blur
 const JOCKEY_FPS := 12.0
 const IDLE_FPS   := 6.0
