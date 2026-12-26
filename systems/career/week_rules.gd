@@ -21,6 +21,13 @@ static func finish_week(career: Career) -> void:
 		file_report(career, f)
 	Inbox.after_week(career)
 	SquadLife.after_week(career, appearances)
+	if career.world == Career.PRO:
+		Finance.after_week(career)
+		if TransferRules.is_window_open(career):
+			ClubAI.do_business(career, "week",
+					TransferRules.is_window_open_in(career.current_round + 1))
+		TransferRules.after_week(career)
+		ProSeason.after_week(career)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	_pick_teams(career)
 	career.current_round += 1

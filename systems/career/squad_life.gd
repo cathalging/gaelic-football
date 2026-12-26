@@ -55,6 +55,7 @@ const _LOSS_MORALE := -3
 const _PATIENCE := 4
 const _LEFT_OUT_MORALE := -4
 const _ASKS_BELOW := 42
+const _ASKS_AGAIN_AFTER := 8   ## weeks
 const PROMISE_WEEKS := 5
 const PROMISE_STARTS := 3
 const _NEUTRAL := 50
@@ -242,13 +243,19 @@ static func _starting_standard(club: ClubData) -> int:
 
 ## One unhappy player at a time comes to the manager.
 static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> void:
-	if career.inbox.any(func(m: InboxMessage) -> bool:
-			return m.kind == Inbox.WANTS_GAMES and Inbox.can_answer(m)):
-		return
+	var asked := {}   # who has asked lately, answered or not
+	for m in career.inbox:
+		if m.kind != Inbox.WANTS_GAMES:
+			continue
+		if Inbox.can_answer(m):
+			return
+		if m.season == career.season and career.current_round - m.week < _ASKS_AGAIN_AFTER:
+			asked[m.player_id] = true
 	var club := career.managed_club
 	var standard := _starting_standard(club)
 	for p in club.squad:
 		if p.weeks_out >= _PATIENCE and p.morale < _ASKS_BELOW and p.promise_weeks == 0 \
+				and not asked.has(p.id) \
 				and SquadRules.natural_rating(p) >= standard and rng.randf() < 0.5:
 			var m := Inbox.ask(career, Inbox.WANTS_GAMES, "%s wants to play" % p.display_name,
 					"%s has not started for %d weeks and thinks they are good enough to.\n\nIf you promise games, they will expect to start %d of the next %d matches." % [

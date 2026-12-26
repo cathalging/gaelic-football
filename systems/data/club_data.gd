@@ -29,3 +29,18 @@ class_name ClubData
 ## How the club trains: a SquadLife.Intensity, and a place in SquadLife.FOCUS_NAMES.
 @export var training_intensity: int = 1
 @export var training_focus: int = 0
+
+# Money and the board, in professional careers only (see Finance).
+## How big the club is (0–100). Income, budgets and who will join follow it.
+@export var reputation: int = 0
+@export var balance: int = 0
+## What is left to spend on fees, and the most the wages may add up to each week.
+@export var transfer_budget: int = 0
+@export var wage_budget: int = 0
+## How good the youth academy is, 1 to Finance.MAX_ACADEMY.
+@export var academy: int = 1
+## What the board thinks of the manager (0–100), and the league position it asks for.
+@export var board_confidence: int = 60
+@export var aim_position: int = 0
+@export var accounts: ClubAccounts = null
+@export var last_accounts: ClubAccounts = null

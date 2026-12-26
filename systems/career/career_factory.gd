@@ -42,6 +42,8 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 			career.managed_club = club
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
+	if world == Career.PRO:
+		Finance.set_up(career)
 	return career
 
 
@@ -58,23 +60,39 @@ static func clubs_of(world: String) -> Array[ClubData]:
 ## age the players, renew contracts and draw new fixtures.
 static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
+	var is_pro := career.world == Career.PRO
+	if is_pro:
+		Finance.end_season(career)
 	var next := LeagueRules.next_divisions(career)
 	career.season += 1
 	career.current_round = 1
 	career.current_day = 0
 	career.decisions.clear()
 	var rng := _season_rng(career)
-	var before := career.managed_club.squad.duplicate()
 	for club in career.clubs:
 		club.division = next[club]
+	if is_pro:
+		career.talks.clear()
+		ProSeason.turn_over(career, rng)
+		Finance.start_season(career)
+		for i in ClubAI.PRE_SEASON_ROUNDS:
+			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
+	else:
+		_turn_counties_over(career, rng)
+	SquadRules.replace_unavailable(career.managed_club)
+	_dress(career)
+	LeagueRules.build_fixtures(career, rng)
+
+
+## In a county a youngster takes the place of each player who retires.
+static func _turn_counties_over(career: Career, rng: RandomNumberGenerator) -> void:
+	var before := career.managed_club.squad.duplicate()
+	for club in career.clubs:
 		for i in club.squad.size():
 			club.squad[i] = _a_year_older(career, club, club.squad[i], rng)
 		if club != career.managed_club:
 			SquadRules.pick_best(club)
-	SquadRules.replace_unavailable(career.managed_club)
 	_tell_of_changes(career, before)
-	_dress(career)
-	LeagueRules.build_fixtures(career, rng)
 
 
 ## Tell the manager who has retired and who has come up in their place.
@@ -156,13 +174,9 @@ static func _new_player(career: Career, club: ClubData, role: String, age: int,
 	var p := PlayerFactory.make(career, club, role, age, potential, nationality, rng)
 	p.season_start_rating = SquadRules.natural_rating(p)
 	if career.world == Career.PRO:
-		sign_contract(p, career.season + rng.randi_range(0, LONGEST_CONTRACT))
+		ContractRules.sign_player(p, PlayerMarket.fair_wage(p),
+				career.season + rng.randi_range(0, LONGEST_CONTRACT))
 	return p
-
-
-static func sign_contract(p: PlayerData, until: int) -> void:
-	p.contract_until = until
-	p.wage = PlayerMarket.fair_wage(p)
 
 
 ## The same player a year on, or the youngster who takes a retired player's place.
@@ -173,6 +187,4 @@ static func _a_year_older(career: Career, club: ClubData, p: PlayerData,
 				rng.randi_range(PlayerGrowth.YOUTH_AGES.x, PlayerGrowth.YOUTH_AGES.y), rng)
 	p.age += 1
 	SquadLife.new_season(p)
-	if career.world == Career.PRO and p.contract_until < career.season:
-		sign_contract(p, career.season + rng.randi_range(1, LONGEST_CONTRACT))
 	return p

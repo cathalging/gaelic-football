@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/players_panel.tscn" id="players"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/training_panel.tscn" id="training"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/stats_panel.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/transfers_panel.tscn" id="transfers"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/club_panel.tscn" id="club"]
 
 [node name="CareerHub" type="Control"]
 layout_mode = 3
@@ -66,70 +68,95 @@ theme_override_constants/separation = 24
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(300, 0)
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="OverviewButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Overview"
 
 [node name="InboxButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Inbox"
 
 [node name="PlayersButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Squad"
 
 [node name="SquadButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Line-up"
 
 [node name="TacticsButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Tactics"
 
 [node name="TrainingButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Training"
+
+[node name="TransfersButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
+toggle_mode = true
+text = "Transfers"
 
 [node name="TableButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Table"
 
 [node name="FixturesButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Fixtures"
 
 [node name="StatsButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 64)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "Stats"
+
+[node name="ClubButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
+toggle_mode = true
+text = "Club"
 
 [node name="Gap" type="Control" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
@@ -138,7 +165,8 @@ size_flags_vertical = 3
 [node name="MenuButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 60)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
 text = "Main menu"
 
 [node name="Content" type="PanelContainer" parent="Margin/Page/Body"]
@@ -193,6 +221,16 @@ layout_mode = 2
 visible = false
 
 [node name="StatsPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("8")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="TransfersPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("transfers")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="ClubPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("club")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

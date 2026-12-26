@@ -17,6 +17,7 @@ func _initialize() -> void:
 		_check(_line_up_is_valid(club), "%s line-up" % club.club_name)
 	_test_tactics()
 	_test_squad_life()
+	_test_dealings()
 	_test_old_saves()
 	_test_decisions(career)
 	for _season in 2:
@@ -104,6 +105,77 @@ func _test_squad_life() -> void:
 
 	_check(_growth(SquadLife.Intensity.HARD) > _growth(SquadLife.Intensity.LIGHT),
 			"hard training brings youngsters on faster")
+
+
+## Bids, contracts, sales and releases, all as decisions.
+func _test_dealings() -> void:
+	var file := FileAccess.open_compressed("res://tests/saves/pro_v2.sav", FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	var old := CareerStore.from_text(file.get_as_text())
+	_check(old != null and old.current_round == 4 and old.managed_club.balance > 0
+			and old.managed_club.transfer_budget > 0, "a version 2 save gets money")
+
+	var career := CareerFactory.create("Glenvarra", 5, Career.PRO)
+	var club := career.managed_club
+	var seller: ClubData = null
+	var target: PlayerData = null
+	for other in career.clubs:
+		for p in other.squad:
+			if target == null and other != club and TransferRules.can_spare(other, p) \
+					and TransferRules.asking_price(career, p, other) < club.transfer_budget / 2 \
+					and SquadRules.natural_rating(p) > 55 and p.contract_until > career.season:
+				seller = other
+				target = p
+	var price := TransferRules.asking_price(career, target, seller)
+	_check(not _decide(career, DecisionRules.BID, [target.id, club.transfer_budget + 1]),
+			"a bid over the budget is refused")
+	_check(not _decide(career, DecisionRules.OFFER_CONTRACT, [target.id, 90000, 2029]),
+			"no contract before a fee is agreed")
+	_check(_decide(career, DecisionRules.BID, [target.id, roundi(price * 0.85)])
+			and TransferRules.talk_with(career, target.id).fee == -1, "a low bid is turned down")
+	_check(_decide(career, DecisionRules.BID, [target.id, price])
+			and TransferRules.talk_with(career, target.id).fee == price, "the asking price is accepted")
+	var demand := ContractRules.wage_demand(career, target, club, 3, seller)
+	_check(_decide(career, DecisionRules.OFFER_CONTRACT, [target.id, roundi(demand * 0.9), 2029])
+			and target in seller.squad, "a low wage is turned down")
+	var money := [club.balance, seller.balance, club.squad.size(), seller.squad.size()]
+	_check(_decide(career, DecisionRules.OFFER_CONTRACT, [target.id, demand, 2029]), "a fair wage")
+	_check(target in club.squad and target not in seller.squad and target.contract_until == 2029
+			and [club.balance, seller.balance, club.squad.size(), seller.squad.size()]
+			== [money[0] - price, money[1] + price, money[2] + 1, money[3] - 1], "the player moves")
+
+	var starter := club.squad[4]
+	var others := club.squad.slice(0, 15)
+	_check(_decide(career, DecisionRules.RELEASE, [starter.id]) and starter in career.free_agents
+			and starter not in club.squad and club.squad[4].position == "DEF"
+			and club.squad.slice(0, 4) == others.slice(0, 4)
+			and club.squad.slice(5, 15) == others.slice(5, 15), "a released starter is replaced")
+	_check(not _decide(career, DecisionRules.RELEASE, [seller.squad[0].id]),
+			"another club's player can't be released")
+
+	var wanted := club.squad[9]
+	var m := Inbox.ask(career, Inbox.BID, "", "", ["Accept", "More", "No"], 1)
+	m.player_id = wanted.id
+	m.club_id = seller.id
+	m.amount = 1000000
+	var before := club.balance
+	_check(_decide(career, DecisionRules.ANSWER, [m.id, 0]) and wanted in seller.squad
+			and club.balance == before + 1000000, "accepting a bid sells the player")
+	career.current_round = 5
+	_check(not _decide(career, DecisionRules.BID, [seller.squad[5].id, 1000]),
+			"no bids outside a window")
+	var academy := club.academy
+	club.balance = 100000000
+	_check(_decide(career, DecisionRules.BUILD_ACADEMY, []) and club.academy == academy + 1, "academy")
+	var county := CareerFactory.create("Kerry", 1)
+	_check(not _decide(county, DecisionRules.RELEASE, [county.managed_club.squad[20].id]),
+			"counties have no transfers")
+	_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career)))
+			== CareerStore.to_text(career), "it all saves")
+
+
+func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:
+	return DecisionRules.apply(career, ManagerDecision.make(kind, career.managed_club, numbers))
 
 
 ## Rating points the under-23s of a world gain in a season of one kind of training.

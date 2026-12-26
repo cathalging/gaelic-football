@@ -111,6 +111,8 @@ week as the step.
 
 ### Money (step 4)
 
+*As built, there are no staff or scouts to pay yet, and an unhappy board only means smaller budgets.*
+
 Income: gate receipts each home match (grows with strength, league position and the opponent),
 sponsorship and prize money at the season's end, cup money and player sales. Costs: wages each
 week, fees, staff, academy and scouts. The board sets a transfer budget and a wage budget at the start of
@@ -168,9 +170,13 @@ team talks, a news feed from around the world.
 *Needs:* step 2's player ratings (for form), an `InboxMessage` resource whose buttons
 are decisions, and a weekly update that runs when a week is completed.
 
-### 4. Transfers and money
+### 4. Transfers and money — mostly done
 
 As described above. Pro World comes alive here.
+
+Built: income, wages, budgets, the board's aim and mood, the academy and youth intake, contracts,
+free agents, bids both ways, and the other clubs' transfers. Still to do: scouting, loans, signing players
+early whose contracts are ending, the sack and new jobs.
 
 *Needs:* step 1's contracts and values, and step 3's inbox for bids and answers. If transfers
 come before squad life, build the inbox first.

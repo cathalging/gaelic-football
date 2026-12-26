@@ -58,7 +58,7 @@ func _show_match(career: Career, f: FixtureData) -> void:
 			opponent.club_name, SquadRules.team_rating(opponent)]
 	if career.current_round > 1 and opponent.division == club.division:
 		detail += " %s are %s in the table." % [opponent.club_name,
-				_ordinal(LeagueRules.position_of(career, opponent))]
+				PlayerWords.ordinal(LeagueRules.position_of(career, opponent))]
 	if f.is_final:
 		detail += (" If it ends level, %s win for finishing higher." if f.division != 0 \
 				else " If it ends level, %s go through as the better seed.") % f.home.club_name
@@ -75,7 +75,7 @@ func _show_no_match(career: Career) -> void:
 	%Heading.text = matches[0].competition if not matches.is_empty() else ""
 	%Match.text = "\n".join(names)
 	%Detail.text = "You finished %s in the league. " \
-			% _ordinal(LeagueRules.position_of(career, club))
+			% PlayerWords.ordinal(LeagueRules.position_of(career, club))
 	if career.world == Career.COUNTY:
 		%Detail.text += "The top two play in the final."
 	elif club in CupRules.seeds(career):
@@ -108,11 +108,7 @@ func _show_season_over(career: Career) -> void:
 	elif cup_winner != null:
 		move += " %s won the World Club Cup." % cup_winner.club_name
 	%Detail.text = ("%s You finished %s in the table. %s" % [opening,
-			_ordinal(LeagueRules.position_of(career, club)), move]).strip_edges()
-
-
-func _ordinal(n: int) -> String:
-	return str(n) + ({1: "st", 2: "nd", 3: "rd"}.get(n, "th") as String)
+			PlayerWords.ordinal(LeagueRules.position_of(career, club)), move]).strip_edges()
 
 
 func _on_play_pressed() -> void:

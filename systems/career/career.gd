@@ -40,3 +40,7 @@ const PRO := "pro"
 ## Messages to the manager, newest first.
 @export var inbox: Array[InboxMessage] = []
 @export var next_message_id: int = 1
+## Players without a club, in a professional career.
+@export var free_agents: Array[PlayerData] = []
+## The manager's dealings this window.
+@export var talks: Array[TransferTalk] = []

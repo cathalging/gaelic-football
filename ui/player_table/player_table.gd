@@ -20,7 +20,7 @@ const COLUMNS := {
 	"wage": ["Wage", 104, false],
 	"contract": ["Until", 96, false],
 	"status": ["", 130, true],
-	"club": ["Club", 270, true],
+	"club": ["   Club", 290, true],
 	"price": ["Price", 116, false],
 }
 const GOOD := Color8(122, 214, 110)
@@ -41,6 +41,14 @@ var _reversed := false
 
 
 func _ready() -> void:
+	show_columns(shown)
+	column_title_clicked.connect(_on_title_clicked)
+	item_selected.connect(_on_item_selected)
+
+
+## Change which of COLUMNS are shown. Fill the list again afterwards.
+func show_columns(names: PackedStringArray) -> void:
+	shown = names
 	columns = shown.size()
 	column_titles_visible = true
 	for i in shown.size():
@@ -50,8 +58,6 @@ func _ready() -> void:
 		set_column_expand(i, data[1] == 0)
 		set_column_custom_minimum_width(i, data[1])
 		set_column_clip_content(i, true)
-	column_title_clicked.connect(_on_title_clicked)
-	item_selected.connect(_on_item_selected)
 
 
 ## Fill the list. The player chosen before stays chosen if they are still in it.
@@ -110,7 +116,7 @@ func _fill_cell(item: TreeItem, i: int, p: PlayerData) -> void:
 		"position":
 			item.set_text(i, p.position)
 		"club":
-			item.set_text(i, _clubs[p.id].club_name if _clubs.has(p.id) else "Free agent")
+			item.set_text(i, "   " + (_clubs[p.id].club_name if _clubs.has(p.id) else "Free agent"))
 		"value", "wage", "price":
 			item.set_text(i, PlayerMarket.money_text(_number(p, shown[i])))
 		_:
@@ -141,7 +147,9 @@ func _number(p: PlayerData, column: String) -> int:
 			return p.form
 		"morale":
 			return p.morale
-		"value", "price":
+		"price":
+			return TransferRules.asking_price(_career, p, _clubs.get(p.id))
+		"value":
 			return PlayerMarket.value(p, _career.season)
 		"wage":
 			return p.wage
