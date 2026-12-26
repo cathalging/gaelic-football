@@ -19,16 +19,18 @@ static func day_of_round(round_number: int) -> int:
 	return (round_number - 1) * DAYS_PER_ROUND
 
 
-## "Sat 6 Mar" for a day of this season.
-static func date_text(career: Career, day: int) -> String:
-	var date := Time.get_date_dict_from_unix_time(_first_match_day(career) + day * _DAY_SECONDS)
+## "Sat 6 Mar" for a day of a season, by default the one being played.
+static func date_text(career: Career, day: int, season: int = 0) -> String:
+	var date := Time.get_date_dict_from_unix_time(
+			_first_match_day(career.world, season if season > 0 else career.season)
+			+ day * _DAY_SECONDS)
 	return "%s %d %s" % [["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date["weekday"]],
 			date["day"], _MONTHS[date["month"] - 1]]
 
 
-static func _first_match_day(career: Career) -> int:
-	var start: Array = _SEASON_START[career.world]
+static func _first_match_day(world: String, season: int) -> int:
+	var start: Array = _SEASON_START[world]
 	var unix := Time.get_unix_time_from_datetime_dict(
-			{"year": career.season, "month": start[0], "day": start[1]})
+			{"year": season, "month": start[0], "day": start[1]})
 	var weekday: int = Time.get_date_dict_from_unix_time(unix)["weekday"]
 	return unix + wrapi(_SATURDAY - weekday, 0, 7) * _DAY_SECONDS

@@ -1,0 +1,72 @@
+class_name Inbox
+extends RefCounted
+## Inbox — writes messages to the manager and carries out their answers. Messages live in
+## Career.inbox, newest first.
+
+## Something that happened, with nothing to answer.
+const NEWS := "news"
+## A player wants to start more often. Answers: promise it, or refuse.
+const WANTS_GAMES := "wants_games"
+
+const KEPT := 60   ## older messages are thrown away
+
+
+static func post(career: Career, kind: String, title: String, text: String) -> InboxMessage:
+	var m := InboxMessage.new()
+	m.id = career.next_message_id
+	career.next_message_id += 1
+	m.kind = kind
+	m.season = career.season
+	m.week = career.current_round
+	m.title = title
+	m.text = text
+	career.inbox.push_front(m)
+	if career.inbox.size() > KEPT:
+		career.inbox.resize(KEPT)
+	return m
+
+
+## A message that asks for an answer within some weeks. Fill in who it is about.
+static func ask(career: Career, kind: String, title: String, text: String,
+		choices: Array[String], weeks: int) -> InboxMessage:
+	var m := post(career, kind, title, text)
+	m.choices = choices
+	m.weeks_left = weeks
+	return m
+
+
+static func can_answer(m: InboxMessage) -> bool:
+	return m.chosen == -1 and m.weeks_left > 0 and not m.choices.is_empty()
+
+
+static func unread(career: Career) -> int:
+	return career.inbox.filter(func(m: InboxMessage) -> bool: return not m.is_read).size()
+
+
+static func by_id(career: Career, id: int) -> InboxMessage:
+	for m in career.inbox:
+		if m.id == id:
+			return m
+	return null
+
+
+## Answer a message. Returns false, having changed nothing, if that can't be done.
+static func answer(career: Career, id: int, choice: int) -> bool:
+	var m := by_id(career, id)
+	if m == null or not can_answer(m) or choice < 0 or choice >= m.choices.size():
+		return false
+	match m.kind:
+		WANTS_GAMES:
+			var place := DecisionRules.place_of(career.managed_club, m.player_id)
+			if place == -1:
+				return false
+			SquadLife.answer_wants_games(career.managed_club.squad[place], choice == 0)
+	m.chosen = choice
+	m.is_read = true
+	return true
+
+
+## A week has gone by: unanswered messages run out.
+static func after_week(career: Career) -> void:
+	for m in career.inbox:
+		m.weeks_left = maxi(m.weeks_left - 1, 0)

@@ -11,8 +11,11 @@ var _seat := MatchPlayerSlot.new()
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
 	%OverviewButton: %OverviewPanel,
+	%InboxButton: %InboxPanel,
+	%PlayersButton: %PlayersPanel,
 	%SquadButton: %SquadPanel,
 	%TacticsButton: %TacticsPanel,
+	%TrainingButton: %TrainingPanel,
 	%TableButton: %TablePanel,
 	%FixturesButton: %FixturesPanel,
 }
@@ -28,6 +31,10 @@ func _ready() -> void:
 	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
 	%TacticsPanel.option_chosen.connect(CareerManager.set_tactic)
+	%TrainingPanel.training_chosen.connect(CareerManager.set_training)
+	%InboxPanel.answered.connect(CareerManager.answer_message)
+	%InboxPanel.message_read.connect(_on_message_read)
+	%InboxButton.pressed.connect(%InboxPanel.open_latest)
 	CareerManager.resume_background()
 	_refresh()
 	if CareerManager.is_closing_round():
@@ -62,7 +69,7 @@ func _refresh() -> void:
 	%Season.text = "%s %d   %s" % [Calendar.date_text(career, career.current_day), career.season,
 			LeagueRules.league_of(career, career.managed_club).league_name]
 	%OverviewPanel.show_career(career, CareerManager.managed_fixture())
-	%SquadPanel.show_club(career.managed_club, career.season)
+	_show_team(career)
 	%TacticsPanel.show_club(career.managed_club)
 	%TablePanel.show_career(career)
 	%FixturesPanel.show_career(career)
@@ -70,8 +77,27 @@ func _refresh() -> void:
 
 func _on_team_changed() -> void:
 	var career := CareerManager.active_career
-	%SquadPanel.show_club(career.managed_club, career.season)
+	_show_team(career)
 	%OverviewPanel.show_career(career, CareerManager.managed_fixture())   # the team rating
+
+
+## The panels that change with a decision.
+func _show_team(career: Career) -> void:
+	%SquadPanel.show_club(career.managed_club, career.season)
+	%PlayersPanel.show_career(career)
+	%TrainingPanel.show_club(career.managed_club)
+	%InboxPanel.show_career(career)
+	_show_unread()
+
+
+func _show_unread() -> void:
+	var unread := Inbox.unread(CareerManager.active_career)
+	%InboxButton.text = "Inbox (%d)" % unread if unread > 0 else "Inbox"
+
+
+func _on_message_read(message_id: int) -> void:
+	CareerManager.mark_read(message_id)
+	_show_unread()
 
 
 func _open(button: Button) -> void:

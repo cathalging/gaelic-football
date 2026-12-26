@@ -7,8 +7,7 @@ signal best_requested
 
 ## Places in ClubData.squad on each row, from the forwards back to the goalkeeper.
 const ROWS: Array[Array] = [[12, 13, 14], [9, 10, 11], [7, 8], [4, 5, 6], [1, 2, 3], [0]]
-const ROLE_NAMES := {"GK": "Goalkeeper", "DEF": "Back", "MID": "Midfielder", "FWD": "Forward"}
-const HINT := "Press a player, then another to swap them."
+const HINT := "Press a player, then another to swap them. The percentage is energy."
 
 var _club: ClubData = null
 var _season := 0
@@ -61,21 +60,17 @@ func _label(place: int) -> String:
 	var p := _club.squad[place]
 	var surname := p.display_name.get_slice(" ", 1)
 	if place < SquadRules.STARTERS:
-		return "%d %s\n%s %d" % [place + 1, surname, p.position,
-				SquadRules.rating(p, SquadRules.LINE_UP[place])]
-	return "%s %s %d" % [surname, p.position, SquadRules.natural_rating(p)]
+		return "%d %s\n%s %d  %d%%" % [place + 1, surname, p.position,
+				SquadRules.rating(p, SquadRules.LINE_UP[place]), p.condition]
+	return "%s %s %d%s" % [surname, p.position, SquadRules.natural_rating(p),
+			" inj" if p.injury_weeks > 0 else ""]
 
 
 func _show_details(place: int) -> void:
 	var p := _club.squad[place]
-	var contract := "" if p.wage == 0 else "\nWorth %s, paid %s a week until %d" % [
-		PlayerMarket.money_text(PlayerMarket.value(p, _season)),
-		PlayerMarket.money_text(p.wage), p.contract_until,
-	]
-	%Details.text = "%s\n%s, age %d, %s\nPace %d  Passing %d\nShooting %d  Tackling %d\nStamina %d" % [
-		p.display_name, ROLE_NAMES[p.position], p.age, p.nationality,
-		p.pace, p.passing, p.shooting, p.tackling, p.stamina,
-	] + contract
+	%Details.text = "%s\n%s\nEnergy %d%%, form %s, morale %s" % [p.display_name,
+			PlayerWords.summary(p, _season), p.condition, PlayerWords.form(p).to_lower(),
+			PlayerWords.morale(p).to_lower()]
 
 
 func _on_player_pressed(place: int) -> void:

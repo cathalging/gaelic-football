@@ -1,0 +1,241 @@
+class_name SquadLife
+extends RefCounted
+## SquadLife — what a week does to players: matches tire them, rest and training bring them
+## on, some get hurt, and results and playing time lift or sour their mood.
+##
+## The same rules apply to every club. The manager sets their own club's training, and hears
+## about their own players through the Inbox.
+
+enum Intensity { LIGHT, NORMAL, HARD }
+
+# ── Training ───────────────────────────────────────────────────────────────────
+const INTENSITY_NAMES: Array[String] = ["Light", "Normal", "Hard"]
+const INTENSITY_HELP: Array[String] = [
+	"Players recover quickly and rarely get hurt, but improve slowly.",
+	"A balance of recovery and improvement.",
+	"Players improve faster, but start matches tired and get hurt more often.",
+]
+## Share of lost condition won back in a week, for each intensity.
+const _RECOVERY: Array[float] = [0.8, 0.66, 0.5]
+const _IMPROVEMENT: Array[float] = [0.8, 1.0, 1.2]
+const _INJURY_RATE: Array[float] = [0.7, 1.0, 1.5]
+const FOCUS_NAMES: Array[String] = ["Balanced", "Attacking", "Defending", "Ball skills", "Fitness"]
+## Attributes each focus brings on faster. The rest come on slower.
+const FOCUS_ATTRIBUTES: Array[Array] = [
+	[], ["shooting", "pace"], ["tackling", "stamina"], ["passing", "shooting"], ["pace", "stamina"],
+]
+const _FOCUSED := 1.5
+const _UNFOCUSED := 0.7
+
+# ── Condition ──────────────────────────────────────────────────────────────────
+## Condition a match takes out of a player with 0 stamina, and with 100.
+const _MATCH_DRAIN := Vector2(40.0, 20.0)
+## Below this, condition starts to show in a match.
+const FRESH := 90
+
+# ── Injuries ───────────────────────────────────────────────────────────────────
+const _MATCH_INJURY := 0.022        ## chance per start for a fresh player
+const _TRAINING_INJURY := 0.0025    ## chance per player per week
+## What happened, the weeks out at least and at most, and how common it is.
+const _INJURIES: Array[Array] = [
+	["a dead leg", 1, 1, 24], ["a twisted ankle", 1, 3, 20], ["a tight hamstring", 1, 2, 20],
+	["a broken finger", 2, 3, 8], ["a pulled groin", 2, 4, 10], ["a torn hamstring", 4, 7, 8],
+	["knee ligament damage", 6, 10, 4], ["a broken collarbone", 6, 9, 3],
+	["a torn cruciate", 20, 28, 1],
+]
+## Weeks of healing between seasons.
+const OFF_SEASON_WEEKS := 20
+
+# ── Mood ───────────────────────────────────────────────────────────────────────
+const _WIN_MORALE := 3
+const _LOSS_MORALE := -3
+## A player who is good enough to start expects to, and minds after this many weeks without.
+const _PATIENCE := 4
+const _LEFT_OUT_MORALE := -4
+const _ASKS_BELOW := 42
+const PROMISE_WEEKS := 5
+const PROMISE_STARTS := 3
+const _NEUTRAL := 50
+
+
+## How well a player will play compared with their ability: 1 when fresh, in ordinary form and
+## in ordinary spirits. The match multiplies ability by it.
+static func match_factor(p: PlayerData) -> float:
+	return 1.0 + (p.form - _NEUTRAL) * 0.0006 + (p.morale - _NEUTRAL) * 0.0006 \
+			- maxi(FRESH - p.condition, 0) * 0.002
+
+
+static func is_available(p: PlayerData) -> bool:
+	return p.injury_weeks == 0
+
+
+# ── The week ───────────────────────────────────────────────────────────────────
+
+## Move every player on by the week just played. Call once its results are in.
+static func after_week(career: Career) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career.career_seed, career.season, career.current_round, "squad life"])
+	var season_weeks := LeagueRules.last_round(career)
+	var margins := _margins(career)
+	for club in career.clubs:
+		var played := margins.has(club)
+		var margin: int = margins.get(club, 0)
+		var standard := _starting_standard(club)
+		for i in club.squad.size():
+			var p := club.squad[i]
+			var started := played and i < SquadRules.STARTERS
+			_train(club, p, started, season_weeks, rng)
+			_tire_and_recover(club, p, started, rng)
+			_mood(p, started, played, margin, standard, rng)
+			_health(career, club, p, started, rng)
+	_hear_from_players(career, rng)
+
+
+## Get everyone ready for a new season: rested, mostly healed, and wiping the slate clean.
+static func new_season(p: PlayerData) -> void:
+	p.condition = 100
+	p.form = _NEUTRAL
+	p.morale = roundi(lerpf(p.morale, _NEUTRAL, 0.5))
+	p.injury_weeks = maxi(p.injury_weeks - OFF_SEASON_WEEKS, 0)
+	if p.injury_weeks == 0:
+		p.injury = ""
+	p.weeks_out = 0
+	p.promised_starts = 0
+	p.promise_weeks = 0
+	p.season_start_rating = SquadRules.natural_rating(p)
+
+
+static func answer_wants_games(p: PlayerData, promised: bool) -> void:
+	if promised:
+		p.morale = mini(p.morale + 15, 100)
+		p.promised_starts = PROMISE_STARTS
+		p.promise_weeks = PROMISE_WEEKS
+	else:
+		p.morale = maxi(p.morale - 8, 0)
+	p.weeks_out = 0
+
+
+## By how much each club that played won or lost.
+static func _margins(career: Career) -> Dictionary[ClubData, int]:
+	var out: Dictionary[ClubData, int] = {}
+	for f in career.fixtures:
+		if f.round_number == career.current_round and f.played:
+			var margin := LeagueRules.home_total(f) - LeagueRules.away_total(f)
+			out[f.home] = margin
+			out[f.away] = -margin
+	return out
+
+
+static func _train(club: ClubData, p: PlayerData, started: bool, season_weeks: int,
+		rng: RandomNumberGenerator) -> void:
+	if p.injury_weeks > 0:
+		return
+	var rate := _IMPROVEMENT[club.training_intensity] * (1.12 if started else 0.88)
+	var focus: Array = FOCUS_ATTRIBUTES[club.training_focus]
+	for attribute in PlayerFactory.ATTRIBUTES:
+		var weight := 1.0
+		if not focus.is_empty():
+			weight = _FOCUSED if attribute in focus else _UNFOCUSED
+		PlayerGrowth.a_week_on(p, attribute, season_weeks, rate * weight, rng)
+
+
+static func _tire_and_recover(club: ClubData, p: PlayerData, started: bool,
+		rng: RandomNumberGenerator) -> void:
+	var condition := float(p.condition)
+	if started:
+		condition -= lerpf(_MATCH_DRAIN.x, _MATCH_DRAIN.y, p.stamina / 100.0) * rng.randf_range(0.85, 1.15)
+	var recovery := _RECOVERY[club.training_intensity] - maxi(p.age - 30, 0) * 0.02
+	p.condition = clampi(roundi(condition + (100.0 - condition) * recovery), 1, 100)
+
+
+static func _mood(p: PlayerData, started: bool, played: bool, margin: int, standard: int,
+		rng: RandomNumberGenerator) -> void:
+	var target := float(_NEUTRAL)
+	if started:
+		target = clampf(_NEUTRAL + margin * 1.2 + rng.randfn(0.0, 22.0), 0.0, 100.0)
+	p.form = clampi(roundi(lerpf(p.form, target, 0.3)), 0, 100)
+
+	var morale := lerpf(p.morale, _NEUTRAL, 0.06)
+	if played:
+		morale += _WIN_MORALE if margin > 0 else (_LOSS_MORALE if margin < 0 else 0)
+	if started or p.injury_weeks > 0:
+		p.weeks_out = 0
+	elif played:
+		p.weeks_out += 1
+		if p.weeks_out >= _PATIENCE and SquadRules.natural_rating(p) >= standard:
+			morale += _LEFT_OUT_MORALE
+	if p.promise_weeks > 0:
+		p.promised_starts -= int(started)
+		p.promise_weeks -= 1
+		if p.promised_starts <= 0:
+			p.promise_weeks = 0
+		elif p.promise_weeks == 0:
+			morale -= 30.0
+	p.morale = clampi(roundi(morale), 0, 100)
+
+
+static func _health(career: Career, club: ClubData, p: PlayerData, started: bool,
+		rng: RandomNumberGenerator) -> void:
+	var is_managed := club == career.managed_club
+	if p.injury_weeks > 0:
+		p.injury_weeks -= 1
+		if p.injury_weeks == 0:
+			p.injury = ""
+			if is_managed:
+				Inbox.post(career, Inbox.NEWS, "%s is fit again" % p.display_name,
+						"%s has recovered and can be picked." % p.display_name)
+		return
+	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
+	var chance := (_MATCH_INJURY if started else 0.0) + _TRAINING_INJURY
+	if rng.randf() >= chance * tired * _INJURY_RATE[club.training_intensity]:
+		return
+	var injury := _pick_injury(rng)
+	p.injury = injury[0]
+	p.injury_weeks = rng.randi_range(injury[1], injury[2])
+	if is_managed:
+		var m := Inbox.post(career, Inbox.NEWS, "%s is injured" % p.display_name,
+				"%s has %s and will be out for %s." % [p.display_name, p.injury,
+				weeks_text(p.injury_weeks)])
+		m.player_id = p.id
+
+
+static func _pick_injury(rng: RandomNumberGenerator) -> Array:
+	var total := 0
+	for row in _INJURIES:
+		total += row[3]
+	var at := rng.randi_range(0, total - 1)
+	for row in _INJURIES:
+		at -= row[3]
+		if at < 0:
+			return row
+	return _INJURIES[0]
+
+
+static func weeks_text(weeks: int) -> String:
+	return "a week" if weeks == 1 else "%d weeks" % weeks
+
+
+## The rating of the weakest starter outside goal: anyone as good expects to play.
+static func _starting_standard(club: ClubData) -> int:
+	var lowest := 100
+	for i in range(1, mini(SquadRules.STARTERS, club.squad.size())):
+		lowest = mini(lowest, SquadRules.rating(club.squad[i], SquadRules.LINE_UP[i]))
+	return lowest
+
+
+## One unhappy player at a time comes to the manager.
+static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> void:
+	if career.inbox.any(func(m: InboxMessage) -> bool:
+			return m.kind == Inbox.WANTS_GAMES and Inbox.can_answer(m)):
+		return
+	var club := career.managed_club
+	var standard := _starting_standard(club)
+	for p in club.squad:
+		if p.weeks_out >= _PATIENCE and p.morale < _ASKS_BELOW and p.promise_weeks == 0 \
+				and SquadRules.natural_rating(p) >= standard and rng.randf() < 0.5:
+			var m := Inbox.ask(career, Inbox.WANTS_GAMES, "%s wants to play" % p.display_name,
+					"%s has not started for %d weeks and thinks they are good enough to.\n\nIf you promise games, they will expect to start %d of the next %d matches." % [
+					p.display_name, p.weeks_out, PROMISE_STARTS, PROMISE_WEEKS],
+					["Promise games", "Tell them to earn it"], 2)
+			m.player_id = p.id
+			return

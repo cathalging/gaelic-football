@@ -26,6 +26,24 @@ class_name PlayerData
 ## person playing.
 @export var potential: int = 50
 
+# How they are at the moment. SquadLife moves these on every week.
+## Energy for the next match (1–100). 100 = fully rested.
+@export var condition: int = 100
+## How well they have been playing lately (0–100). 50 = as usual.
+@export var form: int = 50
+## How happy they are (0–100). 50 = content.
+@export var morale: int = 50
+## What is wrong with them, e.g. "a dead leg", and the weeks until they can play again.
+@export var injury: String = ""
+@export var injury_weeks: int = 0
+## Their club's matches in a row they were left out of while fit.
+@export var weeks_out: int = 0
+## Starts the manager still owes them, and the weeks left to give them in.
+@export var promised_starts: int = 0
+@export var promise_weeks: int = 0
+## Their rating when the season began, to show how they have come on. 0 = not known.
+@export var season_start_rating: int = 0
+
 # The contract, in professional careers only. PlayerMarket works out what they are worth.
 ## Euro a week. 0 = an amateur.
 @export var wage: int = 0

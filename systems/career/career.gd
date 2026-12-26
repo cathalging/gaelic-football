@@ -37,3 +37,6 @@ const PRO := "pro"
 @export var history: Array[SeasonRecord] = []
 ## What the manager has decided this season, oldest first.
 @export var decisions: Array[ManagerDecision] = []
+## Messages to the manager, newest first.
+@export var inbox: Array[InboxMessage] = []
+@export var next_message_id: int = 1

@@ -173,15 +173,16 @@ static func _team_strength(club: ClubData) -> Dictionary:
 			var pd := club.squad[i]
 			if pd == null:
 				continue
+			var factor := SquadLife.match_factor(pd)
 			match SquadRules.LINE_UP[i]:
 				"FWD":
-					fwd.append(pd.shooting * ATTACK_SHOOTING_W + pd.pace * ATTACK_PACE_W)
+					fwd.append((pd.shooting * ATTACK_SHOOTING_W + pd.pace * ATTACK_PACE_W) * factor)
 				"MID":
-					mid.append(pd.passing * MIDFIELD_PASSING_W + pd.stamina * MIDFIELD_STAMINA_W \
-							+ pd.pace * MIDFIELD_PACE_W)
+					mid.append((pd.passing * MIDFIELD_PASSING_W + pd.stamina * MIDFIELD_STAMINA_W \
+							+ pd.pace * MIDFIELD_PACE_W) * factor)
 				_:   # the keeper counts as one more back
-					def.append(pd.tackling * DEFENCE_TACKLING_W + pd.pace * DEFENCE_PACE_W \
-							+ pd.stamina * DEFENCE_STAMINA_W)
+					def.append((pd.tackling * DEFENCE_TACKLING_W + pd.pace * DEFENCE_PACE_W \
+							+ pd.stamina * DEFENCE_STAMINA_W) * factor)
 	return {
 		"attack":   _average(fwd),
 		"defense":  _average(def),

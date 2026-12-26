@@ -1,0 +1,23 @@
+extends Resource
+class_name InboxMessage
+## One message to the manager, and what they can answer. Pure data: Inbox says what the
+## answers do.
+
+@export var id: int = 0
+## One of the kinds in Inbox.
+@export var kind: String = ""
+@export var season: int = 0
+@export var week: int = 0
+@export var title: String = ""
+@export var text: String = ""
+@export var is_read: bool = false
+## What the manager can answer. Empty for a message that only tells them something.
+@export var choices: Array[String] = []
+## The answer given, as a place in `choices`. -1 = none yet.
+@export var chosen: int = -1
+## Weeks left to answer in. After that nothing can be chosen.
+@export var weeks_left: int = 0
+## Who and what the message is about, for carrying out the answer.
+@export var player_id: int = 0
+@export var club_id: int = 0
+@export var amount: int = 0
