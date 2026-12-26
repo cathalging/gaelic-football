@@ -1,7 +1,7 @@
 class_name ClubAI
 extends RefCounted
 ## ClubAI — how the clubs nobody manages do business in a transfer window: finding what they
-## lack, buying it if they can afford to, and bidding for the manager's players.
+## lack, buying it if they can afford to, and bidding for the managers' players.
 ##
 ## Prices, wages and who will join are the same rules as for a manager (TransferRules and
 ## ContractRules).
@@ -25,7 +25,7 @@ static func do_business(career: Career, tick: String, bids_allowed: bool) -> voi
 	var market := _market(career)
 	var deals: Array[Array] = []   # [player, from, to, fee]
 	for club in career.clubs:
-		if club == career.managed_club or rng.randf() >= _ACTIVE \
+		if Managers.is_run_by_a_person(career, club) or rng.randf() >= _ACTIVE \
 				or club.squad.size() >= TransferRules.MOST_PLAYERS - 2:
 			continue
 		var found := _find_signing(career, club, market, rng)
@@ -33,9 +33,9 @@ static func do_business(career: Career, tick: String, bids_allowed: bool) -> voi
 			continue
 		var p: PlayerData = found[1]
 		var seller: ClubData = found[2]
-		if seller == career.managed_club:
+		if Managers.is_run_by_a_person(career, seller):
 			if bids_allowed:
-				_bid_for(career, p, club, found[3])
+				Managers.as_manager_of(career, seller, _bid_for.bind(career, p, club, found[3]))
 			continue
 		_sign(career, p, seller, club, found[3], rng)
 		deals.append([p, seller, club, found[3]])
@@ -145,13 +145,13 @@ static func _bid_for(career: Career, p: PlayerData, buyer: ClubData, fee: int) -
 			p.display_name, SquadRules.natural_rating(p),
 			PlayerMarket.money_text(PlayerMarket.value(p, career.season))],
 			["Accept %s" % PlayerMarket.money_text(offer),
-			"Ask for %s" % PlayerMarket.money_text(_counter(offer)), "Turn it down"], 1)
+			"Ask for %s" % PlayerMarket.money_text(counter(offer)), "Turn it down"], 1)
 	m.player_id = p.id
 	m.club_id = buyer.id
 	m.amount = offer
 
 
-static func _counter(offer: int) -> int:
+static func counter(offer: int) -> int:
 	return PlayerMarket.rounded(offer * 1.2)
 
 
@@ -164,6 +164,8 @@ static func answer_bid(career: Career, m: InboxMessage, choice: int) -> bool:
 	if buyer == null or place == -1:
 		return false
 	var p := seller.squad[place]
+	if Managers.is_run_by_a_person(career, buyer):
+		return ManagerBids.answer(career, m, p, buyer, choice)
 	if choice == 2:
 		if buyer.reputation > seller.reputation + 3:
 			p.morale = maxi(p.morale - 10, 0)
@@ -173,7 +175,7 @@ static func answer_bid(career: Career, m: InboxMessage, choice: int) -> bool:
 	if not TransferRules.is_window_open(career) or not TransferRules.can_spare(seller, p):
 		return false
 	if choice == 1:
-		fee = _counter(m.amount)
+		fee = counter(m.amount)
 		var limit := m.amount * ContractRules.whim(career, p, "limit", 0.2) * 1.12
 		if fee > limit or fee > buyer.transfer_budget:
 			m.text += "\n\n%s won't pay that, and have looked elsewhere." % buyer.club_name
@@ -196,6 +198,6 @@ static func _tell_news(career: Career, deals: Array[Array]) -> void:
 	for d in paid.slice(0, _HEADLINES):
 		lines.append("%s, %d: %s to %s, %s" % [d[0].display_name, d[0].age, d[1].club_name,
 				d[2].club_name, PlayerMarket.money_text(d[3])])
-	Inbox.post(career, Inbox.NEWS, "%s joins %s for %s" % [paid[0][0].display_name,
+	Inbox.tell_everyone(career, "%s joins %s for %s" % [paid[0][0].display_name,
 			paid[0][2].club_name, PlayerMarket.money_text(paid[0][3])],
 			"The biggest deals this week:\n\n" + "\n".join(lines))

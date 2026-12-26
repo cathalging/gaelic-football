@@ -19,26 +19,29 @@ static func finish_week(career: Career) -> void:
 			for s in report.players:
 				appearances[s.player_id] = s
 		file_report(career, f)
-	Inbox.after_week(career)
+	Managers.each_in_turn(career, Inbox.after_week.bind(career))
 	SquadLife.after_week(career, appearances)
 	if career.world == Career.PRO:
-		var confidence := career.managed_club.board_confidence
+		var confidence := career.managers.map(func(m: ManagerData) -> int:
+			return m.club.board_confidence)
 		Finance.after_week(career)
 		if TransferRules.is_window_open(career):
 			ClubAI.do_business(career, "week",
 					TransferRules.is_window_open_in(career.current_round + 1))
-		TransferRules.after_week(career)
-		ProSeason.after_week(career)
-		Scouting.after_week(career)
-		JobRules.after_week(career, confidence)
+		Managers.each_in_turn(career, func() -> void:
+			TransferRules.after_week(career)
+			ProSeason.after_week(career)
+			Scouting.after_week(career)
+			JobRules.after_week(career, confidence[career.seat]))
 	LeagueRules.add_fixtures_after(career, career.current_round)
-	WorldNews.after_week(career)
+	Managers.each_in_turn(career, WorldNews.after_week.bind(career))
 	_pick_teams(career)
+	Managers.new_week(career)
 	career.current_round += 1
 	career.current_day = Calendar.day_of_round(career.world, career.current_round)
 
 
-## Add a finished match to the players' seasons, once. Only the managed club's matches keep the
+## Add a finished match to the players' seasons, once. Only the managed clubs' matches keep the
 ## whole report, because it is most of the size of a save.
 static func file_report(career: Career, f: FixtureData) -> void:
 	var report: MatchReport = f.result.get("report")
@@ -46,20 +49,21 @@ static func file_report(career: Career, f: FixtureData) -> void:
 	f.result.erase("events")   # careers from before there were reports
 	if report != null:
 		SeasonStats.add_match(career.season, f.home, f.away, report)
-		if f.home == career.managed_club or f.away == career.managed_club:
+		if Managers.is_run_by_a_person(career, f.home) or Managers.is_run_by_a_person(career, f.away):
 			f.report = report
 
 
-## Other clubs pick their best team for next week. The manager's own is left alone, except
+## Other clubs pick their best team for next week. A person's own is left alone, except
 ## that someone has to stand in for an injured player.
 static func _pick_teams(career: Career) -> void:
 	for club in career.clubs:
-		if club != career.managed_club:
+		var manager := Managers.of(career, club)
+		if manager == null:
 			SquadRules.pick_best(club)
 			continue
 		for change in SquadRules.replace_unavailable(club):
 			# The message about the injury was written a moment ago, so say it there.
-			for m in career.inbox:
+			for m in manager.inbox:
 				if m.week == career.current_round and m.player_id == change[0].id:
 					m.text += "\n\n%s comes into the team. You can change that on the Line-up screen." \
 							% change[1].display_name
