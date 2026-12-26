@@ -36,7 +36,6 @@ var _card_tween: Tween = null
 var _scoreboard: Control = null
 
 
-
 func _ready() -> void:
 	_outline_text()
 	_power_bar.visible   = false
