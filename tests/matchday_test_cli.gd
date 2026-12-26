@@ -1,8 +1,8 @@
 extends SceneTree
-## Checks a career match watched from the sideline: the choice in the career hub, speeds and
-## the match menu.
+## Checks a career match watched from the sideline: the choice in the career hub, speeds, the
+## match menu and the report.
 ## Run: godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.gd
-## Exits with code 1 if any check fails. Nothing is saved.
+## Exits with code 1 if any check fails. The player's own career is put back at the end.
 
 var _failures := 0
 var _finished := 0   # parts that ran to the end; a script error stops one without a word
@@ -18,9 +18,16 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = root.get_node("GameManager")
 	_careers = root.get_node("CareerManager")
+	var had_save := FileAccess.file_exists(_careers.SAVE_PATH)
+	var own_save := FileAccess.get_file_as_bytes(_careers.SAVE_PATH)
 	await _check_watching()
 	await _check_speed_changes_nothing()
-	_check("every part ran to the end", _finished == 2)
+	await _check_report()
+	_check("every part ran to the end", _finished == 3)
+	if had_save:
+		FileAccess.open(_careers.SAVE_PATH, FileAccess.WRITE).store_buffer(own_save)
+	else:
+		DirAccess.remove_absolute(_careers.SAVE_PATH)
 	print("Matchday checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -80,6 +87,45 @@ func _check_speed_changes_nothing() -> void:
 			where.append(p.global_position)
 		places.append(where)
 	_check("a fast match plays out as a slow one", places[0] == places[1])
+	_finished += 1
+
+
+## Watch the last minutes of a match, and follow its report into the career.
+func _check_report() -> void:
+	await _open_hub()
+	_careers.watch_match()
+	await _frames(3)
+	var match_scene := current_scene
+	match_scene._half = 2
+	match_scene._match_time = 600.0
+	match_scene._set_speed(4)
+	while not match_scene._full_time:
+		await process_frame
+	await _frames(300)
+	var menu: Node = match_scene.get_node("%MatchMenu")
+	_check("full time shows the report", menu.visible and menu.get_node("%LeaveButton").has_focus())
+	var fixture: FixtureData = _careers.managed_fixture()
+	var report := fixture.report
+	_check("the career has the result and the report", fixture.played and report != null
+			and not fixture.result.has("report"))
+	for team: int in [0, 1]:
+		var score: Dictionary = fixture.result["home_score" if team == 0 else "away_score"]
+		_check("scorers add up to the score", report.total(team, &"goals") == score["goals"]
+				and report.total(team, &"points") == score["points"])
+	_check("a timeline of every score", report.events.size()
+			== report.total(0, &"goals") + report.total(0, &"points")
+			+ report.total(1, &"goals") + report.total(1, &"points"))
+	_check("players passed the ball", report.total(0, &"passes_completed") > 3
+			and report.total(0, &"passes_completed") <= report.total(0, &"passes"))
+	var career: Career = _careers.active_career
+	var stats := SeasonStats.of(fixture.home.squad[14], career.season, fixture.home)
+	_check("it is in the player's season", stats != null and stats.appearances == 1
+			and stats.average_rating() > 0.0)
+	var text := CareerStore.to_text(career)
+	_check("saves and loads", CareerStore.to_text(CareerStore.from_text(text)) == text)
+	menu.get_node("%LeaveButton").pressed.emit()
+	await _frames(3)
+	_check("Continue goes to the hub", current_scene.name == "CareerHub")
 	_finished += 1
 
 

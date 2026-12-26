@@ -10,6 +10,8 @@ enum State { FREE, CARRIED, FLYING }
 
 ## Emitted when a player strikes the ball, so their figure can play the strike. `kind` is
 ## KICK or HAND_PASS. Presentation only: nothing in the match logic may depend on it.
+## A player got the ball in open play, not placed in their hands for a restart.
+signal gathered(by: Node2D)
 signal released(by: Node2D, kind: StringName, direction: Vector2)
 
 ## Something happened to the ball that can be heard: `sound` is one of MatchAudio's sounds and
@@ -168,6 +170,8 @@ func pick_up(new_carrier: Node2D, placed: bool = false) -> void:
 	if not placed and ball_state != State.CARRIED:
 		var from_air := ball_state == State.FLYING or _landing_speed > 0.0
 		heard.emit(&"catch" if from_air else &"pickup", 1.0)
+	if not placed:
+		gathered.emit(new_carrier)
 	_landing_speed = 0.0
 	_net_shaken    = false
 	ball_state   = State.CARRIED

@@ -1,0 +1,26 @@
+extends Resource
+class_name PlayerMatchStats
+## What one player did in one match.
+
+@export var player_id: int = 0        ## PlayerData.id, or 0 outside a career
+@export var player_name: String = ""
+@export var team: int = 0             ## 0 = home, 1 = away
+@export var shirt: int = 0
+@export var role: String = ""         ## the role they played, as in SquadRules.ROLES
+@export var came_on: int = 0          ## minute they came on; 0 for a starter
+@export var minutes: int = 0          ## minutes played
+
+@export var goals: int = 0
+@export var points: int = 0
+@export var shots: int = 0
+@export var assists: int = 0
+@export var passes: int = 0
+@export var passes_completed: int = 0
+@export var tackles: int = 0          ## tackles that won the ball or knocked it loose
+@export var interceptions: int = 0    ## opposition passes cut out, and shots blocked
+@export var catches: int = 0          ## high balls won
+@export var saves: int = 0
+@export var fouls: int = 0            ## given away
+@export var times_tackled: int = 0
+## Out of ten, worked out at the end by MatchRatings.
+@export var rating: float = 0.0

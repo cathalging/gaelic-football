@@ -49,6 +49,7 @@ const MARK_MAX_X          := Referee.FORTY_FIVE_X + 40.0   # a kickout caught in
 enum Play { LIVE, SET_PIECE }
 
 var _st: MatchState
+var _recorder: MatchRecorder = null
 var _play := Play.LIVE
 var _sp_timer := 0.0
 var _sp_goes_long := false     # a kickout that will be driven to midfield
@@ -92,7 +93,7 @@ static func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionar
 	return MatchRunner.new().run(home, away, seed)
 
 
-## Run a full match to its end and return {home_score, away_score, events}.
+## Run a full match to its end and return {home_score, away_score, report}.
 func run(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
 	begin(home, away, seed)
 	while not step(MAX_TICKS):
@@ -104,6 +105,9 @@ func run(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
 ## frames; the result is identical to run() however the ticks are sliced.
 func begin(home: ClubData, away: ClubData, seed: int = 0) -> void:
 	_st = MatchState.create(home, away, seed)
+	_recorder = MatchRecorder.new()
+	for p in _st.players:
+		p.stats = _recorder.add_player(p.team, p.jersey - 1, p.jersey, p.data)
 	_neighbours.clear()
 	for i in _st.players.size():
 		_st.players[i].index = i
@@ -150,6 +154,8 @@ func _setup_wind() -> void:
 # ── Top-level tick ────────────────────────────────────────────────────────────────
 
 func _tick(dt: float) -> void:
+	_recorder.set_clock(_st.half, _st.match_time)
+	_recorder.hold(_team_in_possession(), dt)
 	_acting = _acting_forward if _ticks % 2 == 0 else _acting_reverse
 	_st.refresh_perception()   # snapshot opponent/teammate positions once for the whole tick
 	if _play == Play.SET_PIECE:
@@ -199,12 +205,6 @@ func _on_half_over() -> void:
 		_st.match_time = 0.0
 	else:
 		_match_over = true
-
-
-## Total game-minutes elapsed (1-based) for stamping an event on the timeline.
-func _current_minute() -> int:
-	var elapsed := float(_st.half - 1) * HALF_DURATION + _st.match_time
-	return int(elapsed / 60.0) + 1
 
 
 # ── Ball-chaser assignment (mirrors match_scene._assign_chaser) ───────────────────--
@@ -521,6 +521,7 @@ func _shot_power(p: SimPlayer, go_for_goal: bool) -> float:
 ## Release a shot in `dir`, applying the accuracy spread (range + pressure + power),
 ## crediting `p` as the shooter so a score can be attributed (mirrors AIPlayer._shoot_ball).
 func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> void:
+	_recorder.shot(p.stats)
 	_st.ball.shooter = p
 	_st.ball.last_touch_team = p.team
 	var spread := _shot_spread(p, power)
@@ -538,6 +539,7 @@ func _shot_spread(p: SimPlayer, power: float) -> float:
 
 
 func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
+	_recorder.passed(p.stats)
 	var spot := _pass_spot(p, target)
 	var dir := (spot - p.pos).normalized()
 	p.is_carrying = false
@@ -585,6 +587,7 @@ func _take_set_piece(p: SimPlayer, must_kick: bool) -> void:
 		return
 	p.is_carrying = false
 	p.carry_timer = 0.0
+	_recorder.passed(p.stats)
 	_launch_shot(p.attack_dir, 0.7, false)   # a clearance downfield (shooter stays null)
 
 
@@ -597,6 +600,7 @@ func _take_kickout(p: SimPlayer, must_kick: bool) -> void:
 		return
 	p.is_carrying = false
 	p.carry_timer = 0.0
+	_recorder.passed(p.stats)
 	# Long and contestable. Placement varies, or identical restarts replay the same passage.
 	var dir := p.attack_dir.rotated(_st.rng.randf_range(-AIPlayer.KICKOUT_SPREAD, AIPlayer.KICKOUT_SPREAD))
 	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, 1.0), false)
@@ -1002,6 +1006,8 @@ func _settle_high_ball(landed: bool, result: Dictionary, positions: PackedVector
 	if index == -1:
 		return
 	var winner := _st.players[index]
+	if outcome == HighBall.Outcome.CATCH:
+		winner.stats.catches += 1
 	if outcome == HighBall.Outcome.CATCH or outcome == HighBall.Outcome.POSITION:
 		_pick_up(winner)
 		return
@@ -1012,6 +1018,7 @@ func _settle_high_ball(landed: bool, result: Dictionary, positions: PackedVector
 	if outcome == HighBall.Outcome.PUNCH:
 		var gap := contest.punch_target(index, winner.attack_dir, positions) - winner.pos
 		b.pos = winner.pos
+		_recorder.passed(winner.stats)
 		_launch_hand_pass(gap.normalized(), BallPhysics.hand_pass_power_for_distance(gap.length()))
 		return
 	b.state = SimBall.State.FREE
@@ -1042,6 +1049,7 @@ func _resolve_pickups() -> void:
 
 
 func _pick_up(p: SimPlayer) -> void:
+	_recorder.gathered(p.stats)
 	p.is_carrying      = true
 	p.steps_taken      = 0.0
 	p.has_bounced      = false
@@ -1100,12 +1108,14 @@ func _ai_attempt_tackle(defender: SimPlayer, victim: SimPlayer) -> void:
 		var foul_chance := Referee.AI_FOUL_BEHIND if not _legal_tackle_angle(defender, victim) else Referee.AI_FOUL_FRONT
 		if _st.rng.randf() < foul_chance:
 			defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
+			defender.stats.fouls += 1
 			_on_tackle_foul(victim.team, victim.pos)
 		else:
 			_miss_tackle(defender)
 
 
 func _steal(defender: SimPlayer, victim: SimPlayer) -> void:
+	_recorder.tackled(defender.stats, victim.stats)
 	_drop_carry(victim)
 	victim.stun_timer = maxf(victim.stun_timer, AIPlayer.STUN_LOSE_BALL)
 	_pick_up(defender)
@@ -1113,6 +1123,7 @@ func _steal(defender: SimPlayer, victim: SimPlayer) -> void:
 
 
 func _knock_loose(defender: SimPlayer, victim: SimPlayer) -> void:
+	_recorder.tackled(defender.stats, victim.stats)
 	_drop_carry(victim)
 	victim.stun_timer = maxf(victim.stun_timer, AIPlayer.STUN_KNOCK_LOOSE)
 	var b := _st.ball
@@ -1169,6 +1180,7 @@ func _check_shot_block(dt: float) -> void:
 			continue
 		if d > 0.01 and vdir.dot(to_p / d) < BLOCK_ALIGN:
 			continue
+		p.stats.interceptions += 1
 		b.vel = (-to_p / d if d > 0.01 else -vdir) * KNOCK_LOOSE_SPEED
 		b.is_goal_attempt = false
 		b.shooter = null
@@ -1214,6 +1226,7 @@ func _check_keeper_save(prev: Vector2) -> void:
 	_save_rolled = true
 	if _st.rng.randf() >= Goalkeeping.save_chance(gap):
 		return   # beaten — runs on to scoring
+	keeper.stats.saves += 1
 	b.is_goal_attempt = false
 	if gap <= Goalkeeping.HOLD:
 		keeper.down_time = 0.0
@@ -1249,26 +1262,14 @@ func _check_scoring(prev: Vector2, prev_h: float) -> bool:
 
 
 func _apply_score(attacking: int, is_goal: bool, scorer: SimPlayer) -> void:
-	var kind := "goal" if is_goal else "point"
 	if attacking == 0:
 		if is_goal: _st.home_goals += 1
 		else: _st.home_points += 1
 	else:
 		if is_goal: _st.away_goals += 1
 		else: _st.away_points += 1
-	_st.events.append({
-		"minute": _current_minute(),
-		"team":   attacking,
-		"type":   kind,
-		"scorer": _scorer_name(scorer),
-	})
+	_recorder.scored(scorer.stats, is_goal)
 	_award_kickout(Referee.other_team(attacking))
-
-
-func _scorer_name(p: SimPlayer) -> String:
-	if p != null and p.data != null and not p.data.display_name.is_empty():
-		return p.data.display_name
-	return "#%d" % (p.jersey if p != null else 0)
 
 
 ## A square ball (mirrors match_scene._square_ball).
@@ -1380,6 +1381,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_sp_goes_long = _st.rng.randf() < AIBrain.LONG_KICKOUT_CHANCE
 	_sp_taker = taker
 	_kickout_team = -1
+	_recorder.ball_dead()
 	_high_ball = null
 	_flight_judged = false
 	for t in _st.players:
@@ -1478,6 +1480,7 @@ func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
 # ── Half-time / restart ───────────────────────────────────────────────────────────
 
 func _reset_to_centre() -> void:
+	_recorder.ball_dead()
 	_high_ball = null
 	for t in _st.players:
 		var p := t as SimPlayer
@@ -1564,5 +1567,6 @@ func _build_result() -> Dictionary:
 	return {
 		"home_score": {"goals": _st.home_goals, "points": _st.home_points},
 		"away_score": {"goals": _st.away_goals, "points": _st.away_points},
-		"events": _st.events,
+		"report": _recorder.up_to_date(_st.home_goals * 3 + _st.home_points,
+				_st.away_goals * 3 + _st.away_points),
 	}

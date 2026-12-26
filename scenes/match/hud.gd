@@ -41,9 +41,6 @@ const C_POWER_STAGES: Array[Color] = [
 
 var _event_count := 0   # event messages shown so far
 
-# Full-time scoreboard popup.
-var _scoreboard: Control = null
-
 
 func _ready() -> void:
 	_outline_text()
@@ -309,77 +306,3 @@ func show_card(is_red: bool) -> void:
 	_card_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	_card_tween.tween_property(_card_rect, "scale", Vector2(0.1, 0.1), 0.2)
 	_card_tween.tween_callback(func() -> void: _card_rect.visible = false)
-
-
-# ── Full-time scoreboard ───────────────────────────────────────────────────────
-
-## Show a centred full-time panel: final score plus a top-scorers list.
-## scorers is an Array of { team, jersey, goals, points } (see match_scene._top_scorers).
-func show_scoreboard(home_g: int, home_p: int, away_g: int, away_p: int, scorers: Array) -> void:
-	if _scoreboard and is_instance_valid(_scoreboard):
-		_scoreboard.queue_free()
-
-	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.anchor_right  = 1.0
-	dim.anchor_bottom = 1.0
-	dim.mouse_filter  = Control.MOUSE_FILTER_IGNORE
-
-	var panel := PanelContainer.new()
-	panel.layout_mode   = 1
-	panel.anchor_left   = 0.5
-	panel.anchor_right  = 0.5
-	panel.anchor_top    = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left   = -300.0
-	panel.offset_right  =  300.0
-	panel.offset_top    = -200.0
-	panel.offset_bottom =  200.0
-	dim.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
-	panel.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "FULL TIME"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	vbox.add_child(title)
-
-	var score := Label.new()
-	score.text = "%s  %d-%02d    —    %d-%02d  %s" % [
-			_team_names[0], home_g, home_p, away_g, away_p, _team_names[1]]
-	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score.add_theme_font_size_override("font_size", 26)
-	vbox.add_child(score)
-
-	var sep := HSeparator.new()
-	vbox.add_child(sep)
-
-	var heading := Label.new()
-	heading.text = "TOP SCORERS"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 18)
-	heading.add_theme_color_override("font_color", Color(1.0, 0.92, 0.3))
-	vbox.add_child(heading)
-
-	if scorers.is_empty():
-		var none := Label.new()
-		none.text = "No scores"
-		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		vbox.add_child(none)
-	else:
-		for s in scorers:
-			var row := Label.new()
-			row.text = "%s    %d-%02d" % [
-				s["name"] if s["name"] != "" else "%s  #%d" % [_team_names[s["team"]], s["jersey"]],
-				s["goals"], s["points"]]
-			row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			row.add_theme_font_size_override("font_size", 18)
-			row.add_theme_color_override("font_color", _team_colors[s["team"]])
-			vbox.add_child(row)
-
-	$UIRoot.add_child(dim)
-	_scoreboard = dim

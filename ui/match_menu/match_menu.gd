@@ -1,31 +1,60 @@
 class_name MatchMenu
 extends CanvasLayer
-## The menu over a paused match. The match scene opens it, which stops the game, and every
-## button is reported as a signal. It keeps working while the game is paused.
+## The menu over a paused match, and the report at full time. The match scene opens it, which
+## stops the game, and every button is reported as a signal. It keeps working while the game
+## is paused.
 
 signal resumed
 signal leave_requested
 
+## Seconds the report ignores buttons at full time, so that a press meant for the match
+## doesn't skip it.
+const FULL_TIME_GUARD := 0.8
+
 ## Leaving takes a second press when it would lose the match.
-var _warn := ""
+var _warning := ""
+var _is_over := false
+
+## Nav button → the panel it opens.
+@onready var _panels: Dictionary[Button, Control] = {
+	%StatsButton: %Report,
+}
 
 
 func _ready() -> void:
 	visible = false
+	for button in _panels:
+		button.pressed.connect(_open.bind(button))
 
 
-## Show the menu with the match `summary` under the title. `leave_warning` is shown on the
-## first press of Leave; empty leaves at once.
-func open(summary: String, leave_warning: String) -> void:
-	%Summary.text = summary
-	_warn = leave_warning
+## Show the menu for a match in progress. `leave_warning` is shown on the first press of Leave;
+## empty leaves at once. `colors` are the two teams' own.
+func open(score: String, leave_warning: String, report: MatchReport, colors: Array[Color]) -> void:
+	%Score.text = score
+	_warning = leave_warning
 	%Note.text = ""
+	%Report.show_report("", report, colors)
 	visible = true
+	_open(%StatsButton)
 	%ResumeButton.grab_focus()
 
 
+## Show the final report, with nothing to do but leave.
+func show_full_time(score: String, report: MatchReport, colors: Array[Color]) -> void:
+	_is_over = true
+	open(score, "", report, colors)
+	%Title.text = "Full time"
+	%ResumeButton.visible = false
+	%StatsButton.visible = false
+	%LeaveButton.text = "Continue"
+	%LeaveButton.disabled = true
+	await get_tree().create_timer(FULL_TIME_GUARD).timeout
+	%LeaveButton.disabled = false
+	%LeaveButton.grab_focus()
+
+
 func close() -> void:
-	if visible:
+	if visible and not _is_over:
 		visible = false
 		resumed.emit()
 
@@ -36,9 +65,15 @@ func _input(event: InputEvent) -> void:
 		close()
 
 
+func _open(button: Button) -> void:
+	for other in _panels:
+		other.button_pressed = other == button
+		_panels[other].visible = other == button
+
+
 func _on_leave_pressed() -> void:
-	if _warn.is_empty():
+	if _warning.is_empty():
 		leave_requested.emit()
 	else:
-		%Note.text = _warn
-		_warn = ""
+		%Note.text = _warning
+		_warning = ""

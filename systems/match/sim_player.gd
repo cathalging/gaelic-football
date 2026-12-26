@@ -10,6 +10,7 @@ var team: int = 0            # 0 = home (attacks +x), 1 = away (attacks −x)
 var jersey: int = 0          # 1 = GK … 15 = full forward
 var is_keeper := false
 var data: PlayerData = null  # attributes (pace/shooting/tackling/stamina); null = treat as 50
+var stats: PlayerMatchStats = null   # what they have done so far (see MatchRecorder)
 var index: int = 0           # position in MatchState.players
 var mark_target: SimPlayer = null   # opponent this player man-marks, or null (holds a zone)
 

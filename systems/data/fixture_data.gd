@@ -11,4 +11,5 @@ class_name FixtureData
 @export var match_seed: int = 0       ## seed for MatchEngine, so a result can be reproduced
 @export var competition: String = "" ## e.g. "Club Championship", "All-Ireland"
 @export var played: bool = false
-@export var result: Dictionary = {}  ## mirrors MatchEngine's result shape
+@export var result: Dictionary = {}  ## home_score and away_score, as MatchEngine gives them
+@export var report: MatchReport = null ## kept for the managed club's matches only
