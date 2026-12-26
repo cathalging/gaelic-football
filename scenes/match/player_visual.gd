@@ -42,7 +42,7 @@ var animator := PlayerAnimator.new()
 func _ready() -> void:
 	if _p == null:
 		_p = get_parent() as AIPlayer
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material = MatchSprites.pixel_art_material()
 	if _p.ball != null:
 		_p.ball.released.connect(_on_ball_released)
 
@@ -123,8 +123,9 @@ func _draw_figure() -> void:
 
 
 func _draw_held_ball(at: Vector3) -> void:
-	var r := Ball.HELD_RADIUS
-	draw_texture_rect(_p.ball.sprite, Rect2(at.x - r, at.y - r, r * 2.0, r * 2.0), false)
+	var held := MatchSprites.held_ball()
+	var size := held.get_size() * PlayerFrames.DRAW_SCALE   # same pixel size as the figure
+	draw_texture_rect(held, Rect2(Vector2(at.x, at.y) - size * 0.5, size), false)
 
 
 ## A small ground-plane arrow at the feet pointing where the player faces. The figure

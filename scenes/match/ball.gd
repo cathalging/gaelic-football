@@ -69,10 +69,6 @@ var landing_target := Vector2.ZERO
 const RADIUS  := 11.0
 const C_OVER_BAR := Color(1.0, 0.85, 0.25, 0.9)  # halo when the ball is over crossbar height
 const C_LANDING  := Color(1.0, 1.0, 1.0, 0.85)   # predicted landing cross while powering up a kick
-## Drawn radius while a player holds the ball. PlayerVisual draws it then, because it has to
-## follow the hands and go behind the body, and this node draws nothing. A little smaller
-## than in flight, where the ball has to stand out.
-const HELD_RADIUS := 8.0
 
 ## Generated ball billboard (see MatchSprites). Swappable for real art — assign a
 ## Texture2D before the first draw and nothing else changes.
@@ -85,6 +81,7 @@ var _sfx_pass: AudioStreamPlayer = null
 func _ready() -> void:
 	if sprite == null:
 		sprite = MatchSprites.ball()
+	material = MatchSprites.pixel_art_material()
 
 	_sfx_kick = AudioStreamPlayer.new()
 	_sfx_kick.stream = load("res://assets/audio/kick.wav")
