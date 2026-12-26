@@ -29,6 +29,9 @@ const CLOCK_SPEED   := 8.0
 const HALF_DURATION := 30.0 * 60.0
 ## Safety cap so the loop always terminates even if play somehow stalls.
 const MAX_TICKS := 400000
+## Off-ball players re-pick their target every this many ticks (staggered by jersey), not
+## every tick. ~0.13 s of reaction time, and it removes most of the sim's cost.
+const THINK_INTERVAL := 4
 
 # ── Mirrored match_scene constants (that file has no class_name to reference) ──────--
 const TACKLE_REACH        := 64.0    # px from carrier needed to start a tackle
@@ -37,6 +40,10 @@ const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
 const WIND_MAX            := 64.0    # px/s² lateral push at full strength
 const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockable goal shot
 const KEEPER_SAVE_TRIGGER := 70.0    # ball within this of the goal line → resolve the save
+const SHOT_BLOCK_RADIUS   := 20.0    # how close a body must be to the ball to charge it down
+const BLOCK_WINDOW        := 0.18    # seconds after the kick a goal shot can be charged down
+const BLOCK_ALIGN         := 0.5     # the blocker must be roughly in front of the shot line
+const MARK_MAX_X          := Referee.FORTY_FIVE_X + 40.0   # a kickout caught inside this |x| is a mark
 
 enum Play { LIVE, SET_PIECE }
 
@@ -48,6 +55,26 @@ var _sp_taker: SimPlayer = null
 # Swept-score tracking (the ball path between ticks) and the once-per-shot save guard.
 var _save_rolled := false
 var _match_over := false
+var _goal_flight := 0.0        # seconds the current goal attempt has been in flight
+var _kickout_team := -1        # team whose kickout is still uncaught, or -1 (see _check_mark)
+
+var _ticks := 0
+## Players within AIPlayer.AVOID_RADIUS of each player, indexed like MatchState.players.
+## Built by the collision pass and read by the next tick's steering.
+var _neighbours: Array = []
+## Players in the order they act this tick. Alternated every tick so that neither side
+## always moves, or reaches a 50/50 ball, first.
+var _acting: Array[SimPlayer] = []
+var _acting_forward: Array[SimPlayer] = []
+var _acting_reverse: Array[SimPlayer] = []
+
+
+## Man-markers reference each other, and reference counting cannot free a cycle, so break
+## it when the runner goes away — finished or abandoned.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _st != null:
+		for p in _st.players:
+			p.mark_target = null
 
 # Which side last held the ball and for how long — times the forwards' runs.
 var _possession_team := -1
@@ -61,12 +88,49 @@ static func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionar
 
 ## Run a full match to its end and return {home_score, away_score, events}.
 func run(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
+	begin(home, away, seed)
+	while not step(MAX_TICKS):
+		pass
+	return result()
+
+
+## Set up a match to be advanced with step(). Lets a caller spread a match over several
+## frames; the result is identical to run() however the ticks are sliced.
+func begin(home: ClubData, away: ClubData, seed: int = 0) -> void:
 	_st = MatchState.create(home, away, seed)
+	_neighbours.clear()
+	for i in _st.players.size():
+		_st.players[i].index = i
+		_neighbours.append([])
+	_acting_forward.assign(_st.players)
+	_acting_reverse.assign(_st.players)
+	_acting_reverse.reverse()
 	_setup_wind()
-	var ticks := 0
-	while not _match_over and ticks < MAX_TICKS:
+
+
+## Advance up to `max_ticks` ticks. Returns true once the match is over.
+func step(max_ticks: int) -> bool:
+	for _i in max_ticks:
+		if is_finished():
+			break
 		_tick(FIXED_DT)
-		ticks += 1
+		_ticks += 1
+	return is_finished()
+
+
+func is_finished() -> bool:
+	return _match_over or _ticks >= MAX_TICKS
+
+
+## Fraction of the match played so far (0..1), for progress displays.
+func progress() -> float:
+	if is_finished():
+		return 1.0
+	return (float(_st.half - 1) + _st.match_time / HALF_DURATION) * 0.5
+
+
+## The canonical result. Complete only once is_finished().
+func result() -> Dictionary:
 	return _build_result()
 
 
@@ -80,6 +144,7 @@ func _setup_wind() -> void:
 # ── Top-level tick ────────────────────────────────────────────────────────────────
 
 func _tick(dt: float) -> void:
+	_acting = _acting_forward if _ticks % 2 == 0 else _acting_reverse
 	_st.refresh_perception()   # snapshot opponent/teammate positions once for the whole tick
 	if _play == Play.SET_PIECE:
 		_tick_set_piece(dt)
@@ -94,16 +159,18 @@ func _tick_live(dt: float) -> void:
 	_ai_tackles()
 	if _play != Play.LIVE:
 		return   # a foul during the tackle pass awarded a set piece — don't also run a live frame
-	for p in _st.players:
+	for p in _acting:
 		_player_tick(p, dt)
 	_resolve_player_collisions()
 	var prev := _st.ball.pos
 	var prev_h := _st.ball.height
 	_integrate_ball(dt)
 	_resolve_pickups()
+	_check_shot_block(dt)
 	_check_keeper_save()
-	if not _check_scoring(prev, prev_h):
-		_check_out_of_bounds()
+	if _check_scoring(prev, prev_h) or _check_mark():
+		return
+	_check_out_of_bounds()
 
 
 # ── Clock ───────────────────────────────────────────────────────────────────────--
@@ -218,7 +285,10 @@ func _run_state(p: SimPlayer, dt: float) -> void:
 		_maybe_ai_dash(p)
 		_move_toward(p, _ball_recovery_target(), _chase_speed(p), dt)
 	else:
-		_move_toward(p, _off_ball_target(p), _run_speed(p), dt)
+		if not p.has_target or (_ticks + p.jersey) % THINK_INTERVAL == 0:
+			p.target = _off_ball_target(p)
+			p.has_target = true
+		_move_toward(p, p.target, _run_speed(p), dt)
 
 
 ## The point an airborne ball will land if no player reaches it first. This gives
@@ -409,13 +479,15 @@ func _take_kickout(p: SimPlayer) -> void:
 		return
 	p.is_carrying = false
 	p.carry_timer = 0.0
-	_launch_shot(p.attack_dir, 0.95, false)   # long, contestable
+	# Long and contestable. Placement varies, or identical restarts replay the same passage.
+	var dir := p.attack_dir.rotated(_st.rng.randf_range(-AIPlayer.KICKOUT_SPREAD, AIPlayer.KICKOUT_SPREAD))
+	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, 1.0), false)
 
 
 ## The most open team-mate within short-kickout range and a clear lane, or null.
 func _open_short_kickout_target(p: SimPlayer) -> SimPlayer:
 	var best: SimPlayer = null
-	var best_open := AIBrain.MARKED_RADIUS * 1.4
+	var best_open := AIPlayer.KICKOUT_SHORT_OPEN
 	var enemy_pos := _st.enemy_positions(p)
 	for t in _st.teammates_of(p):
 		if t == p or t.is_keeper:
@@ -666,25 +738,21 @@ func _avoid_offset(p: SimPlayer, desired_dir: Vector2, max_along: float) -> Vect
 	if strength <= 0.0 or desired_dir.length() < 0.01:
 		return Vector2.ZERO
 	var push := Vector2.ZERO
-	for arr in [_st.enemies_of(p), _st.teammates_of(p)]:
-		for n in arr:
-			var a := n as SimPlayer
-			if a == p:
-				continue
-			var rel := a.pos - p.pos
-			var d := rel.length()
-			if d < 0.01 or d > AIPlayer.AVOID_RADIUS:
-				continue
-			var along := rel.dot(desired_dir)
-			if along <= 0.0 or along >= max_along:
-				continue
-			var lateral := rel - desired_dir * along
-			var side: Vector2
-			if lateral.length() > 1.0:
-				side = -lateral.normalized()
-			else:
-				side = Vector2(-desired_dir.y, desired_dir.x)
-			push += side * (1.0 - d / AIPlayer.AVOID_RADIUS)
+	for n in _neighbours[p.index]:
+		var rel := (n as SimPlayer).pos - p.pos
+		var d := rel.length()
+		if d < 0.01 or d > AIPlayer.AVOID_RADIUS:
+			continue
+		var along := rel.dot(desired_dir)
+		if along <= 0.0 or along >= max_along:
+			continue
+		var lateral := rel - desired_dir * along
+		var side: Vector2
+		if lateral.length() > 1.0:
+			side = -lateral.normalized()
+		else:
+			side = Vector2(-desired_dir.y, desired_dir.x)
+		push += side * (1.0 - d / AIPlayer.AVOID_RADIUS)
 	return push * strength
 
 
@@ -695,15 +763,26 @@ func _avoid_offset(p: SimPlayer, desired_dir: Vector2, max_along: float) -> Vect
 # easily (inflating scoring). One O(n²) pass per tick pushes any overlapping pair apart —
 # a cheap approximation of the physics depenetration that keeps defending physical.
 
+# The same pass records who is near whom, so steering need not search all 30 players.
+
 func _resolve_player_collisions() -> void:
 	var min_d := AIPlayer.PLAYER_RADIUS * 2.0
+	var near := AIPlayer.AVOID_RADIUS
 	var ps := _st.players
 	var n := ps.size()
+	var pos := PackedVector2Array()
+	pos.resize(n)
 	for i in n:
-		var a := ps[i]
+		pos[i] = ps[i].pos
+		(_neighbours[i] as Array).clear()
+	for i in n:
+		var here := pos[i]
 		for j in range(i + 1, n):
-			var b := ps[j]
-			var off := b.pos - a.pos
+			var off := pos[j] - here
+			if off.x > near or off.x < -near or off.y > near or off.y < -near:
+				continue
+			_neighbours[i].append(ps[j])
+			_neighbours[j].append(ps[i])
 			var d := off.length()
 			if d >= min_d:
 				continue
@@ -713,8 +792,11 @@ func _resolve_player_collisions() -> void:
 			else:
 				dir = off / d
 			var push := dir * ((min_d - d) * 0.5)
-			a.pos -= push
-			b.pos += push
+			here -= push
+			pos[j] += push
+		pos[i] = here
+	for i in n:
+		ps[i].pos = pos[i]
 
 
 # ── Ball integration & pickups ────────────────────────────────────────────────────
@@ -747,7 +829,7 @@ func _resolve_pickups() -> void:
 		return
 	var taker: SimPlayer = null
 	var best := AIPlayer.PICK_RADIUS
-	for p in _st.players:
+	for p in _acting:
 		if p.is_carrying or p.stun_timer > 0.0:
 			continue
 		var d := p.pos.distance_to(b.pos)
@@ -863,6 +945,52 @@ func _loose_dir(victim: SimPlayer) -> Vector2:
 func _enemy_carrier_of(p: SimPlayer) -> SimPlayer:
 	var c := _st.ball.carrier
 	return c if c != null and c.team != p.team else null
+
+
+# ── Charge-downs (mirrors match_scene._check_shot_block) ──────────────────────────--
+
+## A body in front of a low goal shot just after the kick charges it down.
+func _check_shot_block(dt: float) -> void:
+	var b := _st.ball
+	if b.state != SimBall.State.FLYING or not b.is_goal_attempt:
+		_goal_flight = 0.0
+		return
+	_goal_flight += dt
+	if _goal_flight > BLOCK_WINDOW or b.height > SHOT_BLOCK_HEIGHT:
+		return
+	var vdir := b.vel.normalized()
+	for p in _st.players:
+		if p == b.shooter or p.is_keeper:
+			continue   # the keeper saves at the line instead
+		var to_p := p.pos - b.pos
+		var d := to_p.length()
+		if d > SHOT_BLOCK_RADIUS + AIPlayer.PLAYER_RADIUS:
+			continue
+		if d > 0.01 and vdir.dot(to_p / d) < BLOCK_ALIGN:
+			continue
+		b.vel = (-to_p / d if d > 0.01 else -vdir) * KNOCK_LOOSE_SPEED
+		b.is_goal_attempt = false
+		b.shooter = null
+		b.last_touch_team = p.team
+		b.height = 0.0
+		b.vertical_speed = 0.0
+		return
+
+
+# ── Kickout mark (mirrors match_scene._check_mark) ────────────────────────────────--
+
+## The first clean catch of a kickout around midfield by the kicking team wins a free.
+## Returns true if one was awarded.
+func _check_mark() -> bool:
+	var catcher := _st.ball.carrier
+	if _kickout_team == -1 or catcher == null:
+		return false
+	var team := _kickout_team
+	_kickout_team = -1
+	if catcher.team != team or catcher.is_keeper or absf(catcher.pos.x) > MARK_MAX_X:
+		return false
+	_award_free(team, catcher.pos)
+	return true
 
 
 # ── Goalkeeper save (mirrors match_scene._check_keeper_save) ──────────────────────--
@@ -1013,6 +1141,7 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 func _award_kickout(team: int) -> void:
 	var keeper := _st.roster(team)[0]
 	_begin_set_piece(keeper.home_position, keeper, true)
+	_kickout_team = team   # after the set-piece call, which clears any pending mark
 
 
 func _award_square_ball(defending_team: int) -> void:
@@ -1042,6 +1171,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_play     = Play.SET_PIECE
 	_sp_timer = AI_SET_PIECE_DELAY
 	_sp_taker = taker
+	_kickout_team = -1
 	for t in _st.players:
 		var p := t as SimPlayer
 		p.is_carrying    = false
@@ -1052,6 +1182,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 			p.pos = p.home_position
 			p.vel = Vector2.ZERO
 			p.dash_time = 0.0
+			p.has_target = false
 	taker.pos = spot
 	_give_ball_to(taker, spot)
 	_push_opponents_back(taker.team, spot)
@@ -1065,8 +1196,7 @@ func _tick_set_piece(dt: float) -> void:
 	if _sp_taker.is_carrying:
 		_st.ball.pos = _sp_taker.pos
 	# Everyone but the taker may move and set up; opponents are held at the retreat line.
-	for t in _st.players:
-		var p := t as SimPlayer
+	for p in _acting:
 		if p != _sp_taker:
 			_player_tick(p, dt)
 	_resolve_player_collisions()
@@ -1124,6 +1254,11 @@ func _reset_to_centre() -> void:
 	b.vertical_speed = 0.0
 	b.last_touch_team = -1
 	b.shooter = null
+	b.intended_receiver = null
+	b.is_goal_attempt = false
+	_kickout_team = -1
+	_play = Play.LIVE
+	_sp_taker = null
 
 
 ## Send a player back to its formation spot with every transient timer cleared (mirrors
@@ -1149,6 +1284,7 @@ func _reset_player(p: SimPlayer) -> void:
 	p.pass_cd = 0.0
 	p.solo_slow = 0.0
 	p.stamina = 1.0
+	p.has_target = false
 
 
 # ── Attribute scaling (mirrors AIPlayer._attr_mult / _pace_mult / _tackle_skill) ──--

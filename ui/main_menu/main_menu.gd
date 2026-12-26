@@ -5,7 +5,12 @@ extends Control
 ## (D-pad / left stick move focus, A button = ui_accept). The first button
 ## grabs focus on load so there is always a controller cursor.
 
+## Milliseconds of each frame given to the F9 smoke test; leaves room to hold 60 fps.
+const SMOKE_TEST_BUDGET_MS := 10.0
+
 var _sfx: AudioStreamPlayer = null
+var _smoke_test: SimSmokeTest = null
+var _smoke_label: Label = null
 
 
 func _ready() -> void:
@@ -16,17 +21,38 @@ func _ready() -> void:
 	%ManagerCareerButton.grab_focus()
 
 
-## DEV: F9 runs the headless-sim smoke test and prints the report to the Output panel.
-## There is no CLI Godot here, so this is how MatchEngine.simulate() is sanity-checked
-## (scorelines, determinism, average scoring). It runs a handful of full matches
-## synchronously, so the window will freeze for a few seconds while it works — that is
-## expected, and (unlike a background thread mid scene-change) it cannot leave the game
-## in a broken state. Remove once the sim has UI coverage.
+## DEV: F9 runs the headless-sim smoke test, showing progress and then the report on
+## screen (also printed to the Output panel). F9 again cancels or dismisses it. The work is
+## spread over frames in _process, so the menu stays responsive, and leaving the menu simply
+## abandons the run. Remove once the sim has UI coverage.
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event as InputEventKey).keycode == KEY_F9:
-		print("Running headless-sim smoke test (window will freeze a few seconds)…")
-		print(SimSmokeTest.run())
+		_toggle_smoke_test()
+
+
+func _process(_delta: float) -> void:
+	if _smoke_test == null:
+		return
+	if _smoke_test.advance(SMOKE_TEST_BUDGET_MS):
+		var report := _smoke_test.report()
+		_smoke_test = null
+		print(report)
+		_smoke_label.text = report + "\n(F9 to close)"
+	else:
+		_smoke_label.text = "Simulating matches… %d%%  (F9 to cancel)" % int(_smoke_test.progress() * 100.0)
+
+
+func _toggle_smoke_test() -> void:
+	if _smoke_label != null:
+		_smoke_label.queue_free()
+		_smoke_label = null
+		_smoke_test = null
+		return
+	_smoke_label = Label.new()
+	_smoke_label.position = Vector2(24.0, 24.0)
+	add_child(_smoke_label)
+	_smoke_test = SimSmokeTest.new()
 
 
 func _play_click() -> void:
