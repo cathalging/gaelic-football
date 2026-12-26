@@ -12,6 +12,11 @@ var _width := 0.0            # outline thickness in art pixels
 var _anim: StringName = &"idle"
 var _direction := 0
 var _frame := 0
+var _look: LookData
+
+
+func _init(look: LookData) -> void:
+	_look = look
 
 
 func _ready() -> void:
@@ -39,4 +44,4 @@ func _draw() -> void:
 	var step := _width * PlayerFrames.DRAW_SCALE
 	for i in 8:
 		draw_set_transform(Vector2.RIGHT.rotated(i * TAU / 8.0) * step)
-		PlayerFrames.draw_silhouette(self, _anim, _direction, _frame, _color)
+		PlayerFrames.draw(self, _anim, _direction, _frame, _look, _color, _color)

@@ -12,10 +12,10 @@ var _status_label: Label = null
 
 # Possession indicator (top-left) — built in code.
 var _poss_label: Label = null
+## Team colours for text and the minimap, from set_team_colors().
+var _team_colors: Array[Color] = [Color(0.40, 0.62, 1.0), Color(1.0, 0.42, 0.42)]
 var _team_names: Array[String] = ["HOME", "AWAY"]
 var _possession := -2     # cached so we only restyle on change (-1 loose, 0/1 team)
-const C_POSS_HOME := Color(0.40, 0.62, 1.0)
-const C_POSS_AWAY := Color(1.0, 0.42, 0.42)
 const C_POSS_NONE := Color(0.8, 0.8, 0.8)
 
 # Per-seat player panels (bottom-left, stacked) — colour-coded label + stamina
@@ -130,6 +130,14 @@ func set_team_names(home: String, away: String) -> void:
 		away_name.text = away
 
 
+## Match the HUD to the kits: the team names, possession, minimap and scorers. Call it
+## before setup_minimap().
+func set_team_colors(home: Color, away: Color) -> void:
+	_team_colors = [home, away]
+	($UIRoot/ScoreBox/HomeName as Label).add_theme_color_override("font_color", home)
+	($UIRoot/ScoreBox/AwayName as Label).add_theme_color_override("font_color", away)
+
+
 ## Display score in GAA notation: goals-points (e.g. "1-08").
 func update_score(home_g: int, home_p: int, away_g: int, away_p: int) -> void:
 	_home_label.text = "%d-%02d" % [home_g, home_p]
@@ -208,10 +216,10 @@ func set_possession(team: int) -> void:
 	match team:
 		0:
 			_poss_label.text = "POSS  HOME"
-			_poss_label.add_theme_color_override("font_color", C_POSS_HOME)
+			_poss_label.add_theme_color_override("font_color", _team_colors[0])
 		1:
 			_poss_label.text = "POSS  AWAY"
-			_poss_label.add_theme_color_override("font_color", C_POSS_AWAY)
+			_poss_label.add_theme_color_override("font_color", _team_colors[1])
 		_:
 			_poss_label.text = "POSS  —"
 			_poss_label.add_theme_color_override("font_color", C_POSS_NONE)
@@ -293,6 +301,7 @@ func setup_minimap(team_a: Array, team_b: Array, ball: Node2D, half_length: floa
 	_minimap.offset_top    = -MINIMAP_H - 18.0
 	_minimap.offset_bottom = -18.0
 	_minimap.mouse_filter  = Control.MOUSE_FILTER_IGNORE
+	_minimap.team_colors = _team_colors
 	_minimap.configure(team_a, team_b, ball, half_length, half_width)
 	$UIRoot.add_child(_minimap)
 
@@ -404,7 +413,7 @@ func show_scoreboard(home_g: int, home_p: int, away_g: int, away_p: int, scorers
 				s["goals"], s["points"]]
 			row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			row.add_theme_font_size_override("font_size", 18)
-			row.add_theme_color_override("font_color", C_POSS_HOME if s["team"] == 0 else C_POSS_AWAY)
+			row.add_theme_color_override("font_color", _team_colors[s["team"]])
 			vbox.add_child(row)
 
 	$UIRoot.add_child(dim)

@@ -20,6 +20,8 @@ const DRIFT_TIME := 70.0                # seconds for one drift there and back
 
 func _ready() -> void:
 	_shade.color.a = dim
+	# The same two sides that WarmUp shows.
+	$World/Crowd.dress(Appearance.exhibition_club(0).home_kit, Appearance.exhibition_club(1).home_kit)
 	_follow()
 
 

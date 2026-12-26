@@ -43,8 +43,6 @@ const BOARD_COLOURS: Array[Color] = [
 	Color8(140, 40, 48),
 ]
 
-const HOME_SHIRTS: Array[Color] = [Color8(62, 112, 206), Color8(48, 88, 176)]
-const AWAY_SHIRTS: Array[Color] = [Color8(206, 62, 62), Color8(172, 46, 52)]
 const OTHER_SHIRTS: Array[Color] = [
 	Color8(214, 214, 222), Color8(96, 100, 116), Color8(66, 110, 82), Color8(196, 164, 92),
 	Color8(62, 58, 78),
@@ -57,6 +55,8 @@ const _KIT    := preload("res://assets/sprites/stadium/crowd_kit.png")
 var _rng := RandomNumberGenerator.new()
 var _cheering := Vector2.ZERO   # home, away
 var _shader_material: ShaderMaterial = null
+var _spectators: MultiMesh = null
+var _seats: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -65,6 +65,17 @@ func _ready() -> void:
 	add_child(PixelLayer.new(_stand_area(), _paint_stands))
 	add_child(_build_spectators())
 	set_process(false)
+
+
+## Put each side's supporters in their team's colours.
+func dress(home: KitData, away: KitData) -> void:
+	var shirts: Array[Array] = []
+	for kit: KitData in [home, away]:
+		shirts.append([kit.primary, kit.primary.darkened(0.18), kit.primary.darkened(0.08), kit.secondary])
+	for i in _seats.size():
+		var side: int = _seats[i]["custom"].b
+		if side < 2:
+			_spectators.set_instance_color(i, shirts[side][_seats[i]["pick"] % 4])
 
 
 ## `team` (0 = home, 1 = away) scored: its supporters jump up, then settle again.
@@ -237,6 +248,8 @@ func _build_spectators() -> MultiMeshInstance2D:
 	_shader_material.set_shader_parameter("dim", DIM)
 	var node := MultiMeshInstance2D.new()
 	node.multimesh = mm
+	_spectators = mm
+	_seats = seats
 	node.texture   = _BODY
 	node.material  = _shader_material
 	return node
@@ -257,13 +270,14 @@ func _spectator(s: Stand, row: int, at: float) -> Dictionary:
 	if _rng.randf() > 0.3:
 		var lean := clampf(0.5 + world.x / HALF_LENGTH * 0.45, 0.04, 0.96)
 		side = 1 if _rng.randf() < lean else 0
-	var shirts: Array[Color] = [HOME_SHIRTS, AWAY_SHIRTS, OTHER_SHIRTS][side]
+	var pick := _rng.randi()
 	var look := _rng.randi() % LOOKS + (LOOKS if s.from_behind else 0)
 	var size := PitchProjection.scale_at(world.y) * PixelLayer.PIXEL
 	return {
 		"depth": world.y,
 		"transform": Transform2D(0.0, Vector2(size, size), 0.0, _seat(s, row + 0.5, at, row)),
-		"shirt": shirts[_rng.randi() % shirts.size()],
+		"pick": pick,
+		"shirt": OTHER_SHIRTS[pick % OTHER_SHIRTS.size()],   # until dress()
 		"custom": Color(look, _rng.randf(), side, 0.0),
 	}
 

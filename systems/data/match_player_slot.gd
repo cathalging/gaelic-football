@@ -14,5 +14,5 @@ class_name MatchPlayerSlot
 ## joypad device 0, which can share the same numeric id.
 @export var is_keyboard: bool = false
 
-## 0 = home (blue, attacks +x).  1 = away (red, attacks −x).
+## 0 = home (attacks +x).  1 = away (attacks −x).
 @export var team: int = 0

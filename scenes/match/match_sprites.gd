@@ -1,6 +1,6 @@
 class_name MatchSprites
 extends RefCounted
-## The match ball's pixel-art textures, and the material pixel art is drawn with —
+## The pixel-art textures of the match ball and the referee's cards, and the material pixel art is drawn with —
 ## PRESENTATION ONLY.
 ##
 ## The ball is generated once per size and shared. To swap in finished art, assign a
@@ -20,6 +20,9 @@ const HELD_SIZE   := 9
 
 const _PIXEL_ART := preload("res://scenes/match/pixel_art.gdshader")
 
+const _CARD_SIZE := Vector2i(7, 9)   # outline included
+
+static var _cards: Dictionary = {}   # Color → ImageTexture
 static var _balls: Dictionary = {}   # size in px → ImageTexture
 static var _material: ShaderMaterial = null
 
@@ -32,6 +35,16 @@ static func ball() -> ImageTexture:
 ## The ball in a player's hands.
 static func held_ball() -> ImageTexture:
 	return _ball_of(HELD_SIZE)
+
+
+## A card for the referee to hold up.
+static func card(color: Color) -> ImageTexture:
+	if not _cards.has(color):
+		var img := Image.create_empty(_CARD_SIZE.x, _CARD_SIZE.y, false, Image.FORMAT_RGBA8)
+		img.fill(OUTLINE)
+		img.fill_rect(Rect2i(Vector2i.ONE, _CARD_SIZE - Vector2i(2, 2)), color)
+		_cards[color] = ImageTexture.create_from_image(img)
+	return _cards[color]
 
 
 ## Shared material that keeps pixel art crisp when it is scaled or turned.

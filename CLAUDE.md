@@ -52,6 +52,7 @@ res://
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
 │   └── settings/          #   difficulty, display, volume
 ├── systems/               # Career/data systems — NON-visual logic & data
+│   ├── appearance/        #   invents looks and kits, picks kits for a match
 │   ├── career/            #   Career root save object, league rules, saving
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
@@ -130,6 +131,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `Career`       | `systems/career/career.gd`      | Root save object — owns everything below |
 | `ClubData`     | `systems/data/club_data.gd`     | Club/county identity + squad           |
 | `PlayerData`   | `systems/data/player_data.gd`   | Player attributes                      |
+| `KitData`      | `systems/data/kit_data.gd`      | One jersey, shorts and socks design    |
+| `LookData`     | `systems/data/look_data.gd`     | What a player looks like               |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
@@ -436,11 +439,20 @@ tunables, with their home file:
   so the player gets a beat to react.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
   must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8
-  frames, 8 directions, separate tinted kit layer), so new art that keeps the layout
-  needs no code. Draw pixel art through `MatchSprites.pixel_art_material()`, which keeps
-  it crisp at any scale; the art style Cathal chose is pixel art. `SPRITE_HEIGHT` in `player_visual.gd` sets the player size. While the ball is
-  held, `PlayerVisual` draws it, not `ball.gd`. To re-render the sheets:
-  `pip install bpy`, then `python tools/sprites/render_player.py [animation ...]`.
+  frames, 8 directions, three builds, separate kit and hair layers), so new art that keeps
+  the layout needs no code. Draw pixel art through `MatchSprites.pixel_art_material()`, which
+  keeps it crisp at any scale; the art style Cathal chose is pixel art. `SPRITE_HEIGHT` in
+  `player_visual.gd` sets the player size. To re-render the sheets: `pip install bpy`, then
+  `python tools/sprites/render_player.py [animation ...]`.
+- **Looks and kits.** Draw anyone on the pitch with a `PlayerFigure`, never from the sheets
+  directly: it colours them through `player_figure.gdshader` and draws the ball while it is
+  held (not `ball.gd`). `LookData` is a player's hair, skin and build, `KitData` a jersey;
+  both are saved on `PlayerData` and `ClubData`. `Appearance.assign(club, rng)` fills them in
+  when a career makes a club, and leaves alone what is already set. `KitRules.choose()` says
+  who wears what in a match, HUD team colours included, so never hard-code a team as blue or
+  red. Counties keep their traditional colours in invented designs: no real crests, sponsors or
+  jerseys. Check with
+  `godot --headless --path . -s tests/looks_test_cli.gd`.
 - **Pixel-art scenery.** The pitch, goals (`goal_art.gd`) and stands (`crowd.gd`) are
   drawn by code from `PitchGeometry` and `PitchProjection`, once at load, into a
   `PixelLayer`, which gives them the same pixel size as the players. So changing the pitch
