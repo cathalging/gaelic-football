@@ -15,49 +15,6 @@ extends RefCounted
 ## seed in create()), so the same (home, away, seed) yields identical output — the rule
 ## that makes a future server/client split safe (see CLAUDE.md).
 
-# ── Formation (mirrors match_scene's _TEAM_*_POSITIONS) ───────────────────────────
-# Kept here so the sim can lay out a kick-off shape without a scene. The played match
-# owns its own copy in match_scene.gd (with the human-seat slot logic); these must stay
-# in step with it — they describe the same 15-man formation.
-const TEAM_A_POSITIONS: Array = [
-	Vector2(-820.0,    0.0),   # GK
-	Vector2(-630.0, -220.0),   # Full back L
-	Vector2(-630.0,    0.0),   # Full back C
-	Vector2(-630.0,  220.0),   # Full back R
-	Vector2(-375.0, -275.0),   # Half back L
-	Vector2(-375.0,    0.0),   # Half back C
-	Vector2(-375.0,  275.0),   # Half back R
-	Vector2(-105.0, -140.0),   # Midfielder L
-	Vector2(-105.0,  140.0),   # Midfielder R
-	Vector2( 205.0, -275.0),   # Half forward L
-	Vector2( 205.0,    0.0),   # Half forward C
-	Vector2( 205.0,  275.0),   # Half forward R
-	Vector2( 490.0, -180.0),   # Full forward L
-	Vector2( 490.0,    0.0),   # Full forward C
-	Vector2( 490.0,  180.0),   # Full forward R
-]
-const TEAM_B_POSITIONS: Array = [
-	Vector2( 820.0,    0.0),
-	Vector2( 630.0, -220.0),
-	Vector2( 630.0,    0.0),
-	Vector2( 630.0,  220.0),
-	Vector2( 375.0, -275.0),
-	Vector2( 375.0,    0.0),
-	Vector2( 375.0,  275.0),
-	Vector2( 105.0, -140.0),
-	Vector2( 105.0,  140.0),
-	Vector2(-205.0, -275.0),
-	Vector2(-205.0,    0.0),
-	Vector2(-205.0,  275.0),
-	Vector2(-490.0, -180.0),
-	Vector2(-490.0,    0.0),
-	Vector2(-490.0,  180.0),
-]
-## Backs/midfielders (roster index) ↔ the opposing forward/mid they man-mark. Forwards
-## and the keeper hold a zone. Mirrors match_scene._MARK_MIRROR.
-const MARK_MIRROR := {1: 12, 2: 13, 3: 14, 4: 9, 5: 10, 6: 11, 7: 7, 8: 8}
-
-
 # ── State ─────────────────────────────────────────────────────────────────────────
 var players: Array[SimPlayer] = []   # all 30 (team_a then team_b)
 var team_a: Array[SimPlayer] = []
@@ -95,25 +52,25 @@ static func create(home: ClubData, away: ClubData, seed: int = 0) -> MatchState:
 	st.rng.seed = seed
 	st.tactics_a = _resolve_tactics(home)
 	st.tactics_b = _resolve_tactics(away)
-	st._spawn_team(0, TEAM_A_POSITIONS, st.team_a, _resolve_squad(home, 0))
-	st._spawn_team(1, TEAM_B_POSITIONS, st.team_b, _resolve_squad(away, 1))
+	st._spawn_team(0, st.team_a, _resolve_squad(home, 0))
+	st._spawn_team(1, st.team_b, _resolve_squad(away, 1))
 	st.players.assign(st.team_a + st.team_b)
-	st._assign_marks()
+	st.take_up_tactics()
+	for p in st.players:
+		p.pos = p.home_position
+		p.stuck_anchor = p.home_position
 	st.ball.pos = Vector2.ZERO          # thrown in at centre for the opening contest
 	st.ball.last_touch_team = -1
 	return st
 
 
-func _spawn_team(team_id: int, positions: Array, roster_out: Array[SimPlayer], squad: Array) -> void:
-	for i in positions.size():
+func _spawn_team(team_id: int, roster_out: Array[SimPlayer], squad: Array) -> void:
+	for i in Formation.SIZE:
 		var p := SimPlayer.new()
 		p.team = team_id
 		p.jersey = i + 1
 		p.is_keeper = i == 0
 		p.data = squad[i] if i < squad.size() else null
-		p.pos = positions[i]
-		p.home_position = positions[i]
-		p.stuck_anchor = positions[i]
 		if team_id == 0:
 			p.goal_centre = Vector2(PitchGeometry.HALF_LENGTH, 0.0)
 			p.attack_dir = Vector2.RIGHT
@@ -125,11 +82,13 @@ func _spawn_team(team_id: int, positions: Array, roster_out: Array[SimPlayer], s
 		roster_out.append(p)
 
 
-func _assign_marks() -> void:
-	for i in MARK_MIRROR:
-		var j: int = MARK_MIRROR[i]
-		team_a[i].mark_target = team_b[j]
-		team_b[i].mark_target = team_a[j]
+## Give everyone their place and their man from the two teams' tactics.
+func take_up_tactics() -> void:
+	var briefs := Formation.briefs(tactics_a, tactics_b)
+	for p in players:
+		p.brief = briefs[p.team][p.jersey - 1]
+		p.home_position = p.brief.home
+		p.mark_target = enemies_of(p)[p.brief.opponent - 1] if p.brief.marks else null
 
 
 ## The club's own tactics, or the baseline default.
@@ -143,7 +102,7 @@ static func _resolve_tactics(club: ClubData) -> TacticsData:
 static func _resolve_squad(club: ClubData, team_id: int) -> Array:
 	var src: Array = club.squad if club != null else []
 	var out: Array = []
-	for i in TEAM_A_POSITIONS.size():
+	for i in Formation.SIZE:
 		if i < src.size() and src[i] != null:
 			out.append(src[i])
 		else:

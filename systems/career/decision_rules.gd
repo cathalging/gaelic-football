@@ -9,12 +9,20 @@ extends RefCounted
 ## Two player ids, who swap places in the squad.
 const SWAP_PLAYERS := "swap_players"
 const PICK_BEST := "pick_best"
-## A choice and an option from TacticsChoices.
-const SET_TACTIC := "set_tactic"
+## The club's tactics now, kept under a name, which is the only word.
+const SAVE_TACTICS := "save_tactics"
+## A place in ClubData.saved_tactics. RENAME_TACTICS also takes the new name.
+const USE_TACTICS := "use_tactics"
+const DELETE_TACTICS := "delete_tactics"
+const RENAME_TACTICS := "rename_tactics"
 ## A SquadLife.Intensity, and a place in SquadLife.FOCUS_NAMES.
 const SET_TRAINING := "set_training"
 ## An InboxMessage id, and the place of the answer in its choices.
 const ANSWER := "answer"
+# TacticsEdits.KINDS are kinds too: changes to the club's tactics.
+
+const MAX_SAVED := 8
+const LONGEST_NAME := 24
 
 # Dealings, in professional careers. Each starts with a player id.
 const BID := "bid"                    ## and the fee
@@ -31,14 +39,23 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 	var club := club_by_id(career, d.club_id)
 	if club == null:
 		return false
+	if d.kind in TacticsEdits.KINDS:
+		return TacticsEdits.apply(club.tactics, d.kind, d.numbers)
 	match d.kind:
 		SWAP_PLAYERS:
 			return d.numbers.size() == 2 and _swap(club, d.numbers[0], d.numbers[1])
 		PICK_BEST:
 			SquadRules.pick_best(club)
 			return true
-		SET_TACTIC:
-			return d.numbers.size() == 2 and _set_tactic(club, d.numbers[0], d.numbers[1])
+		SAVE_TACTICS:
+			return d.words.size() == 1 and _save_tactics(club, d.words[0])
+		USE_TACTICS:
+			return d.numbers.size() == 1 and _use_tactics(club, d.numbers[0])
+		DELETE_TACTICS:
+			return d.numbers.size() == 1 and _delete_tactics(club, d.numbers[0])
+		RENAME_TACTICS:
+			return d.numbers.size() == 1 and d.words.size() == 1 \
+					and _rename_tactics(club, d.numbers[0], d.words[0])
 		SET_TRAINING:
 			return d.numbers.size() == 2 and _set_training(club, d.numbers[0], d.numbers[1])
 		ANSWER:
@@ -105,11 +122,56 @@ static func _swap(club: ClubData, a: int, b: int) -> bool:
 	return true
 
 
-static func _set_tactic(club: ClubData, choice: int, option: int) -> bool:
-	if choice < 0 or choice >= TacticsChoices.CHOICES.size() or option < 0 or option > 2:
+## Save a copy of the club's tactics, over any it already has by that name.
+static func _save_tactics(club: ClubData, name: String) -> bool:
+	name = name.strip_edges()
+	if name.is_empty() or name.length() > LONGEST_NAME:
 		return false
-	TacticsChoices.apply(club.tactics, choice, option)
+	var at := saved_place(club, name)
+	if at == -1 and club.saved_tactics.size() >= MAX_SAVED:
+		return false
+	club.tactics.title = name
+	var saved := TacticsEdits.copy(club.tactics)
+	if at == -1:
+		club.saved_tactics.append(saved)
+	else:
+		club.saved_tactics[at] = saved
 	return true
+
+
+static func _use_tactics(club: ClubData, at: int) -> bool:
+	if at < 0 or at >= club.saved_tactics.size():
+		return false
+	club.tactics = TacticsEdits.copy(club.saved_tactics[at])
+	return true
+
+
+static func _delete_tactics(club: ClubData, at: int) -> bool:
+	if at < 0 or at >= club.saved_tactics.size():
+		return false
+	if club.tactics.title == club.saved_tactics[at].title:
+		club.tactics.title = ""
+	club.saved_tactics.remove_at(at)
+	return true
+
+
+static func _rename_tactics(club: ClubData, at: int, name: String) -> bool:
+	name = name.strip_edges()
+	if at < 0 or at >= club.saved_tactics.size() or name.is_empty() \
+			or name.length() > LONGEST_NAME or saved_place(club, name) != -1:
+		return false
+	if club.tactics.title == club.saved_tactics[at].title:
+		club.tactics.title = name
+	club.saved_tactics[at].title = name
+	return true
+
+
+## Where the club's saved tactics of this name are, or -1.
+static func saved_place(club: ClubData, name: String) -> int:
+	for i in club.saved_tactics.size():
+		if club.saved_tactics[i].title == name:
+			return i
+	return -1
 
 
 static func _set_training(club: ClubData, intensity: int, focus: int) -> bool:

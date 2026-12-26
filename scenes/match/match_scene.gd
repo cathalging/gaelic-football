@@ -140,46 +140,6 @@ var _half         := 1
 var _clock_frozen := false
 var _halftime_pause := false  # true during the half-time interval — play is suspended
 
-# ── Formation positions ────────────────────────────────────────────────────────
-# Team A: home, attacks +x, defends left goal (x=−700).
-# GK | 3 full backs | 3 half backs | 2 midfielders | 3 half fwds | 3 full fwds
-const _TEAM_A_POSITIONS: Array = [
-	Vector2(-820.0,    0.0),   # GK
-	Vector2(-630.0, -220.0),   # Full back L
-	Vector2(-630.0,    0.0),   # Full back C
-	Vector2(-630.0,  220.0),   # Full back R
-	Vector2(-375.0, -275.0),   # Half back L
-	Vector2(-375.0,    0.0),   # Half back C
-	Vector2(-375.0,  275.0),   # Half back R
-	Vector2(-105.0, -140.0),   # Midfielder L  ← index 7, initially controlled
-	Vector2(-105.0,  140.0),   # Midfielder R
-	Vector2( 205.0, -275.0),   # Half forward L
-	Vector2( 205.0,    0.0),   # Half forward C
-	Vector2( 205.0,  275.0),   # Half forward R
-	Vector2( 490.0, -180.0),   # Full forward L
-	Vector2( 490.0,    0.0),   # Full forward C
-	Vector2( 490.0,  180.0),   # Full forward R
-]
-
-# Team B: away, attacks −x, defends right goal (x=+700).
-const _TEAM_B_POSITIONS: Array = [
-	Vector2( 820.0,    0.0),   # GK
-	Vector2( 630.0, -220.0),   # Full back L
-	Vector2( 630.0,    0.0),   # Full back C
-	Vector2( 630.0,  220.0),   # Full back R
-	Vector2( 375.0, -275.0),   # Half back L
-	Vector2( 375.0,    0.0),   # Half back C
-	Vector2( 375.0,  275.0),   # Half back R
-	Vector2( 105.0, -140.0),   # Midfielder L
-	Vector2( 105.0,  140.0),   # Midfielder R
-	Vector2(-205.0, -275.0),   # Half forward L
-	Vector2(-205.0,    0.0),   # Half forward C
-	Vector2(-205.0,  275.0),   # Half forward R
-	Vector2(-490.0, -180.0),   # Full forward L
-	Vector2(-490.0,    0.0),   # Full forward C
-	Vector2(-490.0,  180.0),   # Full forward R
-]
-
 # Where each team's human seats start: outfield slots handed out in this order
 # (midfielders, then half-forwards, then half-backs) — never the keeper.
 const _HUMAN_START_SLOTS: Array[int] = [7, 8, 10, 9, 11, 5, 4, 6]
@@ -262,9 +222,10 @@ func _ready() -> void:
 	_tactics_a  = _difficulty.adjusted(_tactics_a)
 	_tactics_b  = _difficulty.adjusted(_tactics_b)
 
+	var briefs := Formation.briefs(_tactics_a, _tactics_b)
 	var kits := KitRules.choose(_home_club, _away_club)
-	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0), kits.home, kits.home_keeper)
-	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1), kits.away, kits.away_keeper)
+	_spawn_team(0, _team_a, _resolve_squad(_home_club, 0), briefs[0], kits.home, kits.home_keeper)
+	_spawn_team(1, _team_b, _resolve_squad(_away_club, 1), briefs[1], kits.away, kits.away_keeper)
 	_crowd.dress(kits.home, kits.away)
 	_team_colors = [kits.home_label, kits.away_label]
 	_hud.set_team_colors(kits.home_label, kits.away_label)
@@ -273,7 +234,7 @@ func _ready() -> void:
 		(ai as AIPlayer).enemies = _team_b
 	for ai in _team_b:
 		(ai as AIPlayer).enemies = _team_a
-	_assign_marks()
+	_take_up_tactics()
 	# Referee signals — both teams can commit steps fouls. Illegal-tackle fouls are
 	# raised directly by the tackle resolution in this script (see _on_tackle_foul).
 	for ai in _team_a + _team_b:
@@ -464,20 +425,19 @@ func _process(delta: float) -> void:
 
 # ── Spawning ───────────────────────────────────────────────────────────────────
 
-func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array,
+func _spawn_team(team_id: int, roster: Array, squad: Array, places: Array,
 		kit: KitData, keeper_kit: KitData) -> void:
-	for i in positions.size():
-		var pos: Vector2 = positions[i]
+	for i in Formation.SIZE:
 		var ai     := AIPlayer.new()
 		ai.team    = team_id
-		ai.jersey  = i + 1   # 1 = GK … 15 = full forward (see formation arrays)
+		ai.jersey  = i + 1   # 1 = GK … 15 = full forward (see Formation)
 		ai.is_keeper = i == 0   # roster index 0 is the goalkeeper
 		ai.ball    = _ball
 		ai.tactics = _tactics_a if team_id == 0 else _tactics_b
 		ai.difficulty = _difficulty
 		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
-		ai.stats   = _recorder.add_player(team_id, i, ai.jersey, ai.data)
+		ai.stats   = _recorder.add_player(team_id, (places[i] as PlayerBrief).role(), ai.jersey, ai.data)
 		ai.look    = Appearance.look_of(ai.data) if ai.data != null else LookData.new()
 		ai.kit     = keeper_kit if ai.is_keeper else kit
 		var shape  := CollisionShape2D.new()
@@ -485,8 +445,7 @@ func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array,
 		circle.radius = AIPlayer.PLAYER_RADIUS
 		shape.shape   = circle
 		ai.add_child(shape)
-		ai.global_position = pos
-		ai.home_position   = pos
+		ai.global_position = (places[i] as PlayerBrief).home
 		add_child(ai)
 		roster.append(ai)
 	for ai in roster:
@@ -507,7 +466,7 @@ func _club_of(team: int) -> ClubData:
 func _resolve_squad(club: ClubData, team_id: int) -> Array:
 	var src: Array = club.squad if club != null else []
 	var out: Array = []
-	for i in _TEAM_A_POSITIONS.size():
+	for i in Formation.SIZE:
 		if i < src.size() and src[i] != null:
 			out.append(src[i])
 		else:
@@ -518,7 +477,7 @@ func _resolve_squad(club: ClubData, team_id: int) -> Array:
 	return out
 
 
-## The on-pitch position string for formation index `i` (see the formation arrays),
+## The on-pitch position string for formation index `i` (see Formation),
 ## used when synthesising a placeholder squad.
 func _placeholder_position(i: int) -> String:
 	if i == 0:
@@ -530,18 +489,17 @@ func _placeholder_position(i: int) -> String:
 	return "FWD"
 
 
-# ── Man-marking assignments ──────────────────────────────────────────────────────
-# Pair each team's backs and midfielders (roster indices 1..8) with the opposing
-# forward / midfielder they man-mark. Forwards (9..14) and the keeper (0) hold a
-# zone, so the attacking unit stays high and stretches the defence. Mirror map:
-# full backs↔full forwards, half backs↔half forwards, midfield↔midfield.
-const _MARK_MIRROR := {1: 12, 2: 13, 3: 14, 4: 9, 5: 10, 6: 11, 7: 7, 8: 8}
+# ── Places and man-marking ───────────────────────────────────────────────────────
 
-func _assign_marks() -> void:
-	for i in _MARK_MIRROR:
-		var j: int = _MARK_MIRROR[i]
-		(_team_a[i] as AIPlayer).mark_target = _team_b[j] as AIPlayer
-		(_team_b[i] as AIPlayer).mark_target = _team_a[j] as AIPlayer
+## Give everyone their place in the team and their man from the two teams' tactics. Where both
+## teams have the same number in a line, each has a man. A spare player holds a zone.
+func _take_up_tactics() -> void:
+	var briefs := Formation.briefs(_tactics_a, _tactics_b)
+	for t in _all_players():
+		var ai := t as AIPlayer
+		ai.brief = briefs[ai.team][ai.jersey - 1]
+		ai.home_position = ai.brief.home
+		ai.mark_target = ai.enemies[ai.brief.opponent - 1] as AIPlayer if ai.brief.marks else null
 
 
 # ── Human seats & control ──────────────────────────────────────────────────────

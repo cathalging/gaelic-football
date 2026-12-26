@@ -235,8 +235,9 @@ static func weeks_text(weeks: int) -> String:
 ## The rating of the weakest starter outside goal: anyone as good expects to play.
 static func _starting_standard(club: ClubData) -> int:
 	var lowest := 100
+	var roles := SquadRules.line_up(club)
 	for i in range(1, mini(SquadRules.STARTERS, club.squad.size())):
-		lowest = mini(lowest, SquadRules.rating(club.squad[i], SquadRules.LINE_UP[i]))
+		lowest = mini(lowest, SquadRules.rating(club.squad[i], roles[i]))
 	return lowest
 
 
