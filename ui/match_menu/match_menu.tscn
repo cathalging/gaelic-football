@@ -75,6 +75,14 @@ layout_mode = 2
 toggle_mode = true
 text = "Match stats"
 
+[node name="Team" type="Label" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="BenchButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 visible = false
@@ -90,6 +98,13 @@ custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 toggle_mode = true
 text = "Tactics"
+
+[node name="OtherTeamButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+text = "Other team"
 
 [node name="Gap" type="Control" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
@@ -129,3 +144,4 @@ layout_mode = 2
 
 [connection signal="pressed" from="Margin/Page/Body/Nav/ResumeButton" to="." method="close"]
 [connection signal="pressed" from="Margin/Page/Body/Nav/LeaveButton" to="." method="_on_leave_pressed"]
+[connection signal="pressed" from="Margin/Page/Body/Nav/OtherTeamButton" to="." method="_on_other_team_pressed"]

@@ -49,6 +49,9 @@ var career_mode: CareerMode = CareerMode.NONE
 var match_config: MatchConfig = MatchConfig.single_player()
 
 
+## The match the lobby is for, or null for a Quick Play one with sides made up at kick-off.
+var lobby_match: MatchConfig = null
+
 ## The player's settings on this computer, loaded at start-up. See GameSettings.
 var settings: GameSettings = GameSettings.load_saved()
 
@@ -100,6 +103,15 @@ func start_quick_play() -> void:
 ## Open the pre-match setup lobby (choose single/multiplayer and seat the human
 ## players). The lobby builds a MatchConfig and calls start_match() to launch.
 func open_match_setup() -> void:
+	lobby_match = null
+	_set_state(State.MATCH_SETUP)
+	change_scene(SCENE_MATCH_SETUP)
+
+
+## Open the lobby for a match between two managers in a career. Everything but who plays is
+## already in `config`.
+func open_match_lobby(config: MatchConfig) -> void:
+	lobby_match = config
 	_set_state(State.MATCH_SETUP)
 	change_scene(SCENE_MATCH_SETUP)
 

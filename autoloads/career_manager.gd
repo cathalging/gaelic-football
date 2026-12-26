@@ -11,6 +11,10 @@ extends Node
 ## uses the instant simulator, as there are too many of them in a professional career. The managed match is played or simulated.
 ## When every one has a result, the round closes, the career is saved and round_completed
 ## fires.
+##
+## In a career shared by several managers (see Managers) they take turns at the same computer.
+## Each finishes their week with finish_turn(), having played their match or not, and the round
+## closes once everyone has.
 
 signal career_started
 ## The managed match has a result, or was not needed, and the rest are being finished.
@@ -18,6 +22,8 @@ signal round_closing
 signal round_completed
 ## The managed club's line-up or tactics changed.
 signal team_changed
+## Another manager takes the seat, in a shared career.
+signal turn_changed
 
 const SAVE_DIR := "user://careers"
 
@@ -128,10 +134,24 @@ func managed_fixture() -> FixtureData:
 			active_career.current_round)
 
 
+## Whether the managed match can be played or watched now. Two managers who meet can choose to
+## once both have finished everything else, so it is the second of them who gets the choice.
+func can_kick_off() -> bool:
+	var fixture := managed_fixture()
+	if fixture == null or fixture.played or _closing or _must_choose_club():
+		return false
+	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
+	return opponent == null or opponent.is_ready
+
+
 ## Play the managed match by hand from `seat`. Its team is filled in here, and in a Player Career
-## the one player it controls.
+## the one player it controls. Two managers who meet go to the lobby instead, to say who plays
+## with what.
 func play_match(seat: MatchPlayerSlot) -> void:
 	if not _kick_off():
+		return
+	if _is_between_managers(_playing):
+		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed)
 		return
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
@@ -141,17 +161,22 @@ func play_match(seat: MatchPlayerSlot) -> void:
 ## Watch the managed match from the sideline, with the AI playing for both teams.
 func watch_match() -> void:
 	if _kick_off():
-		MatchEngine.watch(_playing.home, _playing.away, _playing.match_seed, _managed_side())
+		MatchEngine.watch(_playing.home, _playing.away, _playing.match_seed, _managed_side(),
+				_is_between_managers(_playing))
 
 
 ## Get the managed match ready for the match scene. False if there isn't one to play.
 func _kick_off() -> bool:
-	var fixture := managed_fixture()
-	if fixture == null or fixture.played or _closing or _must_choose_club():
+	if not can_kick_off():
 		return false
 	pause_background()
-	_playing = fixture
+	_playing = managed_fixture()
 	return true
+
+
+func _is_between_managers(f: FixtureData) -> bool:
+	return Managers.is_run_by_a_person(active_career, f.home) \
+			and Managers.is_run_by_a_person(active_career, f.away)
 
 
 ## A sacked manager, or a player whose contract is up, needs a club before the season goes on.
@@ -167,9 +192,10 @@ func _managed_side() -> int:
 func simulate_round() -> void:
 	if _closing or _must_choose_club() or LeagueRules.is_season_over(active_career):
 		return
-	var fixture := managed_fixture()
-	if fixture != null and not fixture.played:
-		_simulator.add(fixture)
+	for m in active_career.managers:
+		var fixture := LeagueRules.club_fixture(active_career, m.club, active_career.current_round)
+		if fixture != null and not fixture.played:
+			_simulator.add(fixture)
 	_close_round()
 
 
@@ -188,6 +214,82 @@ func resume_background() -> void:
 	_playing = null   # back in the menus, so a match that was left early does not count
 	if _simulator != null:
 		_simulator.resume()
+
+
+# ── Taking turns ───────────────────────────────────────────────────────────────
+
+func is_shared() -> bool:
+	return Managers.is_shared(active_career)
+
+
+## The manager in the seat has finished with this week, or is ready for the next season. The
+## next one takes the seat, or time moves on if that was the last.
+func finish_turn() -> void:
+	if not _closing and decide(ManagerDecision.make(DecisionRules.READY,
+			active_career.managed_club, [1])):
+		_after_turn()
+
+
+func _after_turn() -> void:
+	if not Managers.everyone_is_ready(active_career):
+		_pass_turn()
+	elif LeagueRules.is_season_over(active_career):
+		start_next_season()
+	else:
+		simulate_round()
+
+
+## Seat the next manager who hasn't finished.
+func _pass_turn() -> void:
+	var managers := active_career.managers
+	for i in range(1, managers.size() + 1):
+		var seat := (active_career.seat + i) % managers.size()
+		if not managers[seat].is_ready:
+			active_career.seat = seat
+			break
+	save_career()
+	turn_changed.emit()
+
+
+## Put another person in charge of a club the computer runs. Returns false if they can't have it.
+func add_manager(manager_name: String, club_id: int) -> bool:
+	if _closing or Managers.join(active_career, manager_name,
+			DecisionRules.club_by_id(active_career, club_id)) == -1:
+		return false
+	if active_career.managers[0].manager_name == "":
+		Managers.rename(active_career, 0, "Manager 1")   # there is somebody to tell them from now
+	_changed_managers()
+	return true
+
+
+## A manager goes, and the computer takes over their club.
+func remove_manager(seat: int) -> void:
+	var now := active_career.seat
+	if _closing or not Managers.leave(active_career, seat):
+		return
+	if not is_shared():
+		Managers.new_week(active_career)
+	_changed_managers()
+	if is_shared() and Managers.everyone_is_ready(active_career):
+		_after_turn()
+	elif is_shared() and seat == now:
+		_pass_turn_if_ready()
+		turn_changed.emit()
+
+
+func rename_manager(seat: int, to: String) -> void:
+	Managers.rename(active_career, seat, to)
+	_changed_managers()
+
+
+func _changed_managers() -> void:
+	save_career()
+	team_changed.emit()
+
+
+func _pass_turn_if_ready() -> void:
+	if active_career.managers[active_career.seat].is_ready:
+		_pass_turn()
 
 
 ## Stop the background simulation, and save any team changes. Call when leaving the menus.
@@ -216,7 +318,8 @@ func decide(decision: ManagerDecision) -> bool:
 		resume_background()
 	if not is_done:
 		return false
-	active_career.decisions.append(decision)
+	if decision.kind != DecisionRules.READY:
+		active_career.decisions.append(decision)
 	_unsaved = true
 	team_changed.emit()
 	return true
@@ -318,8 +421,10 @@ func start_next_season() -> void:
 		return
 	CareerFactory.start_next_season(active_career)
 	_prepare_round()
+	_first_turn()
 	resume_background()
 	save_career()
+	round_completed.emit()
 
 
 # ── Internals ──────────────────────────────────────────────────────────────────
@@ -335,12 +440,17 @@ func _set_career(career: Career) -> void:
 func _prepare_round() -> void:
 	_closing = false
 	_simulator = RoundSimulator.new()
-	var managed := managed_fixture()
 	if active_career.world == Career.COUNTY:
 		for f in LeagueRules.round_fixtures(active_career, active_career.current_round,
 				active_career.managed_club.division):
-			if f != managed and not f.played:
+			if not f.played and not active_career.managers.any(func(m: ManagerData) -> bool:
+					return m.club == f.home or m.club == f.away):
 				_simulator.add(f)
+	if is_shared():
+		if Managers.everyone_is_ready(active_career):   # saved before the round closed
+			_after_turn()
+		return
+	var managed := managed_fixture()
 	if managed != null and managed.played:   # saved after full time, before the round closed
 		_close_round()
 
@@ -352,12 +462,22 @@ func _close_round() -> void:
 	round_closing.emit()
 
 
+func _first_turn() -> void:
+	active_career.seat = 0
+
+
 func _on_match_finished(result: Dictionary) -> void:
 	if _playing == null:
 		return   # Quick Play
 	_playing.result = result
 	_playing.played = true
 	WeekRules.file_report(active_career, _playing)
+	if is_shared():
+		for club: ClubData in [_playing.home, _playing.away]:
+			if Managers.is_run_by_a_person(active_career, club):
+				Managers.of(active_career, club).is_ready = true
+		_after_turn()
+		return
 	save_career()
 	_close_round()
 
@@ -367,6 +487,7 @@ func _complete_round() -> void:
 	_closing = false
 	var career := active_career
 	WeekRules.finish_week(career)
+	_first_turn()
 	_prepare_round()
 	resume_background()
 	save_career()

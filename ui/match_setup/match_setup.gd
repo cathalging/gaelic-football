@@ -11,6 +11,9 @@ extends Control
 ## the D-pad or stick, A·D keys or a click. Start (controller) / Enter (keyboard) launches.
 ## The lobby holds up to MatchConfig.MAX_SEATS players; further joins are ignored.
 ##
+## For a match between two managers in a career (GameManager.lobby_match) there is only the
+## second stage, the teams are the two clubs, and going back returns to the career.
+##
 ## Per-device detection mirrors PlayerInput: keyboard and mouse events are the keyboard
 ## seat; joypad events carry the device id, which becomes the seat's device. The
 ## screen owns no persistent state — it builds a MatchConfig and hands it to
@@ -39,7 +42,10 @@ func _ready() -> void:
 	%Difficulty.selected = GameManager.settings.difficulty
 	%HomeTitle.modulate = TEAM_COLOURS[0]
 	%AwayTitle.modulate = TEAM_COLOURS[1]
-	_show_mode_stage()
+	if GameManager.lobby_match != null:
+		_show_teams_stage()
+	else:
+		_show_mode_stage()
 
 
 func _input(event: InputEvent) -> void:
@@ -83,9 +89,21 @@ func _show_teams_stage() -> void:
 	_title.text = "MULTIPLAYER"
 	_mode_panel.visible = false
 	_teams_panel.visible = true
+	if GameManager.lobby_match != null:
+		_title.text = "WHO IS PLAYING?"
+		%HomeTitle.text = GameManager.lobby_match.home_club.club_name
+		%AwayTitle.text = GameManager.lobby_match.away_club.club_name
 	# From here A and Space seat a player, so no button may have the focus and take them.
 	get_viewport().gui_release_focus()
 	_refresh_teams()
+
+
+## Out of the team stage.
+func _go_back() -> void:
+	if GameManager.lobby_match != null:
+		GameManager.open_career_hub()
+	else:
+		_show_mode_stage()
 
 
 # ── Controller input ────────────────────────────────────────────────────────--
@@ -112,7 +130,7 @@ func _handle_pad_button(device: int, button: int) -> void:
 				_remove_seat(idx)
 			else:
 				UiAudio.play(&"back")
-				_show_mode_stage()
+				_go_back()
 		JOY_BUTTON_DPAD_LEFT:
 			_set_team(_find_seat(false, device), 0)
 		JOY_BUTTON_DPAD_RIGHT:
@@ -142,7 +160,7 @@ func _handle_key(keycode: int) -> void:
 				_remove_seat(idx)
 			else:
 				UiAudio.play(&"back")
-				_show_mode_stage()
+				_go_back()
 		KEY_A, KEY_LEFT:
 			_set_team(_find_seat(true, 0), 0)
 		KEY_D, KEY_RIGHT:
@@ -165,7 +183,7 @@ func _on_multi_pressed() -> void:
 
 func _on_back_pressed() -> void:
 	if _stage == Stage.TEAMS:
-		_show_mode_stage()
+		_go_back()
 	else:
 		GameManager.return_to_main_menu()
 
@@ -230,7 +248,7 @@ func _start_multi() -> void:
 	if _seats.is_empty():
 		return   # need at least one human to start
 	UiAudio.play(&"accept")
-	var cfg := MatchConfig.new()
+	var cfg := GameManager.lobby_match if GameManager.lobby_match != null else MatchConfig.new()
 	cfg.mode = MatchConfig.Mode.SINGLE if _seats.size() == 1 else MatchConfig.Mode.MULTI
 	cfg.slots = _seats.duplicate()
 	GameManager.start_match(cfg)
@@ -258,6 +276,8 @@ func _refresh_teams() -> void:
 	_hint.text = "Controller:  A to join,  left / right for team,  Start to play,  B to leave\n" \
 		+ "Keyboard:  Space to join,  A / D for team,  Enter to play,  Esc to leave\n" \
 		+ "Mouse:  click a team"
+	if GameManager.lobby_match != null:
+		_hint.text += "\nThe computer plays for a side that nobody joins."
 	if _seats.size() >= MatchConfig.MAX_SEATS:
 		_hint.text += "\nLobby full (%d players)" % MatchConfig.MAX_SEATS
 

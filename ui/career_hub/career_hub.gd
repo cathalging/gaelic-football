@@ -22,6 +22,7 @@ var _shown_club: ClubData = null
 	%TableButton: %TablePanel,
 	%ClubButton: %ClubPanel,
 	%FixturesButton: %FixturesPanel,
+	%ManagersButton: %ManagersPanel,
 	%StatsButton: %StatsPanel,
 }
 
@@ -35,6 +36,11 @@ func _ready() -> void:
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
 	CareerManager.team_changed.connect(_on_team_changed)
+	CareerManager.turn_changed.connect(_on_turn_changed)
+	%Handover.taken.connect(_on_turn_taken)
+	%ManagersPanel.added.connect(CareerManager.add_manager)
+	%ManagersPanel.removed.connect(CareerManager.remove_manager)
+	%ManagersPanel.name_changed.connect(CareerManager.rename_manager)
 	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
 	%TacticsPanel.edited.connect(CareerManager.change_tactics)
@@ -63,8 +69,7 @@ func _ready() -> void:
 	if CareerManager.is_closing_round():
 		_show_working()
 	else:
-		_open(%OverviewButton)
-		%OverviewPanel.focus_first()
+		_start_turn()
 
 
 func _process(_delta: float) -> void:
@@ -89,14 +94,19 @@ func _unhandled_input(event: InputEvent) -> void:
 func _refresh() -> void:
 	var career := CareerManager.active_career
 	_shown_club = career.managed_club
-	%ClubName.text = career.managed_club.club_name
-	%Season.text = "%s %d   %s" % [Calendar.date_text(career, career.current_day), career.season,
-			LeagueRules.league_of(career, career.managed_club).league_name]
-	%OverviewPanel.show_career(career, CareerManager.managed_fixture())
+	_show_heading(career)
+	_show_overview(career)
 	_show_team(career)
 	%TablePanel.show_career(career)
 	%FixturesPanel.show_career(career)
 	%StatsPanel.show_career(career)
+
+
+func _show_heading(career: Career) -> void:
+	%ClubName.text = career.managed_club.club_name
+	var whose := "%s   " % Managers.name_of(career, career.seat) if CareerManager.is_shared() else ""
+	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day), career.season,
+			LeagueRules.league_of(career, career.managed_club).league_name]
 
 
 func _on_team_changed() -> void:
@@ -106,8 +116,34 @@ func _on_team_changed() -> void:
 		_open(%OverviewButton)
 		%OverviewPanel.focus_first()
 		return
+	_show_heading(career)
 	_show_team(career)
-	%OverviewPanel.show_career(career, CareerManager.managed_fixture())   # the team rating
+	_show_overview(career)   # the team rating
+
+
+func _show_overview(career: Career) -> void:
+	%OverviewPanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off())
+
+
+## The front page, or in a shared career first a page that asks for the right person.
+func _start_turn() -> void:
+	_open(%OverviewButton)
+	if CareerManager.is_shared():
+		var career := CareerManager.active_career
+		%Margin.visible = false
+		%Handover.show_turn(Managers.name_of(career, career.seat), career.managed_club.club_name)
+	else:
+		_on_turn_taken()
+
+
+func _on_turn_taken() -> void:
+	%Margin.visible = true
+	%OverviewPanel.focus_first()
+
+
+func _on_turn_changed() -> void:
+	_refresh()
+	_start_turn()
 
 
 ## The panels that change with a decision.
@@ -122,6 +158,7 @@ func _show_team(career: Career) -> void:
 	%InboxPanel.show_career(career)
 	%TransfersPanel.show_career(career)
 	%ClubPanel.show_career(career)
+	%ManagersPanel.show_career(career)
 	%BoardPanel.show_career(career)
 	_show_unread()
 
@@ -155,8 +192,7 @@ func _on_round_completed() -> void:
 	for button in _panels:
 		button.disabled = false
 	_refresh()
-	_open(%OverviewButton)
-	%OverviewPanel.focus_first()
+	_start_turn()
 
 
 func _on_play_requested() -> void:
@@ -168,12 +204,17 @@ func _on_watch_requested() -> void:
 
 
 func _on_simulate_requested() -> void:
-	CareerManager.simulate_round()
+	if CareerManager.is_shared():
+		CareerManager.finish_turn()
+	else:
+		CareerManager.simulate_round()
 
 
 func _on_next_season_requested() -> void:
-	CareerManager.start_next_season()
-	_on_round_completed()
+	if CareerManager.is_shared():
+		CareerManager.finish_turn()
+	else:
+		CareerManager.start_next_season()
 
 
 func _on_jobs_requested() -> void:
