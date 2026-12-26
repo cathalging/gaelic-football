@@ -117,13 +117,30 @@ func managed_fixture() -> FixtureData:
 
 ## Play the managed match by hand from `seat`. Its team is filled in here.
 func play_match(seat: MatchPlayerSlot) -> void:
+	if not _kick_off():
+		return
+	seat.team = _managed_side()
+	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat)
+
+
+## Watch the managed match from the sideline, with the AI playing for both teams.
+func watch_match() -> void:
+	if _kick_off():
+		MatchEngine.watch(_playing.home, _playing.away, _playing.match_seed, _managed_side())
+
+
+## Get the managed match ready for the match scene. False if there isn't one to play.
+func _kick_off() -> bool:
 	var fixture := managed_fixture()
 	if fixture == null or fixture.played or _closing:
-		return
+		return false
 	pause_background()
 	_playing = fixture
-	seat.team = 0 if fixture.home == active_career.managed_club else 1
-	MatchEngine.play(fixture.home, fixture.away, fixture.match_seed, seat)
+	return true
+
+
+func _managed_side() -> int:
+	return 0 if _playing.home == active_career.managed_club else 1
 
 
 ## Finish the round without playing: simulate the managed match, if there is one.

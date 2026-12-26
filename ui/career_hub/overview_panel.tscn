@@ -37,14 +37,20 @@ theme_override_constants/separation = 20
 [node name="Play" type="Button" parent="Next/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(360, 68)
+custom_minimum_size = Vector2(230, 68)
 text = "Play match"
+
+[node name="Watch" type="Button" parent="Next/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(230, 68)
+text = "Watch match"
 
 [node name="Simulate" type="Button" parent="Next/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(360, 68)
-text = "Simulate match"
+custom_minimum_size = Vector2(200, 68)
+text = "Simulate"
 
 [node name="NextSeason" type="Button" parent="Next/Actions"]
 unique_name_in_owner = true
@@ -77,5 +83,6 @@ unique_name_in_owner = true
 layout_mode = 2
 
 [connection signal="pressed" from="Next/Actions/Play" to="." method="_on_play_pressed"]
+[connection signal="pressed" from="Next/Actions/Watch" to="." method="_on_watch_pressed"]
 [connection signal="pressed" from="Next/Actions/Simulate" to="." method="_on_simulate_pressed"]
 [connection signal="pressed" from="Next/Actions/NextSeason" to="." method="_on_next_season_pressed"]

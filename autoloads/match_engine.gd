@@ -40,6 +40,18 @@ func play(home: ClubData, away: ClubData, seed: int = 0, seat: MatchPlayerSlot =
 	cfg.home_club  = home
 	cfg.away_club  = away
 	cfg.match_seed = seed
+	cfg.managed_team = cfg.slots[0].team
+	GameManager.start_match(cfg)
+
+
+## Hand off to the match scene with the AI playing for both teams, for the manager of
+## `managed_team` to watch. The result arrives as it does for play().
+func watch(home: ClubData, away: ClubData, seed: int, managed_team: int) -> void:
+	var cfg := MatchConfig.new()
+	cfg.home_club  = home
+	cfg.away_club  = away
+	cfg.match_seed = seed
+	cfg.managed_team = managed_team
 	GameManager.start_match(cfg)
 
 

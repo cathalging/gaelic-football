@@ -27,6 +27,10 @@ const MAX_SEATS := 4
 @export var home_club: ClubData = null
 @export var away_club: ClubData = null
 
+## The team a manager is in charge of (0 home, 1 away), or -1 for none. In a match with no
+## human seats they are watching from the sideline.
+@export_range(-1, 1) var managed_team: int = -1
+
 ## Seed for this match's deterministic simulation rolls (tackle/save outcomes, wind,
 ## per-player shot spread). The same seed reproduces the same match on every peer —
 ## see CLAUDE.md "Deterministic simulation". 0 is the default Quick Play seed.
@@ -48,6 +52,11 @@ static func single_player() -> MatchConfig:
 	slot.team = 0
 	cfg.slots = [slot]
 	return cfg
+
+
+## True if a manager is watching while the AI plays for both teams.
+func is_watched() -> bool:
+	return slots.is_empty() and managed_team != -1
 
 
 ## Human seats on a given team, in seat order.

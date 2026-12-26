@@ -15,7 +15,7 @@ sit on top of one shared simulation core.
 0. **Quick Play** — development shortcut. Opens the match-setup lobby (single
    player, or local multiplayer for 1–4 players), then a match with no career
    context. Career mode is `NONE`; no `CareerManager` data is used.
-   Press **Esc** to return to the main menu. Remove or hide this button once
+   Press **Esc** for the match menu. Remove or hide this button once
    career modes are implemented.
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
    tactics, squad, fixtures, transfers. Play matches yourself or simulate them.
@@ -51,7 +51,9 @@ res://
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
-│   └── settings/          #   difficulty, display, volume
+│   ├── settings/          #   difficulty, display, volume
+│   ├── match_menu/        #   the menu over a paused match
+│   └── watch_bar/         #   speed controls under a watched match
 ├── systems/               # Career/data systems — NON-visual logic & data
 │   ├── appearance/        #   invents looks and kits, picks kits for a match
 │   ├── career/            #   Career root save object, league rules, saving
@@ -333,6 +335,21 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `PACE_SPREAD`: twelve rating points are worth about five points a match.
 
 Check with `godot --headless --path . -s tests/career_test_cli.gd` and `tests/pro_world_test_cli.gd`.
+
+---
+
+## Matchday as a manager
+
+A career match can be played, watched or simulated. `MatchConfig.managed_team` is the side with a
+manager in charge; with no human seats as well, `is_watched()` is true and the AI plays for both.
+
+- **Speed.** `match_scene._set_speed()` raises `Engine.time_scale` and the physics rate together,
+  so a step is always 1/60 s of match and speed never changes a result. Use `PHYSICS_RATE` for the
+  step, not `Engine.physics_ticks_per_second`.
+- **Pause.** The `pause` action opens `MatchMenu`, which stops the scene tree. Timers in the match
+  must stop too: `create_timer(seconds, false)`.
+
+Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.gd`.
 
 ---
 

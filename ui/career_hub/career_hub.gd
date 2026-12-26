@@ -101,6 +101,10 @@ func _on_play_requested() -> void:
 	CareerManager.play_match(_seat)
 
 
+func _on_watch_requested() -> void:
+	CareerManager.watch_match()
+
+
 func _on_simulate_requested() -> void:
 	CareerManager.simulate_round()
 
