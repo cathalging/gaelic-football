@@ -52,15 +52,10 @@ const REPLAY_SPEED   := 0.3     # 0.3× = slow motion
 const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 
 @onready var _camera: BroadcastCamera = $BroadcastCamera
-@onready var _crowd_audio: Node = $CrowdAudio
+@onready var _crowd_audio: CrowdAudio = $CrowdAudio
+@onready var _audio: MatchAudio = $MatchAudio
 @onready var _crowd: Node2D = $Crowd
 var _kick_preview := KickPreview.new()
-
-var _sfx: AudioStreamPlayer = null
-const _SFX_WHISTLE  := "res://assets/audio/whistle.wav"
-const _SFX_TACKLE   := "res://assets/audio/tackle.wav"
-const _SFX_SAVE     := "res://assets/audio/save.wav"
-const _SFX_BLOCK    := "res://assets/audio/block.wav"
 
 # The TV-style broadcast camera (follow + screen-shake) lives in its own node now —
 # see scenes/match/broadcast_camera.gd. match_scene wires the ball into it on spawn
@@ -265,9 +260,8 @@ func _ready() -> void:
 	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
 	_rng.seed = 0x6AA11 ^ _match_seed
 
-	_sfx = AudioStreamPlayer.new()
-	_sfx.bus = "Master"
-	add_child(_sfx)
+	_audio.follow(_ball)
+	_crowd_audio.follow(_ball)
 
 	_setup_slots()
 
@@ -291,14 +285,6 @@ func _ready() -> void:
 	_camera.ball = _ball
 	_camera.make_current()
 	_camera.global_position = PitchProjection.ground(_ball.global_position)
-
-
-func _play_sfx(path: String, vol_db: float = 0.0) -> void:
-	if _sfx == null:
-		return
-	_sfx.stream = load(path)
-	_sfx.volume_db = vol_db
-	_sfx.play()
 
 
 ## Pick a steady match wind from the seeded RNG and tell the ball about it. Drawn
@@ -803,11 +789,11 @@ func _tick_lunge() -> void:
 	if not victim.is_carrying:
 		return   # lost the ball some other way first
 	if outcome == TackleRules.Chance.CLEAN:
-		_play_sfx(_SFX_TACKLE)
+		_audio.play(&"tackle")
 		defender.steal_from(victim)
 		_hud.show_event("Clean tackle!", 1.0)
 	else:
-		_play_sfx(_SFX_TACKLE, -4.0)
+		_audio.play(&"tackle", 0.8)
 		defender.knock_loose(victim, TackleRules.spill_direction(
 				defender.global_position, victim.global_position, _rng))
 		_hud.show_event("Ball loose!", 1.0)
@@ -911,7 +897,6 @@ func _tick_windup(delta: float) -> void:
 		defender.miss_tackle()
 		_hud.show_event("Beat the tackle!", 0.8)
 	else:
-		_play_sfx(_SFX_TACKLE, -4.0)
 		_ai_attempt_tackle(defender, victim)
 
 
@@ -925,6 +910,8 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
 	if victim.is_human_controlled and not defender.is_legal_tackle_angle(victim):
 		perfect = 0.0
+	if roll < success:
+		_audio.play(&"tackle", 0.7)
 	if roll < perfect:
 		defender.steal_from(victim)
 	elif roll < success:
@@ -1082,7 +1069,7 @@ func _check_shot_block(delta: float) -> void:
 		_ball.last_touch_team = ai.team
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
-		_play_sfx(_SFX_BLOCK)
+		_audio.play(&"block")
 		_camera.add_shake(FOUL_SHAKE)
 		_hud.show_event("Blocked!", 1.0)
 		return
@@ -1118,7 +1105,8 @@ func _check_keeper_save() -> void:
 	if _rng.randf() >= Goalkeeping.save_chance(gap):
 		return   # beaten — the ball runs on to _check_scoring for the goal
 	var spot := _prev_ball_pos   # still in front of the line, whatever the ball's pace
-	_play_sfx(_SFX_SAVE)
+	_audio.play(&"save")
+	_crowd_audio.react_near_miss()
 	_camera.add_shake(FOUL_SHAKE)
 	_hud.show_event("Save!", 1.0)
 	_ball.is_goal_attempt = false
@@ -1181,8 +1169,7 @@ func _score_for_home(is_goal: bool) -> void:
 		_credit_scorer(_ball.shooter, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("Point!  Home %d-%02d" % [_home_goals, _home_points])
-		if _crowd_audio:
-			_crowd_audio.react_score(false)
+		_crowd_audio.react_score(0, false)
 		_begin_settle(1)   # let it sail through before the away kickout
 
 
@@ -1199,8 +1186,7 @@ func _score_for_away(is_goal: bool) -> void:
 		_credit_scorer(_ball.shooter, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("Point!  Away %d-%02d" % [_away_goals, _away_points])
-		if _crowd_audio:
-			_crowd_audio.react_score(false)
+		_crowd_audio.react_score(1, false)
 		_begin_settle(0)   # let it sail through before the home kickout
 
 
@@ -1208,8 +1194,7 @@ func _score_for_away(is_goal: bool) -> void:
 ## The ball is left to hit the net first. The kickout to `kickout_team` follows the replay.
 func _celebrate_goal(kickout_team: int) -> void:
 	_camera.add_shake(GOAL_SHAKE)
-	if _crowd_audio:
-		_crowd_audio.react_score(true)
+	_crowd_audio.react_score(_other_team(kickout_team), true)
 	_ball.in_net = true
 	_begin_settle(kickout_team, true)
 
@@ -1295,6 +1280,7 @@ func _check_out_of_bounds() -> void:
 			# settle beat before the kickout, the same as a point, rather than snapping
 			# straight to the restart.
 			_hud.show_event("Wide!", 1.0)
+			_crowd_audio.react_wide(bp.y)
 			_begin_settle(defending)
 		else:
 			# A loose ball run out over the end line off an attacker → kickout now.
@@ -1355,7 +1341,8 @@ func _on_half_over() -> void:
 		_ball.global_position = Vector2.ZERO   # park it safely in-bounds for the break
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
-		_play_sfx(_SFX_WHISTLE, 2.0)
+		_audio.play(&"whistle_half")
+		_crowd_audio.react_break()
 		_hud.show_event("HALF TIME", 3.0)
 		await get_tree().create_timer(3.5).timeout
 		_half       = 2
@@ -1366,7 +1353,8 @@ func _on_half_over() -> void:
 		_halftime_pause = false
 		_clock_frozen = false
 	else:
-		_play_sfx(_SFX_WHISTLE, 2.0)
+		_audio.play(&"whistle_full")
+		_crowd_audio.react_break()
 		_hud.show_event("FULL TIME", 3.0)
 		_hud.show_scoreboard(
 			_home_goals, _home_points, _away_goals, _away_points, _top_scorers()
@@ -1469,13 +1457,13 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 	var spot := victim.global_position
 	var from_behind := not defender.is_legal_tackle_angle(victim)
 	var penalty := Referee.in_large_square(spot, signf(_attack_goal_x(victim.team)))
-	if _crowd_audio:
-		_crowd_audio.react_foul()
-	_play_sfx(_SFX_TACKLE, -2.0)
+	_crowd_audio.react_foul()
+	_audio.play(&"tackle", 0.9)
 	if not penalty and not from_behind and _rng.randf() < Referee.STAY_UP_CHANCE:
 		defender.foul_ridden_by(victim)
 	else:
 		defender.knock_down(victim, FOUL_SPILL_SPEED)
+		_audio.play(&"fall")
 		_camera.add_shake(FOUL_SHAKE)
 	if penalty:
 		_blow_whistle("Penalty!", "Penalty!", victim.team, _penalty_spot(victim.team), Referee.Card.RED)
@@ -1524,7 +1512,7 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 	_whistle_timer = 0.0
 	_whistle_label = label
 	_whistle_spot  = _clamp_to_pitch(spot)
-	_play_sfx(_SFX_WHISTLE, -2.0)
+	_audio.play(&"whistle_foul")
 	_official.signal_free(team, card)
 	_hud.clear_status()
 	_hud.hide_power()
@@ -1626,7 +1614,7 @@ func _award_square_ball(defending_team: int) -> void:
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
 	if _play_state != Play.WHISTLE:   # already blown for a foul
-		_play_sfx(_SFX_WHISTLE, -4.0)
+		_audio.play(&"whistle_short")
 	_cancel_tackles()
 	# Any whistle ends a running advantage and clears a pending mark.
 	_close_foul()
@@ -1815,7 +1803,7 @@ func _give_ball_to(taker: AIPlayer, spot: Vector2) -> void:
 	taker.has_bounced      = false
 	taker._tackle_immunity = AIPlayer.TACKLE_IMMUNITY
 	_ball.global_position  = spot
-	_ball.pick_up(taker)
+	_ball.pick_up(taker, true)
 	# Re-anchor the swept-score tracker on the placed ball so the restart can't read
 	# as a goal-line crossing.
 	_prev_ball_pos    = spot

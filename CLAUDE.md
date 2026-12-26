@@ -38,7 +38,8 @@ res://
 ├── autoloads/             # Global singletons (registered in project.godot)
 │   ├── game_manager.gd    #   top-level state + scene routing
 │   ├── career_manager.gd  #   owns the active career save & career systems
-│   └── match_engine.gd    #   match results: simulate() or play()
+│   ├── match_engine.gd    #   match results: simulate() or play()
+│   └── ui_audio.gd        #   menu sounds, for every button by itself
 ├── scenes/                # Gameplay scenes (visual, interactive)
 │   └── match/             #   the playable 2D match (presentation only)
 ├── ui/                    # Menus & HUD
@@ -51,11 +52,14 @@ res://
 │   ├── career/            #   Career root save object
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
+│   └── audio/             #   SoundTakes: loads sounds with several takes
 ├── assets/                # Art, audio, fonts
+│   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
 │   └── sprites/           #   player sheets and crowd, made by tools/sprites/; menu
 │                          #   controls, made by tools/ui/
 └── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
+    ├── audio/             #   Python script that makes the sounds, and one that measures them
     ├── sprites/           #   Blender script for the players, Pillow script for the crowd
     └── ui/                #   draws the menu controls and builds the theme
 ```
@@ -147,6 +151,9 @@ human seats, not career state, and are not part of the save.
 | `GameManager`    | High-level state machine, scene routing, chosen career mode | Domain logic (squads, match maths)   |
 | `CareerManager`  | Owns the active `Career`; save/load; calendar; transfers    | Render anything                      |
 | `MatchEngine`    | Produce match results (headless sim **or** hand off to play)| Render or read input (lives in scene)|
+
+A fourth, `UiAudio`, only plays menu sounds. It is an autoload so that a click outlives the
+menu that made it.
 
 Keep autoloads thin and few. They are global state — every one added is a
 dependency everything can reach into. Prefer plain `Resource`/`Node` classes in
@@ -406,6 +413,16 @@ tunables, with their home file:
   separately; the posts sort exactly at the edge of a score (`GoalArt.POST_DEPTH`), so a ball
   drawn inside both posts is a score and one drawn outside is not. Don't give any of them
   another `z_index`.
+- **Sound.** `MatchAudio` is everything on the pitch and `CrowdAudio` everything in the stands;
+  both only listen, and nothing in the match may depend on them. The ball reports what happened
+  to it through `Ball.heard`; `match_scene.gd` calls `_audio.play()` and `_crowd_audio.react_*()`
+  for the rest. The mix is the `LEVELS` tables in those two scripts and `ui_audio.gd`. The buses,
+  `Effects` and `Crowd` in `default_bus_layout.tres`, stay at 0 dB for a settings screen to turn
+  down. Buttons get their menu sounds from `UiAudio` without any code; screens that read keys
+  themselves call `UiAudio.play()`. To change a sound, edit `tools/audio/make_sounds.py`, run it
+  and then `measure.py`. To measure a whole match, record one with Godot's `--write-movie` and
+  give its sound to `measure.py`. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/sound_test_cli.gd`.
 - **Visual reads.** The crossbar is drawn in a warm colour (`goal_art.gd`); the ball
   gains a ring when it's above crossbar height (`ball.gd`).
 

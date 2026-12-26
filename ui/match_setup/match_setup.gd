@@ -67,6 +67,7 @@ func _show_mode_stage() -> void:
 
 ## Begin a single-player match driven by `slot`, on the home team, vs AI.
 func _start_single(slot: MatchPlayerSlot) -> void:
+	UiAudio.play(&"accept")
 	slot.team = 0
 	var cfg := MatchConfig.new()
 	cfg.mode = MatchConfig.Mode.SINGLE
@@ -77,6 +78,7 @@ func _start_single(slot: MatchPlayerSlot) -> void:
 # ── Stage: team selection (multiplayer) ─────────────────────────────────────--
 
 func _show_teams_stage() -> void:
+	UiAudio.play(&"accept")
 	_stage = Stage.TEAMS
 	_title.text = "MULTIPLAYER"
 	_mode_panel.visible = false
@@ -109,6 +111,7 @@ func _handle_pad_button(device: int, button: int) -> void:
 			if idx != -1:
 				_remove_seat(idx)
 			else:
+				UiAudio.play(&"back")
 				_show_mode_stage()
 		JOY_BUTTON_DPAD_LEFT:
 			_set_team(_find_seat(false, device), 0)
@@ -138,6 +141,7 @@ func _handle_key(keycode: int) -> void:
 			if idx != -1:
 				_remove_seat(idx)
 			else:
+				UiAudio.play(&"back")
 				_show_mode_stage()
 		KEY_A, KEY_LEFT:
 			_set_team(_find_seat(true, 0), 0)
@@ -206,22 +210,26 @@ func _find_seat(is_keyboard: bool, device: int) -> int:
 func _join_seat(is_keyboard: bool, device: int) -> void:
 	if _seats.size() >= MatchConfig.MAX_SEATS or _find_seat(is_keyboard, device) != -1:
 		return
+	UiAudio.play(&"accept")
 	_seats.append(_make_slot(is_keyboard, device))
 
 
 func _remove_seat(index: int) -> void:
 	if index >= 0 and index < _seats.size():
+		UiAudio.play(&"back")
 		_seats.remove_at(index)
 
 
 func _set_team(index: int, team: int) -> void:
-	if index >= 0 and index < _seats.size():
+	if index >= 0 and index < _seats.size() and _seats[index].team != team:
+		UiAudio.play(&"move")
 		_seats[index].team = team
 
 
 func _start_multi() -> void:
 	if _seats.is_empty():
 		return   # need at least one human to start
+	UiAudio.play(&"accept")
 	var cfg := MatchConfig.new()
 	cfg.mode = MatchConfig.Mode.SINGLE if _seats.size() == 1 else MatchConfig.Mode.MULTI
 	cfg.slots = _seats.duplicate()
