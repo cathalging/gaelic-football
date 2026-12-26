@@ -20,10 +20,9 @@ enum State { IDLE, MOVE_TO_BALL, CHASE }
 # Movement / carry.
 const WALK_SPEED    := 185.0   # normal running speed (humans & AI carriers)
 const CHASE_SPEED   := 245.0   # AI sprint when chasing a LOOSE ball (a race for it)
-const PRESS_SPEED   := 174.0   # AI speed when pressing an opponent CARRIER — set just
-							   # BELOW carrier speed so a carrier running straight can
-							   # break away; defenders rely on angles, the solo dip and
-							   # the tackle to catch them, not raw pace
+const PRESS_SPEED   := 184.0   # AI speed when pressing an opponent CARRIER. Nearly
+							   # matching pace keeps pressure honest, while a carrier's dash is
+							   # the deliberate tool for creating genuine separation.
 const ACCEL         := 14.0
 const DECEL         := 10.0
 const PICK_RADIUS   := 42.0
@@ -45,8 +44,8 @@ const PITCH_HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 # Dash — a short burst of speed available to any controlled player (trial: not
 # just the carrier), then a cooldown. A colour ring around the player shows when
 # it's ready (see _draw).
-const DASH_SPEED    := 380.0
-const DASH_DURATION := 0.18   # seconds at dash speed
+const DASH_SPEED    := 405.0
+const DASH_DURATION := 0.24   # seconds at dash speed — enough to beat first pressure
 const DASH_COOLDOWN := 1.6    # seconds before another dash is available
 const DASH_ACCEL    := 35.0   # snappy acceleration into the burst
 
@@ -73,8 +72,8 @@ const DASH_MIN_STAMINA    := 0.20   # can't start a dash below this reserve
 # range to tackle — never "bar full but the tackle is refused". Keep this invariant
 # (TACKLE_ENGAGE_RADIUS < match_scene.TACKLE_REACH) if you retune either value.
 const TACKLE_ENGAGE_RADIUS := 54.0   # px the defender must be within to build engagement
-const TACKLE_ENGAGE_TIME   := 0.45   # seconds of close pressure needed before a tackle
-const TACKLE_IMMUNITY  := 0.7    # seconds a fresh carrier cannot be tackled
+const TACKLE_ENGAGE_TIME   := 0.38   # seconds of close pressure needed before a tackle
+const TACKLE_IMMUNITY  := 0.55   # enough time to turn or dash out of fresh pressure
 const TACKLE_COOLDOWN  := 1.6    # seconds before a defender can tackle again
 const TACKLE_CD_MISS   := 2.2    # longer cooldown after a mistimed (failed) tackle
 const STUN_LOSE_BALL   := 1.0    # carrier stun after a clean steal
@@ -99,7 +98,9 @@ const AVOID_STRENGTH := 1.3    # base lateral weight (× tactics.avoidance_stren
 # make runs / hold a supporting shape when attacking, giving the carrier a runner to
 # find. The tunables for this — mark tightness, support push, pass lead, runner
 # count, attacking width — now live on TacticsData and are read via _tactics().
-const KICK_PASS_RANGE := 330.0 # passes longer than this are delivered as a kick pass
+# A full-power hand pass lands at about 130 px (see BallPhysics), so longer AI
+# options must be kicked rather than falling well short of their target.
+const HAND_PASS_RANGE := 145.0
 # Off-the-ball runs — the receiving-spot fan and its scoring live in AIBrain
 # (run_into_space / receive_spot_score); _run_into_space gathers the perception.
 # Sidestep — dashing while carrying beats a close defender: a lateral kink around
@@ -206,6 +207,12 @@ var home_position := Vector2.ZERO
 
 ## Set by match_scene each frame — true for exactly one AI per team.
 var is_ball_chaser      := false
+## The second defender in a coordinated press. They hold a goalside escape lane
+## rather than converging on the carrier, so pressure creates decisions not a swarm.
+var is_press_support    := false
+## Assigned centrally by MatchScene from TeamPlanner. The phase turns a formation
+## into a starting shape: players can counter or recover together after a turnover.
+var team_phase := TeamPlanner.Phase.SETTLED_DEFENCE
 var is_human_controlled := false
 var is_selected         := false  # draw the selection marker
 ## Colour of this player's selection marker — set per human seat so two players on
@@ -517,7 +524,7 @@ func begin_tackle_cooldown(t: float) -> void:
 
 ## Top the dash back up (no cooldown, no active burst). Called when a player comes
 ## under human control so a switched-to player always has their dash ready — the
-## dash recovers in the background regardless of who you were controlling.
+## dash is the player's reliable tool for escaping immediate pressure after a win.
 func refill_dash() -> void:
 	_dash_cd   = 0.0
 	_dash_time = 0.0
@@ -587,10 +594,10 @@ func _run_state(delta: float) -> void:
 				_run_with_ball(delta)
 			else:
 				_maybe_ai_dash()
-				_move_toward(ball.global_position, _chase_speed(), delta)
+				_move_toward(_ball_recovery_target(), _chase_speed(), delta)
 		State.CHASE:
 			_maybe_ai_dash()
-			_move_toward(ball.global_position, _chase_speed(), delta)
+			_move_toward(_ball_recovery_target(), _chase_speed(), delta)
 
 
 ## Goalkeeper movement. Sit just in front of the goal line and track the ball's y
@@ -620,6 +627,15 @@ func _chase_speed() -> float:
 	return CHASE_SPEED * _pace_mult()
 
 
+## Chase the place an airborne ball will come down, not its already-passed current
+## position. A named receiver gets first claim on its own pass; everyone else still
+## races fairly to the same projected landing point.
+func _ball_recovery_target() -> Vector2:
+	if ball != null and ball.ball_state == Ball.State.FLYING:
+		return ball.predicted_landing_point()
+	return ball.global_position if ball != null else global_position
+
+
 ## Carrier running speed — full pace normally, dropping to a crawl for the brief
 ## window right after a solo (see _solo_slow). Used by both human and AI carriers.
 func _carry_speed() -> float:
@@ -646,10 +662,11 @@ func _maybe_dash(dir: Vector2) -> void:
 func _maybe_ai_dash() -> void:
 	if ball == null:
 		return
-	if ball.ball_state == Ball.State.FREE:
-		var d := global_position.distance_to(ball.global_position)
+	if ball.ball_state == Ball.State.FREE or ball.ball_state == Ball.State.FLYING:
+		var target := _ball_recovery_target()
+		var d := global_position.distance_to(target)
 		if d >= 70.0 and d <= 340.0:
-			_maybe_dash(ball.global_position - global_position)
+			_maybe_dash(target - global_position)
 	elif ball.ball_state == Ball.State.CARRIED and ball.carrier != null:
 		var c := ball.carrier as AIPlayer
 		if c.team != team:
@@ -753,11 +770,35 @@ func _carry_steer_dir() -> Vector2:
 ## team is attacking, otherwise hold the zonal block. This is what pulls defenders
 ## out of the goalmouth (they follow their man) and gives the carrier a runner.
 func _off_ball_target() -> Vector2:
+	if is_press_support:
+		return _pressure_cover_target()
+	if team_phase == TeamPlanner.Phase.RECOVERY and _is_defending():
+		return _recovery_target()
 	if _should_mark():
 		return _marking_position()
 	if _team_in_possession() == team and not is_keeper and not is_carrying:
 		return _attack_off_ball_target()
 	return _tactical_position()
+
+
+## The second defender shades goalside and slightly to the carrier's open side.
+## This blocks the straight escape/through-ball while the primary chaser earns the
+## tackle, producing a compact 2v1 without pulling the entire team into the ball.
+func _pressure_cover_target() -> Vector2:
+	var carrier := _current_enemy_carrier()
+	if carrier == null:
+		return _tactical_position()
+	var own_goal := Vector2(-_goal_centre.x, 0.0)
+	var goalside := (own_goal - carrier.global_position).normalized()
+	if goalside.length() < 0.01:
+		goalside = -_attack_dir
+	var lateral := Vector2(-goalside.y, goalside.x)
+	var side := signf(global_position.y - carrier.global_position.y)
+	if side == 0.0:
+		side = 1.0 if jersey % 2 == 0 else -1.0
+	# Leave enough space for the carrier to choose a line and spend their dash. This
+	# defender closes the exit after that move; it should not be a second instant tackle.
+	return carrier.global_position + goalside * 128.0 + lateral * side * 62.0
 
 
 ## Which team currently holds the ball (carrier's team), or -1 if it's loose.
@@ -797,9 +838,25 @@ func _marking_position() -> Vector2:
 ## (AI or human) someone to pass to instead of a static line.
 func _attack_off_ball_target() -> Vector2:
 	var carrier := _own_carrier()
+	if carrier != null and team_phase == TeamPlanner.Phase.COUNTER_ATTACK:
+		return _counter_attack_target(carrier)
 	if carrier != null and _is_attacker() and _is_active_runner(carrier):
 		return _run_into_space(carrier)
 	return _support_shape_position()
+
+
+## A short coordinated wave after a turnover: three remain as rest-defence, the
+## inside line stays high, and everyone else offers a line-breaking angle.
+func _counter_attack_target(carrier: AIPlayer) -> Vector2:
+	return TeamPlanner.counter_target(global_position, home_position, carrier.global_position,
+			_goal_centre, _attack_dir, jersey, _tactics().attacking_width) + _separation()
+
+
+## The losing side initially recovers through the central corridor before returning
+## to its normal marks. This is what gives a turnover a brief counterattack window.
+func _recovery_target() -> Vector2:
+	return TeamPlanner.recovery_target(home_position, ball.global_position,
+			Vector2(-_goal_centre.x, 0.0)) + _separation()
 
 
 ## Our team's current ball carrier (the human or an AI teammate), or null.
@@ -962,21 +1019,30 @@ func _outfield_enemy_positions() -> Array:
 func _ai_pass_to(target: AIPlayer) -> void:
 	# Lead a forward making a run slightly toward goal, so the ball is played into
 	# space ahead of them rather than to their feet (a through ball).
+	var spot := _pass_spot(target)
+	var dir := (spot - global_position).normalized()
+	is_carrying  = false
+	_carry_timer = 0.0
+	_pass_cd     = PASS_COOLDOWN
+	# Match launch power to the actual landing distance. The old AI always threw a
+	# full-power hand pass, even when its selected target was far beyond its arc.
+	var dist := global_position.distance_to(spot)
+	if dist > HAND_PASS_RANGE:
+		ball.release_kick_pass(dir, BallPhysics.kick_pass_power_for_distance(dist), target)
+	else:
+		ball.release_hand_pass(dir, BallPhysics.hand_pass_power_for_distance(dist), target)
+
+
+## The place an AI pass is actually aimed. Evaluate and launch to this same point,
+## so a forward's run is not judged as open at their old position then passed into
+## a defender at their led position.
+func _pass_spot(target: AIPlayer) -> Vector2:
 	var spot := target.global_position
 	if target._is_attacker():
 		var to_goal := _goal_centre - target.global_position
 		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
 			spot += to_goal.normalized() * _tactics().pass_lead
-	var dir := (spot - global_position).normalized()
-	is_carrying  = false
-	_carry_timer = 0.0
-	_pass_cd     = PASS_COOLDOWN
-	# Hand pass when short; drive a kick pass for a longer through ball.
-	var dist := global_position.distance_to(spot)
-	if dist > KICK_PASS_RANGE:
-		ball.release_kick_pass(dir, clampf(dist / 700.0, 0.3, 1.0))
-	else:
-		ball.release_hand_pass(dir)
+	return spot
 
 
 ## Take a set-piece kick (free, 45, sideline, kickout). Called by match_scene
@@ -1043,7 +1109,7 @@ func _best_pass_target() -> AIPlayer:
 		var tm := t as AIPlayer
 		if tm == self or tm.is_carrying or tm.is_human_controlled:
 			continue   # node-state eligibility stays here; the geometry is in AIBrain
-		var score := AIBrain.pass_target_score(tm.global_position, global_position,
+		var score := AIBrain.pass_target_score(_pass_spot(tm), global_position,
 				_goal_centre, _attack_dir, enemy_pos)
 		if score > best_score:
 			best_score = score
@@ -1384,6 +1450,7 @@ func reset_for_restart(pos: Vector2) -> void:
 	velocity         = Vector2.ZERO
 	facing           = _attack_dir
 	is_carrying      = false
+	is_press_support  = false
 	steps_taken      = 0.0
 	has_bounced      = false
 	_carry_timer     = 0.0

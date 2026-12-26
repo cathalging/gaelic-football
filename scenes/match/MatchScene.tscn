@@ -52,7 +52,7 @@ script = ExtResource("7_goalfronts")
 ; A free camera (no longer parented to the ball) driven by match_scene as a TV-style
 ; pan: it mostly turns to follow play left↔right with a loose, smoothed follow.
 [node name="BroadcastCamera" type="Camera2D" parent="."]
-zoom = Vector2(1.85, 1.85)
+zoom = Vector2(1.62, 1.62)
 script = ExtResource("8_camera")
 
 ; ── HUD ───────────────────────────────────────────────────────────────────────

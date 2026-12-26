@@ -3,9 +3,9 @@ class_name TacticsData
 ## A team's behaviour profile — the tunable knobs that shape how its AI plays.
 ## Pure data, no behaviour (see CLAUDE.md "Data is Resources").
 ##
-## Today these defaults reproduce the hand-tuned constants that used to live in
-## `ai_player.gd`, so a freshly constructed `TacticsData` plays exactly as before.
-## Career mode will later hand each club its own profile (high press vs sit deep,
+## The defaults favour visible attacking movement — multiple runners, a stretched
+## support shape and lead passes into space — while leaving room for career teams to
+## differ. Career mode will later hand each club its own profile (high press vs sit deep,
 ## direct vs patient, etc.); the match scene assigns one per team on spawn and the
 ## AI reads every tactical decision from it instead of from baked-in constants.
 ##
@@ -26,17 +26,17 @@ class_name TacticsData
 
 # ── Attacking shape & off-the-ball runs ───────────────────────────────────────
 ## How far forwards push toward goal off the ball (px) when the team has it.
-@export var support_distance: float = 70.0
+@export var support_distance: float = 100.0
 ## How far a pass leads a running forward toward goal (px) — the through-ball bias.
-@export var pass_lead: float = 46.0
-## Lateral spread multiplier for the attacking block (1 = as drawn). Reserved for
-## the runs pass.
+@export var pass_lead: float = 74.0
+## Lateral spread multiplier for the attacking block (1 = as drawn).
 @export_range(0.5, 1.5, 0.05) var attacking_width: float = 1.0
-## How many attackers commit to active off-the-ball runs at once. Reserved for the
-## runs pass.
-@export_range(0, 4, 1) var runner_count: int = 2
+## How many attackers commit to active off-the-ball runs at once.
+@export_range(0, 5, 1) var runner_count: int = 4
+## Seconds after a turnover in which the side attacks before the opponent has reset.
+@export_range(1.0, 5.0, 0.25) var counter_window: float = 2.75
 ## Directness, 0 (patient — keep the ball, recycle) … 1 (direct — early ball
-## forward, back the carry). Reserved for the runs pass.
+## forward, back the carry).
 @export_range(0.0, 1.0, 0.05) var directness: float = 0.5
 
 # ── Movement / steering ───────────────────────────────────────────────────────

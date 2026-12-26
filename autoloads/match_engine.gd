@@ -15,10 +15,16 @@ signal match_finished(result: Dictionary)
 
 ## Quickly resolve a fixture without playing it. Deterministic given a seed so
 ## multiplayer peers can independently compute the same outcome. Delegates to the
-## headless MatchSimulator (pure logic in systems/match/); returns a result
-## Dictionary in the canonical shape (see _empty_result), identical to a played match.
+## headless MatchRunner (pure logic in systems/match/), which drives the SAME brain the
+## played match uses — AIBrain decisions + Referee rules + BallPhysics flight — through a
+## fixed-dt tick-loop, so a simulated and a played fixture reason identically. Returns a
+## result Dictionary in the canonical shape (see _empty_result), identical to a played match.
+##
+## The older statistical MatchSimulator (systems/match/match_simulator.gd) is kept as a
+## fallback while the shared-brain scorelines are validated; it can be retired once parity
+## is confirmed.
 func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
-	return MatchSimulator.simulate(home, away, seed)
+	return MatchRunner.simulate(home, away, seed)
 
 
 ## Hand off to the interactive match scene to be played by hand. Builds a single-

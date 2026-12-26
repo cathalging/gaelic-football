@@ -16,6 +16,19 @@ func _ready() -> void:
 	%ManagerCareerButton.grab_focus()
 
 
+## DEV: F9 runs the headless-sim smoke test and prints the report to the Output panel.
+## There is no CLI Godot here, so this is how MatchEngine.simulate() is sanity-checked
+## (scorelines, determinism, average scoring). It runs a handful of full matches
+## synchronously, so the window will freeze for a few seconds while it works — that is
+## expected, and (unlike a background thread mid scene-change) it cannot leave the game
+## in a broken state. Remove once the sim has UI coverage.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).keycode == KEY_F9:
+		print("Running headless-sim smoke test (window will freeze a few seconds)…")
+		print(SimSmokeTest.run())
+
+
 func _play_click() -> void:
 	if _sfx:
 		_sfx.play()

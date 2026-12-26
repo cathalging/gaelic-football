@@ -28,6 +28,18 @@ const KEEPER_SAVE_SPAN := 95.0   # keeper-to-ball gap over which save odds fall 
 const KEEPER_SAVE_MAX  := 0.85   # best save chance (shot right at the keeper)
 const KEEPER_SAVE_MIN  := 0.08   # floor save chance (perfectly placed corner)
 
+# ── AI tackle odds (shared by the played match and the headless sim) ──────────────
+# An in-range eligible AI defender commits with AI_TACKLE_CHANCE per physics frame,
+# then one seeded roll decides the outcome: < PERFECT → clean steal; < SUCCESS (and
+# ≥ perfect) → ball knocked loose; otherwise a failed tackle, which is occasionally a
+# foul (a little more often from behind). The defender's tackling attribute scales the
+# success bands at the call site. The human timing minigame is tuned to these same odds.
+const AI_TACKLE_CHANCE  := 0.05   # per-frame chance an in-range defender commits
+const AI_PERFECT_CHANCE := 0.30   # roll < this               → clean steal
+const AI_SUCCESS_CHANCE := 0.65   # roll < this (and ≥ above) → knock loose; else fail
+const AI_FOUL_FRONT     := 0.06   # chance a failed front/side tackle is a foul
+const AI_FOUL_BEHIND    := 0.20   # chance a failed behind tackle is a foul
+
 
 ## The opposing team id (0 ↔ 1).
 static func other_team(team: int) -> int:

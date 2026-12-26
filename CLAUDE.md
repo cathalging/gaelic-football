@@ -219,7 +219,7 @@ var current_club: ClubData
 
 # GOOD — read from the authority; the scene is stateless
 var current_club: ClubData:
-    get: return CareerManager.active_career.managed_club
+	get: return CareerManager.active_career.managed_club
 ```
 
 **2. Do not use autoloads for gameplay logic.**

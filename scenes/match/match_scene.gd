@@ -110,13 +110,9 @@ const KNOCK_LOOSE_SPEED   := 360.0  # speed the ball spills at when knocked loos
 const CONTEST_FOUL_OFF       := 0.46  # |cursor-0.5| at/above this = foul (front/side)
 const CONTEST_FOUL_OFF_BEHIND := 0.36 # …a bit easier to foul when tackling from behind
 
-# AI tackle tuning (stat-scaled later). Per-physics-frame chance an in-range AI
-# defender commits, then the odds of each outcome on an attempt.
-const AI_TACKLE_CHANCE  := 0.05
-const AI_PERFECT_CHANCE := 0.30     # roll < this           → clean steal
-const AI_SUCCESS_CHANCE := 0.65     # roll < this (and ≥ above) → knock loose; else fail
-const AI_FOUL_FRONT     := 0.06     # chance a failed front/side tackle is a foul
-const AI_FOUL_BEHIND    := 0.20     # chance a failed behind tackle is a foul
+# AI tackle odds (per-frame commit chance and the outcome bands) now live in Referee
+# (Referee.AI_TACKLE_CHANCE / AI_PERFECT_CHANCE / AI_SUCCESS_CHANCE / AI_FOUL_*), so the
+# headless sim resolves tackles on the same numbers. Referenced as Referee.<NAME> below.
 
 var _rng := RandomNumberGenerator.new()
 
@@ -215,6 +211,11 @@ var _last_pass_team := -1
 # spawn so behaviour is driven by data, not baked constants.
 var _tactics_a: TacticsData = TacticsData.new()
 var _tactics_b: TacticsData = TacticsData.new()
+
+# TeamPlanner phase clock. A possession change opens a short counter/recovery
+# window, after which both sides settle into their normal attacking/defensive shape.
+var _phase_possession_team := -1
+var _phase_possession_age := 0.0
 
 # The two clubs contesting this match (from GameManager.match_config). null in Quick
 # Play with no career context — placeholder squads are synthesised (see _resolve_squad).
@@ -332,6 +333,7 @@ func _physics_process(delta: float) -> void:
 		_update_hud_indicators()
 		return
 	_record_frame()
+	_update_team_phases(delta)
 	_update_ball_chasers()
 	_update_human_assignment()
 	_ai_tackles()
@@ -346,6 +348,27 @@ func _physics_process(delta: float) -> void:
 	_update_power_bar()
 	_update_landing_indicator()
 	_update_hud_indicators()
+
+
+## Assign a shared phase to every player. This is deliberately central rather than
+## every player inferring a phase from local distance, so a transition reads as a
+## coordinated team movement and remains easy to reproduce in MatchRunner.
+func _update_team_phases(delta: float) -> void:
+	var possession := -1
+	if _ball.carrier != null:
+		possession = (_ball.carrier as AIPlayer).team
+	if possession != _phase_possession_team:
+		_phase_possession_team = possession
+		_phase_possession_age = 0.0
+	else:
+		_phase_possession_age += delta
+	for team_id in [0, 1]:
+		var tactics := _tactics_a if team_id == 0 else _tactics_b
+		var phase := TeamPlanner.phase_for(team_id, possession, _phase_possession_age,
+				tactics.counter_window)
+		var roster: Array = _team_a if team_id == 0 else _team_b
+		for player in roster:
+			(player as AIPlayer).team_phase = phase
 
 
 func _process(delta: float) -> void:
@@ -482,7 +505,7 @@ func _slot_controlling(player: AIPlayer) -> PlayerInput:
 
 ## Hand `slot` control of `target`: release the seat's previous player back to AI,
 ## take the target off any other seat, and wire the new one. Dash refills so a
-## switched-to player is always ready (it recovers in the background).
+## switched-to player can immediately make a decisive break after winning the ball.
 func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	if target == null or slot.controlled == target:
 		return
@@ -844,7 +867,7 @@ func _ai_tackles() -> void:
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
-		if _rng.randf() > AI_TACKLE_CHANCE:
+		if _rng.randf() > Referee.AI_TACKLE_CHANCE:
 			continue
 		_ai_attempt_tackle(d, victim)
 		return
@@ -855,8 +878,8 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	# A better tackler (higher tackling attribute) widens both success bands; 50 = the
 	# original constants, so a default squad rolls exactly as before.
 	var skill := defender.tackle_skill()
-	var perfect := AI_PERFECT_CHANCE * skill
-	var success := minf(AI_SUCCESS_CHANCE * skill, 1.0)
+	var perfect := Referee.AI_PERFECT_CHANCE * skill
+	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	if roll < perfect:
 		defender.steal_from(victim)
 	elif roll < success:
@@ -864,7 +887,7 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	else:
 		# Failed tackle — usually just a missed challenge, only occasionally a foul
 		# (and a little more often when coming from behind).
-		var foul_chance := AI_FOUL_BEHIND if not defender.is_legal_tackle_angle(victim) else AI_FOUL_FRONT
+		var foul_chance := Referee.AI_FOUL_BEHIND if not defender.is_legal_tackle_angle(victim) else Referee.AI_FOUL_FRONT
 		if _rng.randf() < foul_chance:
 			defender.begin_tackle_cooldown(AIPlayer.TACKLE_COOLDOWN)
 			_on_tackle_foul(victim.team, victim.global_position)
@@ -885,20 +908,32 @@ func _update_ball_chasers() -> void:
 
 
 func _assign_chaser(team: Array, skip_human: bool) -> void:
-	# Clear all chaser flags first.
+	# Clear both defensive assignments first.
 	for t in team:
 		var ai := t as AIPlayer
 		if not (skip_human and ai.is_human_controlled):
 			ai.is_ball_chaser = false
+			ai.is_press_support = false
 
-	# If any team member is carrying the ball, everyone else should support — no chaser needed.
+	# In possession the team stretches into its attacking shape. When defending a
+	# carrier, assign a primary chaser plus one goalside cover defender; the rest keep
+	# their marks and lanes so pressure stays compact rather than congested.
 	for t in team:
 		if (t as AIPlayer).is_carrying:
 			return
+	var enemy_carrier := _opponent_carrier_of((team[0] as AIPlayer).team)
+	if enemy_carrier != null:
+		_assign_press_pair(team, skip_human, enemy_carrier)
+		return
 
 	# Ball is loose — designate the closest eligible AI as chaser. The keeper is
 	# never the chaser; it holds its line and only gathers balls that come to it.
 	var chaser: AIPlayer = null
+	var recovery_point := _ball.predicted_landing_point() if _ball.ball_state == Ball.State.FLYING else _ball.global_position
+	var receiver := _ball.intended_receiver as AIPlayer
+	if receiver != null and receiver in team and not (skip_human and receiver.is_human_controlled):
+		receiver.is_ball_chaser = true
+		return
 	var best_dist := INF
 	for t in team:
 		var ai := t as AIPlayer
@@ -906,12 +941,29 @@ func _assign_chaser(team: Array, skip_human: bool) -> void:
 			continue
 		if ai.is_keeper:
 			continue
-		var d := ai.global_position.distance_to(_ball.global_position)
+		var d := ai.global_position.distance_to(recovery_point)
 		if d < best_dist:
 			best_dist = d
 			chaser    = ai
 	if chaser:
 		chaser.is_ball_chaser = true
+
+
+## Pick the closest defender to harry the carrier, then a second one to shade the
+## goalside exit. The support role is deliberately not a second full-speed chaser.
+func _assign_press_pair(team: Array, skip_human: bool, carrier: AIPlayer) -> void:
+	var ranked: Array[AIPlayer] = []
+	for t in team:
+		var ai := t as AIPlayer
+		if ai.is_keeper or (skip_human and ai.is_human_controlled):
+			continue
+		ranked.append(ai)
+	ranked.sort_custom(func(a: AIPlayer, b: AIPlayer) -> bool:
+		return a.global_position.distance_to(carrier.global_position) < b.global_position.distance_to(carrier.global_position))
+	if not ranked.is_empty():
+		ranked[0].is_ball_chaser = true
+	if ranked.size() > 1:
+		ranked[1].is_press_support = true
 
 
 # ── Shot blocking (charge-down) ──────────────────────────────────────────────────
@@ -1292,21 +1344,16 @@ func _predicted_landing(shot: Dictionary) -> Vector2:
 	var dir: Vector2 = shot["dir"]
 	dir = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
 	var power: float = shot["power"]
-	var speed := 0.0
-	var v0    := 0.0
-	var h0    := 0.0
+	# Build the same launch profile the kick will use (BallPhysics — the single source
+	# of truth for every kick), then read off its closed-form landing point. Only the
+	# random shot spread is omitted, as it is applied at release.
+	var launch: Dictionary
 	match shot["kind"]:
-		"point":
-			speed = lerpf(360.0, 720.0, power); v0 = lerpf(240.0, 460.0, power); h0 = 5.0
-		"goal":
-			speed = lerpf(540.0, 820.0, power); v0 = lerpf(50.0, 120.0, power);  h0 = 4.0
-		_:  # "kick_pass"
-			speed = lerpf(440.0, 900.0, power); v0 = lerpf(120.0, 200.0, power); h0 = 5.0
-	# Time of flight until the arc returns to the ground: h0 + v0·t − ½g·t² = 0.
-	var g := Ball.GRAVITY
-	var t := (v0 + sqrt(v0 * v0 + 2.0 * g * h0)) / g
-	var vel := dir * speed
-	return _ball.global_position + vel * t + 0.5 * _ball.wind * t * t
+		"point": launch = BallPhysics.shot(dir, power, false)
+		"goal":  launch = BallPhysics.shot(dir, power, true)
+		_:       launch = BallPhysics.kick_pass(dir, power)
+	return BallPhysics.landing_point(_ball.global_position, launch["velocity"],
+			_ball.wind, launch["height"], launch["vertical_speed"])
 
 
 # ── Events ─────────────────────────────────────────────────────────────────────
