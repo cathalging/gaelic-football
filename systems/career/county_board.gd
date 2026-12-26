@@ -69,11 +69,11 @@ static func start_season(career: Career) -> void:
 			if i < target[0]:
 				club.aim_championship = target[1]
 				break
-	var managed := career.managed_club
-	Inbox.post(career, Inbox.NEWS, "What the board wants in %d" % career.season,
-			"In the league, the board asks you to %s in %s. In the championship, it asks you to %s." % [
-			Finance.aim_text(managed).to_lower(), LeagueRules.league_of(career, managed).league_name,
-			championship_aim_text(managed)])
+	for m in career.managers:
+		Inbox.tell(career, m.club, "What the board wants in %d" % career.season,
+				"In the league, the board asks you to %s in %s. In the championship, it asks you to %s." % [
+				Finance.aim_text(m.club).to_lower(), LeagueRules.league_of(career, m.club).league_name,
+				championship_aim_text(m.club)])
 
 
 ## A week's results. Every county's board watches, as the manager may move to any of them.

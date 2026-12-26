@@ -19,6 +19,9 @@ const RENAME_TACTICS := "rename_tactics"
 const SET_TRAINING := "set_training"
 ## An InboxMessage id, and the place of the answer in its choices.
 const ANSWER := "answer"
+## 1 when the manager has finished with this week, or 0 to go back to it. The week is played, or
+## the next season started, once everyone has.
+const READY := "ready"
 # TacticsEdits.KINDS are kinds too: changes to the club's tactics.
 
 const MAX_SAVED := 8
@@ -39,11 +42,14 @@ const SCOUT := "scout"                ## and 1 to have them watched, or 0 to sto
 const BUILD_ACADEMY := "build_academy"
 
 
-## Carry out the decision. Returns false, with the career unchanged, if it isn't allowed.
+## Carry out the decision, as the manager of the club it is for. Returns false, with the career
+## unchanged, if it isn't allowed.
 static func apply(career: Career, d: ManagerDecision) -> bool:
 	var club := club_by_id(career, d.club_id)
-	if club == null:
-		return false
+	return club != null and Managers.as_manager_of(career, club, _apply.bind(career, club, d))
+
+
+static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 	if d.kind in TacticsEdits.KINDS:
 		return TacticsEdits.apply(club.tactics, d.kind, d.numbers)
 	match d.kind:
@@ -71,7 +77,17 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 				return false
 			career.can_be_sacked = d.numbers[0] == 1
 			return true
+		READY:
+			return d.numbers.size() == 1 and _set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)
+
+
+static func _set_ready(career: Career, is_ready: bool) -> bool:
+	var m := career.managers[career.seat]
+	if is_ready and Managers.not_ready_because(m) != "":
+		return false
+	m.is_ready = is_ready
+	return true
 
 
 static func _deal(career: Career, club: ClubData, d: ManagerDecision) -> bool:

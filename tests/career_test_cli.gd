@@ -59,6 +59,14 @@ func _test_old_saves() -> void:
 			and career.fixtures[-1].cup != "", "a finished version 3 season goes on to the championship")
 	_play_season(career)
 
+	file = FileAccess.open_compressed("res://tests/saves/county_v4.sav", FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	career = CareerStore.from_text(file.get_as_text())
+	_check(career != null and career.current_round == 13 and career.managed_club.aim_championship > 0
+			and career.managed_club.board_confidence == Finance.START_CONFIDENCE
+			and career.managed_club.reputation > 0, "a version 4 county gets a board")
+	_play_season(career)
+
 
 func _test_decisions(career: Career) -> void:
 	var club := career.managed_club

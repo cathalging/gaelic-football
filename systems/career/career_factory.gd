@@ -63,12 +63,13 @@ static func clubs_of(world: String) -> Array[ClubData]:
 static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
 	var is_pro := career.world == Career.PRO
-	var reputation := career.managed_club.reputation
+	var reputations := career.managers.map(func(m: ManagerData) -> int: return m.club.reputation)
 	if is_pro:
 		Finance.end_season(career)
 	else:
 		CountyBoard.end_season(career)
-	JobRules.judge_season(career, reputation)
+	Managers.each_in_turn(career, func() -> void:
+		JobRules.judge_season(career, reputations[career.seat]))
 	var next := LeagueRules.next_divisions(career)
 	career.season += 1
 	career.current_round = 1
@@ -78,17 +79,20 @@ static func start_next_season(career: Career) -> void:
 	for club in career.clubs:
 		club.division = next[club]
 	if is_pro:
-		career.talks.clear()
+		for m in career.managers:
+			m.talks.clear()
 		ProSeason.turn_over(career, rng)
-		Scouting.new_season(career)
+		Managers.each_in_turn(career, Scouting.new_season.bind(career))
 		Finance.start_season(career)
 		for i in ClubAI.PRE_SEASON_ROUNDS:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
 	else:
 		_turn_counties_over(career, rng)
 		CountyBoard.start_season(career)
-	SquadRules.replace_unavailable(career.managed_club)
-	JobRules.start_season(career)
+	Managers.new_week(career)
+	for m in career.managers:
+		SquadRules.replace_unavailable(m.club)
+	Managers.each_in_turn(career, JobRules.start_season.bind(career))
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
 

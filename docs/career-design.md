@@ -206,7 +206,8 @@ job; until then they can be simulated.
   2027 (`ChampionshipRules`). Left out: New York, neutral venues, replays, weekends when only some
   counties play, and the seeding of provincial semi-finals.
 - [ ] Invented clubs in each county, and players shared between club and county.
-- [ ] Something at stake for a county manager: a county board with an aim, as in Pro World.
+- [x] Something at stake for a county manager: a county board with a league and a championship target,
+  the sack and offers from other counties (`CountyBoard`). The sack can be turned off.
 
 ## Open questions for Cathal
 

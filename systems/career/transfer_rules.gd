@@ -112,16 +112,21 @@ static func problem(career: Career, p: PlayerData, buyer: ClubData, fee: int) ->
 		return "That is more than your transfer budget."
 	if buyer.squad.size() >= MOST_PLAYERS:
 		return "Your squad is full."
+	if Managers.is_run_by_a_person(career, seller):
+		return ManagerBids.problem(career, p, buyer, seller)
 	return ""
 
 
-## Bid for a player. The club answers at once, in the talk. Returns false, having changed
+## Bid for a player. The club answers at once, in the talk, unless a person manages it. Returns false, having changed
 ## nothing, if the bid can't be made.
 static func bid(career: Career, p: PlayerData, buyer: ClubData, fee: int) -> bool:
 	if problem(career, p, buyer, fee) != "":
 		return false
 	var seller := club_of(career, p.id)
 	var talk := talk_with(career, p.id, true)
+	if Managers.is_run_by_a_person(career, seller):
+		ManagerBids.make(career, p, buyer, seller, fee)
+		return true
 	var price := asking_price(career, p, seller)
 	if not can_spare(seller, p):
 		talk.is_over = true

@@ -26,27 +26,45 @@ const PRO := "pro"
 ## A club's league number (ClubData.division) is the league's place here, counting from 1.
 @export var leagues: Array[LeagueData] = []
 
+## The people running clubs (see Managers), and whose turn it is, as a place in the list. Both have
+## to stay above everything below that belongs to a manager, for saves to load in the right order.
+@export var managers: Array[ManagerData] = [ManagerData.new()]
+@export var seat: int = 0
+
 @export var clubs: Array[ClubData] = []
 @export var fixtures: Array[FixtureData] = []
 
-## The club/county the user controls in Manager Career.
-@export var managed_club: ClubData
 ## The single player the user controls in Player Career.
 @export var controlled_player: PlayerData
 ## Seasons already finished, oldest first.
 @export var history: Array[SeasonRecord] = []
 ## What the manager has decided this season, oldest first.
 @export var decisions: Array[ManagerDecision] = []
-## Messages to the manager, newest first.
-@export var inbox: Array[InboxMessage] = []
 @export var next_message_id: int = 1
 ## Players without a club, in a professional career.
 @export var free_agents: Array[PlayerData] = []
-## How highly the manager is thought of (see JobRules). 0 = as highly as the club.
-@export var manager_standing: int = 0
-## Whether the board may sack the manager, and that it has. A sacked manager has to pick a new
-## club before the next match.
-@export var can_be_sacked: bool = true
-@export var is_sacked: bool = false
-## The manager's dealings this window.
-@export var talks: Array[TransferTalk] = []
+
+# What belongs to the manager whose turn it is. These read and write their ManagerData. They are
+# exported because careers from before there could be several managers have them here.
+
+## The club/county they control in Manager Career.
+@export var managed_club: ClubData:
+	get: return managers[seat].club
+	set(value): managers[seat].club = value
+## Messages to them, newest first.
+@export var inbox: Array[InboxMessage]:
+	get: return managers[seat].inbox
+	set(value): managers[seat].inbox = value
+## Their dealings this window.
+@export var talks: Array[TransferTalk]:
+	get: return managers[seat].talks
+	set(value): managers[seat].talks = value
+@export var manager_standing: int:
+	get: return managers[seat].standing
+	set(value): managers[seat].standing = value
+@export var can_be_sacked: bool:
+	get: return managers[seat].can_be_sacked
+	set(value): managers[seat].can_be_sacked = value
+@export var is_sacked: bool:
+	get: return managers[seat].is_sacked
+	set(value): managers[seat].is_sacked = value
