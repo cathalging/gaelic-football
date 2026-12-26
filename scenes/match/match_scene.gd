@@ -934,17 +934,18 @@ func _resolve_pickups() -> void:
 # ── Ball chaser assignment ────────────────────────────────────────────────────
 
 func _update_ball_chasers() -> void:
-	_assign_chaser(_team_a, true)
-	_assign_chaser(_team_b, false)
+	_assign_chaser(_team_a)
+	_assign_chaser(_team_b)
 
 
-func _assign_chaser(team: Array, skip_human: bool) -> void:
+## Give one AI on `team` the job of going for the ball. Human-controlled players are never
+## picked: they ignore the assignment, so the ball would be left for them.
+func _assign_chaser(team: Array) -> void:
 	# Clear both defensive assignments first.
 	for t in team:
 		var ai := t as AIPlayer
-		if not (skip_human and ai.is_human_controlled):
-			ai.is_ball_chaser = false
-			ai.is_press_support = false
+		ai.is_ball_chaser = false
+		ai.is_press_support = false
 
 	# In possession the team stretches into its attacking shape. When defending a
 	# carrier, assign a primary chaser plus one goalside cover defender; the rest keep
@@ -954,7 +955,7 @@ func _assign_chaser(team: Array, skip_human: bool) -> void:
 			return
 	var enemy_carrier := _opponent_carrier_of((team[0] as AIPlayer).team)
 	if enemy_carrier != null:
-		_assign_press_pair(team, skip_human, enemy_carrier)
+		_assign_press_pair(team, enemy_carrier)
 		return
 
 	# Ball is loose — designate the closest eligible AI as chaser. The keeper is
@@ -962,13 +963,13 @@ func _assign_chaser(team: Array, skip_human: bool) -> void:
 	var chaser: AIPlayer = null
 	var recovery_point := _ball.predicted_landing_point() if _ball.ball_state == Ball.State.FLYING else _ball.global_position
 	var receiver := _ball.intended_receiver as AIPlayer
-	if receiver != null and receiver in team and not (skip_human and receiver.is_human_controlled):
+	if receiver != null and receiver in team and not receiver.is_human_controlled:
 		receiver.is_ball_chaser = true
 		return
 	var best_dist := INF
 	for t in team:
 		var ai := t as AIPlayer
-		if skip_human and ai.is_human_controlled:
+		if ai.is_human_controlled:
 			continue
 		if ai.is_keeper:
 			continue
@@ -982,11 +983,11 @@ func _assign_chaser(team: Array, skip_human: bool) -> void:
 
 ## Pick the closest defender to harry the carrier, then a second one to shade the
 ## goalside exit. The support role is deliberately not a second full-speed chaser.
-func _assign_press_pair(team: Array, skip_human: bool, carrier: AIPlayer) -> void:
+func _assign_press_pair(team: Array, carrier: AIPlayer) -> void:
 	var ranked: Array[AIPlayer] = []
 	for t in team:
 		var ai := t as AIPlayer
-		if ai.is_keeper or (skip_human and ai.is_human_controlled):
+		if ai.is_keeper or ai.is_human_controlled:
 			continue
 		ranked.append(ai)
 	ranked.sort_custom(func(a: AIPlayer, b: AIPlayer) -> bool:
