@@ -405,6 +405,10 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
 - **A week** is `PlayerLife.after_week()`, called by `WeekRules`: trust, fame, energy, pay, then
   `PlayerEvents` (life around the game), then `PlayerDeals` (bids, contracts, moves). At the end of a season it
   files a `PlayerCareerRecord` and `AwardRules` gives the awards. `PlayerLife.train()` replaces the usual training.
+- **Call-ups.** `SeriesRules` ends the season with the World Series: Ireland's four provinces and four other
+  countries, picked from every club. Its teams are `Career.series_teams`, whose squads share the clubs'
+  `PlayerData`, so never add them to `Career.clubs`. Ask `SeriesRules.team_of(career)` who the player is with this
+  week, and use `managed_club` only for their club. Manager Careers have no teams there, and so no series.
 - **Growth.** Good matches raise `PlayerData.potential` and training closes the gap to it.
 - **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
   `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
@@ -415,6 +419,9 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   player (`_roaming_humans_on()` leaves it out). `AIPlayer.is_own_player` lets team-mates pass to a person,
   `calling` brings the ball, and `_follow_play()` keeps their place when nobody steers. None of it may
   touch other matches.
+- **Being found.** `AIPlayer._can_find()` decides whether team-mates can reach the person, and the arrow over them
+  turns white (`is_open`) by the same rule, so the arrow is always true. A one-two has to be run on to
+  (`RETURN_AHEAD`), or two players could pass to each other for ever. `PlaceGuide` rings where the team needs them.
 
 Check with `tests/player_career_test_cli.gd` (whole careers, and prints how they went) and
 `godot --headless --fixed-fps 60 --path . -s tests/own_player_test_cli.gd` (screens and matches).

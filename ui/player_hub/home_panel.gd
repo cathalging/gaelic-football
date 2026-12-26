@@ -12,7 +12,7 @@ const LONGEST_TITLE := 26
 
 
 func show_career(career: Career, fixture: FixtureData) -> void:
-	var club := career.managed_club
+	var club := SeriesRules.team_of(career)
 	var is_over := PlayerLife.is_over(career)
 	var must_choose := PlayerDeals.must_choose(career)
 	var between_seasons := LeagueRules.is_season_over(career)
@@ -26,6 +26,8 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 		_show_season_over(career)
 	elif fixture != null:
 		_show_match(career, fixture)
+	elif SeriesRules.week(career) > 0:
+		_show_series_without_me(career)
 	else:
 		%Heading.text = LeagueRules.round_name(career, career.current_round)
 		%Match.text = "No match this week"
@@ -44,17 +46,24 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 			else &"HeadingLabel"
 
 	var news := career.player_life.last_week
-	%NewsHeading.visible = not news.is_empty()
-	%News.visible = not news.is_empty()
+	%NewsHeading.visible = not news.is_empty() and not is_over
+	%News.visible = %NewsHeading.visible
 	%News.text = "\n".join(news)
 	var last_round := career.current_round - 1
-	%ResultsHeading.visible = last_round >= 1
-	%ResultList.visible = last_round >= 1
+	%ResultsHeading.visible = last_round >= 1 and not is_over
+	%ResultList.visible = %ResultsHeading.visible
 	if last_round >= 1:
 		%ResultsHeading.text = "%s results" % LeagueRules.round_name(career, last_round)
 		%ResultList.show_fixtures(LeagueRules.followed_fixtures(career, last_round, club), club)
-	%TableHeading.text = LeagueRules.league_of(career, club).league_name
-	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
+	if SeriesRules.week(career) > 0:
+		var team := SeriesRules.team_named(career,
+				SeriesRules.name_of_team(career, career.controlled_player))
+		var group := SeriesRules.group_of(career, team)
+		%TableHeading.text = "%s Group %s" % [SeriesRules.NAME, "AB"[group]]
+		%LeagueTable.show_rows(SeriesRules.table(career, group), team)
+	else:
+		%TableHeading.text = LeagueRules.league_of(career, club).league_name
+		%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
 
 
 ## The button a controller should start on.
@@ -67,30 +76,42 @@ func focus_first() -> void:
 
 ## Off the pitch there is only watching to do, until they come on.
 func _play_text(career: Career) -> String:
-	if career.managed_club.squad.find(career.controlled_player) < SquadRules.STARTERS \
+	if SeriesRules.team_of(career).squad.find(career.controlled_player) < SquadRules.STARTERS \
 			and SquadLife.is_available(career.controlled_player):
 		return "Play match"
 	return "Start on the bench" if PlayerLife.is_in_squad(career) else "Watch match"
 
 
 func _show_match(career: Career, f: FixtureData) -> void:
-	var club := career.managed_club
+	var club := SeriesRules.team_of(career)
 	var opponent := f.away if f.home == club else f.home
-	%Heading.text = f.competition if f.is_final \
+	%Heading.text = f.competition if f.division == 0 \
 			else "%s: round %d of %d" % [Calendar.date_text(career, f.day), f.round_number,
 			LeagueRules.league_rounds(career)]
 	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name]
 	var p := career.controlled_player
 	var detail := PlayerLife.selection_text(career)
 	if p.injury_weeks == 0 and club.squad.find(p) >= SquadRules.STARTERS:
-		var short_by := PlayerLife.bar_to_clear(career) - SquadRules.natural_rating(p)
+		var short_by := PlayerLife.bar_to_clear(career, club) - SquadRules.natural_rating(p)
 		detail += " The weakest %s ahead of you is rated %d, and you are %d." % [
-				PlayerWords.ROLE_NAMES[p.position].to_lower(), PlayerLife.bar_to_clear(career),
+				PlayerWords.ROLE_NAMES[p.position].to_lower(), PlayerLife.bar_to_clear(career, club),
 				SquadRules.natural_rating(p)] if short_by > 0 \
 				else " You are good enough. Show the manager that you are ready."
 	detail += "\nTeam ratings: %s %d, %s %d." % [club.club_name, SquadRules.team_rating(club),
 			opponent.club_name, SquadRules.team_rating(opponent)]
 	%Detail.text = detail
+
+
+## The World Series goes on without them.
+func _show_series_without_me(career: Career) -> void:
+	var team := SeriesRules.team_named(career,
+			SeriesRules.name_of_team(career, career.controlled_player))
+	%Heading.text = LeagueRules.round_name(career, career.current_round)
+	var f := LeagueRules.club_fixture(career, team, career.current_round)
+	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name] if f != null \
+			else "%s are out" % team.club_name
+	%Detail.text = "You are not with %s this year. Good matches for your club are how to get there. A week to train." \
+			% team.club_name
 
 
 func _show_season_over(career: Career) -> void:
@@ -112,6 +133,7 @@ func _show_season_over(career: Career) -> void:
 
 
 func _show_career_over(career: Career) -> void:
+	var caps := PlayerLife.caps(career)
 	var records := career.player_life.records
 	var totals := PlayerLife.totals(career)
 	var honours := 0
@@ -121,9 +143,11 @@ func _show_career_over(career: Career) -> void:
 		clubs[record.club_name] = true
 	%Heading.text = "The end of a career"
 	%Match.text = "%s retires at %d" % [career.controlled_player.display_name, career.controlled_player.age]
-	%Detail.text = "%d seasons, %d matches and %d-%02d for %s. You won %d medals and awards. They are all on the Career screen." % [
+	%Detail.text = "%d seasons, %d matches and %d-%02d with %s%s. You won %d medals and awards. They are all on the Career screen." % [
 			records.size(), totals.appearances, totals.goals, totals.points,
-			"one club" if clubs.size() == 1 else "%d clubs" % clubs.size(), honours]
+			"one club" if clubs.size() == 1 else "%d clubs" % clubs.size(),
+			", %d of the matches for %s" % [caps, SeriesRules.name_of_team(career, career.controlled_player)] \
+			if caps > 0 else "", honours]
 
 
 func _on_play_pressed() -> void:

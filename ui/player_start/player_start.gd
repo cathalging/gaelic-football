@@ -18,6 +18,7 @@ func _ready() -> void:
 	_rng.randomize()
 	_nationalities.assign(PlayerFactory.NAMES.keys())
 	%Nationality.options = _nationalities
+	%Province.options = SeriesRules.PROVINCES
 	%Position.options = POSITION_NAMES
 	%Build.options = BUILD_NAMES
 	%Skin.options = _numbers(_skins.size())
@@ -52,6 +53,8 @@ func _on_save_opened() -> void:
 func _on_new_player_pressed() -> void:
 	var look := Appearance.make_look(_rng)
 	%Nationality.selected = 0
+	%Province.selected = _rng.randi() % SeriesRules.PROVINCES.size()
+	_show_provinces()
 	%Position.selected = POSITION_NAMES.size() - 1
 	%Build.selected = look.build
 	%Skin.selected = maxi(_skins.find(look.skin), 0)
@@ -82,6 +85,12 @@ func _on_name_edited(_text: String) -> void:
 func _on_nationality_changed(_index: int) -> void:
 	if not _name_is_theirs:
 		_make_name()
+	_show_provinces()
+
+
+## Only Ireland has more than one team in the World Series.
+func _show_provinces() -> void:
+	%Province.visible = _nationalities[%Nationality.selected] == "Ireland"
 
 
 func _on_position_changed(index: int) -> void:
@@ -146,7 +155,8 @@ func _on_club_picked(club_name: String) -> void:
 
 
 func _on_start_pressed() -> void:
-	CareerManager.new_player_career(%ClubPicker.picked, randi(), _player(), %Kind.selected)
+	CareerManager.new_player_career(%ClubPicker.picked, randi(), _player(), %Kind.selected,
+			SeriesRules.PROVINCES[%Province.selected] if %Province.visible else "")
 	GameManager.open_career_hub()
 
 

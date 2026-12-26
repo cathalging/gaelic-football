@@ -43,6 +43,7 @@ func _play_career(plan: Array, career_seed: int, seasons: int) -> void:
 		while not LeagueRules.is_season_over(career):
 			_decide_things(career, plan, answers)
 			_check_player(career)
+			_check_series(career)
 			WeekRules.finish_week(career)
 		_report(career)
 		if PlayerLife.is_over(career) or career.player_life.records.size() == seasons:
@@ -56,6 +57,10 @@ func _play_career(plan: Array, career_seed: int, seasons: int) -> void:
 			_check(career != null and CareerStore.to_text(career) == text, "save and load")
 	_check(PlayerLife.is_over(career) == (seasons == ALL_SEASONS), "plays until 35")
 	_check(career.player_life.records.size() == seasons, "every season is on record")
+	var matches := 0
+	for r in career.player_life.records:
+		matches += r.appearances
+	_check(PlayerLife.totals(career).appearances == matches, "every match counts towards the totals")
 	print("messages answered: %s" % answers)
 
 
@@ -106,12 +111,35 @@ func _check_player(career: Career) -> void:
 			"and isn't picked when injured")
 
 
+## The World Series teams, from the week they are picked.
+func _check_series(career: Career) -> void:
+	var number := SeriesRules.week(career)
+	if number == 0:
+		_check(SeriesRules.team_of(career) == career.managed_club, "with their club outside the series")
+		return
+	var seen := {}
+	for team in career.series_teams:
+		var counts := {}
+		for p in team.squad:
+			counts[p.position] = counts.get(p.position, 0) + 1
+			_check(not seen.has(p), "nobody plays for two teams")
+			seen[p] = true
+			_check(SeriesRules.name_of_team(career, p) == team.club_name, "they play for their own")
+			_check(SquadLife.is_available(p), "and are fit")
+		_check(counts == SeriesRules.PANEL, "a whole panel for %s" % team.club_name)
+	_check(LeagueRules.round_fixtures(career, career.current_round, 0).size() == (4 if number <= 3 else 1),
+			"four matches a week, then the final")
+	var text := CareerStore.to_text(career)
+	if number == 2:
+		_check(CareerStore.to_text(CareerStore.from_text(text)) == text, "save and load in the series")
+
+
 func _report(career: Career) -> void:
 	var r: PlayerCareerRecord = career.player_life.records[-1]
 	var p := career.controlled_player
-	print("%d age %d rated %d (could be %d), %s %s: %d apps %d-%02d %.2f, trust %d fame %d, %s a week, %s saved. %s" % [
+	print("%d age %d rated %d (could be %d), %s %s: %d apps %d-%02d %.2f, caps %d, trust %d fame %d, %s a week, %s saved. %s" % [
 			r.season, p.age, r.rating, p.potential, r.club_name, PlayerWords.ordinal(r.league_position),
-			r.appearances, r.goals, r.points, r.average, p.trust, career.player_life.fame,
+			r.appearances, r.goals, r.points, r.average, r.caps, p.trust, career.player_life.fame,
 			PlayerMarket.money_text(p.wage), PlayerMarket.money_text(career.player_life.savings),
 			", ".join(r.honours)])
 

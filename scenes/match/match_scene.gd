@@ -665,7 +665,7 @@ func _set_watching(on: bool) -> void:
 
 func _own_player_intro(seat: PlayerInput) -> String:
 	if seat.controlled != null:
-		return "You are %s, number %d\nPress pass to call for the ball. A white arrow means they can find you" % [seat.label,
+		return "You are %s, number %d\nPress pass to call for the ball\nWhite arrow: they can find you" % [seat.label,
 				(seat.controlled as AIPlayer).shirt]
 	return "You start on the bench" if _squads[seat.team].bench.any(func(p: PlayerData) -> bool:
 		return p.id == seat.player_id) else "You are not in the squad today"
@@ -1790,7 +1790,7 @@ func _update_place_guide(delta: float) -> void:
 	var seat := _own_player_seat()
 	var own: AIPlayer = seat.controlled if seat != null else null
 	var place := own.place_to_be() if own != null and _play_state == Play.LIVE \
-			and not _halftime_pause else Vector2.INF
+			and not _halftime_pause and not Referee.is_out(_ball.global_position) else Vector2.INF
 	if place.is_finite():
 		_place_guide.show_place(own.global_position, place, own.marker_color, delta)
 	else:

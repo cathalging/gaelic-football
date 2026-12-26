@@ -67,10 +67,12 @@ func new_career(club_name: String, career_seed: int, world: String = Career.COUN
 
 ## Start a Player Career (see PlayerCareerFactory), in a save file of its own. `player` is the
 ## player as PlayerCareerFactory.new_player() makes them, and `kind` the kind they are.
-func new_player_career(club_name: String, career_seed: int, player: PlayerData, kind: int) -> void:
+func new_player_career(club_name: String, career_seed: int, player: PlayerData, kind: int,
+		province: String = "") -> void:
 	save_path = _free_path()
 	_set_career(PlayerCareerFactory.create(club_name, career_seed, player.display_name.get_slice(" ", 0),
-			player.display_name.get_slice(" ", 1), player.nationality, player.position, kind, player.look))
+			player.display_name.get_slice(" ", 1), player.nationality, player.position, kind, player.look,
+			province))
 	save_career()
 	career_started.emit()
 
@@ -127,10 +129,11 @@ func _free_path() -> String:
 
 # ── The current round ──────────────────────────────────────────────────────────
 
-## The managed club's match this round, or null if it has none (it missed the final, or
+## The managed club's match this round, or in a Player Career the match of whichever team their
+## player is with. null if it has none (it missed the final, or
 ## the season is over).
 func managed_fixture() -> FixtureData:
-	return LeagueRules.club_fixture(active_career, active_career.managed_club,
+	return LeagueRules.club_fixture(active_career, SeriesRules.team_of(active_career),
 			active_career.current_round)
 
 
@@ -185,15 +188,17 @@ func _must_choose_club() -> bool:
 
 
 func _managed_side() -> int:
-	return 0 if _playing.home == active_career.managed_club else 1
+	return 0 if _playing.home == SeriesRules.team_of(active_career) else 1
 
 
 ## Finish the round without playing: simulate the managed match, if there is one.
 func simulate_round() -> void:
 	if _closing or _must_choose_club() or LeagueRules.is_season_over(active_career):
 		return
-	for m in active_career.managers:
-		var fixture := LeagueRules.club_fixture(active_career, m.club, active_career.current_round)
+	var fixtures := active_career.managers.map(func(m: ManagerData) -> FixtureData:
+		return LeagueRules.club_fixture(active_career, m.club, active_career.current_round))
+	fixtures.append(managed_fixture())   # which may be a World Series team's
+	for fixture: FixtureData in fixtures:
 		if fixture != null and not fixture.played:
 			_simulator.add(fixture)
 	_close_round()
