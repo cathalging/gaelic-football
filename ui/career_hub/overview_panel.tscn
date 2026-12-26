@@ -11,7 +11,7 @@ script = ExtResource("1")
 [node name="Next" type="VBoxContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.35
+size_flags_stretch_ratio = 1.15
 theme_override_constants/separation = 18
 
 [node name="Heading" type="Label" parent="Next"]

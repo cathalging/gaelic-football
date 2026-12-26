@@ -25,7 +25,7 @@ const PANEL := {"GK": 2, "DEF": 10, "MID": 4, "FWD": 10}
 const PLAYER_SPREAD := 7
 ## The best fifteen rate about this much above the panel's average, so the average is set
 ## this far below the club's strength.
-const BEST_FIFTEEN_EDGE := 8
+const BEST_FIFTEEN_EDGE := 5
 const ATTRIBUTE_SPREAD := 5
 ## Attributes a role is better and worse at than the player's general level.
 const ROLE_BIAS := {

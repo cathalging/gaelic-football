@@ -230,9 +230,9 @@ func setup_player_hud(slots: Array) -> void:
 
 		var label := Label.new()
 		label.text = "%s  %s" % [slot.label, "HOME" if slot.team == 0 else "AWAY"]
-		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_font_size_override("font_size", 20)
 		label.add_theme_color_override("font_color", slot.marker_color)
-		label.position = Vector2(0.0, -2.0)
+		label.position = Vector2(0.0, -12.0)
 		root.add_child(label)
 
 		var track := ColorRect.new()

@@ -15,7 +15,7 @@ func _ready() -> void:
 	_build_counties()
 	%Continue.visible = CareerManager.has_save()
 	if %Continue.visible:
-		%Hint.text = "Or pick a county to start a new career"
+		%Hint.text = "Continue your saved career, or pick a county to start a new one"
 		%Continue.grab_focus()
 	else:
 		(%Divisions.get_child(0).get_child(1) as Button).grab_focus()
