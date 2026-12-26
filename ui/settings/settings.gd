@@ -1,10 +1,94 @@
 extends Control
-## Settings placeholder. Real options (audio, display, control remapping) land
-## here. Demonstrates reading a named input action ("pause") to back out, which
-## works on both Esc and the Start button.
+## Settings — difficulty, display and volume. Every change takes effect and is saved at once
+## (see GameSettings), so there is nothing to confirm on the way out.
+
+const VOLUME_STEPS := 10
+const LOCKED_NOTE := "Run the game in its own window to change this."
+
+var _settings: GameSettings = null
+var _sizes: Array[Vector2i] = []
+
+@onready var _volume_rows: Dictionary[StringName, SettingRow] = {
+	&"Master": %MasterVolume, &"Effects": %EffectsVolume, &"Crowd": %CrowdVolume,
+}
+
 
 func _ready() -> void:
-	%BackButton.grab_focus()
+	_settings = GameManager.settings
+	%Difficulty.options  = PackedStringArray(Difficulty.NAMES)
+	%Difficulty.selected = _settings.difficulty
+	_show_display()
+	for bus in _volume_rows:
+		_setup_volume(bus, _volume_rows[bus])
+	for row: SettingRow in find_children("*", "SettingRow"):
+		row.focus_entered.connect(_describe.bind(row))
+	%BackButton.focus_entered.connect(func() -> void: %Description.text = "")
+	%Difficulty.grab_focus()
+
+
+func _show_display() -> void:
+	_sizes = _settings.sizes_that_fit(get_window())
+	var names := PackedStringArray()
+	for s in _sizes:
+		names.append("%d × %d" % [s.x, s.y])
+	%Screen.options      = PackedStringArray(["Window", "Fullscreen"])
+	%Screen.selected     = 1 if _settings.fullscreen else 0
+	%Screen.locked       = not GameSettings.can_change_window()
+	%WindowSize.options  = names
+	%WindowSize.selected = maxi(_sizes.find(_settings.window_size), 0)
+	%WindowSize.locked   = _settings.fullscreen or not GameSettings.can_change_window()
+
+
+func _setup_volume(bus: StringName, row: SettingRow) -> void:
+	var names := PackedStringArray()
+	for i in VOLUME_STEPS + 1:
+		names.append("%d%%" % (i * 100 / VOLUME_STEPS) if i > 0 else "Off")
+	row.options  = names
+	row.selected = roundi(_settings.volumes[bus] * VOLUME_STEPS)
+	row.visible  = AudioServer.get_bus_index(bus) != -1
+	row.changed.connect(_on_volume_changed.bind(bus))
+
+
+## Explain the focused row at the foot of the screen.
+func _describe(row: SettingRow) -> void:
+	var text := ""
+	if row == %Difficulty:
+		text = Difficulty.DESCRIPTIONS[row.selected] \
+				+ "\nIt changes how AI players on both teams react, never their speed, skill or luck."
+	elif row == %Screen or row == %WindowSize:
+		if not GameSettings.can_change_window():
+			text = LOCKED_NOTE
+		elif row.locked:
+			text = "Fullscreen always fills the screen."
+	%Description.text = text
+
+
+func _on_difficulty_changed(index: int) -> void:
+	_settings.difficulty = index as Difficulty.Level
+	_settings.save()
+	_describe(%Difficulty)
+
+
+func _on_screen_changed(index: int) -> void:
+	_settings.fullscreen = index == 1
+	_change_display()
+
+
+func _on_window_size_changed(index: int) -> void:
+	_settings.window_size = _sizes[index]
+	_change_display()
+
+
+func _change_display() -> void:
+	_settings.save()
+	_settings.apply_display(get_window())
+	_show_display()
+
+
+func _on_volume_changed(index: int, bus: StringName) -> void:
+	_settings.volumes[bus] = float(index) / VOLUME_STEPS
+	_settings.save()
+	_settings.apply_volumes()
 
 
 func _on_back_pressed() -> void:

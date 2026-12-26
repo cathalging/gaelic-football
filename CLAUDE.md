@@ -47,7 +47,8 @@ res://
 │   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
-│   └── settings/
+│   ├── setting_row/       #   one line of a settings screen: a name and a value
+│   └── settings/          #   difficulty, display, volume
 ├── systems/               # Career/data systems — NON-visual logic & data
 │   ├── career/            #   Career root save object
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
@@ -96,6 +97,11 @@ Set `theme_type_variation` instead: `TitleLabel`, `HeadingLabel` and `SmallLabel
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
 for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
 mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
+
+**Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
+`user://settings.cfg`, for choices that belong to this computer rather than to a career. For
+a new one, add a field there and a `SettingRow` to `settings.tscn`. Check the menus with
+`godot --headless --fixed-fps 60 --path . -s tests/menu_test_cli.gd`.
 
 **Scene responsibilities:**
 - Read career data from `CareerManager` (via passed references or signals).
@@ -359,6 +365,11 @@ tunables, with their home file:
   up near their own goal (`AIBrain.danger`). `composure` is how long an AI carrier stays
   under pressure before passing, which is a person's chance to tackle. These are the main
   difficulty settings.
+- **Difficulty** is `Difficulty` (`systems/match/difficulty.gd`): multipliers on the settings
+  above and on the AI's tackle and keeper timings, the same for every AI player on both teams.
+  Normal is all 1.0, so tune the game itself first and the other levels follow. It must never
+  change speed, skill or odds. It reaches the match in `MatchConfig.difficulty`, which
+  `GameManager.start_match()` fills in, and doesn't affect simulated matches.
 - **Neither side goes first.** Anything both teams can contest, such as a loose ball, is
   decided once in `match_scene.gd` (`_resolve_pickups()`: nearest player wins, dead heats
   are a seeded coin flip), never in each player's own `_physics_process`, where scene-tree

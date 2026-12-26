@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/match_setup/match_setup.gd" id="1_setup"]
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2_backdrop"]
+[ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="3_row"]
 
 [node name="MatchSetup" type="Control"]
 layout_mode = 3
@@ -16,7 +17,7 @@ script = ExtResource("1_setup")
 layout_mode = 1
 dim = 0.6
 
-[node name="CenterContainer" type="CenterContainer" parent="."]
+[node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -24,78 +25,143 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Root" type="VBoxContainer" parent="CenterContainer"]
+[node name="Root" type="VBoxContainer" parent="Center"]
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="Title" type="Label" parent="CenterContainer/Root"]
+[node name="Title" type="Label" parent="Center/Root"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
 text = "QUICK PLAY"
 horizontal_alignment = 1
 
-[node name="ModePanel" type="VBoxContainer" parent="CenterContainer/Root"]
+[node name="ModePanel" type="VBoxContainer" parent="Center/Root"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 16
 
-[node name="SingleLabel" type="Label" parent="CenterContainer/Root/ModePanel"]
+[node name="SingleButton" type="Button" parent="Center/Root/ModePanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
-text = "SINGLE PLAYER       A  /  Enter"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+text = "Single Player"
 
-[node name="MultiLabel" type="Label" parent="CenterContainer/Root/ModePanel"]
+[node name="MultiButton" type="Button" parent="Center/Root/ModePanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
-text = "MULTIPLAYER         X  /  M"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+text = "Multiplayer"
 
-[node name="TeamsPanel" type="VBoxContainer" parent="CenterContainer/Root"]
+[node name="DifficultyPanel" type="PanelContainer" parent="Center/Root/ModePanel"]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="Difficulty" parent="Center/Root/ModePanel/DifficultyPanel" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+title = "Difficulty"
+
+[node name="BackButton" type="Button" parent="Center/Root/ModePanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Back"
+
+[node name="TeamsPanel" type="VBoxContainer" parent="Center/Root"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="TeamsTitle" type="Label" parent="CenterContainer/Root/TeamsPanel"]
+[node name="Teams" type="HBoxContainer" parent="Center/Root/TeamsPanel"]
 layout_mode = 2
-text = "CHOOSE YOUR TEAM"
-horizontal_alignment = 1
+theme_override_constants/separation = 40
+alignment = 1
 
-[node name="Teams" type="HBoxContainer" parent="CenterContainer/Root/TeamsPanel"]
+[node name="HomePanel" type="PanelContainer" parent="Center/Root/TeamsPanel/Teams"]
+custom_minimum_size = Vector2(460, 380)
 layout_mode = 2
-theme_override_constants/separation = 64
+mouse_default_cursor_shape = 2
 
-[node name="HomePanel" type="VBoxContainer" parent="CenterContainer/Root/TeamsPanel/Teams"]
-custom_minimum_size = Vector2(320, 280)
+[node name="Seats" type="VBoxContainer" parent="Center/Root/TeamsPanel/Teams/HomePanel"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="HomeTitle" type="Label" parent="CenterContainer/Root/TeamsPanel/Teams/HomePanel"]
+[node name="HomeTitle" type="Label" parent="Center/Root/TeamsPanel/Teams/HomePanel/Seats"]
+unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "HOME"
 horizontal_alignment = 1
 
-[node name="HomeList" type="VBoxContainer" parent="CenterContainer/Root/TeamsPanel/Teams/HomePanel"]
+[node name="HomeList" type="VBoxContainer" parent="Center/Root/TeamsPanel/Teams/HomePanel/Seats"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="AwayPanel" type="VBoxContainer" parent="CenterContainer/Root/TeamsPanel/Teams"]
-custom_minimum_size = Vector2(320, 280)
+[node name="AwayPanel" type="PanelContainer" parent="Center/Root/TeamsPanel/Teams"]
+custom_minimum_size = Vector2(460, 380)
 layout_mode = 2
+mouse_default_cursor_shape = 2
+
+[node name="Seats" type="VBoxContainer" parent="Center/Root/TeamsPanel/Teams/AwayPanel"]
+layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="AwayTitle" type="Label" parent="CenterContainer/Root/TeamsPanel/Teams/AwayPanel"]
+[node name="AwayTitle" type="Label" parent="Center/Root/TeamsPanel/Teams/AwayPanel/Seats"]
+unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "AWAY"
 horizontal_alignment = 1
 
-[node name="AwayList" type="VBoxContainer" parent="CenterContainer/Root/TeamsPanel/Teams/AwayPanel"]
+[node name="AwayList" type="VBoxContainer" parent="Center/Root/TeamsPanel/Teams/AwayPanel/Seats"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="Hint" type="Label" parent="CenterContainer/Root"]
+[node name="Buttons" type="HBoxContainer" parent="Center/Root/TeamsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 40
+alignment = 1
+
+[node name="BackToModeButton" type="Button" parent="Center/Root/TeamsPanel/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Back"
+
+[node name="StartButton" type="Button" parent="Center/Root/TeamsPanel/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Start Match"
+
+[node name="Hint" type="Label" parent="Center/Root"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"SmallLabel"
 horizontal_alignment = 1
+
+[connection signal="pressed" from="Center/Root/ModePanel/SingleButton" to="." method="_on_single_pressed"]
+[connection signal="pressed" from="Center/Root/ModePanel/MultiButton" to="." method="_on_multi_pressed"]
+[connection signal="changed" from="Center/Root/ModePanel/DifficultyPanel/Difficulty" to="." method="_on_difficulty_changed"]
+[connection signal="pressed" from="Center/Root/ModePanel/BackButton" to="." method="_on_back_pressed"]
+[connection signal="gui_input" from="Center/Root/TeamsPanel/Teams/HomePanel" to="." method="_on_team_input" binds= [0]]
+[connection signal="gui_input" from="Center/Root/TeamsPanel/Teams/AwayPanel" to="." method="_on_team_input" binds= [1]]
+[connection signal="pressed" from="Center/Root/TeamsPanel/Buttons/BackToModeButton" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="Center/Root/TeamsPanel/Buttons/StartButton" to="." method="_on_start_pressed"]

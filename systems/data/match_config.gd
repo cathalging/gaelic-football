@@ -32,6 +32,10 @@ const MAX_SEATS := 4
 ## see CLAUDE.md "Deterministic simulation". 0 is the default Quick Play seed.
 @export var match_seed: int = 0
 
+## How sharply the AI on both teams plays (see Difficulty). Part of the config so that every
+## peer in a networked match would use the same one.
+@export var difficulty: Difficulty.Level = Difficulty.Level.NORMAL
+
 
 ## A plain single-player setup: one keyboard human on the home team. Used by the
 ## Quick Play "Single Player" shortcut and as a safe default if the match scene

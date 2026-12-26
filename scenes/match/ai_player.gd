@@ -194,6 +194,9 @@ var enemies:   Array = []  # all players on the opposing team
 ## Falls back to baseline values when null (see _tactics).
 var tactics: TacticsData = null
 
+## How sharply this match's AI reacts. Set by match_scene on spawn, the same for both teams.
+var difficulty := Difficulty.new()
+
 ## This player's persistent attributes (pace, shooting, tackling, stamina, …). Set by
 ## match_scene on spawn from the team's squad. Every attribute is 0–100 with 50 as the
 ## neutral midpoint: the attribute→behaviour mapping (see _attr_mult) is centred so a
@@ -520,7 +523,8 @@ func _update_tackle_engagement(delta: float) -> void:
 		if is_human_controlled:
 			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill())
 		else:
-			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance, tackle_degrees(carrier))
+			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance,
+					tackle_degrees(carrier), difficulty.tackle_time)
 	else:
 		_tackle_ring = 0.0
 	if carrier != null \
@@ -809,7 +813,7 @@ func _go_for_shot(delta: float) -> bool:
 		_shot_seen = 0.0
 		return false
 	_shot_seen += delta
-	if _shot_seen < Goalkeeping.REACTION:
+	if _shot_seen < Goalkeeping.REACTION * difficulty.keeper_reaction:
 		_move_dir(Vector2.ZERO, 0.0, delta)
 		return true
 	var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
