@@ -47,7 +47,7 @@ res://
 │   ├── theme/             #   menu_theme.tres, the look of every menu
 │   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
-│   ├── career_start/      #   pick a county, or continue a career
+│   ├── career_start/      #   pick a county, continue a career, or join a friend's
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── player_start/      #   create a player, or continue a Player Career
@@ -65,7 +65,8 @@ res://
 │   ├── career/            #   Career root save object, league rules, saving
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
-│   └── audio/             #   SoundTakes: loads sounds with several takes
+│   ├── audio/             #   SoundTakes: loads sounds with several takes
+│   └── network/           #   careers shared between computers
 ├── assets/                # Art, audio, fonts
 │   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
@@ -336,9 +337,18 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
   (`GameManager.open_match_lobby()`) to say who plays. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/taking_turns_test_cli.gd`.
+- **Sharing between computers.** The host's `CareerManager` is the only one that changes the career. A guest's
+  `decide()` sends the decision, and both carry it out when the host allows it, so `DecisionRules` must do the same
+  on both: any chance in it has to come from the career. Everyone gets the whole career again each week. So never
+  use the result of `decide()` straight away in a screen: listen to `team_changed`, and to `others_changed` for what
+  somebody else did. A change to a career that isn't a decision must only be made by the host, and sent with
+  `CareerSession.send_career()`. `is_here(manager)` says who is at this computer; a manager whose computer has gone is
+  played at the host's. `CareerSession` (`systems/network/`) is what the computers say, and `CareerLink` carries it;
+  raise `CareerSession.PROTOCOL` when a message changes. Trust nothing a guest sends. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/sharing_test_cli.gd`, which runs two copies of the game.
 - **Decisions.** Everything a manager does is a `ManagerDecision` passed to `CareerManager.decide()`
   and carried out by `DecisionRules`, which must refuse anything not allowed. Name players and clubs
-  by `id`. This is what multiplayer careers will send to each other.
+  by `id`. This is what computers sharing a career send to each other.
 - **A week.** `WeekRules.finish_week()` does everything that happens when a week ends, in one step:
   missing results, `SquadLife` (energy, injuries, form, morale, training), fixtures, other clubs' teams.
   Add weekly systems there, each with its own random generator seeded with a name of its own.

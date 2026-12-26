@@ -18,10 +18,17 @@ const _NATIVE := "$native"
 
 
 static func to_text(career: Career) -> String:
+	return "%s\n%s" % [
+		JSON.stringify({"version": VERSION, "summary": SaveSummary.of(career).to_data()}),
+		pack(career)]
+
+
+## One resource and everything it refers to, as a line of JSON.
+static func pack(root: Resource) -> String:
 	var objects: Array[Resource] = []
 	var index := {}
 	var fields := {}   # type → its field names
-	_ref(career, objects, index)
+	_ref(root, objects, index)
 	var written: Array[Array] = []
 	var i := 0
 	while i < objects.size():   # grows as the walk finds more
@@ -31,9 +38,14 @@ static func to_text(career: Career) -> String:
 		written.append([type, fields[type].map(func(field: String) -> Variant:
 			return _write_value(objects[i].get(field), objects, index))])
 		i += 1
-	return "%s\n%s" % [
-		JSON.stringify({"version": VERSION, "summary": SaveSummary.of(career).to_data()}),
-		JSON.stringify({"fields": fields, "objects": written}, "", true, true)]
+	return JSON.stringify({"fields": fields, "objects": written}, "", true, true)
+
+
+## What pack() was given, or null if the text makes no sense. The types are only ever those a save
+## may contain.
+static func unpack(text: String) -> Resource:
+	var body: Variant = _parsed(text)
+	return _root_of(body) if body is Dictionary else null
 
 
 ## The saved Career, or null if the text is not a save this version can read.
@@ -46,7 +58,16 @@ static func from_text(text: String) -> Career:
 		return null
 	# In version 1 everything was on one line, with the fields named in every object.
 	var body: Variant = head if version == 1 else _parsed(text.get_slice("\n", 1))
-	if not body is Dictionary or not body.get("objects") is Array:
+	var career := _root_of(body) as Career if body is Dictionary else null
+	if not _is_usable(career):
+		return null
+	CareerUpgrade.upgrade(career, version)
+	return career
+
+
+## The first object of a body, with all the others hung on it.
+static func _root_of(body: Dictionary) -> Resource:
+	if not body.get("objects") is Array:
 		return null
 	var scripts := _saveable_scripts()
 	var objects: Array[Resource] = []
@@ -57,7 +78,7 @@ static func from_text(text: String) -> Career:
 		if entry is Dictionary and entry.get("fields") is Dictionary:
 			type = entry.get("type")
 			saved = entry["fields"]
-		elif entry is Array and entry.size() == 2 and body["fields"].has(entry[0]):
+		elif entry is Array and entry.size() == 2 and body.get("fields", {}).has(entry[0]):
 			type = entry[0]
 			for i in mini(entry[1].size(), body["fields"][type].size()):
 				saved[body["fields"][type][i]] = entry[1][i]
@@ -67,11 +88,7 @@ static func from_text(text: String) -> Career:
 		values.append(saved)
 	for i in objects.size():
 		_read_fields(objects[i], values[i], objects)
-	var career := objects[0] as Career if not objects.is_empty() else null
-	if not _is_usable(career):
-		return null
-	CareerUpgrade.upgrade(career, version)
-	return career
+	return objects[0] if not objects.is_empty() else null
 
 
 static func _parsed(text: String) -> Variant:

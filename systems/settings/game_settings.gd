@@ -18,6 +18,10 @@ var fullscreen := false
 var window_size := DEFAULT_WINDOW
 var volumes: Dictionary[StringName, float] = {&"Master": 1.0, &"Effects": 1.0, &"Crowd": 1.0}
 
+## What was typed last to join a friend's career.
+var friend_address := ""
+var manager_name := ""
+
 
 ## The saved settings, or the defaults for anything missing or unreadable.
 static func load_saved(path: String = PATH) -> GameSettings:
@@ -35,6 +39,8 @@ static func load_saved(path: String = PATH) -> GameSettings:
 		var volume: Variant = file.get_value("volume", bus, 1.0)
 		if volume is float or volume is int:
 			s.volumes[bus] = clampf(volume, 0.0, 1.0)
+	s.friend_address = str(file.get_value("friends", "address", ""))
+	s.manager_name = str(file.get_value("friends", "name", ""))
 	return s
 
 
@@ -45,6 +51,8 @@ func save(path: String = PATH) -> void:
 	file.set_value("display", "window_size", window_size)
 	for bus in BUSES:
 		file.set_value("volume", bus, volumes[bus])
+	file.set_value("friends", "address", friend_address)
+	file.set_value("friends", "name", manager_name)
 	var err := file.save(path)
 	if err != OK:
 		push_error("GameSettings: could not save %s (%s)" % [path, error_string(err)])

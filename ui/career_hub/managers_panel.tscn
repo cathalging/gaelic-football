@@ -20,12 +20,13 @@ autowrap_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-columns = 6
+columns = 7
 column_titles_visible = true
 hide_root = true
 select_mode = 1
 
 [node name="PickedRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 16
 
@@ -48,9 +49,10 @@ custom_minimum_size = Vector2(440, 60)
 text = "Hand club to the computer"
 
 [node name="AddHeading" type="Label" parent="."]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
-text = "Add a manager"
+text = "Add a manager here"
 
 [node name="AddRow" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -81,6 +83,25 @@ layout_mode = 2
 custom_minimum_size = Vector2(200, 60)
 text = "Add"
 
+[node name="Sharing" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Share" type="Button" parent="Sharing"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+custom_minimum_size = Vector2(560, 60)
+text = "Let friends join from other computers"
+
+[node name="SharingNote" type="Label" parent="Sharing"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 2
+
+[connection signal="pressed" from="Sharing/Share" to="." method="_on_share_pressed"]
 [connection signal="item_selected" from="People" to="." method="_on_person_selected"]
 [connection signal="pressed" from="PickedRow/Rename" to="." method="_on_rename_pressed"]
 [connection signal="pressed" from="PickedRow/Remove" to="." method="_on_remove_pressed"]
