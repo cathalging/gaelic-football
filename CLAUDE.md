@@ -33,7 +33,6 @@ This is deliberate: it keeps systems shared and makes multiplayer feasible later
 ```
 res://
 ├── project.godot          # Config, autoloads, input map
-├── icon.svg
 ├── CLAUDE.md
 ├── docs/                  # Designs for what comes next (career-design.md)
 ├── autoloads/             # Global singletons (registered in project.godot)
@@ -72,10 +71,11 @@ res://
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
 │   └── sprites/           #   player sheets and crowd, made by tools/sprites/; menu
 │                          #   controls, made by tools/ui/
-└── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
-    ├── audio/             #   Python script that makes the sounds, and one that measures them
-    ├── sprites/           #   Blender script for the players, Pillow script for the crowd
-    └── ui/                #   draws the menu controls and builds the theme
+├── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
+│   ├── audio/             #   Python script that makes the sounds, and one that measures them
+│   ├── sprites/           #   Blender script for the players, Pillow script for the crowd
+│   └── ui/                #   draws the menu controls and builds the theme
+└── icon.svg
 ```
 
 **Rule of thumb for where code goes:**

@@ -1,0 +1,8 @@
+# Godot saves every text file with LF, on Windows too. Without this, Git for Windows checks them
+# out with CRLF, and opening the editor looks like a change.
+* text=auto eol=lf
+
+*.png binary
+*.wav binary
+*.ogg binary
+*.ttf binary
