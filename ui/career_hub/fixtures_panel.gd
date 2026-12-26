@@ -16,13 +16,13 @@ func show_career(career: Career) -> void:
 func _refresh() -> void:
 	%RoundName.text = LeagueRules.round_name(_career, _shown)
 	var club := _career.managed_club
-	%RoundList.show_fixtures(LeagueRules.round_fixtures(_career, _shown, club.division), club)
+	%RoundList.show_fixtures(LeagueRules.week_fixtures(_career, _shown, club.division), club)
 
 
-## The final only exists once the league rounds are done.
+## A knockout round only exists once the one before it is done.
 func _last_round() -> int:
-	return LeagueRules.league_rounds(_career) if _career.current_round \
-			<= LeagueRules.league_rounds(_career) else LeagueRules.last_round(_career)
+	return clampi(_career.current_round, LeagueRules.league_rounds(_career),
+			LeagueRules.last_round(_career))
 
 
 func _step(by: int) -> void:

@@ -92,6 +92,7 @@ static func _season_record(career: Career) -> SeasonRecord:
 	record.season = career.season
 	for number in range(1, career.leagues.size() + 1):
 		record.champions.append(LeagueRules.champion(career, number))
+	record.cup_winner = CupRules.winner(career)
 	record.managed_division = career.managed_club.division
 	record.managed_position = LeagueRules.position_of(career, career.managed_club)
 	return record
