@@ -21,8 +21,8 @@ static func finish_week(career: Career) -> void:
 		file_report(career, f)
 	Inbox.after_week(career)
 	SquadLife.after_week(career, appearances)
+	var confidence := career.managed_club.board_confidence
 	if career.world == Career.PRO:
-		var confidence := career.managed_club.board_confidence
 		Finance.after_week(career)
 		if TransferRules.is_window_open(career):
 			ClubAI.do_business(career, "week",
@@ -30,7 +30,9 @@ static func finish_week(career: Career) -> void:
 		TransferRules.after_week(career)
 		ProSeason.after_week(career)
 		Scouting.after_week(career)
-		JobRules.after_week(career, confidence)
+	else:
+		CountyBoard.after_week(career)
+	JobRules.after_week(career, confidence)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	WorldNews.after_week(career)
 	_pick_teams(career)

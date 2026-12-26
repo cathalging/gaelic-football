@@ -44,6 +44,8 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 	LeagueRules.build_fixtures(career, rng)
 	if world == Career.PRO:
 		Finance.set_up(career)
+	else:
+		CountyBoard.set_up(career)
 	return career
 
 
@@ -61,10 +63,12 @@ static func clubs_of(world: String) -> Array[ClubData]:
 static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
 	var is_pro := career.world == Career.PRO
+	var reputation := career.managed_club.reputation
 	if is_pro:
-		var reputation := career.managed_club.reputation
 		Finance.end_season(career)
-		JobRules.judge_season(career, reputation)
+	else:
+		CountyBoard.end_season(career)
+	JobRules.judge_season(career, reputation)
 	var next := LeagueRules.next_divisions(career)
 	career.season += 1
 	career.current_round = 1
@@ -82,9 +86,9 @@ static func start_next_season(career: Career) -> void:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
 	else:
 		_turn_counties_over(career, rng)
+		CountyBoard.start_season(career)
 	SquadRules.replace_unavailable(career.managed_club)
-	if is_pro:
-		JobRules.start_season(career)
+	JobRules.start_season(career)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
 
@@ -137,6 +141,7 @@ static func _season_record(career: Career) -> SeasonRecord:
 	for number in range(1, career.leagues.size() + 1):
 		record.champions.append(LeagueRules.champion(career, number))
 	if career.world == Career.COUNTY:
+		record.managed_championship = CountyBoard.reached(career, career.managed_club)
 		record.cup_winner = ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND)
 		record.second_cup_winner = ChampionshipRules.winner(career, ChampionshipRules.TAILTEANN)
 		for province: String in CountyWorld.PROVINCES:

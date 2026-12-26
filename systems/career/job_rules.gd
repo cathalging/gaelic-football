@@ -1,6 +1,7 @@
 class_name JobRules
 extends RefCounted
-## JobRules — losing a job, being offered another, and moving to it. For professional careers.
+## JobRules — losing a job, being offered another, and moving to it. The same for clubs
+## and counties.
 ##
 ## Offers come as messages, and answering one is how a manager moves. A manager without a job
 ## picks from clubs that will have them at once, so nobody is ever left with nothing to do.
@@ -41,7 +42,8 @@ static func after_week(career: Career, confidence_before: int) -> void:
 				"The board expected better than this. It asked you to %s%s.\n\n%s" % [
 				_aim(club), ", and the club is in debt" if club.balance < 0 else "",
 				"If things don't improve soon, it will look for another manager." \
-				if career.can_be_sacked else "It will not be generous with next season's budgets."])
+				if career.can_be_sacked else ("It won't forget this." if club.is_county \
+				else "It will not be generous with next season's budgets.")])
 
 
 ## When a season has been judged: how the manager's standing changes. Call before clubs move
@@ -50,7 +52,11 @@ static func judge_season(career: Career, old_reputation: int) -> void:
 	var club := career.managed_club
 	var position := LeagueRules.position_of(career, club)
 	var change := clampi(club.aim_position - position, -3, 3) + (2 if position == 1 else 0)
-	if CupRules.winner(career) == club:
+	if club.is_county:
+		var stages := CountyBoard.reached(career, club) - club.aim_championship
+		change += clampi(stages, -2, 3) \
+				+ 3 * int(ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND) == club)
+	elif CupRules.winner(career) == club:
 		change += 3
 	# A manager who stays at a club comes to be seen as about as big as it is.
 	var pull := clampi(roundi((old_reputation - standing(career)) * 0.25), -2, 2)
@@ -112,16 +118,17 @@ static func _ask(career: Career, kind: String, title: String, text: String,
 	for club in clubs:
 		choices.append("Join %s" % club.club_name)
 		ids.append(club.id)
-		text += "\n%s: %s, rated %d. Aim: %s. Budget %s." % [
+		text += "\n%s: %s, rated %d. Aim: %s." % [
 				club.club_name, LeagueRules.league_of(career, club).league_name,
-				SquadRules.team_rating(club), _aim(club),
-				PlayerMarket.money_text(club.transfer_budget)]
+				SquadRules.team_rating(club), _aim(club)]
+		if not club.is_county:
+			text += " Budget %s." % PlayerMarket.money_text(club.transfer_budget)
 	choices.append_array(more_choices)
 	Inbox.ask(career, kind, title, text, choices, weeks).club_ids = ids
 
 
 static func _aim(club: ClubData) -> String:
-	return Finance.aim_text(club).to_lower()
+	return CountyBoard.aim_text(club) if club.is_county else Finance.aim_text(club).to_lower()
 
 
 ## Answer an offer. A choice past the clubs is to stay. Returns false, having changed nothing,
@@ -155,8 +162,10 @@ static func _move_to(career: Career, club: ClubData) -> void:
 	club.scouting = old.scouting
 	old.scouting = []
 	SquadRules.replace_unavailable(club)
-	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,
-			"You are the new manager of %s. The board wants you to %s.\n\nTransfer budget %s, and %s a week to spare for wages. %s" % [
-			club.club_name, _aim(club), PlayerMarket.money_text(club.transfer_budget),
-			PlayerMarket.money_text(maxi(Finance.wage_room(club), 0)),
-			TransferRules.window_text(career)])
+	var text := "You are the new manager of %s. The board wants you to %s." % [club.club_name, _aim(club)]
+	if not club.is_county:
+		text += "\n\nTransfer budget %s, and %s a week to spare for wages. %s" % [
+				PlayerMarket.money_text(club.transfer_budget),
+				PlayerMarket.money_text(maxi(Finance.wage_room(club), 0)),
+				TransferRules.window_text(career)]
+	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, text)

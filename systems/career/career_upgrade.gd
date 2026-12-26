@@ -15,6 +15,8 @@ static func upgrade(career: Career, from_version: int) -> void:
 		Finance.set_up(career)   # version 3: professional clubs have money
 	if from_version < 4 and career.world == Career.COUNTY:
 		_to_4(career)
+	if from_version < 5 and career.world == Career.COUNTY:
+		CountyBoard.set_up(career)   # version 5: counties have boards
 
 
 ## Version 4: the county season goes on after the league, and has free weekends.

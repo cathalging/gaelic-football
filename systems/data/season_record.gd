@@ -16,3 +16,5 @@ class_name SeasonRecord
 ## The managed club's division and league position that season.
 @export var managed_division: int = 0
 @export var managed_position: int = 0
+## How far the managed county got in the championship: a CountyBoard.Reached.
+@export var managed_championship: int = 0
