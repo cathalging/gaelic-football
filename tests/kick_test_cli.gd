@@ -1,0 +1,167 @@
+extends SceneTree
+## Checks charging kicks, the power bar's stages and hand passes in the played match.
+## Run: godot --headless --fixed-fps 60 --path . -s tests/kick_test_cli.gd
+## Exits with code 1 if any check fails.
+
+const SPOT := Vector2(-200.0, 40.0)
+
+var _match: Node = null
+var _seat: PlayerInput = null
+var _ball: Ball = null
+var _failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_check_stages()
+	_check_ring_speed()
+	await _start_match()
+	await _check_hand_pass()
+	await _check_kick_pass()
+	await _check_ai_charges()
+	await _check_spam()
+	print("Kick checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
+	quit(1 if _failures > 0 else 0)
+
+
+func _check_stages() -> void:
+	_check("the green is accurate", KickPower.spread(KickPower.RISKY_FROM) == 0.0)
+	_check("the amber costs a little, the red a lot", is_equal_approx(
+			KickPower.spread(KickPower.WILD_FROM), KickPower.RISKY_SPREAD)
+			and is_equal_approx(KickPower.spread(1.0), KickPower.WILD_SPREAD))
+	var steady := true
+	for i in 100:
+		var step := KickPower.spread((i + 1) / 100.0) - KickPower.spread(i / 100.0)
+		steady = steady and step >= 0.0 and step < 0.02
+	_check("accuracy falls away with no jumps", steady)
+
+
+func _check_ring_speed() -> void:
+	var quicker := true
+	for degrees in range(0, 181, 5):
+		quicker = quicker and TackleRules.fill_time(degrees, true) < TackleRules.fill_time(degrees)
+	_check("the ring fills faster against a charging kick, from every angle", quicker)
+
+
+func _check_hand_pass() -> void:
+	var passer := await _give_ball(_match._team_a[7])
+	passer._pass_phase = 2   # tapped, and waiting to see if it is a double tap
+	_check("a hand pass doesn't bring the tackle on", not passer.is_charging_kick())
+	passer.cancel_windup()
+	for gap: float in [60.0, 100.0, 140.0]:
+		passer = await _give_ball(_match._team_a[7])
+		var mate: AIPlayer = _match._team_a[8]
+		mate.global_position = SPOT + passer.aim_dir * gap
+		mate.velocity = Vector2.ZERO
+		var kick := passer.next_kick()
+		var reach := BallPhysics.hand_pass_distance(kick["power"])
+		_check("a hand pass drops to a team-mate %d px away" % gap, absf(reach - gap) < 5.0)
+		mate.global_position = Vector2(600.0, 400.0)
+	passer = await _give_ball(_match._team_a[7])
+	_check("with nobody in line it goes full length", passer.next_kick()["power"] == 1.0)
+
+
+func _check_kick_pass() -> void:
+	for power: float in [0.5, 1.0]:
+		var widest := 0.0
+		for i in 12:
+			var passer := await _give_ball(_match._team_a[7])
+			var aim := passer.aim_dir
+			passer._pass_phase = 3
+			passer._pass_held_t = KickPower.charge_time(power)
+			if i == 0:
+				_check("charging a kick brings the tackle on", passer.is_charging_kick())
+				_check("the preview shows the error at power %.1f" % power,
+						is_equal_approx(passer.next_kick()["spread"], KickPower.spread(power)))
+			passer._fire_kick_pass(power)
+			widest = maxf(widest, absf(aim.angle_to(_ball.velocity)))
+		if power == 0.5:
+			_check("a kick pass in the green goes where it is aimed", widest < 0.001)
+		else:
+			_check("a kick pass in the red strays, but no more than shown",
+					widest > 0.02 and widest <= KickPower.WILD_SPREAD + 0.001)
+
+
+## An AI has to charge a kick too, and losing the ball stops it.
+func _check_ai_charges() -> void:
+	var carrier: AIPlayer = _match._team_b[7]
+	await _give_ball(carrier)
+	carrier._begin_ai_shot(false)
+	var ticks := 0
+	while carrier.is_carrying and ticks < 120:
+		carrier.global_position = SPOT
+		await physics_frame
+		ticks += 1
+	var wanted := KickPower.charge_time(AIBrain.point_power(SPOT.distance_to(carrier._goal_centre))) * 60.0
+	_check("an AI takes time over a kick", absf(ticks - wanted) <= 3.0)
+	await _give_ball(carrier)
+	carrier._begin_ai_shot(false)
+	_match._team_a[7].steal_from(carrier)
+	_check("a tackle stops the kick", not carrier.is_charging_kick())
+
+
+## Even against a carrier who never stops charging, mashing tackle must not win the ball.
+func _check_spam() -> void:
+	for gap: int in [4, 8, 10]:
+		var wins := 0
+		for degrees: float in [0.0, 90.0, 180.0]:
+			var carrier: AIPlayer = _match._team_b[7]
+			await _give_ball(carrier)
+			var defender: AIPlayer = _match._team_a[7]
+			_match._assign(_seat, defender)
+			for i in 120:
+				_seat._pressed["tackle"] = i % gap < gap / 2
+				carrier._begin_ai_kick(KickForecast.POINT, 1.0)
+				carrier.global_position = SPOT
+				carrier.facing = Vector2.LEFT
+				carrier.steps_taken = 0.0
+				defender.global_position = SPOT + Vector2(-40.0, 0.0).rotated(deg_to_rad(degrees))
+				await physics_frame
+				if not carrier.is_carrying:
+					wins += int(_match._play_state == 0 and not carrier.is_down())
+					break
+			_seat._pressed["tackle"] = false
+		_check("mashing every %d frames doesn't win it from a charging carrier" % gap, wins == 0)
+
+
+func _start_match() -> void:
+	var config := MatchConfig.new()
+	var slot := MatchPlayerSlot.new()
+	slot.is_keyboard = false   # aims where the player faces
+	slot.team = 0
+	config.slots.append(slot)
+	root.get_node("GameManager").match_config = config
+	_match = load("res://scenes/match/MatchScene.tscn").instantiate()
+	root.add_child(_match)
+	await _frames(3)
+	_seat = _match._slots[0]
+	_ball = _match._ball
+
+
+## Put the ball in `player`'s hands at SPOT, with everyone else well out of the way.
+func _give_ball(player: AIPlayer) -> AIPlayer:
+	_match._cancel_tackles()
+	_match._play_state = 0   # LIVE
+	for p: AIPlayer in _match._all_players():
+		p.reset_for_restart(p.home_position)
+		p.global_position = Vector2(100.0 + p.jersey * 40.0, 450.0 * (1 if p.team == 0 else -1))
+	player.global_position = SPOT
+	player.pick_up_ball()
+	if player.team == 0:
+		_match._assign(_seat, player)
+	await _frames(2)
+	return player
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _check(what: String, passed: bool) -> void:
+	print("%s  %s" % ["ok  " if passed else "FAIL", what])
+	if not passed:
+		_failures += 1

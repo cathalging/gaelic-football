@@ -334,6 +334,7 @@ func _process_carry(p: SimPlayer, dt: float) -> void:
 
 
 func _force_drop(p: SimPlayer) -> void:
+	p.cancel_kick()
 	p.is_carrying  = false
 	p.carry_timer  = 0.0
 	p.steps_taken  = 0.0
@@ -350,7 +351,7 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 		return
 	var carrier := _enemy_carrier_of(p)
 	if carrier != null and p.pos.distance_to(carrier.pos) <= AIPlayer.TACKLE_ENGAGE_RADIUS:
-		p.engage_time += dt
+		p.engage_time += dt * TackleRules.charging_rate(carrier.kick != &"")
 	else:
 		p.engage_time = 0.0
 
@@ -404,16 +405,19 @@ func _go_for_shot(p: SimPlayer, dt: float) -> bool:
 
 func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	p.carry_timer += dt
+	if p.kick != &"":
+		_charge_kick(p, dt)
+		return
 	if p.carry_timer < AIPlayer.DECISION_DELAY:
 		_move_dir(p, _carry_steer_dir(p), _carry_speed(p), dt)
 		return
 
 	var dist_goal := p.pos.distance_to(p.goal_centre)
 	if dist_goal < AIPlayer.SHOOT_RANGE:
-		_ai_shoot(p, _goal_lane_clear(p))
+		_begin_shot(p, _goal_lane_clear(p))
 		return
 	if dist_goal < AIPlayer.EASY_POINT_RANGE and not _goal_lane_clear(p):
-		_ai_shoot(p, false)
+		_begin_shot(p, false)
 		return
 
 	var pressured := _nearest_enemy_distance(p) < AIBrain.pressure_range(dist_goal, AIPlayer.POINT_RANGE,
@@ -423,21 +427,64 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if (p.pressured_for >= _tactics(p).composure or stuck) and p.pass_cd <= 0.0:
 		var target := _best_pass_target(p)
 		if target != null:
-			_ai_pass_to(p, target)
+			_begin_pass(p, target)
 			return
 		if dist_goal < AIPlayer.POINT_RANGE:
-			_ai_shoot(p, false)
+			_begin_shot(p, false)
 			return
 
-	if p.steps_taken > 2.5:
-		p.steps_taken = 0.0
-		p.solo_slow   = AIPlayer.SOLO_SLOW_DURATION
+	if _solo(p):
 		return
 
 	var steer := _carry_steer_dir(p)
 	if pressured:
 		_maybe_dash(p, steer)
 	_move_dir(p, steer, _carry_speed(p), dt)
+
+
+func _solo(p: SimPlayer) -> bool:
+	if p.steps_taken <= 2.5:
+		return false
+	p.steps_taken = 0.0
+	p.solo_slow   = AIPlayer.SOLO_SLOW_DURATION
+	return true
+
+
+# ── Charging a kick (mirrors AIPlayer._begin_ai_pass and friends) ─────────────────--
+
+func _begin_pass(p: SimPlayer, target: SimPlayer) -> void:
+	var dist := p.pos.distance_to(_pass_spot(p, target))
+	if dist <= AIPlayer.HAND_PASS_RANGE:
+		_ai_pass_to(p, target)
+		return
+	p.kick_target = target
+	_begin_kick(p, KickForecast.KICK_PASS, BallPhysics.kick_pass_power_for_distance(dist))
+
+
+func _begin_shot(p: SimPlayer, go_for_goal: bool) -> void:
+	_begin_kick(p, KickForecast.GOAL if go_for_goal else KickForecast.POINT, _shot_power(p, go_for_goal))
+
+
+func _begin_kick(p: SimPlayer, kind: StringName, power: float) -> void:
+	p.kick       = kind
+	p.kick_power = power
+	p.kick_time  = 0.0
+
+
+func _charge_kick(p: SimPlayer, dt: float) -> void:
+	p.kick_time += dt
+	if p.kick_time < KickPower.charge_time(p.kick_power):
+		_solo(p)
+		var settled := p.pos.distance_to(p.goal_centre) < AIPlayer.AI_SETTLE_RANGE
+		_move_dir(p, _carry_steer_dir(p), 0.0 if settled else _carry_speed(p), dt)
+		return
+	var kind := p.kick
+	var target := p.kick_target
+	p.cancel_kick()
+	if kind == KickForecast.KICK_PASS:
+		_ai_pass_to(p, target)
+	else:
+		_ai_shoot(p, kind == KickForecast.GOAL and _goal_lane_clear(p))
 
 
 func _carry_is_stuck(p: SimPlayer, dt: float) -> bool:
@@ -457,13 +504,14 @@ func _ai_shoot(p: SimPlayer, go_for_goal: bool) -> void:
 	var dir := (aim - p.pos).normalized()
 	p.is_carrying = false
 	p.carry_timer = 0.0
-	var power := 0.85
-	if not go_for_goal:
-		power = clampf(p.pos.distance_to(p.goal_centre) / AIPlayer.POINT_RANGE, 0.45, 1.0)
-	_shoot_ball(p, dir, power, go_for_goal)
+	_shoot_ball(p, dir, _shot_power(p, go_for_goal), go_for_goal)
 
 
-## Release a shot in `dir`, applying the accuracy spread (range + pressure + overcharge),
+func _shot_power(p: SimPlayer, go_for_goal: bool) -> float:
+	return AIPlayer.AI_GOAL_POWER if go_for_goal else AIBrain.point_power(p.pos.distance_to(p.goal_centre))
+
+
+## Release a shot in `dir`, applying the accuracy spread (range + pressure + power),
 ## crediting `p` as the shooter so a score can be attributed (mirrors AIPlayer._shoot_ball).
 func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> void:
 	_st.ball.shooter = p
@@ -478,9 +526,8 @@ func _shot_spread(p: SimPlayer, power: float) -> float:
 	var range_factor := clampf(dist / AIPlayer.POINT_RANGE, 0.0, 1.0)
 	var pressure := 1.0 - clampf(_nearest_enemy_distance(p) / AIBrain.SHOT_PRESSURE, 0.0, 1.0)
 	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
-	var overcharge := clampf((power - AIPlayer.OVERCHARGE_KNEE) / (1.0 - AIPlayer.OVERCHARGE_KNEE), 0.0, 1.0)
 	var accuracy := _attr_mult(p.data.shooting if p.data != null else 50, -AIPlayer.SHOOT_ACCURACY_SPREAD)
-	return (difficulty * AIPlayer.MAX_SHOT_SPREAD + overcharge * AIPlayer.OVERCHARGE_SPREAD) * accuracy
+	return (difficulty * AIPlayer.MAX_SHOT_SPREAD + KickPower.spread(power)) * accuracy
 
 
 func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
@@ -491,7 +538,12 @@ func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
 	p.pass_cd     = AIPlayer.PASS_COOLDOWN
 	var dist := p.pos.distance_to(spot)
 	if dist > AIPlayer.HAND_PASS_RANGE:
-		_launch_kick_pass(dir, BallPhysics.kick_pass_power_for_distance(dist), target)
+		var power := BallPhysics.kick_pass_power_for_distance(dist)
+		var spread := KickPower.spread(power) \
+				* _attr_mult(p.data.passing if p.data != null else 50, -AIPlayer.PASS_ACCURACY_SPREAD)
+		if spread > 0.0:
+			dir = dir.rotated(_st.rng.randf_range(-spread, spread))
+		_launch_kick_pass(dir, power, target)
 	else:
 		_launch_hand_pass(dir, BallPhysics.hand_pass_power_for_distance(dist), target)
 
@@ -901,6 +953,7 @@ func _pick_up(p: SimPlayer) -> void:
 	p.has_bounced      = false
 	p.carry_timer      = 0.0
 	p.pressured_for    = 0.0
+	p.cancel_kick()
 	p.tackle_immunity  = AIPlayer.TACKLE_IMMUNITY
 	p.stuck_timer      = 0.0
 	p.stuck_anchor     = p.pos
@@ -986,6 +1039,7 @@ func _miss_tackle(defender: SimPlayer) -> void:
 
 ## Drop possession without any award (the carry-state half of a tackle outcome).
 func _drop_carry(p: SimPlayer) -> void:
+	p.cancel_kick()
 	p.is_carrying = false
 	p.carry_timer = 0.0
 	p.steps_taken = 0.0

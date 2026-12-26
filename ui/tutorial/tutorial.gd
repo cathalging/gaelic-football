@@ -32,11 +32,11 @@ const MECHANICS := [
 	],
 	[
 		"Passing",
-		"A quick [b]tap[/b] of pass plays a short hand pass to a teammate in the direction you are aiming. For distance, [b]double-tap and hold[/b] to wind up a kick pass — the power bar fills while you hold, and the ball travels further the longer you charge. Passes can never score: the ball stops being a shot the moment it leaves your hands.",
+		"A quick [b]tap[/b] of pass plays a short, quick hand pass to a teammate in the direction you are aiming. For distance, [b]double-tap and hold[/b] to wind up a kick pass — the power bar fills while you hold, and the ball travels further the longer you charge. Defenders get a tackle in faster while you charge a kick, but not for a hand pass, so use your hands under pressure. Passes can never score: the ball stops being a shot the moment it leaves your hands.",
 	],
 	[
-		"Shooting & the sweet spot",
-		"[b]Hold shoot[/b] for a point attempt; [b]double-tap and hold[/b] the second press for a goal attempt. A power bar fills fast and has a [color=#7CFC00]green sweet-spot marker[/color]. Releasing near the sweet spot gives the cleanest strike. [b]Overcharging[/b] — holding all the way to the top — sprays the shot off target, so let go a touch early for accuracy.",
+		"Shooting & the power bar",
+		"[b]Hold shoot[/b] for a point attempt; [b]double-tap and hold[/b] the second press for a goal attempt. The power bar fills fast. In the [color=#5CCC5C]green[/color] the kick goes where you aim. In the [color=#FFB81A]amber[/color] it starts to stray, and in the [color=#FF4040]red[/color] it can go well wide. Kick passes work the same way. Dots beside the landing ring show how far off it could go.",
 	],
 	[
 		"Points vs goals",

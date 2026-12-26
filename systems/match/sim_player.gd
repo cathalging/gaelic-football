@@ -30,6 +30,13 @@ var pressured_for := 0.0
 var solo_slow := 0.0
 var stamina := 1.0
 
+## The kick being charged: its kind (see KickForecast), empty for none, who a pass is for,
+## the power it is charging to and the seconds spent so far.
+var kick: StringName = &""
+var kick_target: SimPlayer = null
+var kick_power := 0.0
+var kick_time := 0.0
+
 var stun_timer := 0.0
 var down_time := 0.0         # >0 while a keeper is on the ground after a dive
 var shot_seen := 0.0         # keeper: seconds the current shot on target has been in flight
@@ -48,3 +55,10 @@ var dash_dir := Vector2.RIGHT
 ## Goal centre this player attacks and the unit attack direction (set on spawn).
 var goal_centre := Vector2.ZERO
 var attack_dir := Vector2.RIGHT
+
+
+## Stop charging a kick. Clearing the target also avoids leaving two players holding references
+## to each other, which would never be freed.
+func cancel_kick() -> void:
+	kick = &""
+	kick_target = null

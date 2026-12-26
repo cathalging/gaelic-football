@@ -527,6 +527,7 @@ func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	var other := _slot_controlling(target)
 	if other != null and other != slot:
 		other.controlled = null   # _ensure_seats_assigned will re-seat it next frame
+	target.cancel_windup()
 	target.is_human_controlled = true
 	target.is_selected         = true
 	target.input               = slot
@@ -1391,7 +1392,7 @@ func _update_power_bar() -> void:
 
 ## Show where the ball is going: for a human carrier, the kick they would make now; for a
 ## ball in the air, where it comes down. The kick is forecast from the values that will
-## launch it, so only a shot's random aim error is left out, and that is drawn as a spread.
+## launch it, so only its random aim error is left out, and that is drawn as a spread.
 func _update_kick_preview() -> void:
 	_camera.look_at_spot = Vector2.INF
 	if _halftime_pause or (_play_state != Play.LIVE and _play_state != Play.SET_PIECE):
