@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_hub/match_list.gd" id="1"]
+
+[node name="MatchList" type="Tree"]
+custom_minimum_size = Vector2(0, 200)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 0
+mouse_filter = 1
+hide_root = true
+select_mode = 1
+script = ExtResource("1")
+
+

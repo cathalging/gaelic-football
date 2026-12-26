@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_hub/fixtures_panel.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/match_list.tscn" id="2"]
+
+[node name="FixturesPanel" type="HBoxContainer"]
+theme_override_constants/separation = 28
+script = ExtResource("1")
+
+[node name="Yours" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="YoursHeading" type="Label" parent="Yours"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Your season"
+custom_minimum_size = Vector2(0, 56)
+vertical_alignment = 1
+
+[node name="ClubList" parent="Yours" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Round" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Stepper" type="HBoxContainer" parent="Round"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Previous" type="Button" parent="Round/Stepper"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(72, 56)
+text = "<"
+
+[node name="RoundName" type="Label" parent="Round/Stepper"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+horizontal_alignment = 1
+theme_type_variation = &"HeadingLabel"
+
+[node name="Next" type="Button" parent="Round/Stepper"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(72, 56)
+text = ">"
+
+[node name="RoundList" parent="Round" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[connection signal="pressed" from="Round/Stepper/Previous" to="." method="_on_previous_pressed"]
+[connection signal="pressed" from="Round/Stepper/Next" to="." method="_on_next_pressed"]

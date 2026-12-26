@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_start/career_start.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
+
+[node name="CareerStart" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="MenuBackdrop" parent="." instance=ExtResource("2")]
+layout_mode = 1
+dim = 0.7
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 36
+
+[node name="Page" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Margin/Page"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "MANAGER CAREER"
+horizontal_alignment = 1
+
+[node name="Continue" type="Button" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(640, 64)
+size_flags_horizontal = 4
+text = "Continue"
+
+[node name="Hint" type="Label" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Pick a county to start a new career"
+horizontal_alignment = 1
+
+[node name="Divisions" type="HBoxContainer" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="Footer" type="HBoxContainer" parent="Margin/Page"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="Back" type="Button" parent="Margin/Page/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(280, 64)
+text = "Back"
+
+[node name="Start" type="Button" parent="Margin/Page/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(640, 64)
+disabled = true
+text = "Start career"
+
+[connection signal="pressed" from="Margin/Page/Continue" to="." method="_on_continue_pressed"]
+[connection signal="pressed" from="Margin/Page/Footer/Back" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="Margin/Page/Footer/Start" to="." method="_on_start_pressed"]

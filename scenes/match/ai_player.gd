@@ -174,7 +174,7 @@ const C_MARKER := Color(1.0, 0.88, 0.1)   # yellow selection triangle
 # far the multiplier swings at the extremes (attribute 0 / 100). Kept deliberately
 # modest so player quality is felt without making weak players unplayable.
 const PACE_SPREAD          := 0.18   # ±18% running/chase/carry speed at the extremes
-const SHOOT_ACCURACY_SPREAD := 0.30  # better shooters spray less; worse ones more
+const SHOOT_ACCURACY_SPREAD := 0.70  # better shooters spray less; worse ones more
 const TACKLE_SKILL_SPREAD  := 0.30   # widens/narrows tackle success odds (read in match_scene)
 const STAMINA_SPREAD       := 0.30   # higher = drains slower and recovers faster
 
@@ -428,8 +428,8 @@ func _run_speed() -> float:
 	return WALK_SPEED * _pace_mult()
 
 
-## Tackle-skill multiplier (>1 = better) read by match_scene to widen this defender's
-## tackle success bands (AI roll) or how long a person's clean chance lasts.
+## Tackle-skill multiplier (>1 = better) for how long a person's clean
+## chance lasts. AI tackles use Referee.tackle_contest() instead.
 func tackle_skill() -> float:
 	return _attr_mult(data.tackling if data != null else 50, TACKLE_SKILL_SPREAD)
 

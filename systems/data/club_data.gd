@@ -6,4 +6,14 @@ class_name ClubData
 ## County teams are assembled from club players; flagged here so the call-up
 ## logic in Player Career can treat them differently.
 @export var is_county: bool = false
+## The panel. The first 15 are the starting line-up, in the order of the formation arrays
+## (0 = goalkeeper, 1–6 backs, 7–8 midfield, 9–14 forwards); the rest are substitutes.
 @export var squad: Array[PlayerData] = []
+## Three-letter name for tight spaces, e.g. "KER".
+@export var short_name: String = ""
+## Roughly how good the squad is (0–100). Used to generate players, not in matches.
+@export var strength: int = 50
+## League division this season, 1 (top) to 4. 0 = not in the league.
+@export var division: int = 0
+## How the team plays. null = the baseline default.
+@export var tactics: TacticsData
