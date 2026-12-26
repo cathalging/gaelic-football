@@ -2,14 +2,14 @@ extends Node2D
 ## WarmUp — the players behind the menus: some jog the ball along a loop, others stand and
 ## stretch. Only drawing: these are not AIPlayers and there is no match behind them.
 
-const HOME := Color(0.20, 0.45, 1.00)
-const AWAY := Color(1.00, 0.25, 0.20)
+enum { HOME, AWAY }
+
 const RUN_SPEED := 74.0   # px/s along the flat pitch
 
 ## They solo once in this many run cycles.
 const CYCLES_PER_SOLO := 3
 
-## Joggers: the ends of the line they run up and down, their colour and a head start (px), and whether
+## Joggers: the ends of the line they run up and down, their side and a head start (px), and whether
 ## they have a ball.
 const JOGGERS: Array[Array] = [
 	[Vector2(60, -60), Vector2(850, -60), HOME, 380.0, true],
@@ -17,69 +17,57 @@ const JOGGERS: Array[Array] = [
 	[Vector2(60, 40), Vector2(850, 40), HOME, 120.0, false],
 	[Vector2(30, 64), Vector2(820, 64), HOME, 120.0, false],
 ]
-## Standing players: where, their colour and which way they face (see PlayerFrames).
+## Standing players: where, their side and which way they face (see PlayerFrames).
 const STANDING: Array[Array] = [
 	[Vector2(620, -330), AWAY, 2], [Vector2(668, -318), AWAY, 4], [Vector2(716, -350), AWAY, 3],
 	[Vector2(420, -140), HOME, 1], [Vector2(780, 100), HOME, 5],
 ]
 
+var _figures: Array[PlayerFigure] = []   # joggers, then standing players
+
 
 func _ready() -> void:
-	material = MatchSprites.pixel_art_material()
+	y_sort_enabled = true
+	var sides := {HOME: Appearance.exhibition_club(0), AWAY: Appearance.exhibition_club(1)}
+	for person in JOGGERS + STANDING:
+		var club: ClubData = sides[person[2] if person.size() == 5 else person[1]]
+		var number := _figures.size() + 2
+		var figure := PlayerFigure.new(Appearance.look_of(club.squad[number - 1]), club.home_kit, number)
+		add_child(figure)
+		_figures.append(figure)
 
 
 func _process(_delta: float) -> void:
 	queue_redraw()
-
-
-func _draw() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	var figures: Array[Dictionary] = []
-	for j in JOGGERS:
-		figures.append(_jogger(j[0], j[1], j[2], now * RUN_SPEED + j[3], j[4]))
+	for i in JOGGERS.size():
+		var j := JOGGERS[i]
+		_show_jogger(_figures[i], j[0], j[1], now * RUN_SPEED + j[3], j[4])
 	for i in STANDING.size():
 		var s := STANDING[i]
-		figures.append({"at": s[0], "kit": s[1], "direction": s[2], "anim": &"idle",
-				"frame": int(now * PlayerAnimator.IDLE_FPS + i * 3) % PlayerFrames.FRAME_COUNT, "ball": false})
-	figures.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].y < b["at"].y)
-	for f in figures:
-		_draw_figure(f)
+		var figure := _figures[JOGGERS.size() + i]
+		_place(figure, s[0])
+		figure.show_frame(&"idle", s[2], int(now * PlayerAnimator.IDLE_FPS + i * 3) % PlayerFrames.FRAME_COUNT)
 
 
-## Where a jogger is after covering `distance` px, up and down the line from `a` to `b`.
-func _jogger(a: Vector2, b: Vector2, kit: Color, distance: float, has_ball: bool) -> Dictionary:
+## Someone who has covered `distance` px, up and down the line from `a` to `b`.
+func _show_jogger(figure: PlayerFigure, a: Vector2, b: Vector2, distance: float, has_ball: bool) -> void:
 	var length := a.distance_to(b)
 	var along := fposmod(distance, length * 2.0)
 	var out := along < length
 	var cycle := distance / PlayerAnimator.STRIDE
 	var soloing := has_ball and int(cycle) % CYCLES_PER_SOLO == 0
-	return {
-		"at": a.move_toward(b, along if out else length * 2.0 - along),
-		"kit": kit,
-		"direction": 0 if out else 4,
-		"anim": &"solo" if soloing else (&"carry_run" if has_ball else &"run"),
-		"frame": int(fposmod(cycle, 1.0) * PlayerFrames.FRAME_COUNT),
-		"ball": has_ball,
-	}
+	_place(figure, a.move_toward(b, along if out else length * 2.0 - along))
+	figure.show_frame(&"solo" if soloing else (&"carry_run" if has_ball else &"run"), 0 if out else 4,
+			int(fposmod(cycle, 1.0) * PlayerFrames.FRAME_COUNT), MatchSprites.held_ball() if has_ball else null)
 
 
-func _draw_figure(f: Dictionary) -> void:
-	var at: Vector2 = f["at"]
-	var s := PitchProjection.scale_at(at.y)
-	draw_set_transform(PitchProjection.ground(at), 0.0, Vector2(s, s * 0.5))
-	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
-	draw_set_transform(PitchProjection.ground(at), 0.0, Vector2(s, s))
-	var anchor := Vector3.ZERO
-	if f["ball"]:
-		anchor = PlayerFrames.ball_anchor(f["anim"], f["direction"], f["frame"])
-		if anchor.z < 0.5:
-			_draw_ball(anchor)
-	PlayerFrames.draw(self, f["anim"], f["direction"], f["frame"], f["kit"])
-	if f["ball"] and anchor.z >= 0.5:
-		_draw_ball(anchor)
+func _place(figure: PlayerFigure, at: Vector2) -> void:
+	figure.position = PitchProjection.ground(at)
+	figure.scale = Vector2.ONE * PitchProjection.scale_at(at.y)
 
 
-func _draw_ball(at: Vector3) -> void:
-	var ball := MatchSprites.held_ball()
-	var ball_size := ball.get_size() * PlayerFrames.DRAW_SCALE
-	draw_texture_rect(ball, Rect2(Vector2(at.x, at.y) - ball_size * 0.5, ball_size), false)
+func _draw() -> void:
+	for figure in _figures:
+		draw_set_transform(figure.position, 0.0, figure.scale * Vector2(1.0, 0.5))
+		draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))

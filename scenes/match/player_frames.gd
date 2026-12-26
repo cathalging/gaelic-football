@@ -4,18 +4,22 @@ extends RefCounted
 ##
 ## THE FRAME CONTRACT. Replacement art from any tool drops in with no code changes as long
 ## as it keeps this layout (tools/sprites/render_player.py renders the current sheets):
-##   • one pair of sheets per animation in assets/sprites/player/: `<name>.png` for the
-##     body, `<name>_kit.png` for the jersey and socks in greys, tinted per team here;
+##   • three sheets per animation in assets/sprites/player/: `<name>.png` for the bald body,
+##     `<name>_kit.png` for the jersey and socks, `<name>_hair.png` for hair and beards;
 ##   • FRAME × FRAME px a frame, columns = frames 0..FRAME_COUNT-1;
-##   • rows = the DIRECTIONS facings, clockwise on screen from facing right;
-##   • the ground point between the feet at pixel ORIGIN of every frame.
-## The art is pixel art at its real size, so draw it through pixel_art.gdshader, which keeps
-## the pixels crisp while the camera scales and turns them.
+##   • rows = the DIRECTIONS facings, clockwise on screen from facing right, repeated for
+##     each LookData.Build (ref_* sheets have only the first set, the standard build);
+##   • the ground point between the feet at pixel ORIGIN of every frame;
+##   • hair frames are HAIR_FRAME px, centred on PlayerBodyAnchors.HEAD, with the rows
+##     repeated for each LookData.Hair after BALD and then for the beard.
+## The sheets' colours are stand-ins and the kit is data, both turned into each player's own
+## colours by player_figure.gdshader. Draw people with PlayerFigure, not from here.
 ## Where the held ball sits in each frame comes from PlayerBallAnchors.
 
 const FRAME       := 48
 const FRAME_COUNT := 8
 const DIRECTIONS  := 8
+const HAIR_FRAME  := 24
 const ORIGIN      := Vector2(24.0, 37.0)
 ## Height of a standing player inside a frame, in frame px.
 const FIGURE_HEIGHT := 31.0
@@ -30,25 +34,34 @@ const ANIMATIONS: Array[StringName] = [
 	&"knocked_forward", &"knocked_back",
 ]
 
-# Loaded sheets, animation → [body, kit]. Shared by every player.
+# Loaded sheets, animation → [body, kit, hair]. Shared by every player.
 static var _sheets: Dictionary = {}
 
 
-## Draw one frame on `canvas`, with the ground point at the canvas item's current origin.
-static func draw(canvas: CanvasItem, anim: StringName, direction: int, frame: int, kit: Color) -> void:
-	var source := Rect2(frame * FRAME, direction * FRAME, FRAME, FRAME)
-	var target := Rect2(-ORIGIN * DRAW_SCALE, Vector2(FRAME, FRAME) * DRAW_SCALE)
+## Draw one frame of someone with this look, with the ground point at the canvas item's
+## current origin. The colours are passed to the canvas item's shader as they are.
+static func draw(canvas: CanvasItem, anim: StringName, direction: int, frame: int, look: LookData,
+		body_color: Color, kit_color: Color) -> void:
 	var sheets := _sheets_for(anim)
-	canvas.draw_texture_rect_region(sheets[0], target, source)
-	canvas.draw_texture_rect_region(sheets[1], target, source, kit)
-
-
-## Draw one frame's shape in a single colour, for a canvas item using silhouette.gdshader.
-static func draw_silhouette(canvas: CanvasItem, anim: StringName, direction: int, frame: int, color: Color) -> void:
-	var source := Rect2(frame * FRAME, direction * FRAME, FRAME, FRAME)
+	var set_row := look.build * DIRECTIONS if sheets[0].get_height() > DIRECTIONS * FRAME else 0
+	var source := Rect2(frame * FRAME, (set_row + direction) * FRAME, FRAME, FRAME)
 	var target := Rect2(-ORIGIN * DRAW_SCALE, Vector2(FRAME, FRAME) * DRAW_SCALE)
-	for sheet in _sheets_for(anim):
-		canvas.draw_texture_rect_region(sheet, target, source, color)
+	canvas.draw_texture_rect_region(sheets[0], target, source, body_color)
+	canvas.draw_texture_rect_region(sheets[1], target, source, kit_color)
+
+	var head: Vector2i = PlayerBodyAnchors.HEAD[anim][direction * FRAME_COUNT + frame]
+	target = Rect2((Vector2(head) - Vector2.ONE * HAIR_FRAME * 0.5) * DRAW_SCALE,
+			Vector2.ONE * HAIR_FRAME * DRAW_SCALE)
+	if look.has_beard:
+		_draw_hair(canvas, sheets[2], LookData.Hair.size() - 1, direction, frame, target, body_color)
+	if look.hair != LookData.Hair.BALD:
+		_draw_hair(canvas, sheets[2], look.hair - 1, direction, frame, target, body_color)
+
+
+static func _draw_hair(canvas: CanvasItem, sheet: Texture2D, style: int, direction: int, frame: int,
+		target: Rect2, color: Color) -> void:
+	var source := Rect2(frame * HAIR_FRAME, (style * DIRECTIONS + direction) * HAIR_FRAME, HAIR_FRAME, HAIR_FRAME)
+	canvas.draw_texture_rect_region(sheet, target, source, color)
 
 
 ## Where the held ball sits in a frame: x/y in world px from the feet, z = 1 if it is in
@@ -62,5 +75,6 @@ static func ball_anchor(anim: StringName, direction: int, frame: int) -> Vector3
 
 static func _sheets_for(anim: StringName) -> Array:
 	if not _sheets.has(anim):
-		_sheets[anim] = [load(SHEET_DIR + anim + ".png"), load(SHEET_DIR + anim + "_kit.png")]
+		_sheets[anim] = [load(SHEET_DIR + anim + ".png"), load(SHEET_DIR + anim + "_kit.png"),
+				load(SHEET_DIR + anim + "_hair.png")]
 	return _sheets[anim]

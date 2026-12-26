@@ -72,6 +72,7 @@ static func create(club_name: String, career_seed: int) -> Career:
 		career.clubs.append(club)
 		if club.club_name == club_name:
 			career.managed_club = club
+	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
 	return career
 
@@ -91,7 +92,17 @@ static func start_next_season(career: Career) -> void:
 			club.squad[i] = _a_year_older(career, club, club.squad[i], rng)
 		if club != career.managed_club:
 			SquadRules.pick_best(club)
+	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
+
+
+## Kits for clubs and looks for players that have none yet. Has its own randomness, so that
+## changing how looks are made up doesn't change anyone's players or fixtures.
+static func _dress(career: Career) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career.career_seed, career.season, "looks"])
+	for club in career.clubs:
+		Appearance.assign(club, rng)
 
 
 static func _season_record(career: Career) -> SeasonRecord:

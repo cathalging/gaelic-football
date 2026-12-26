@@ -11,9 +11,7 @@ signal card_shown(is_red: bool)
 
 enum _Sign { NONE, ADVANTAGE, FREE, CARD }
 
-const KIT := Color(0.20, 0.20, 0.25)   # black, unlike either team or the keepers
 const CARD_COLORS := {Referee.Card.YELLOW: Color(0.98, 0.84, 0.16), Referee.Card.RED: Color(0.88, 0.14, 0.14)}
-const CARD_SIZE := Vector2(5.0, 7.0)   # in art pixels
 
 # Where to stand: behind the attack and on the far side, out of the way of the play.
 const TRAIL      := 125.0
@@ -35,6 +33,7 @@ const SIGNAL_FPS := 12.0
 ## Wired by match_scene.
 var ball: Ball = null
 var players: Array = []
+var kit := KitData.new()
 ## True during the goal replay, when match_scene shows recorded frames.
 var replay := false
 
@@ -52,10 +51,14 @@ var _anim: StringName = &"ref_idle"
 var _direction := 0
 var _frame := 0
 var _phase := 0.0
+var _look := LookData.new()
+var _figure: PlayerFigure = null
 
 
 func _ready() -> void:
-	material = MatchSprites.pixel_art_material()
+	_look.hair  = LookData.Hair.CROPPED
+	_figure = PlayerFigure.new(_look, kit)
+	add_child(_figure)
 
 
 # ── Signals ───────────────────────────────────────────────────────────────────
@@ -181,14 +184,10 @@ func _draw() -> void:
 	var base := PitchProjection.ground(gp) - gp
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
-	draw_set_transform(base, 0.0, Vector2(s, s))
-	PlayerFrames.draw(self, _anim, _direction, _frame, KIT)
-	if _anim == &"ref_card" and _card != Referee.Card.NONE:
-		var at := PlayerFrames.ball_anchor(_anim, _direction, _frame)
-		var size := CARD_SIZE * PlayerFrames.DRAW_SCALE
-		var card := Rect2(Vector2(at.x, at.y) - size * 0.5, size)
-		draw_rect(card.grow(PlayerFrames.DRAW_SCALE), MatchSprites.OUTLINE)
-		draw_rect(card, CARD_COLORS[_card])
+	_figure.transform = Transform2D(0.0, Vector2(s, s), 0.0, base)
+	var holds_card := _anim == &"ref_card" and _card != Referee.Card.NONE
+	_figure.show_frame(_anim, _direction, _frame,
+			MatchSprites.card(CARD_COLORS[_card]) if holds_card else null)
 
 
 # ── Goal replay ───────────────────────────────────────────────────────────────

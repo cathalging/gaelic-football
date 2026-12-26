@@ -40,14 +40,17 @@ var _p: AIPlayer = null
 ## Chooses the animation frame. Reads the player, never changes it.
 var animator := PlayerAnimator.new()
 
-var _glow := PlayerGlow.new()
+var _glow: PlayerGlow = null
+var _figure: PlayerFigure = null
 
 
 func _ready() -> void:
 	if _p == null:
 		_p = get_parent() as AIPlayer
-	material = MatchSprites.pixel_art_material()
+	_glow = PlayerGlow.new(_p.look)
 	add_child(_glow)
+	_figure = PlayerFigure.new(_p.look, _p.kit, _p.jersey)
+	add_child(_figure)
 	if _p.ball != null:
 		_p.ball.released.connect(_on_ball_released)
 
@@ -72,7 +75,8 @@ func _draw() -> void:
 	# moved) physics body:
 	#   • the GROUND plane (flattened ellipse) — shadow, facing chevron and the status
 	#     rings, which read best lying flat around the feet like a broadcast overlay;
-	#   • the UPRIGHT figure — the depth-scaled animation frame standing feet-on-ground;
+	#   • the UPRIGHT figure — the depth-scaled animation frame standing feet-on-ground,
+	#     drawn by the child PlayerFigure, on top of everything drawn here;
 	#   • the UPRIGHT labels — selection marker, step dots, stun, anchored above
 	#     the head. (KickPreview shows the aim.)
 	var gp   := _p.global_position
@@ -101,12 +105,15 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 8.0, 0.0, TAU, 32, glow, 4.0, true)
 
 	# ── Upright billboard ───────────────────────────────────────────────────────
-	draw_set_transform(base, 0.0, Vector2(s, s))
-	_glow.transform = Transform2D(0.0, Vector2(s, s), 0.0, base)
+	var standing := Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base)
+	_glow.transform = standing
 	_glow.show_frame(glow, GLOW_WIDTH, animator.anim, animator.direction, animator.frame)
-	_draw_figure()
+	_figure.transform = standing
+	_figure.show_frame(animator.anim, animator.direction, animator.frame,
+			MatchSprites.held_ball() if animator.shows_ball else null)
 
 	# ── Upright labels (above the head) ──────────────────────────
+	draw_set_transform(base, 0.0, Vector2(s, s))
 	if _p.is_selected:
 		var tip   := Vector2(0.0, SEL_Y)
 		var left  := tip + Vector2(-7.0, -13.0)
@@ -132,25 +139,6 @@ func _glow_color() -> Color:
 		TackleRules.Phase.WHITE:  return C_GLOW_WHITE
 		TackleRules.Phase.FADING: return C_GLOW_LATE
 	return Color.TRANSPARENT
-
-
-## The animated figure, with the ball in front of or behind it while it is held.
-func _draw_figure() -> void:
-	var a := animator
-	var held := Vector3.ZERO
-	if a.shows_ball:
-		held = PlayerFrames.ball_anchor(a.anim, a.direction, a.frame)
-		if held.z < 0.5:
-			_draw_held_ball(held)
-	PlayerFrames.draw(self, a.anim, a.direction, a.frame, _p._c_body)
-	if a.shows_ball and held.z >= 0.5:
-		_draw_held_ball(held)
-
-
-func _draw_held_ball(at: Vector3) -> void:
-	var held := MatchSprites.held_ball()
-	var size := held.get_size() * PlayerFrames.DRAW_SCALE   # same pixel size as the figure
-	draw_texture_rect(held, Rect2(Vector2(at.x, at.y) - size * 0.5, size), false)
 
 
 ## A small ground-plane arrow at the feet pointing where the player faces. The figure

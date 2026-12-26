@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## Where the held ball sits in each player frame: x and y in frame pixels from the
 ## feet, and z = 1 when the ball is in front of the body, 0 when the body hides it.
-## Index = direction * 8 + frame. Animations with no ball are left out.
+## Animations with no ball are left out.
+## Index = direction * 8 + frame.
 
 const ANCHORS: Dictionary = {
 	&"carry": [
