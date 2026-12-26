@@ -50,9 +50,9 @@ res://
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
 ├── assets/                # Art, audio, fonts
-│   └── sprites/player/    #   player sprite sheets, rendered by tools/sprites/
+│   └── sprites/           #   player sheets and crowd, made by tools/sprites/
 └── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
-    └── sprites/           #   Blender script and poses for the player sheets
+    └── sprites/           #   Blender script for the players, Pillow script for the crowd
 ```
 
 **Rule of thumb for where code goes:**
@@ -336,7 +336,12 @@ tunables, with their home file:
   it crisp at any scale; the art style Cathal chose is pixel art. `SPRITE_HEIGHT` in `player_visual.gd` sets the player size. While the ball is
   held, `PlayerVisual` draws it, not `ball.gd`. To re-render the sheets:
   `pip install bpy`, then `python tools/sprites/render_player.py [animation ...]`.
-- **Visual reads.** The crossbar is drawn in a warm colour (`pitch.gd`); the ball
+- **Pixel-art scenery.** The pitch, goals (`goal_art.gd`) and stands (`crowd.gd`) are
+  drawn by code from `PitchGeometry` and `PitchProjection`, once at load, into a
+  `PixelLayer`, which gives them the same pixel size as the players. So changing the pitch
+  size, the projection or `SPRITE_HEIGHT` needs no new art. Spectators are one MultiMesh
+  animated on the GPU; `cheer(team, is_goal)` makes one side's support jump.
+- **Visual reads.** The crossbar is drawn in a warm colour (`goal_art.gd`); the ball
   gains a ring when it's above crossbar height (`ball.gd`).
 
 ---

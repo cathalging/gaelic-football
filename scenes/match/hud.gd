@@ -45,6 +45,7 @@ var _tackle_cursor:  ColorRect = null
 
 
 func _ready() -> void:
+	_outline_text()
 	_power_bar.visible   = false
 	_event_label.visible = false
 	_setup_power_marker()
@@ -54,6 +55,14 @@ func _ready() -> void:
 	_setup_tackle_meter()
 	_setup_possession()
 	_setup_card()
+
+
+## Give all HUD text a dark outline, so it reads over white lines and the crowd.
+func _outline_text() -> void:
+	var outlined := Theme.new()
+	outlined.set_constant("outline_size", "Label", 8)
+	outlined.set_color("font_outline_color", "Label", Color(0.06, 0.06, 0.1, 0.9))
+	$UIRoot.theme = outlined
 
 
 func _setup_clock_label() -> void:

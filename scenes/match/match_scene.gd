@@ -50,6 +50,7 @@ const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 
 @onready var _camera: BroadcastCamera = $BroadcastCamera
 @onready var _crowd_audio: Node = $CrowdAudio
+@onready var _crowd: Node2D = $Crowd
 
 var _sfx: AudioStreamPlayer = null
 const _SFX_WHISTLE  := "res://assets/audio/whistle.wav"
@@ -1138,6 +1139,7 @@ func _check_scoring() -> void:
 
 
 func _score_for_home(is_goal: bool) -> void:
+	_crowd.cheer(0, is_goal)
 	if is_goal:
 		_home_goals += 1
 		_credit_scorer(_ball.shooter, true)
@@ -1155,6 +1157,7 @@ func _score_for_home(is_goal: bool) -> void:
 
 
 func _score_for_away(is_goal: bool) -> void:
+	_crowd.cheer(1, is_goal)
 	if is_goal:
 		_away_goals += 1
 		_credit_scorer(_ball.shooter, true)
