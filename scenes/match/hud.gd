@@ -17,6 +17,8 @@ var _team_colors: Array[Color] = [Color(0.40, 0.62, 1.0), Color(1.0, 0.42, 0.42)
 var _team_names: Array[String] = ["HOME", "AWAY"]
 var _possession := -2     # cached so we only restyle on change (-1 loose, 0/1 team)
 const C_POSS_NONE := Color(0.8, 0.8, 0.8)
+## Behind the score and possession, so a green team's name reads over the grass.
+const BACKING_PAD := 10.0
 
 # Per-seat player panels (bottom-left, stacked) — a colour-coded label
 # per human seat, so players can be told apart. Built by setup_player_hud.
@@ -49,6 +51,7 @@ func _ready() -> void:
 	_power_bar.draw.connect(_draw_power_stages)
 	update_score(0, 0, 0, 0)
 	_setup_clock_label()
+	_setup_score_backing()
 	_setup_status_label()
 	_setup_possession()
 	_setup_card()
@@ -79,6 +82,29 @@ func _setup_clock_label() -> void:
 	_clock_label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	_clock_label.text = "H1  00:00"
 	$UIRoot.add_child(_clock_label)
+
+
+## A dark panel behind both teams, the score and the clock, as wide as the names need.
+func _setup_score_backing() -> void:
+	var box := $UIRoot/ScoreBox as Container
+	box.sort_children.connect(box.queue_redraw)
+	box.draw.connect(func() -> void:
+		var home := box.get_node("HomeName") as Label
+		var away := box.get_node("AwayName") as Label
+		# The names stretch to keep the score in the middle, so go by the text of the longer one.
+		var wide := maxf(home.get_minimum_size().x, away.get_minimum_size().x)
+		var area := Rect2(home.get_rect().end.x - wide, 0.0, 0.0, 0.0)
+		area.end = Vector2(away.position.x + wide,
+				_clock_label.position.y + _clock_label.size.y - box.position.y)
+		box.draw_style_box(_backing(), area.grow_individual(BACKING_PAD, 0.0, BACKING_PAD, 4.0)))
+
+
+static func _backing() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Minimap.C_PANEL
+	style.content_margin_left = BACKING_PAD
+	style.content_margin_right = BACKING_PAD
+	return style
 
 
 func _setup_status_label() -> void:
@@ -190,9 +216,10 @@ func _setup_possession() -> void:
 	_poss_label.layout_mode    = 1   # LAYOUT_MODE_ANCHORS
 	_poss_label.offset_left    = 18.0
 	_poss_label.offset_top     = 16.0
-	_poss_label.offset_right   = 220.0
+	_poss_label.offset_right   = 18.0   # grows to fit the name
 	_poss_label.offset_bottom  = 44.0
 	_poss_label.add_theme_font_size_override("font_size", 18)
+	_poss_label.add_theme_stylebox_override("normal", _backing())
 	_poss_label.text = "POSS  —"
 	$UIRoot.add_child(_poss_label)
 	set_possession(-1)
