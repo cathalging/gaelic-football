@@ -241,6 +241,16 @@ func release_player(player_id: int) -> void:
 	_deal(DecisionRules.RELEASE, [player_id])
 
 
+## Borrow a player from another club until the end of the season.
+func borrow_player(player_id: int) -> void:
+	_deal(DecisionRules.LOAN_IN, [player_id])
+
+
+## Send one of the managed club's young players out to play.
+func lend_player(player_id: int) -> void:
+	_deal(DecisionRules.LOAN_OUT, [player_id])
+
+
 ## Have a player elsewhere watched by a scout, or call the scout back.
 func scout_player(player_id: int, watch: bool) -> void:
 	_deal(DecisionRules.SCOUT, [player_id, int(watch)])

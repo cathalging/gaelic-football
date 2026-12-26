@@ -20,6 +20,8 @@ static func morale(p: PlayerData) -> String:
 static func status(p: PlayerData) -> String:
 	if p.injury_weeks > 0:
 		return "Out %d wk" % p.injury_weeks
+	if p.loan_from != 0:
+		return "On loan"
 	if p.is_listed:
 		return "For sale"
 	if p.promise_weeks > 0:

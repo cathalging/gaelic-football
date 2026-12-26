@@ -41,6 +41,8 @@ static func problem(career: Career, p: PlayerData, club: ClubData, wage: int, un
 	var talk := TransferRules.talk_with(career, p.id)
 	if talk != null and talk.is_over:
 		return "%s has broken off talks until the next transfer window." % p.display_name
+	if p.loan_from != 0:
+		return "They are only on loan from %s." % LoanRules.owner_of(career, p).club_name
 	if wage < PlayerMarket.MIN_WAGE or until < career.season or until >= career.season + LONGEST:
 		return "That is not a contract."
 	if wage - (p.wage if home == club else 0) > Finance.wage_room(club):
@@ -91,7 +93,7 @@ static func offer(career: Career, p: PlayerData, club: ClubData, wage: int, unti
 static func renew_all(career: Career) -> String:
 	var club := career.managed_club
 	var ending := club.squad.filter(func(p: PlayerData) -> bool:
-		return p.contract_until == career.season)
+		return p.contract_until == career.season and p.loan_from == 0)
 	ending.sort_custom(func(a: PlayerData, b: PlayerData) -> bool:
 		return SquadRules.natural_rating(a) > SquadRules.natural_rating(b))
 	var signed: Array[String] = []

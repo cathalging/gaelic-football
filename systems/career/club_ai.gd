@@ -33,7 +33,7 @@ static func do_business(career: Career, tick: String, bids_allowed: bool) -> voi
 			continue
 		var p: PlayerData = found[1]
 		var seller: ClubData = found[2]
-		if seller == career.run_by_person():
+		if seller != null and seller == career.run_by_person():
 			if bids_allowed:
 				_bid_for(career, p, club, found[3])
 			continue
@@ -52,7 +52,7 @@ static func _market(career: Career) -> Dictionary:
 		for p in club.squad:
 			if p == career.controlled_player:
 				continue   # PlayerDeals brings them their offers
-			if p.age <= _OVER_THE_HILL or p.is_listed:
+			if p.loan_from == 0 and (p.age <= _OVER_THE_HILL or p.is_listed):
 				out[p.position].append([SquadRules.natural_rating(p), p, club, -1])
 	for p in career.free_agents:
 		out[p.position].append([SquadRules.natural_rating(p), p, null, 0])

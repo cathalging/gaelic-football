@@ -39,6 +39,7 @@ const _UNFOCUSED := 0.6
 ## half as much, and it gets harder nearer the top.
 const _POTENTIAL_PER_MARK := 0.30
 const _TOP := 96
+const _LAST_LEARNS := 30        ## from this age good matches no longer do
 const _USUAL_RATING := 6.7
 
 # ── Standing ───────────────────────────────────────────────────────────────────
@@ -127,6 +128,8 @@ static func train(career: Career, share: float, rating: float) -> void:
 		var gain := marks * share * _POTENTIAL_PER_MARK * (1.0 if marks > 0.0 else 0.5)
 		if marks > 0.0:
 			gain *= clampf((_TOP - p.potential) / 25.0, 0.0, 1.0)
+			if p.age >= _LAST_LEARNS:
+				gain = 0.0
 		p.potential = clampi(p.potential + _roll(gain, rng), 30, _TOP)
 	if p.injury_weeks > 0:
 		return

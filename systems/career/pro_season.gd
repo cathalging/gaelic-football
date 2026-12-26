@@ -21,6 +21,7 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 	var managed := career.run_by_person()
 	var retired: Array[PlayerData] = []
 	var left: Array[PlayerData] = []
+	var back := LoanRules.end_all(career)
 	var old_free_agents := career.free_agents.duplicate()
 	for club in career.clubs:
 		for p: PlayerData in club.squad.duplicate():
@@ -50,7 +51,7 @@ static func turn_over(career: Career, rng: RandomNumberGenerator) -> void:
 			SquadRules.pick_best(club)
 	career.free_agents.resize(mini(career.free_agents.size(), _FREE_AGENTS_KEPT * 2))
 	if managed != null:
-		_tell_manager(career, retired, left, intake)
+		_tell_manager(career, retired, left, intake, back)
 
 
 static func after_week(career: Career) -> void:
@@ -58,7 +59,7 @@ static func after_week(career: Career) -> void:
 		return
 	var names: Array[String] = []
 	for p in career.managed_club.squad:
-		if p.contract_until == career.season:
+		if p.contract_until == career.season and p.loan_from == 0:
 			names.append("%s, %d, rated %d" % [p.display_name, p.age, SquadRules.natural_rating(p)])
 	if not names.is_empty():
 		Inbox.ask(career, Inbox.CONTRACTS, "%d contracts run out this season" % names.size(),
@@ -135,10 +136,10 @@ static func _thin_free_agents(career: Career, new_ones: Array[PlayerData]) -> vo
 
 
 static func _tell_manager(career: Career, retired: Array[PlayerData], left: Array[PlayerData],
-		intake: Array[PlayerData]) -> void:
+		intake: Array[PlayerData], back: Array[PlayerData]) -> void:
 	var parts: Array[String] = []
 	for group: Array in [["Retired", retired], ["Left when their contracts ran out", left],
-			["Up from the academy", intake]]:
+			["Back from loan", back], ["Up from the academy", intake]]:
 		if not group[1].is_empty():
 			parts.append("%s:\n%s" % [group[0], "\n".join(group[1].map(func(p: PlayerData) -> String:
 				return "%s, %d, %s, rated %d" % [p.display_name, p.age,
