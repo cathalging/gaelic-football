@@ -1,0 +1,208 @@
+# Career modes: design and build order
+
+What the career modes are meant to become, and in what order to build them. Cathal's vision
+(2026-12-26): a manager mode in the spirit of Football Manager, where any match can be played
+by hand, and in the end multiplayer for manager and player careers. They chose **Pro World**
+to be built first and gave creative liberties, so everything here that isn't marked *Decided*
+is a proposal that Cathal may change.
+
+How the code works today is in `CLAUDE.md`. This file is for what comes next. When a step is
+finished, update its status here and move the how-it-works notes to `CLAUDE.md`.
+
+## Two modes, one engine
+
+| | **Pro World** (first) | **Club and County** (later) |
+|---|---|---|
+| World | Invented professional clubs in several countries | The 32 counties and, later, invented clubs in each |
+| Players | Contracts, wages, transfers | Amateurs who belong to a place, no transfers |
+| Getting better | Buy, scout, bring youth through | Develop the panel you have |
+| Tension | Money and squad building | Sharing players between club and county |
+| Season | League, World Club Cup | League, provincials, All-Ireland series |
+
+They share `Career`, `ClubData`, `PlayerData`, `FixtureData`, the match, the simulators, the
+hub, kits, looks and tactics. `Career.world` says which one a save is. A rule that differs
+between them goes in a function in `systems/career/`, never in a screen. The county career that
+exists today keeps working throughout.
+
+*Decided:* Pro World comes first. All players and clubs are made up: no real clubs, people,
+crests or sponsors.
+
+## Principles that keep multiplayer possible
+
+1. **A decision is an instruction.** Everything a manager does is a `ManagerDecision`: a kind,
+   the club it is for, and a few numbers or short strings. `DecisionRules.apply(career,
+   decision)` checks it and carries it out. Screens never change a career. Later a client
+   sends the same instruction to a host, which applies it and passes it on. Refer to
+   players and clubs by `id` in decisions, never by reference or list position.
+2. **The same seed gives the same world.** Everything random comes from a generator seeded with
+   `hash([career_seed, season, week, purpose])`. Give each new system its own purpose string, so
+   adding one never changes what another rolls.
+3. **The week is the unit of time.** Everyone's decisions for a week are made, then the week is
+   completed in one step. In multiplayer that is the moment to wait for everyone to be ready.
+4. **Work it out, don't store it.** Tables, player values and ratings are calculated from the
+   data, so they can't disagree with it.
+5. **Saves have a version.** `CareerStore.VERSION` goes up when old saves need changing, and
+   `CareerUpgrade` brings an old career up to date one version at a time. A new field with a
+   sensible default needs neither. Never rename or remove a saved field or class.
+6. **A result is a result.** Played, watched and simulated matches report the same dictionary.
+
+## Pro World
+
+### Leagues
+
+Seven leagues of ten clubs. Everyone plays everyone home and away, 18 rounds.
+Two up and two down between the divisions of a country. The top of the table is champion.
+
+| Country | Leagues | Rough club strength |
+|---|---|---|
+| Ireland | Premier Division, First Division | 62–78, 48–60 |
+| Britain | Premier Division, First Division | 55–68, 42–54 |
+| North America | one league | 52–68 |
+| Australia | one league | 52–66 |
+| Europe | one league | 48–62 |
+
+After the league, the **World Club Cup**: eight clubs, three knockout weeks. The five top-league
+champions qualify, with the runners-up of Ireland, Britain and North America. It is seeded, and
+a level match goes to the higher seed.
+
+### Clubs and players
+
+- A club has an id, name, short name, country, strength (how good its players are made), kits,
+  a league and a balance. Step 4 adds budgets, reputation and facilities.
+- A panel is 26 players. Most are from the club's own country, some are Irish players abroad,
+  and a few come from anywhere.
+- A player has a nationality, age, five attributes, a hidden **potential**, a weekly wage and
+  the last season of their contract. Their value is worked out by `PlayerMarket`.
+
+### Calendar
+
+The season is a calendar year. Matches are on Saturdays from the start of March.
+
+| Weeks | What happens |
+|---|---|
+| Before week 1, and weeks 1–2 | **Spring transfer window** |
+| 1–18 | League rounds |
+| 10–12 | **Summer transfer window** |
+| 19–21 | World Club Cup quarter-finals, semi-finals, final |
+| Season's end | Awards, promotion, ageing, contracts ending, youth intake |
+
+A week can later hold a midweek match as well: give the fixture its own `day`, and keep the
+week as the step.
+
+### Value, wages and contracts
+
+- Value = €50,000 × 1.14^(rating − 40), so 60 is about €0.7m, 70 is €2.5m and 80 is €9.4m.
+- Young players are valued part of the way to their potential. Value falls from 29 on, and in
+  the last two seasons of a contract.
+- A weekly wage is about 1/400 of the value a player of that rating has at their peak.
+- Contracts last one to five seasons. Until step 4 they renew by themselves.
+
+### Transfers (step 4)
+
+- **Buying.** Bid to the club, then agree wage and length with the player. A club's asking price
+  is the value, times more for a key player, times less if they are listed or near the end of
+  their contract. Players weigh wage, the club's strength and how much they would play.
+- **Selling.** List a player, or answer bids that arrive in the inbox.
+- **Free agents** can sign outside the windows. A player in the last six months of a contract can
+  agree to join another club for next season for nothing.
+- **AI clubs** act once a week in a window. Each looks for its weakest position compared with its
+  league, and shortlists players it can afford, so the cost stays low with 70 clubs.
+- Loans come after permanent transfers work.
+
+### Money (step 4)
+
+Income: gate receipts each home match (grows with strength, league position and the opponent),
+sponsorship and prize money at the season's end, cup money and player sales. Costs: wages each
+week, fees, staff, academy and scouts. The board sets a transfer budget and a wage budget at the start of
+each season, and an aim for the season. Missing it by a lot loses the board's
+confidence, and running out of confidence loses the job. A club in debt can't buy.
+
+### Scouting and youth (step 4)
+
+- Attributes of players at other clubs are shown as a range that narrows as a scout watches them.
+  Potential is always a rough star rating, never a number.
+- Each club gets a youth intake of three or four 16 to 18 year olds a season, better for clubs with
+  better academies. The academy level is something to spend on.
+
+### How results are worked out
+
+`MatchRunner` plays a full match and takes seconds. `MatchSimulator` is instant. In Pro World
+only the managed club's own match uses `MatchRunner`, and all 34 others in a week are instant.
+The two must give similar scores and care about ratings about as much, which
+`tests/pro_world_test_cli.gd` checks. When there are scorers and player ratings,
+both must report them in the same form.
+
+## Build order
+
+Each step should be several small pull requests that leave the game playable.
+
+### 1. Foundations — in progress
+
+- [x] Design (this file)
+- [ ] Leagues as data, saves with versions, several save slots, decisions as instructions
+- [ ] Pro World: clubs, players, contracts, values, a season to play or simulate
+- [ ] World Club Cup
+- [ ] Ageing and development towards a player's potential, youth intake, contracts renewing
+
+### 2. Matchday as a manager
+
+Watch your match from the sideline: AI plays both teams, with speed controls. Change
+tactics and make up to five substitutions during it. Afterwards see scorers, player ratings and
+team statistics, and add them to each player's season.
+
+*Needs:* the match scene with no human seat; substitutions in the scene and in `MatchRunner`;
+live tactics (the AI reads `TacticsData` every frame already); `events` with player ids;
+a match report screen; tiredness, so that substitutions matter. Then the tactics and formations
+editor, with who runs where at kickouts and frees (`RestartRun` lists are ready for it).
+*Decisions:* mid-match changes are `ManagerDecision`s stamped with the match clock.
+
+### 3. Squad life
+
+Training focus by player and team, form, morale, injuries, suspensions, an inbox that brings
+decisions, and a news feed.
+
+*Needs:* step 2's player ratings (for form), an `InboxMessage` resource whose buttons
+are decisions, and a weekly update that runs when a week is completed.
+
+### 4. Transfers and money
+
+As described above. Pro World comes alive here.
+
+*Needs:* step 1's contracts and values, and step 3's inbox for bids and answers. If transfers
+come before squad life, build the inbox first.
+
+### 5. Player Career
+
+The same world seen from one player: `Career.controlled_player`. You play one position, the AI
+manager picks the team, and training, form, contract offers and call-ups come to you. In matches
+you control only that player.
+
+*Needs:* steps 2 to 4, a manager AI that picks on form, and a match mode that locks control to one
+player.
+
+### 6. Multiplayer careers
+
+Friends manage different clubs in one world, a host keeps the save.
+
+*Needs:* `Career.managed_club` becomes one entry in a list of managers, each with a profile name and a
+club; network play that sends `ManagerDecision`s; a ready check that closes the week; a full save
+sent to someone joining. Head-to-head matches played live online are a separate, larger
+job; until then they can be simulated.
+
+### Later: Club and County
+
+Provincial championships and an All-Ireland series for the county career, invented clubs in each
+county, and players shared between the two.
+
+## Open questions for Cathal
+
+Work goes ahead on the assumption in brackets.
+
+1. Should you be able to be sacked, and move to another club's job? (Yes, in step 4, with a
+   setting to turn it off.)
+2. Is a season of 18 league matches and up to three cup matches the right length? (Yes. It is
+   about 21 matches, and any of them can be simulated.)
+3. Can you see the potential of your own young players? (Only as stars.)
+4. After the foundations, is it matchday as a manager next, or transfers? (Matchday, because
+   form, injuries and player ratings all depend on it.)
+5. Is money in euro everywhere? (Yes, to keep it simple.)
