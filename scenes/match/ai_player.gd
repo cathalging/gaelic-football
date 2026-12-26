@@ -304,7 +304,7 @@ var _tackle_cd       := 0.0  # >0 while this player can't start another tackle
 var _tackle_immunity := 0.0  # >0 while this carrier can't be tackled
 var _engage_time     := 0.0  # seconds spent within engage radius of the enemy carrier
 var _spill_time      := 0.0  # >0 just after knocking the ball loose (can't gather it yet)
-var _reach_time      := 0.0  # seconds spent within a person's reach of the enemy carrier
+var _tackle_ring     := 0.0  # how far this defender's ring on the enemy carrier has got (TackleRules.advance)
 var _lunge_time      := 0.0  # >0 while lunging into a tackle
 var _lunge_target: AIPlayer = null
 var _down_time       := 0.0  # >0 while on the ground after being fouled
@@ -320,8 +320,9 @@ var ordered_to := Vector2.INF
 ## match_scene, and shown as a warning.
 var tackle_windup := 0.0
 
-## The tackle a person could make on this carrier right now, for the glow. Set by match_scene.
-var tackle_glow := TackleRules.Chance.NONE
+## The ring to draw on this carrier, and how full it is (0..1). Set by match_scene.
+var ring_phase := TackleRules.Phase.NONE
+var ring_fill := 0.0
 
 # Wind-up for human pass / shoot
 var _pass_held_t  := 0.0
@@ -523,18 +524,20 @@ func _physics_process(delta: float) -> void:
 ## Build up "engagement" while shadowing the enemy carrier: the timer climbs only
 ## while within TACKLE_ENGAGE_RADIUS of them and resets the moment they break away
 ## (or we win the ball). An AI can only start a tackle once it has reached
-## TACKLE_ENGAGE_TIME (see can_tackle). A person's chance is timed by _reach_time.
+## TACKLE_ENGAGE_TIME (see can_tackle). The ring for tackles involving a person fills here too.
 func _update_tackle_engagement(delta: float) -> void:
 	if is_carrying:
 		_engage_time = 0.0
-		_reach_time  = 0.0
+		_tackle_ring  = 0.0
 		return
 	var carrier := _current_enemy_carrier()
-	if carrier != null and not carrier.is_shielded() \
+	if carrier != null and not carrier.is_shielded() and _tackle_cd <= 0.0 \
 			and global_position.distance_to(carrier.global_position) <= TackleRules.REACH:
-		_reach_time += delta
+		# An AI holds a full ring until it commits; a person has to catch the moment.
+		if is_human_controlled or _tackle_ring < 1.0:
+			_tackle_ring = TackleRules.advance(_tackle_ring, delta, tackle_angle(carrier), tackle_skill())
 	else:
-		_reach_time = 0.0
+		_tackle_ring = 0.0
 	if carrier != null \
 			and global_position.distance_to(carrier.global_position) <= TACKLE_ENGAGE_RADIUS:
 		_engage_time += delta
@@ -564,16 +567,26 @@ func _update_stamina(delta: float) -> void:
 ## True if this AI defender may start a tackle right now: not carrying, not stunned,
 ## off cooldown, and having spent enough time pressing the carrier up close (see
 ## _update_tackle_engagement). The proximity dwell is what stops instant steals.
-func can_tackle() -> bool:
+func can_tackle(victim: AIPlayer) -> bool:
 	return not is_carrying and not is_down() and _stun_timer <= 0.0 and _tackle_cd <= 0.0 \
-			and _engage_time >= TACKLE_ENGAGE_TIME
+			and (_tackle_ring >= 1.0 if victim.is_human_controlled else _engage_time >= TACKLE_ENGAGE_TIME)
 
 
 ## The tackle open to a person controlling this defender against `carrier`.
 func tackle_chance(carrier: AIPlayer) -> TackleRules.Chance:
 	if not is_ready_to_tackle():
 		return TackleRules.Chance.NONE
-	return TackleRules.chance(_reach_time, is_legal_tackle_angle(carrier), tackle_skill())
+	return TackleRules.chance(tackle_phase(carrier), tackle_angle(carrier))
+
+
+## What this defender's ring on `carrier` shows.
+func tackle_phase(carrier: AIPlayer) -> TackleRules.Phase:
+	return TackleRules.phase(_tackle_ring, tackle_angle(carrier), tackle_skill())
+
+
+## Which way round `carrier` this defender is on.
+func tackle_angle(carrier: AIPlayer) -> TackleRules.Angle:
+	return TackleRules.angle(carrier.facing, global_position - carrier.global_position)
 
 
 ## True if a person controlling this player could tackle, were a chance on.
@@ -602,16 +615,13 @@ func end_lunge() -> void:
 ## Start the count for a tackle chance afresh. Called when a person takes this player over,
 ## so they see the whole chance and not the tail of one the AI had earned.
 func reset_tackle_chance() -> void:
-	_reach_time = 0.0
+	_tackle_ring = 0.0
 
 
 ## True when a defender meets the carrier from the front or side. A tackle from
 ## behind (relative to the carrier's facing) is illegal — a foul.
 func is_legal_tackle_angle(victim: AIPlayer) -> bool:
-	var to_tackler := global_position - victim.global_position
-	if to_tackler.length() < 0.01:
-		return true
-	return victim.facing.dot(to_tackler.normalized()) > -0.25
+	return tackle_angle(victim) != TackleRules.Angle.BEHIND
 
 
 ## Stun this player in place for `t` seconds (clears any carry/wind-up).
@@ -682,7 +692,7 @@ func foul_ridden_by(victim: AIPlayer) -> void:
 func _foul_recovery() -> void:
 	apply_stun(STUN_FOUL)
 	begin_tackle_cooldown(TACKLE_COOLDOWN)
-	_reach_time = 0.0
+	_tackle_ring = 0.0
 
 
 ## Go to ground, pushed along `push`. Others can run over a player who is down, so the body
@@ -724,7 +734,7 @@ func miss_tackle() -> void:
 func mistime_tackle() -> void:
 	apply_stun(TackleRules.MISTIME_STUN)
 	begin_tackle_cooldown(TackleRules.MISTIME_COOLDOWN)
-	_reach_time = 0.0
+	_tackle_ring = 0.0
 
 
 ## Drop possession without any award (used by the tackle outcomes above).
@@ -1667,7 +1677,7 @@ func reset_for_restart(pos: Vector2) -> void:
 	_tackle_immunity = 0.0
 	_engage_time     = 0.0
 	_spill_time      = 0.0
-	_reach_time      = 0.0
+	_tackle_ring      = 0.0
 	ordered_to       = Vector2.INF
 	get_up()
 	tackle_windup    = 0.0
