@@ -39,7 +39,6 @@ const KNOCK_LOOSE_SPEED   := 270.0   # speed the ball spills at off a block or a
 const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
 const WIND_MAX            := 36.0    # px/s² lateral push at full strength
 const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockable goal shot
-const KEEPER_SAVE_TRIGGER := 70.0    # ball within this of the goal line → resolve the save
 const SHOT_BLOCK_RADIUS   := 14.0    # how close a body must be to the ball to charge it down
 const BLOCK_WINDOW        := 0.24    # seconds after the kick a goal shot can be charged down
 const BLOCK_ALIGN         := 0.5     # the blocker must be roughly in front of the shot line
@@ -167,7 +166,7 @@ func _tick_live(dt: float) -> void:
 	_integrate_ball(dt)
 	_resolve_pickups()
 	_check_shot_block(dt)
-	_check_keeper_save()
+	_check_keeper_save(prev)
 	if _check_scoring(prev, prev_h) or _check_mark():
 		return
 	_check_out_of_bounds()
@@ -261,6 +260,12 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 	p.dash_time       = maxf(0.0, p.dash_time - dt)
 	p.pass_cd         = maxf(0.0, p.pass_cd - dt)
 	p.solo_slow       = maxf(0.0, p.solo_slow - dt)
+
+	if p.down_time > 0.0:   # a keeper who has dived
+		p.down_time -= dt
+		p.vel = p.vel.lerp(Vector2.ZERO, Goalkeeping.DIVE_DRAG * dt)
+		p.pos += p.vel * dt
+		return
 
 	if p.stun_timer > 0.0:
 		p.vel = p.vel.lerp(Vector2.ZERO, AIPlayer.DECEL * dt)
@@ -363,14 +368,36 @@ func _update_stamina(p: SimPlayer, dt: float) -> void:
 # ── Goalkeeper movement (mirrors AIPlayer._run_keeper) ────────────────────────────--
 
 func _run_keeper(p: SimPlayer, dt: float) -> void:
-	var goal_x := -p.goal_centre.x   # the goal this keeper defends
+	if _go_for_shot(p, dt):
+		return
 	if _st.ball.state == SimBall.State.FREE \
 			and p.pos.distance_to(_st.ball.pos) < AIPlayer.KEEPER_CLAIM_DIST:
 		_move_toward(p, _st.ball.pos, AIPlayer.CHASE_SPEED, dt)
 		return
-	var line_x := goal_x - signf(goal_x) * AIPlayer.KEEPER_LINE_INSET
-	var target_y := clampf(_st.ball.pos.y, -AIPlayer.KEEPER_GUARD_Y, AIPlayer.KEEPER_GUARD_Y)
-	_move_toward(p, Vector2(line_x, target_y), AIPlayer.KEEPER_SPEED, dt)
+	_move_toward(p, Goalkeeping.guard_spot(_st.ball.pos, -p.goal_centre.x), Goalkeeping.SPEED, dt)
+
+
+## React to a shot, run for its line, then dive (mirrors AIPlayer._go_for_shot).
+func _go_for_shot(p: SimPlayer, dt: float) -> bool:
+	var b := _st.ball
+	if b.shooter == null or b.shooter.team == p.team or b.state != SimBall.State.FLYING \
+			or not Goalkeeping.is_on_target(b.pos, b.vel, b.height, b.vertical_speed, b.wind,
+					-p.goal_centre.x, true):
+		p.shot_seen = 0.0
+		return false
+	p.shot_seen += dt
+	if p.shot_seen < Goalkeeping.REACTION:
+		_move_dir(p, Vector2.ZERO, 0.0, dt)
+		return true
+	var meeting := Goalkeeping.meeting_point(p.pos, b.pos, b.vel)
+	var dive_velocity := Goalkeeping.dive(p.pos, meeting)
+	if dive_velocity != Vector2.ZERO:
+		p.vel = dive_velocity
+		p.facing = dive_velocity.normalized()
+		p.down_time = Goalkeeping.DIVE_DOWN
+	elif meeting.z > 0.0:
+		_move_toward(p, Vector2(meeting.x, meeting.y), Goalkeeping.SPEED, dt)
+	return true
 
 
 # ── Carrier decision-making (mirrors AIPlayer._run_with_ball) ─────────────────────--
@@ -565,6 +592,7 @@ func _launch_shot(dir: Vector2, power: float, is_goal: bool) -> void:
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = is_goal
+	b.from_set_piece = _play == Play.SET_PIECE
 	b.intended_receiver = null
 	var launch := BallPhysics.shot(dir, power, is_goal)
 	b.vel = launch["velocity"]
@@ -821,7 +849,7 @@ func _resolve_player_collisions() -> void:
 			pos[j] += push
 		pos[i] = here
 	for i in n:
-		ps[i].pos = pos[i]
+		ps[i].pos = PitchGeometry.outside_goals(pos[i], AIPlayer.PLAYER_RADIUS)
 
 
 # ── Ball integration & pickups ────────────────────────────────────────────────────
@@ -857,7 +885,7 @@ func _resolve_pickups() -> void:
 	var taker: SimPlayer = null
 	var best := AIPlayer.PICK_RADIUS
 	for p in _acting:
-		if p.is_carrying or p.stun_timer > 0.0:
+		if p.is_carrying or p.stun_timer > 0.0 or p.down_time > 0.0:
 			continue
 		var d := p.pos.distance_to(b.pos)
 		if d < best:
@@ -908,7 +936,7 @@ func _ai_tackles() -> void:
 
 
 func _can_tackle(p: SimPlayer) -> bool:
-	return not p.is_carrying and p.stun_timer <= 0.0 and p.tackle_cd <= 0.0 \
+	return not p.is_carrying and p.down_time <= 0.0 and p.stun_timer <= 0.0 and p.tackle_cd <= 0.0 \
 			and p.engage_time >= AIPlayer.TACKLE_ENGAGE_TIME
 
 
@@ -1020,29 +1048,32 @@ func _check_mark() -> bool:
 
 # ── Goalkeeper save (mirrors match_scene._check_keeper_save) ──────────────────────--
 
-func _check_keeper_save() -> void:
+func _check_keeper_save(prev: Vector2) -> void:
 	var b := _st.ball
-	if b.state != SimBall.State.FLYING or not b.is_goal_attempt:
+	if b.state != SimBall.State.FLYING or b.shooter == null:
 		_save_rolled = false
 		return
-	if _save_rolled or b.height > SHOT_BLOCK_HEIGHT:
+	if _save_rolled or b.height > PitchGeometry.CROSSBAR_HEIGHT:
 		return
-	var goal_sign := signf(b.vel.x)
-	if goal_sign == 0.0:
+	var goal_x := signf(b.vel.x) * PitchGeometry.HALF_LENGTH
+	var keeper := _st.roster(0 if goal_x < 0.0 else 1)[0]
+	if keeper.team == b.shooter.team or not Goalkeeping.is_on_target(prev, b.vel, b.height,
+			b.vertical_speed, b.wind, goal_x, false):
 		return
-	if absf(b.pos.x - goal_sign * PitchGeometry.HALF_LENGTH) > KEEPER_SAVE_TRIGGER:
-		return   # not at the goal mouth yet
-	if absf(b.pos.y) >= PitchGeometry.GOAL_HW + 6.0:
-		return   # not on target — let scoring rule it wide
-	var keeper := _st.roster(0 if goal_sign < 0.0 else 1)[0]
-	var gap := absf(keeper.pos.y - b.pos.y)
-	var chance := Referee.keeper_save_chance(gap)
+	var gap := Goalkeeping.passing_gap(keeper.pos, prev, b.pos)
+	if gap == INF:
+		return
 	_save_rolled = true
-	if _st.rng.randf() >= chance:
+	if _st.rng.randf() >= Goalkeeping.save_chance(gap):
 		return   # beaten — runs on to scoring
-	var out := Vector2(-goal_sign, signf(b.pos.y) * 0.4).normalized()
-	b.vel = out * KNOCK_LOOSE_SPEED
 	b.is_goal_attempt = false
+	if gap <= Goalkeeping.HOLD:
+		keeper.down_time = 0.0
+		_pick_up(keeper)
+		b.pos = keeper.pos
+		return
+	b.pos = prev
+	b.vel = Goalkeeping.parry(keeper.pos, prev, goal_x)
 	b.shooter = null
 	b.height  = 0.0
 	b.vertical_speed = 0.0
@@ -1056,8 +1087,6 @@ func _check_keeper_save() -> void:
 func _check_scoring(prev: Vector2, prev_h: float) -> bool:
 	var b := _st.ball
 	if b.shooter == null:
-		return false
-	if b.state != SimBall.State.FLYING and prev_h <= 0.0:
 		return false
 	var verdict := Referee.scoring_verdict(prev, prev_h, b.pos, b.height)
 	if not verdict["scored"]:
@@ -1094,11 +1123,13 @@ func _scorer_name(p: SimPlayer) -> String:
 	return "#%d" % (p.jersey if p != null else 0)
 
 
-## True if any attacker is inside the small square they attack (square ball).
+## A square ball (mirrors match_scene._square_ball).
 func _square_ball(attacking_team: int) -> bool:
+	if not _st.ball.from_set_piece:
+		return false
 	var s := signf(Referee.attack_goal_x(attacking_team))
 	for t in _st.roster(attacking_team):
-		if Referee.in_small_square((t as SimPlayer).pos, s):
+		if t != _st.ball.shooter and Referee.in_small_square((t as SimPlayer).pos, s):
 			return true
 	return false
 
@@ -1122,7 +1153,7 @@ func _check_out_of_bounds() -> void:
 		_award_sideline(Referee.other_team(b.last_touch_team), spot)
 		return
 
-	if absf(bp.x) > PitchGeometry.HALF_LENGTH and absf(bp.y) >= PitchGeometry.GOAL_HW:
+	if absf(bp.x) >= PitchGeometry.HALF_LENGTH:
 		var end_sign := signf(bp.x)
 		var defending := 1 if end_sign > 0 else 0
 		var attacking := Referee.other_team(defending)
@@ -1209,6 +1240,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 			p.pos = p.home_position
 			p.vel = Vector2.ZERO
 			p.dash_time = 0.0
+			p.down_time = 0.0
 			p.has_target = false
 	taker.pos = spot
 	_give_ball_to(taker, spot)
@@ -1304,6 +1336,8 @@ func _reset_player(p: SimPlayer) -> void:
 	p.stuck_timer = 0.0
 	p.stuck_anchor = p.home_position
 	p.stun_timer = 0.0
+	p.down_time = 0.0
+	p.shot_seen = 0.0
 	p.tackle_cd = 0.0
 	p.tackle_immunity = 0.0
 	p.engage_time = 0.0

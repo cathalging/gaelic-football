@@ -24,12 +24,7 @@ const PENALTY_DIST   := 143.0    # penalty spot, 11 m out from goal
 const SET_PIECE_RETREAT := 170.0 # opposition must stand 13 m back from the ball
 
 # ── Scoring ───────────────────────────────────────────────────────────────────--
-const SCORE_MARGIN := 8.0   # px of leeway outside the posts that still counts a score
-
-# ── Goalkeeper save odds (resolved against the keeper-to-ball gap) ────────────────
-const KEEPER_SAVE_SPAN := 95.0   # keeper-to-ball gap over which save odds fall to the floor
-const KEEPER_SAVE_MAX  := 0.85   # best save chance (shot right at the keeper)
-const KEEPER_SAVE_MIN  := 0.08   # floor save chance (perfectly placed corner)
+const SCORE_MARGIN := 4.0   # px past a post's centre that still counts: the drawn post's outer edge
 
 # ── AI tackle odds (shared by the played match and the headless sim) ──────────────
 # An in-range eligible AI defender commits with AI_TACKLE_CHANCE per physics frame,
@@ -82,12 +77,15 @@ static func in_large_square(pos: Vector2, goal_sign: float) -> bool:
 			and absf(pos.y) <= LARGE_SQ_HW
 
 
-## Keeper save chance for a shot crossing `gap` px from the keeper: a shot straight at
-## them is nearly always saved, one placed into the far corner usually beats them. The
-## caller rolls this against its own seeded RNG so the outcome stays deterministic.
-static func keeper_save_chance(gap: float) -> float:
-	var closeness := clampf(1.0 - gap / KEEPER_SAVE_SPAN, 0.0, 1.0)
-	return lerpf(KEEPER_SAVE_MIN, KEEPER_SAVE_MAX, closeness)
+## True if a ball crossing an end line at `y` passes between the posts.
+static func between_posts(y: float) -> bool:
+	return absf(y) <= PitchGeometry.GOAL_HW + SCORE_MARGIN
+
+
+## True once a ball at `pos` is over a sideline or an end line. Between the posts counts too:
+## a score is judged first (scoring_verdict), so a ball in the goal that didn't score is dead.
+static func is_out(pos: Vector2) -> bool:
+	return absf(pos.y) > PitchGeometry.HALF_WIDTH or absf(pos.x) >= PitchGeometry.HALF_LENGTH
 
 
 ## Judge whether the ball's path between two frames scored. Sweeps the segment
@@ -97,7 +95,8 @@ static func keeper_save_chance(gap: float) -> float:
 ##   {scored = true, attacking, is_goal}  — a score: the attacking team id, and goal
 ##                                          (driven under the bar) vs point (over it)
 ## The caller owns the "is this a shot" guards, applying the score, and the square-ball
-## check (which needs player positions — see in_small_square).
+## check (which needs player positions — see in_small_square). A square ball is only given
+## for a shot straight from a set piece, with an attacker other than the taker in there.
 static func scoring_verdict(prev: Vector2, prev_h: float, cur: Vector2, cur_h: float) -> Dictionary:
 	var hl := PitchGeometry.HALF_LENGTH
 	var goal_sign := 0.0
@@ -111,7 +110,7 @@ static func scoring_verdict(prev: Vector2, prev_h: float, cur: Vector2, cur_h: f
 	var denom := cur.x - prev.x
 	var t := clampf((line_x - prev.x) / denom, 0.0, 1.0) if absf(denom) > 0.001 else 1.0
 	var cross_y := lerpf(prev.y, cur.y, t)
-	if absf(cross_y) > PitchGeometry.GOAL_HW + SCORE_MARGIN:
+	if not between_posts(cross_y):
 		return {"scored": false}   # wide
 	var cross_h := lerpf(prev_h, cur_h, t)
 	return {

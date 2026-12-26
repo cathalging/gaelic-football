@@ -35,6 +35,11 @@ var skid_time := 0.0
 ## whistle goes; cleared when the ball is next given to a player.
 var dead := false
 
+## Set by match_scene once a goal is scored: the net holds the ball. Cleared on pick-up.
+var in_net := false
+## The ball was last struck straight from a set piece (see Referee, square ball).
+var from_set_piece := false
+
 ## The player who took the current shot — set on release, used to credit scorers.
 ## Cleared on pick-up so a score is only credited to whoever actually shot it.
 var shooter: Node2D = null
@@ -125,7 +130,22 @@ func _physics_process(delta: float) -> void:
 				height = 0.0
 				vertical_speed = 0.0
 				ball_state = State.FREE
+	if in_net:
+		_stop_in_net()
 	queue_redraw()
+
+
+## Keep the ball inside the net, which takes the pace off it.
+func _stop_in_net() -> void:
+	var end_sign := signf(global_position.x)
+	var deepest := PitchGeometry.HALF_LENGTH + PitchGeometry.GOAL_DEPTH - RADIUS
+	var widest := PitchGeometry.GOAL_HW - RADIUS
+	if global_position.x * end_sign > deepest:
+		global_position.x = end_sign * deepest
+		velocity = Vector2.ZERO
+	if absf(global_position.y) > widest:
+		global_position.y = signf(global_position.y) * widest
+		velocity.y = 0.0
 
 
 ## Called by a player node when it picks the ball up.
@@ -134,6 +154,7 @@ func pick_up(new_carrier: Node2D) -> void:
 	carrier      = new_carrier
 	carried_for  = 0.0
 	dead         = false
+	in_net       = false
 	skid_time    = 0.0
 	shooter      = null   # a fresh carry — clear any stale shooter credit
 	intended_receiver = null
@@ -191,6 +212,7 @@ func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
 	if _sfx_kick:
 		_sfx_kick.volume_db = lerpf(-10.0, 0.0, power)
 		_sfx_kick.play()
+	from_set_piece = carrier != null and carrier.get("is_set_piece_taker") == true
 	carrier      = null
 	ball_state   = State.FLYING
 	is_goal_attempt = is_goal

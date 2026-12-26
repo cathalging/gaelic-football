@@ -31,6 +31,8 @@ var solo_slow := 0.0
 var stamina := 1.0
 
 var stun_timer := 0.0
+var down_time := 0.0         # >0 while a keeper is on the ground after a dive
+var shot_seen := 0.0         # keeper: seconds the current shot on target has been in flight
 var tackle_cd := 0.0
 var tackle_immunity := 0.0
 var engage_time := 0.0

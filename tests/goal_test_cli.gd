@@ -1,0 +1,239 @@
+extends SceneTree
+## Checks the goals, scoring, landing preview and keeper in the played match.
+## Run: godot --headless --fixed-fps 60 --path . -s tests/goal_test_cli.gd
+## Exits with code 1 if any check fails.
+
+const LIVE := 0
+const TICK := 1.0 / 60.0
+const AWAY := Vector2(-200.0, 300.0)   # out of the way of every shot
+
+var _match: Node = null
+var _ball: Ball = null
+var _failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.get_node("GameManager").match_config = MatchConfig.single_player()
+	_match = load("res://scenes/match/MatchScene.tscn").instantiate()
+	root.add_child(_match)
+	await _frames(3)
+	_ball = _match._ball
+	await _check_walls()
+	await _check_scoring()
+	await _check_other_balls()
+	await _check_keeper()
+	print("Goal checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
+	quit(1 if _failures > 0 else 0)
+
+
+## Nobody gets into a goal, from any side.
+func _check_walls() -> void:
+	var line := PitchGeometry.HALF_LENGTH
+	for from: Vector2 in [Vector2(line - 40.0, 0.0), Vector2(line - 40.0, 50.0),
+			Vector2(line + 14.0, 110.0), Vector2(line + 14.0, -110.0), Vector2(line + 80.0, 10.0)]:
+		for end_sign: float in [1.0, -1.0]:
+			var start := from * Vector2(end_sign, 1.0)
+			var carries := from.x < line
+			var player: AIPlayer = _match._team_a[13]
+			_stage(player, start)
+			if not carries:
+				player._drop_carry()
+				_ball.global_position = Vector2.ZERO
+			var entered := false
+			for i in 60:
+				_clear(player)
+				player.steps_taken = 0.0
+				player.velocity = (Vector2(end_sign * (line + 14.0), 0.0) - player.global_position).normalized() * 300.0
+				player._slide()
+				entered = entered or _is_in_goal(player.global_position)
+				await physics_frame
+				entered = entered or _is_in_goal(player.global_position)
+			_check("can't run into the goal from %s" % start, not entered)
+
+
+## Shots at every part of the goal's frame, compared with the geometry and the preview.
+func _check_scoring() -> void:
+	var wrong := 0
+	var disagreed := 0
+	var shots := 0
+	var outside := Referee.SCORE_MARGIN + PitchGeometry.GOAL_HW
+	for team in 2:
+		for distance: float in [12.0, 60.0, 150.0, 300.0]:
+			for degrees: float in [-60.0, 0.0, 60.0]:
+				for y: float in [-outside - 2.0, -outside + 2.0, -40.0, 0.0, 40.0, outside - 2.0, outside + 2.0]:
+					for z: float in [4.0, PitchGeometry.CROSSBAR_HEIGHT - 2.0, PitchGeometry.CROSSBAR_HEIGHT + 2.0, 80.0]:
+						var goal_x := Referee.attack_goal_x(team)
+						var spot := Vector2(goal_x, 0.0) \
+								+ Vector2(-signf(goal_x), 0.0).rotated(deg_to_rad(degrees)) * distance
+						var expected := KickForecast.WIDE
+						if absf(y) < outside:
+							expected = KickForecast.GOAL if z < PitchGeometry.CROSSBAR_HEIGHT else KickForecast.POINT
+						var player: AIPlayer = (_match._team_a if team == 0 else _match._team_b)[13]
+						_stage(player, spot)
+						_aim(player, Vector2(goal_x, y), z)
+						var forecast := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
+								_ball.vertical_speed, _ball.wind, TICK, true)
+						var given := await _outcome(player)
+						shots += 1
+						wrong += int(given != expected)
+						disagreed += int(given != forecast.result)
+						if given != expected and wrong <= 5:
+							print("      %s from %s at y=%.0f z=%.0f: %s, not %s" % [team, spot, y, z, given, expected])
+	_check("%d shots around the posts and bar are given right (%d wrong)" % [shots, wrong], wrong == 0)
+	_check("and the preview agrees (%d don't)" % disagreed, disagreed == 0)
+
+
+func _check_other_balls() -> void:
+	var player: AIPlayer = _match._team_a[13]
+	var line := PitchGeometry.HALF_LENGTH
+
+	_stage(player, Vector2(line - 60.0, 0.0))
+	_release(player)
+	_ball.ball_state = Ball.State.FREE
+	_ball.height = 0.0
+	_ball.velocity = Vector2(400.0, 0.0)
+	_check("a shot that rolls in is a goal", await _outcome(player) == KickForecast.GOAL)
+	await _frames(20)
+	_check("and the net holds the ball", _is_in_goal(_ball.global_position))
+
+	_stage(player, Vector2(line - 60.0, 0.0))
+	var before := _tally()
+	player.is_carrying = false
+	_ball.release_hand_pass(Vector2.RIGHT, 1.0)
+	player._stun_timer = 5.0
+	for i in 60:
+		if _match._play_state != LIVE:
+			break
+		_clear(player)
+		await physics_frame
+	_check("a pass into the goal doesn't score, and is a kickout", _tally() == before
+			and _match._play_state != LIVE and _match._sp_taker == _match._team_b[0])
+
+	_stage(player, Vector2(line - 20.0, 0.0))
+	_match._team_a[12].global_position = Vector2(line - 30.0, 60.0)
+	_aim(player, Vector2(line, 20.0), 5.0)
+	_check("a goal from inside the small square stands", await _outcome(player, [_match._team_a[12]]) == KickForecast.GOAL)
+
+
+## The keeper stops what they can reach and nothing else.
+func _check_keeper() -> void:
+	var line := PitchGeometry.HALF_LENGTH
+	var keeper: AIPlayer = _match._team_b[0]
+	var at_them := 0
+	var out_of_reach := 0
+	var from_behind := 0
+	var corners := 0
+	var middles := 0
+	for i in 40:
+		at_them += int(await _keeper_stops(Vector2(line - 150.0, 0.0), Vector2(line - 40.0, 0.0), 0.0))
+		out_of_reach += int(await _keeper_stops(Vector2(line - 50.0, 0.0), Vector2(line - 40.0, -90.0), 30.0))
+		from_behind += int(await _keeper_stops(Vector2(line - 12.0, 0.0), Vector2(line - 40.0, 0.0), 0.0))
+		corners += int(await _keeper_stops(Vector2(line - 160.0, 0.0), Vector2(line - 44.0, 0.0), 44.0 if i % 2 == 0 else -44.0))
+		middles += int(await _keeper_stops(Vector2(line - 250.0, 0.0), Vector2(line - 44.0, 0.0), 0.0))
+	_check("shots straight at the keeper are nearly all saved (%d of 40)" % at_them, at_them >= 32)
+	_check("shots from distance too (%d of 40)" % middles, middles >= 32)
+	_check("a keeper at the other side saves none (%d of 40)" % out_of_reach, out_of_reach == 0)
+	_check("nor one who has been rounded (%d of 40)" % from_behind, from_behind == 0)
+	_check("a corner from 12 m beats them sometimes (%d of 40 saved)" % corners, corners >= 5 and corners <= 30)
+	_check("the keeper is back on their feet", not keeper.is_down() or keeper.is_diving())
+
+
+## Drive a shot from `spot` to `y` on the line, with the keeper at `keeper_spot`.
+func _keeper_stops(spot: Vector2, keeper_spot: Vector2, y: float) -> bool:
+	var player: AIPlayer = _match._team_a[13]
+	var keeper: AIPlayer = _match._team_b[0]
+	_stage(player, spot)
+	keeper.global_position = keeper_spot
+	_release(player)
+	var target := Vector2(PitchGeometry.HALF_LENGTH, y)
+	var launch := BallPhysics.shot((target - spot).normalized(), 0.75, true)
+	_ball.velocity = launch["velocity"]
+	_ball.vertical_speed = launch["vertical_speed"]
+	_ball.height = launch["height"]
+	return await _outcome(player, [keeper]) == &"saved"
+
+
+# ── Staging ───────────────────────────────────────────────────────────────────
+
+## Fresh live play with `player` on the ball at `spot` and everyone else out of the way.
+func _stage(player: AIPlayer, spot: Vector2) -> void:
+	_match._finish_replay()
+	_match._resume_play()
+	_match._foul.close()
+	_match._match_time = 0.0
+	_match._save_rolled = false
+	for p: AIPlayer in _match._all_players():
+		p.reset_for_restart(p.home_position)
+	_clear(player)
+	player.global_position = spot
+	_match._give_ball_to(player, spot)
+
+
+## Strike the ball so that it crosses the end line at `target`, `z` high.
+func _aim(player: AIPlayer, target: Vector2, z: float) -> void:
+	_release(player)
+	var to_target := target - _ball.global_position
+	var ticks := ceilf(to_target.length() / 500.0 / TICK)
+	var time := ticks * TICK
+	# Undo the wind and gravity, stepped as Ball steps them.
+	var steps := TICK * TICK * ticks * (ticks + 1.0) * 0.5
+	_ball.velocity = (to_target - _ball.wind * steps) / time
+	_ball.height = 4.0
+	_ball.vertical_speed = (z - _ball.height + BallPhysics.GRAVITY * steps) / time
+
+
+func _release(player: AIPlayer) -> void:
+	player.is_carrying = false
+	player._stun_timer = 5.0   # so they don't gather their own shot
+	_ball.shooter = player
+	_ball.release_kick(Vector2.RIGHT, 0.5, true)
+	_ball.is_goal_attempt = false   # nobody charges it down
+
+
+## What the match gives for the shot in flight: GOAL, POINT, WIDE or &"saved".
+func _outcome(player: AIPlayer, kept: Array = []) -> StringName:
+	var before := _tally()
+	for i in 200:
+		_clear(player, kept)
+		await physics_frame
+		var now := _tally()
+		if now.x > before.x:
+			return KickForecast.GOAL
+		if now.y > before.y:
+			return KickForecast.POINT
+		if _ball.shooter == null:
+			return &"saved"
+		if _match._play_state != LIVE:
+			return KickForecast.WIDE
+	return &""
+
+
+func _tally() -> Vector2i:
+	return Vector2i(_match._home_goals + _match._away_goals, _match._home_points + _match._away_points)
+
+
+func _clear(player: AIPlayer, kept: Array = []) -> void:
+	for p: AIPlayer in _match._all_players():
+		if p != player and p not in kept:
+			p.global_position = AWAY + Vector2(p.jersey * 25.0, p.team * 60.0)
+
+
+func _is_in_goal(pos: Vector2) -> bool:
+	return absf(pos.x) > PitchGeometry.HALF_LENGTH \
+			and absf(pos.x) < PitchGeometry.HALF_LENGTH + PitchGeometry.GOAL_DEPTH \
+			and absf(pos.y) < PitchGeometry.GOAL_HW
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _check(what: String, passed: bool) -> void:
+	print("%s  %s" % ["ok  " if passed else "FAIL", what])
+	if not passed:
+		_failures += 1
