@@ -15,6 +15,7 @@ var vel := Vector2.ZERO
 var height := 0.0            # arc height (px); never moves the 2D position, only scores/landing
 var vertical_speed := 0.0
 var carrier: SimPlayer = null
+var carried_for := 0.0       # seconds the carrier has held it; mirrors Ball.carried_for
 var shooter: SimPlayer = null   # who struck the current shot — cleared on pick-up/pass
 var intended_receiver: SimPlayer = null  # transient pass target; mirrors Ball.intended_receiver
 var last_touch_team := -1

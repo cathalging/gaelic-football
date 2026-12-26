@@ -30,7 +30,18 @@ const PASS_LANE_RADIUS  := 36.0    # an opponent this close to the pass line cut
 const SEP_RADIUS   := 64.0   # teammates closer than this gently push apart
 const SEP_PUSH_MAX := 90.0   # cap on the separation steering offset
 
+# Marking — how far the ball is from a man when his marker is tightest and loosest.
+const MARK_TIGHT_RANGE := 120.0
+const MARK_LOOSE_RANGE := 420.0
+# Defenders give an opponent time out the field but none in front of goal (see danger).
+const COVER_DEPTH           := 110.0  # how far goalside of the carrier the second defender waits
+const COVER_DEPTH_NEAR_GOAL := 45.0   # …in front of our own goal
+const COVER_WIDTH           := 50.0   # …and how far to one side
+const DANGER_START := 620.0   # px from our goal at which they start to close up
+const DANGER_FULL  := 380.0   # …and inside which they press at once
+
 # Shot geometry.
+const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close rushes the shot
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 
@@ -178,6 +189,49 @@ static func marking_position(mark_target_pos: Vector2, own_goal: Vector2, mark_g
 	if to_goal.length() > 0.01:
 		to_goal = to_goal.normalized()
 	return mark_target_pos + to_goal * mark_goalside
+
+
+## How far goalside to mark a man: tight when the ball is near him, looser the further
+## away it is, so a pass across the pitch finds a receiver with time to turn.
+static func mark_gap(mark_target_pos: Vector2, ball_pos: Vector2, own_goal: Vector2,
+		tight: float, loose: float) -> float:
+	var room := smoothstep(MARK_TIGHT_RANGE, MARK_LOOSE_RANGE, mark_target_pos.distance_to(ball_pos))
+	return lerpf(tight, loose, room * (1.0 - danger(mark_target_pos, own_goal)))
+
+
+## How urgently a defender must deal with an opponent at `pos`: 0 out the field, rising to
+## 1 in front of goal, where nobody can be given time.
+static func danger(pos: Vector2, own_goal: Vector2) -> float:
+	return 1.0 - smoothstep(DANGER_FULL, DANGER_START, pos.distance_to(own_goal))
+
+
+## Seconds a carrier at `carrier_pos` is given before the presser goes in.
+static func patience_at(carrier_pos: Vector2, own_goal: Vector2, patience: float) -> float:
+	return patience * (1.0 - danger(carrier_pos, own_goal))
+
+
+## How close an opponent must be for a carrier `dist_goal` from goal to feel pressured.
+## In scoring range they react sooner, and take the point rather than carry on to the goal.
+static func pressure_range(dist_goal: float, point_range: float, trigger: float) -> float:
+	return maxf(trigger, SHOT_PRESSURE) if dist_goal < point_range else trigger
+
+
+## Where the presser goes: holding off goalside of the carrier at first, then onto the ball
+## once the carrier has had it for `patience` seconds. Near our goal there is no waiting.
+static func press_target(carrier_pos: Vector2, own_goal: Vector2, held_for: float,
+		patience: float, contain_distance: float) -> Vector2:
+	if held_for >= patience_at(carrier_pos, own_goal, patience):
+		return carrier_pos
+	return marking_position(carrier_pos, own_goal, contain_distance)
+
+
+## Where the second defender covers: goalside of the carrier and to one side (`side` ±1),
+## shutting the way through. In front of goal they step in and stand in the way.
+static func cover_position(carrier_pos: Vector2, own_goal: Vector2, side: float) -> Vector2:
+	var goalside := (own_goal - carrier_pos).normalized()
+	var near := danger(carrier_pos, own_goal)
+	return carrier_pos + goalside * lerpf(COVER_DEPTH, COVER_DEPTH_NEAR_GOAL, near) \
+			+ Vector2(-goalside.y, goalside.x) * side * lerpf(COVER_WIDTH, 0.0, near)
 
 
 ## The zonal slot for a player whose formation home is `home_position`, with the whole

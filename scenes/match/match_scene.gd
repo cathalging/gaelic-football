@@ -78,10 +78,10 @@ var _scorers: Dictionary = {}
 # stops for a moment (Play.WHISTLE) so the foul and the referee's signal can be seen while
 # the taker walks to the ball.
 const WHISTLE_TIME     := 1.3    # shortest stop before the free can be taken
-const WHISTLE_MAX_TIME := 2.6    # longest wait for the taker to get there
+const WHISTLE_MAX_TIME := 3.0    # longest wait for the taker to get there
 const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
-const STAND_BACK_SPEED := 190.0  # how fast the other team is moved back from the spot
-const FOUL_SPILL_SPEED := 170.0  # speed the ball runs loose at when the carrier is knocked over
+const STAND_BACK_SPEED := 135.0  # how fast the other team is moved back from the spot
+const FOUL_SPILL_SPEED := 130.0  # speed the ball runs loose at when the carrier is knocked over
 var _foul := FoulAdvantage.new()
 var _official: MatchOfficial = null
 var _whistle_timer := 0.0
@@ -94,15 +94,15 @@ var _kickout_pending := false   # a kickout has been taken; the first gather res
 var _kickout_team    := 0       # the team that kicked it out
 
 # ── Wind (Group C) ──────────────────────────────────────────────────────────────
-const WIND_MAX := 64.0   # px/s² lateral push at full strength; set once per match
+const WIND_MAX := 36.0   # px/s² lateral push at full strength; set once per match
 
 # ── Tackling ──────────────────────────────────────────────────────────────────--
 # Play never stops for a tackle. A person presses `tackle` while the carrier glows (see
 # TackleRules); the AI rolls a seeded outcome (odds in Referee, shared with the headless
 # sim), after a visible wind-up if the carrier is a person.
-const TACKLE_REACH        := 64.0   # px from carrier an AI needs to tackle. Kept a
+const TACKLE_REACH        := 45.0   # px from carrier an AI needs to tackle. Kept a
 									# little above AIPlayer.TACKLE_ENGAGE_RADIUS.
-const KNOCK_LOOSE_SPEED   := 360.0  # speed the ball spills at when knocked loose
+const KNOCK_LOOSE_SPEED   := 270.0  # speed the ball spills at when knocked loose
 
 var _rng := RandomNumberGenerator.new()
 
@@ -1022,8 +1022,8 @@ func _assign_press_pair(team: Array, carrier: AIPlayer) -> void:
 # its whole trajectory, so the packed defence made goals impossible. Point attempts
 # are lofted above head height, so they sail over and are never charged down here.
 const SHOT_BLOCK_HEIGHT := 24.0   # ball must be below this (arc px) to be charged down
-const SHOT_BLOCK_RADIUS := 20.0   # how close a body must be to the ball to charge it
-const BLOCK_WINDOW      := 0.18   # seconds after the kick a goal shot can be charged down
+const SHOT_BLOCK_RADIUS := 14.0   # how close a body must be to the ball to charge it
+const BLOCK_WINDOW      := 0.24   # seconds after the kick a goal shot can be charged down
 const BLOCK_ALIGN       := 0.5    # the blocker must be roughly in front of the shot line
 
 var _goal_flight := 0.0   # seconds the current goal attempt has been in flight
@@ -1405,6 +1405,7 @@ func _update_kick_preview() -> void:
 	if is_pass:
 		receiver = _first_to_ball(forecast, kicker)
 		lost = forecast.goes_out if receiver == null else receiver.team != kicker.team
+	kicker.forecast_receiver = null if lost else receiver
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
 			kick["spread"], kick["committed"])
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.

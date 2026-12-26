@@ -22,11 +22,11 @@ const EDGE       := 60.0     # stays this far inside the sidelines …
 const END_EDGE   := 170.0    # … and the end lines
 const STAY_WITHIN := 50.0    # doesn't move until this far from there
 const ARRIVED    := 14.0
-const JOG_SPEED  := 105.0
-const RUN_SPEED  := 235.0
+const JOG_SPEED  := 75.0
+const RUN_SPEED  := 165.0
 const RUN_FROM   := 260.0    # distance at which they run flat out
 const ACCEL      := 6.0
-const PERSONAL_SPACE := 46.0 # steps around players and the ball this close
+const PERSONAL_SPACE := 32.0 # steps around players and the ball this close
 
 const FREE_TIME  := 1.1      # seconds each signal is held
 const CARD_TIME  := 1.4

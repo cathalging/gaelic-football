@@ -11,17 +11,21 @@ extends RefCounted
 ## profiles are the single source of truth for how far/high each kick travels, so the
 ## Ball's release_* methods, the live landing-marker prediction and the sim all agree.
 
+# The pace of the ball. To make it faster or slower without changing how far any kick
+# goes, scale every speed (and H_FRICTION) by k, and GRAVITY, GROUND_DECEL and WIND_MAX
+# by k².
+
 # ── Ground physics (a loose ball rolling to rest) ─────────────────────────────────
 ## Rolling resistance: a FREE ball bleeds speed at H_FRICTION × current speed, plus a
 ## small constant floor so it always comes to a definite stop rather than creeping.
-const H_FRICTION    := 4.5
-const GROUND_DECEL  := 30.0   # constant px/s² floor added to the friction each step
+const H_FRICTION    := 3.4
+const GROUND_DECEL  := 17.0   # constant px/s² floor added to the friction each step
 
 # ── Arc physics (a ball in flight) ────────────────────────────────────────────────
 ## Downward acceleration on the height scalar (px/s²). Gentle, so shots hang and carry
 ## over the line. Height is a separate scalar that never moves the 2D world position —
 ## it only decides arc/landing and (in the live view) the draw lift.
-const GRAVITY := 560.0
+const GRAVITY := 315.0
 
 # ── Launch profiles ───────────────────────────────────────────────────────────────
 # Each kick maps power (0..1) to a flat speed, an initial vertical (arc) speed and a
@@ -29,32 +33,32 @@ const GRAVITY := 560.0
 # so the node, the landing prediction and the sim share one definition of every kick.
 
 # Hand pass — short, flat punch. Min kept low so a close pass drops to a nearby player.
-const HAND_PASS_SPEED_MIN := 120.0
-const HAND_PASS_SPEED_MAX := 560.0
-const HAND_PASS_V0        := 40.0   # tiny loft so it reads as airborne
+const HAND_PASS_SPEED_MIN := 90.0
+const HAND_PASS_SPEED_MAX := 420.0
+const HAND_PASS_V0        := 30.0   # tiny loft so it reads as airborne
 const HAND_PASS_H0        := 6.0
 
 # Kicked pass — flatter than a shot but far more range; a full-power one rakes downfield.
 # Its minimum profile overlaps the end of a hand-pass range, so target-aware AI can
 # choose any ordinary passing distance without a dead zone that always overshoots.
-const KICK_PASS_SPEED_MIN := 320.0
-const KICK_PASS_SPEED_MAX := 900.0
-const KICK_PASS_V0_MIN    := 100.0
-const KICK_PASS_V0_MAX    := 200.0
+const KICK_PASS_SPEED_MIN := 240.0
+const KICK_PASS_SPEED_MAX := 675.0
+const KICK_PASS_V0_MIN    := 75.0
+const KICK_PASS_V0_MAX    := 150.0
 const KICK_PASS_H0        := 5.0
 
 # Point attempt — lofted so it clears the bar and can't be charged down low.
-const POINT_SPEED_MIN := 360.0
-const POINT_SPEED_MAX := 720.0
-const POINT_V0_MIN    := 240.0
-const POINT_V0_MAX    := 460.0
+const POINT_SPEED_MIN := 270.0
+const POINT_SPEED_MAX := 540.0
+const POINT_V0_MIN    := 180.0
+const POINT_V0_MAX    := 345.0
 const POINT_H0        := 5.0
 
 # Goal attempt — driven in low and hard, so a defender in front can block it.
-const GOAL_SPEED_MIN := 540.0
-const GOAL_SPEED_MAX := 820.0
-const GOAL_V0_MIN    := 50.0
-const GOAL_V0_MAX    := 120.0
+const GOAL_SPEED_MIN := 405.0
+const GOAL_SPEED_MAX := 615.0
+const GOAL_V0_MIN    := 37.5
+const GOAL_V0_MAX    := 90.0
 const GOAL_H0        := 4.0
 
 

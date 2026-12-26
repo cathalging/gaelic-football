@@ -20,8 +20,8 @@ const REACH := AIPlayer.TACKLE_ENGAGE_RADIUS * 1.5
 const MISTIME_RANGE := REACH * 1.6
 
 const SETTLE_TIME   := 0.08   # seconds in reach before the glow; a tackle this quick only knocks loose
-const CLEAN_TIME    := 0.50   # how long a tackle wins the ball outright, scaled by the tackling attribute
-const OPEN_TIME     := 1.10   # when the chance closes and the carrier shields the ball
+const CLEAN_TIME    := 0.30   # how long a tackle wins the ball outright, scaled by the tackling attribute
+const OPEN_TIME     := 0.80   # when the chance closes and the carrier shields the ball
 const CYCLE_TIME    := 1.50   # when the next chance starts
 
 const LUNGE_TIME    := 0.14   # longest a lunge lasts before the tackle lands

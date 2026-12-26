@@ -12,7 +12,7 @@ extends Camera2D
 # Loose, smoothed follow that mostly turns to track play (see _follow).
 const CAM_FOLLOW_X  := 5.0    # horizontal follow responsiveness (loose, smoothed)
 const CAM_FOLLOW_Y  := 2.0    # vertical follow responsiveness (gentler)
-const CAM_VERT_BIAS := 0.30   # only drift this fraction toward the ball's screen y
+const CAM_VERT_BIAS := 0.55   # only drift this fraction toward the ball's screen y
 const CAM_MAX_ROT   := 0.06   # rad of pan/turn at the extremes of the pitch
 const CAM_ROT_LERP  := 2.5    # how quickly the pan eases toward its target angle
 const LOOK_AHEAD_LIMIT := 0.7  # share of the half-screen the view may shift for a long kick

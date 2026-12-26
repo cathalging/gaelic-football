@@ -15,10 +15,21 @@ class_name TacticsData
 # ── Defensive shape & pressing ────────────────────────────────────────────────
 ## An opponent closer to the carrier than this (px) counts as pressure — the
 ## carrier then looks for a pass. Lower = the team lets you carry before reacting.
-@export var press_trigger_distance: float = 150.0
+@export var press_trigger_distance: float = 60.0
+## Seconds a carrier stays under pressure before looking to pass. Higher = a calmer team
+## that gives an opponent time to get a tackle in.
+@export_range(0.0, 2.0, 0.05) var composure: float = 0.25
 ## How far goalside of his man a marker stands (px). Higher = tighter, riskier
 ## marking that follows the man further from goal.
-@export var mark_goalside: float = 42.0
+@export var mark_goalside: float = 55.0
+## How far goalside a marker stands when the ball is a long way off (px). They close from
+## this to `mark_goalside` as the ball comes near. Higher = more time for a receiver.
+@export var mark_goalside_far: float = 125.0
+## Seconds an opponent can hold the ball before the presser moves in to tackle. Until then
+## the presser holds off at `contain_distance`. Lower = a more aggressive press.
+@export_range(0.0, 3.0, 0.1) var press_patience: float = 1.1
+## How far goalside of the carrier the presser waits while holding off (px).
+@export var contain_distance: float = 90.0
 ## Defensive line height, −1 (sit very deep) … 0 (as drawn) … +1 (push right up).
 ## Shifts the whole defending block up or down the pitch. Reserved for the runs
 ## pass; harmless at 0.

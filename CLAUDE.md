@@ -319,6 +319,16 @@ tunables, with their home file:
   out of the goalmouth. They take turns to run (`RUN_ORDER`, `RUN_TIME`), timed from the
   possession clock. `TacticsData.runner_count` sets how often runs start and
   `directness` how many go in behind. The played match and `MatchRunner` share it.
+- **Pace and space.** The pitch is full size (13 px/m), so to make it feel bigger or
+  smaller, change the players, not `PitchGeometry`: `SPRITE_HEIGHT`, `PLAYER_RADIUS`, the
+  speeds in `ai_player.gd` and the camera zoom in `MatchScene.tscn`. Change `STRIDE` in
+  `player_animator.gd` with the run speed. To change ball speed without changing kick
+  range, follow the note at the top of `ball_physics.gd`.
+- **Time on the ball.** Defenders hold off a new carrier (`TacticsData.press_patience`,
+  `contain_distance`) and mark loosely away from the ball (`mark_goalside_far`), but close
+  up near their own goal (`AIBrain.danger`). `composure` is how long an AI carrier stays
+  under pressure before passing, which is a person's chance to tackle. These are the main
+  difficulty settings.
 - **Neither side goes first.** Anything both teams can contest, such as a loose ball, is
   decided once in `match_scene.gd` (`_resolve_pickups()`: nearest player wins, dead heats
   are a seeded coin flip), never in each player's own `_physics_process`, where scene-tree
