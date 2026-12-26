@@ -110,7 +110,7 @@ When you have the ball, an AI defender about to tackle you glows **red** with a 
 them. **Dash**, pass or shoot in that half second and you beat the tackle.
 
 ### GAA carry rules (enforced)
-- **4 steps** maximum before a foul is called (step = ~1.5 m of movement).
+- **4 steps** maximum before a foul is called (about a second and a half of running; a dash uses them up faster).
 - **Solo** resets the step counter with no limit on uses.
 - **Bounce** resets the step counter but may only be used **once per possession**.
 - Violating the 4-step rule gives away a free kick to the opposition at the spot.

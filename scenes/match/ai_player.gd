@@ -28,7 +28,7 @@ const DECEL         := 10.0
 const PICK_RADIUS   := 32.0
 const PLAYER_RADIUS := 9.0
 const MAX_STEPS     := 4.0
-const STEP_DISTANCE := 99.0   # px of carry per "step" — lower = counter fills faster
+const STEP_DISTANCE := 55.0   # px of carry per "step" — lower = counter fills faster
 
 # Solo dip — a solo (toe-to-hand) is unlimited but momentarily checks your stride,
 # dropping you to a slow speed for a split second. A bounce/hop has no such cost
