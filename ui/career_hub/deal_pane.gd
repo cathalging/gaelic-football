@@ -7,6 +7,8 @@ signal bid_made(player_id: int, fee: int)
 signal contract_offered(player_id: int, wage: int, until: int)
 signal listed(player_id: int, for_sale: bool)
 signal released(player_id: int)
+signal borrowed(player_id: int)
+signal lent(player_id: int)
 signal scouted(player_id: int, watch: bool)
 
 ## A press of + or - changes a sum by this much.
@@ -60,7 +62,12 @@ func _refresh() -> void:
 	%List.text = "Take off the market" if _player.is_listed else "Put up for sale"
 	%Release.text = "Really pay %s?" % PlayerMarket.money_text(
 			ContractRules.payoff(_career, _player)) if _release_confirmed else "Release"
+	%Borrow.visible = LoanRules.can_borrow(_career, _player, _home, club)
 	if is_ours:
+		var loan_club := LoanRules.best_club_for(_career, _player)
+		%Lend.visible = loan_club != null
+		%Lend.tooltip_text = "%s would play them" % loan_club.club_name if loan_club != null else ""
+		%List.disabled = _player.loan_from != 0
 		%Release.disabled = not TransferRules.can_spare(club, _player)
 
 	var problem := TransferRules.problem(_career, _player, club, _fee) if must_bid \
@@ -68,7 +75,9 @@ func _refresh() -> void:
 	%Bid.disabled = problem != ""
 	%Offer.disabled = problem != ""
 	var said := talk.answer if talk != null else ""
-	if said == "":
+	if _player.loan_from != 0:
+		said = problem
+	elif said == "":
 		said = _opening(must_bid, is_ours)
 	%Status.text = said if problem == "" or problem in said else "%s %s" % [said, problem]
 
@@ -144,6 +153,14 @@ func _on_offer_pressed() -> void:
 
 func _on_list_pressed() -> void:
 	listed.emit(_player.id, not _player.is_listed)
+
+
+func _on_borrow_pressed() -> void:
+	borrowed.emit(_player.id)
+
+
+func _on_lend_pressed() -> void:
+	lent.emit(_player.id)
 
 
 func _on_scout_pressed() -> void:

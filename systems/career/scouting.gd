@@ -37,7 +37,7 @@ static func report_on(club: ClubData, player_id: int) -> ScoutReport:
 ## free agent.
 static func knowledge(career: Career, p: PlayerData, home: ClubData) -> int:
 	var club := career.managed_club
-	if home == club or p in club.squad:
+	if home == club or p in club.squad or p.loan_from == club.id:
 		return COMPLETE
 	var known := _FREE_AGENT if home == null \
 			else (_OWN_LEAGUE if home.division == club.division else _ELSEWHERE)
@@ -179,7 +179,7 @@ static func _suggest(career: Career) -> void:
 ## Whether the managed club could sign a player with the money it has, and they would come.
 static func can_afford(career: Career, p: PlayerData, home: ClubData) -> bool:
 	var club := career.managed_club
-	return ContractRules.is_interested(p, club, home) \
+	return p.loan_from == 0 and ContractRules.is_interested(p, club, home) \
 			and TransferRules.asking_price(career, p, home) <= club.transfer_budget \
 			and ContractRules.wage_demand(career, p, club, 3, home) <= Finance.wage_room(club)
 

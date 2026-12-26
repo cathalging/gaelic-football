@@ -32,6 +32,8 @@ static func finish_week(career: Career) -> void:
 		Scouting.after_week(career)
 		JobRules.after_week(career, confidence)
 	LeagueRules.add_fixtures_after(career, career.current_round)
+	if career.world == Career.PRO:
+		WorldNews.after_week(career)
 	_pick_teams(career)
 	career.current_round += 1
 	career.current_day = Calendar.day_of_round(career.current_round)

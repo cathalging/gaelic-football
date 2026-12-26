@@ -54,3 +54,5 @@ class_name PlayerData
 @export var contract_until: int = 0
 ## Their club would like to sell them.
 @export var is_listed: bool = false
+## ClubData.id of the club they are on loan from. 0 = not on loan (see LoanRules).
+@export var loan_from: int = 0
