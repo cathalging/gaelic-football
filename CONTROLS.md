@@ -48,7 +48,8 @@ roll.
 - **Ring and arrow on a teammate:** the player likely to reach the pass first.
 - **Red path and cross:** an opponent is likely to get there first, or the ball goes out.
 
-Once any ball is in the air, a white ring shows where it will come down. The path includes
+Once any ball is in the air, a white ring shows where it will come down, and the camera keeps
+that spot in view. The path includes
 the wind.
 
 ### Dash

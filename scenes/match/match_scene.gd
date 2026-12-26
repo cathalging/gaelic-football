@@ -1366,8 +1366,10 @@ func _update_kick_preview() -> void:
 		return
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	if _ball.ball_state == Ball.State.FLYING:
-		_kick_preview.show_flight(KickForecast.run(_ball.global_position, _ball.velocity,
-				_ball.height, _ball.vertical_speed, _ball.wind, tick, _ball.shooter != null))
+		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
+				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
+		_kick_preview.show_flight(fall)
+		_camera.look_at_spot = fall.landing
 		return
 	var kicker := _current_carrier()
 	if kicker == null or not kicker.is_human_controlled:
@@ -1386,7 +1388,7 @@ func _update_kick_preview() -> void:
 		lost = forecast.goes_out if receiver == null else receiver.team != kicker.team
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
 			kick["spread"], kick["committed"])
-	# A long kick lands off screen unless the camera looks ahead while it is charged.
+	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
 	if kicker.windup_power() >= 0.0:
 		_camera.look_at_spot = forecast.landing
 
