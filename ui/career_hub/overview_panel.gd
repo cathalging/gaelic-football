@@ -6,21 +6,26 @@ signal play_requested
 signal watch_requested
 signal simulate_requested
 signal next_season_requested
+## A sacked manager wants to see who will have them.
+signal jobs_requested
 
 const LONGEST_TITLE := 26
 
 
 func show_career(career: Career, fixture: FixtureData) -> void:
 	var club := career.managed_club
-	if LeagueRules.is_season_over(career):
+	if career.is_sacked:
+		_show_sacked(career)
+	elif LeagueRules.is_season_over(career):
 		_show_season_over(career)
 	elif fixture != null:
 		_show_match(career, fixture)
 	else:
 		_show_no_match(career)
-	%Play.visible = fixture != null
-	%Watch.visible = fixture != null
-	%Simulate.visible = not LeagueRules.is_season_over(career)
+	%Play.visible = fixture != null and not career.is_sacked
+	%Watch.visible = fixture != null and not career.is_sacked
+	%Simulate.visible = not LeagueRules.is_season_over(career) and not career.is_sacked
+	%Jobs.visible = career.is_sacked
 	%Simulate.text = "Simulate" if fixture != null \
 			else "Simulate %s" % LeagueRules.round_name(career, career.current_round).to_lower()
 	%NextSeason.visible = LeagueRules.is_season_over(career)
@@ -41,7 +46,7 @@ func show_career(career: Career, fixture: FixtureData) -> void:
 
 ## The button a controller should start on.
 func focus_first() -> void:
-	for button: Button in [%Play, %NextSeason, %Simulate]:
+	for button: Button in [%Play, %NextSeason, %Simulate, %Jobs]:
 		if button.visible:
 			button.grab_focus()
 			return
@@ -63,6 +68,12 @@ func _show_match(career: Career, f: FixtureData) -> void:
 		detail += (" If it ends level, %s win for finishing higher." if f.division != 0 \
 				else " If it ends level, %s go through as the better seed.") % f.home.club_name
 	%Detail.text = detail
+
+
+func _show_sacked(career: Career) -> void:
+	%Heading.text = "%s have sacked you" % career.managed_club.club_name
+	%Match.text = "Time for a new club"
+	%Detail.text = "There are clubs that would be glad to have you. Pick one to carry on."
 
 
 ## The season is still going, but without the managed club.
@@ -121,6 +132,10 @@ func _on_watch_pressed() -> void:
 
 func _on_simulate_pressed() -> void:
 	simulate_requested.emit()
+
+
+func _on_jobs_pressed() -> void:
+	jobs_requested.emit()
 
 
 func _on_next_season_pressed() -> void:

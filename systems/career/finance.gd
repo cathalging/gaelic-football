@@ -25,8 +25,8 @@ const MAX_ACADEMY := 5
 ## What the next academy level costs to build, for each level it will have.
 const _ACADEMY_BUILD := 0.06
 
-const _START_CONFIDENCE := 60
-## Below this the board is worried enough to write.
+const START_CONFIDENCE := 60
+## Below this the board is worried enough to write (see JobRules).
 const WORRIED := 30
 
 
@@ -76,7 +76,7 @@ static func set_up(career: Career) -> void:
 		club.reputation = club.strength
 		club.academy = clampi(roundi((club.strength - 30) / 12.0), 1, MAX_ACADEMY)
 		club.balance = roundi(_year(club) * _START_BALANCE)
-		club.board_confidence = _START_CONFIDENCE
+		club.board_confidence = START_CONFIDENCE
 	start_season(career)
 
 
@@ -217,5 +217,5 @@ static func _judge(club: ClubData, position: int) -> void:
 	if position == 1:
 		change += 20
 	# Last season fades, so that one bad year is not held against a manager for ever.
-	club.board_confidence = clampi(roundi(lerpf(club.board_confidence, _START_CONFIDENCE, 0.4))
+	club.board_confidence = clampi(roundi(lerpf(club.board_confidence, START_CONFIDENCE, 0.4))
 			+ change, 0, 100)

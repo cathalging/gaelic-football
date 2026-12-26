@@ -7,6 +7,8 @@ extends Control
 
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
+## The club on show, to notice when the manager moves to another.
+var _shown_club: ClubData = null
 
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
@@ -42,6 +44,8 @@ func _ready() -> void:
 		pane.released.connect(CareerManager.release_player)
 		pane.scouted.connect(CareerManager.scout_player)
 	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
+	%ClubPanel.sacking_chosen.connect(CareerManager.allow_sacking)
+	%OverviewPanel.jobs_requested.connect(_on_jobs_requested)
 	var is_pro := CareerManager.active_career.world == Career.PRO
 	%TransfersButton.visible = is_pro
 	%ClubButton.visible = is_pro
@@ -78,6 +82,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	var career := CareerManager.active_career
+	_shown_club = career.managed_club
 	%ClubName.text = career.managed_club.club_name
 	%Season.text = "%s %d   %s" % [Calendar.date_text(career, career.current_day), career.season,
 			LeagueRules.league_of(career, career.managed_club).league_name]
@@ -90,6 +95,11 @@ func _refresh() -> void:
 
 func _on_team_changed() -> void:
 	var career := CareerManager.active_career
+	if career.managed_club != _shown_club:   # the manager has taken another job
+		_refresh()
+		_open(%OverviewButton)
+		%OverviewPanel.focus_first()
+		return
 	_show_team(career)
 	%OverviewPanel.show_career(career, CareerManager.managed_fixture())   # the team rating
 
@@ -157,6 +167,14 @@ func _on_simulate_requested() -> void:
 func _on_next_season_requested() -> void:
 	CareerManager.start_next_season()
 	_on_round_completed()
+
+
+func _on_jobs_requested() -> void:
+	_open(%InboxButton)
+	for m in CareerManager.active_career.inbox:
+		if m.kind == Inbox.SACKED and Inbox.can_answer(m):
+			%InboxPanel.open_message(m.id)
+			return
 
 
 func _on_menu_pressed() -> void:

@@ -20,4 +20,6 @@ class_name InboxMessage
 ## Who and what the message is about, for carrying out the answer.
 @export var player_id: int = 0
 @export var club_id: int = 0
+## The clubs offering a job, in the order of `choices`.
+@export var club_ids: Array[int] = []
 @export var amount: int = 0
