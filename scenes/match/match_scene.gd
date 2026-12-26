@@ -437,7 +437,7 @@ func _spawn_team(team_id: int, roster: Array, squad: Array, places: Array,
 		ai.difficulty = _difficulty
 		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
-		ai.stats   = _recorder.add_player(team_id, i, ai.jersey, ai.data)
+		ai.stats   = _recorder.add_player(team_id, (places[i] as PlayerBrief).role(), ai.jersey, ai.data)
 		ai.look    = Appearance.look_of(ai.data) if ai.data != null else LookData.new()
 		ai.kit     = keeper_kit if ai.is_keeper else kit
 		var shape  := CollisionShape2D.new()
@@ -445,7 +445,7 @@ func _spawn_team(team_id: int, roster: Array, squad: Array, places: Array,
 		circle.radius = AIPlayer.PLAYER_RADIUS
 		shape.shape   = circle
 		ai.add_child(shape)
-		ai.global_position = places[i].home
+		ai.global_position = (places[i] as PlayerBrief).home
 		add_child(ai)
 		roster.append(ai)
 	for ai in roster:

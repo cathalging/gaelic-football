@@ -70,6 +70,8 @@ const LINE_NAMES: Array[String] = [
 	"Goalkeeper", "Full-back line", "Half-back line", "Midfield", "Half-forward line",
 	"Full-forward line",
 ]
+## The PlayerData.position that suits each line.
+const ROLES: Array[String] = ["GK", "DEF", "DEF", "MID", "FWD", "FWD"]
 const CENTRE := 90.0   # nearer the middle than this is a centre back rather than a left or right
 
 # What is allowed. Everyone keeps clear of the goals, the lines and each other.
@@ -82,7 +84,7 @@ const MIN_FORWARDS := 4
 # ball only moves forwards, who drop back to help.
 const _ATTACK_PUSH := {Line.FULL_BACK: 160.0, Line.HALF_BACK: 200.0, Line.MIDFIELD: 240.0}
 const _HOLD_BACK := {
-	Line.HALF_BACK: 90.0, Line.MIDFIELD: 140.0, Line.HALF_FORWARD: 150.0, Line.FULL_FORWARD: 150.0,
+	Line.HALF_BACK: 90.0, Line.MIDFIELD: 140.0, Line.HALF_FORWARD: 150.0, Line.FULL_FORWARD: 100.0,
 }
 const _HOLD_HELP := {Line.HALF_FORWARD: 200.0, Line.FULL_FORWARD: 170.0}
 
@@ -115,13 +117,19 @@ static func roles_of(tactics: TacticsData) -> Array[String]:
 	var out: Array[String] = []
 	var places := places_of(tactics)
 	for i in SIZE:
-		var line := line_of(i, places[i])
-		if line == Line.GOAL:
-			out.append("GK")
-		elif line <= Line.HALF_BACK:
-			out.append("DEF")
-		else:
-			out.append("MID" if line == Line.MIDFIELD else "FWD")
+		out.append(ROLES[line_of(i, places[i])])
+	return out
+
+
+## The places in each line from the forwards back to the goalkeeper, each from left to right.
+static func rows_of(tactics: TacticsData) -> Array[Array]:
+	var places := places_of(tactics)
+	var out: Array[Array] = []
+	for line in range(Line.FULL_FORWARD, Line.GOAL - 1, -1):
+		var row := range(SIZE).filter(func(i: int) -> bool: return line_of(i, places[i]) == line)
+		row.sort_custom(func(a: int, b: int) -> bool: return places[a].y < places[b].y)
+		if not row.is_empty():
+			out.append(row)
 	return out
 
 
@@ -150,6 +158,20 @@ static func duty_names(line: Line) -> Array[String]:
 	if line == Line.MIDFIELD:
 		return ["Sit back", "Balanced", "Join the attack"]
 	return ["Drop deep", "Balanced", "Run in behind"]
+
+
+static func duty_help(line: Line, duty: Duty) -> String:
+	if duty == Duty.BALANCED:
+		return "Plays their usual part in attack and defence."
+	var attacks := duty == Duty.ATTACK
+	if line <= Line.HALF_BACK:
+		return "Comes up the pitch when you have the ball, and has to get back to mark." if attacks \
+				else "Never goes forward, even on a quick break."
+	if line == Line.MIDFIELD:
+		return "Plays as another forward when you have the ball." if attacks \
+				else "Stays behind the ball to protect the backs."
+	return "Every run goes in behind the backs." if attacks \
+			else "Comes back to help defend, and shows for short passes."
 
 
 ## The formation's name if it is one of PRESETS, otherwise the number in each line.

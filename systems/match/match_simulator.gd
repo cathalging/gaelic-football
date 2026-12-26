@@ -104,7 +104,7 @@ static func _resolve_attack(club: ClubData, att_str: Dictionary,
 	var going_for_goal := rng.randf() < GOAL_ATTEMPT_RATE
 	var chance := clampf(GOAL_CONVERSION + edge * DOM_CONVERSION_SWING, 0.05, 0.95) if going_for_goal \
 			else clampf(POINT_CONVERSION + edge * DOM_CONVERSION_SWING, 0.10, 0.98)
-	var shooter := players[_pick_shooter(club, rng)]
+	var shooter := players[_pick_shooter(club, players, rng)]
 	recorder.shot(shooter)
 	if rng.randf() < chance:
 		score["goals" if going_for_goal else "points"] += 1
@@ -114,9 +114,10 @@ static func _resolve_attack(club: ClubData, att_str: Dictionary,
 ## Put a club's fifteen in the report.
 static func _field(recorder: MatchRecorder, team: int, club: ClubData) -> Array[PlayerMatchStats]:
 	var out: Array[PlayerMatchStats] = []
+	var roles := SquadRules.line_up(club)
 	for i in SquadRules.STARTERS:
 		var p: PlayerData = club.squad[i] if club != null and i < club.squad.size() else null
-		out.append(recorder.add_player(team, i, i + 1, p))
+		out.append(recorder.add_player(team, roles[i], i + 1, p))
 	return out
 
 
@@ -133,14 +134,15 @@ static func _report(recorder: MatchRecorder, home_score: Dictionary, away_score:
 
 
 ## The place of whoever takes a shot: mostly forwards, and the better shooters more often.
-static func _pick_shooter(club: ClubData, rng: RandomNumberGenerator) -> int:
+static func _pick_shooter(club: ClubData, players: Array[PlayerMatchStats],
+		rng: RandomNumberGenerator) -> int:
 	var weights: Array[float] = []
 	var total := 0.0
 	for i in SquadRules.STARTERS:
 		var p: PlayerData = club.squad[i] if club != null and i < club.squad.size() else null
 		var shooting := float(p.shooting) if p != null else 50.0
 		var weight := 0.0   # the goalkeeper never shoots
-		match SquadRules.LINE_UP[i]:
+		match players[i].role:
 			"FWD": weight = shooting + 10.0
 			"MID": weight = shooting * 0.6 + 5.0
 			"DEF": weight = shooting * 0.15
@@ -162,12 +164,13 @@ static func _team_strength(club: ClubData) -> Dictionary:
 	var def: Array[float] = []
 	var mid: Array[float] = []
 	if club != null:
+		var roles := SquadRules.line_up(club)
 		for i in mini(club.squad.size(), SquadRules.STARTERS):
 			var pd := club.squad[i]
 			if pd == null:
 				continue
 			var factor := SquadLife.match_factor(pd)
-			match SquadRules.LINE_UP[i]:
+			match roles[i]:
 				"FWD":
 					fwd.append((pd.shooting * ATTACK_SHOOTING_W + pd.pace * ATTACK_PACE_W) * factor)
 				"MID":

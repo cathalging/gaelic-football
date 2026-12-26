@@ -85,6 +85,11 @@ static func _oklab(color: Color) -> Vector3:
 		0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
 
 
+## What a team's keeper wears when only that team is shown.
+static func keeper_kit(outfield: KitData) -> KitData:
+	return _keeper_kit([outfield])
+
+
 static func _plain(color: Color) -> KitData:
 	return Appearance.make_kit(KitData.Pattern.PLAIN, color, color.darkened(0.5), color, color)
 

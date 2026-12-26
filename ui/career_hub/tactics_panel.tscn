@@ -1,9 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="Script" path="res://ui/career_hub/tactics_panel.gd" id="1"]
-
-[node name="TacticsPanel" type="VBoxContainer"]
-theme_override_constants/separation = 20
-script = ExtResource("1")
-
-

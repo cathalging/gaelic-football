@@ -204,10 +204,10 @@ func pick_best_team() -> void:
 	decide(ManagerDecision.make(DecisionRules.PICK_BEST, active_career.managed_club))
 
 
-## Pick an option from TacticsChoices for the managed club.
-func set_tactic(choice: int, option: int) -> void:
-	decide(ManagerDecision.make(DecisionRules.SET_TACTIC, active_career.managed_club,
-			[choice, option]))
+## Something the tactics editor reports: one of TacticsEdits.KINDS, or a kind from DecisionRules
+## that saves or uses named tactics.
+func change_tactics(kind: String, numbers: Array[int], words: Array[String]) -> void:
+	decide(ManagerDecision.make(kind, active_career.managed_club, numbers, words))
 
 
 ## Set the managed club's training: a SquadLife.Intensity and a place in FOCUS_NAMES.

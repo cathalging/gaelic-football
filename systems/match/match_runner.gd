@@ -107,7 +107,7 @@ func begin(home: ClubData, away: ClubData, seed: int = 0) -> void:
 	_st = MatchState.create(home, away, seed)
 	_recorder = MatchRecorder.new()
 	for p in _st.players:
-		p.stats = _recorder.add_player(p.team, p.jersey - 1, p.jersey, p.data)
+		p.stats = _recorder.add_player(p.team, p.brief.role(), p.jersey, p.data)
 	_neighbours.clear()
 	for i in _st.players.size():
 		_st.players[i].index = i

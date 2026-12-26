@@ -31,7 +31,7 @@ func _ready() -> void:
 	CareerManager.team_changed.connect(_on_team_changed)
 	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
-	%TacticsPanel.option_chosen.connect(CareerManager.set_tactic)
+	%TacticsPanel.edited.connect(CareerManager.change_tactics)
 	%TrainingPanel.training_chosen.connect(CareerManager.set_training)
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
@@ -71,7 +71,6 @@ func _refresh() -> void:
 			LeagueRules.league_of(career, career.managed_club).league_name]
 	%OverviewPanel.show_career(career, CareerManager.managed_fixture())
 	_show_team(career)
-	%TacticsPanel.show_club(career.managed_club)
 	%TablePanel.show_career(career)
 	%FixturesPanel.show_career(career)
 	%StatsPanel.show_career(career)
@@ -86,6 +85,10 @@ func _on_team_changed() -> void:
 ## The panels that change with a decision.
 func _show_team(career: Career) -> void:
 	%SquadPanel.show_club(career.managed_club, career.season)
+	var club := career.managed_club
+	var home_kit := Appearance.home_kit_of(club)
+	%TacticsPanel.show_team(club.tactics, club.squad.slice(0, SquadRules.STARTERS),
+			[home_kit, KitRules.keeper_kit(home_kit)] as Array[KitData], club.saved_tactics)
 	%PlayersPanel.show_career(career)
 	%TrainingPanel.show_club(career.managed_club)
 	%InboxPanel.show_career(career)

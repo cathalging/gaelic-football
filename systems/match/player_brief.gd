@@ -24,6 +24,11 @@ var run_slot := -1
 var runners := 0
 
 
+## The PlayerData.position that suits them.
+func role() -> String:
+	return Formation.ROLES[line]
+
+
 ## True for a player who holds a forward's place when their team attacks, and makes runs.
 func is_forward() -> bool:
 	return attack_line >= Formation.Line.HALF_FORWARD

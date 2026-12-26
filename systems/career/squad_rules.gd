@@ -4,17 +4,12 @@ extends RefCounted
 
 const STARTERS := 15
 const ROLES: Array[String] = ["GK", "DEF", "MID", "FWD"]
-## Role of each place in the line-up, in the order of ClubData.squad.
-const LINE_UP: Array[String] = [
-	"GK", "DEF", "DEF", "DEF", "DEF", "DEF", "DEF", "MID", "MID",
-	"FWD", "FWD", "FWD", "FWD", "FWD", "FWD",
-]
-const PLACE_NAMES: Array[String] = [
-	"Goalkeeper", "Left corner back", "Full back", "Right corner back", "Left half back",
-	"Centre back", "Right half back", "Midfield", "Midfield", "Left half forward",
-	"Centre forward", "Right half forward", "Left corner forward", "Full forward",
-	"Right corner forward",
-]
+
+
+## The role that suits each place in a club's formation, in the order of ClubData.squad.
+static func line_up(club: ClubData) -> Array[String]:
+	return Formation.roles_of(club.tactics if club != null and club.tactics != null \
+			else TacticsData.new())
 
 
 ## How good a player is in a role (0–100).
@@ -41,8 +36,9 @@ static func natural_rating(p: PlayerData) -> int:
 ## Average rating of the starting fifteen, each in the place they are picked.
 static func team_rating(club: ClubData) -> int:
 	var sum := 0
+	var roles := line_up(club)
 	for i in STARTERS:
-		sum += rating(club.squad[i], LINE_UP[i])
+		sum += rating(club.squad[i], roles[i])
 	return roundi(float(sum) / STARTERS)
 
 
@@ -57,7 +53,7 @@ static func rating_today(p: PlayerData, role: String) -> float:
 static func pick_best(club: ClubData) -> void:
 	var left := club.squad.duplicate()
 	var picked: Array[PlayerData] = []
-	for role in LINE_UP:
+	for role in line_up(club):
 		var best := _best_for(role, left)
 		picked.append(best)
 		left.erase(best)
@@ -72,10 +68,11 @@ static func pick_best(club: ClubData) -> void:
 ## each.
 static func replace_unavailable(club: ClubData) -> Array[Array]:
 	var changes: Array[Array] = []
+	var roles := line_up(club)
 	for i in STARTERS:
 		if SquadLife.is_available(club.squad[i]):
 			continue
-		var best := _best_for(LINE_UP[i], club.squad.slice(STARTERS))
+		var best := _best_for(roles[i], club.squad.slice(STARTERS))
 		if best == null or not SquadLife.is_available(best):
 			continue
 		var out := club.squad[i]
