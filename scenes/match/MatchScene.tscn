@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scenes/match/match_scene.gd"      id="1_root"]
 [ext_resource type="Script" path="res://scenes/match/pitch.gd"            id="2_pitch"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scenes/match/crowd_audio.gd"      id="6_audio"]
 [ext_resource type="Script" path="res://scenes/match/goals.gd"            id="7_goals"]
 [ext_resource type="Script" path="res://scenes/match/broadcast_camera.gd" id="8_camera"]
+[ext_resource type="Script" path="res://scenes/match/match_audio.gd"      id="9_match_audio"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ball"]
 radius = 7.0
@@ -27,9 +28,13 @@ script = ExtResource("4_crowd")
 z_index = -1
 script = ExtResource("2_pitch")
 
-; ── Crowd audio (placeholder event hub) ─────────────────────────────────────────
+; ── Sound ─────────────────────────────────────────────────────────────────────
+; MatchAudio is everything on the pitch, CrowdAudio everything in the stands.
 [node name="CrowdAudio" type="Node" parent="."]
 script = ExtResource("6_audio")
+
+[node name="MatchAudio" type="Node2D" parent="."]
+script = ExtResource("9_match_audio")
 
 ; ── Ball ──────────────────────────────────────────────────────────────────────
 ; Starts at pitch centre. The camera is no longer a child — see BroadcastCamera below.

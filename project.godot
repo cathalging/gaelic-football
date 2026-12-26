@@ -25,6 +25,7 @@ config/icon="res://icon.svg"
 GameManager="*res://autoloads/game_manager.gd"
 CareerManager="*res://autoloads/career_manager.gd"
 MatchEngine="*res://autoloads/match_engine.gd"
+UiAudio="*res://autoloads/ui_audio.gd"
 
 [display]
 
