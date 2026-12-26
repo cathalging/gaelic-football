@@ -117,7 +117,7 @@ func start_match(config: MatchConfig) -> void:
 ## No clubs were chosen, so two different made-up sides play. Only their colours and looks
 ## differ; every exhibition player is average.
 func _pick_exhibition_sides() -> void:
-	var sides := range(Appearance.EXHIBITION_KITS.size())
+	var sides := range(Appearance.EXHIBITION_SIDES.size())
 	sides.shuffle()
 	match_config.home_club = Appearance.exhibition_club(sides[0])
 	match_config.away_club = Appearance.exhibition_club(sides[1])

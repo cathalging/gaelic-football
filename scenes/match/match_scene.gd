@@ -440,6 +440,10 @@ func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array,
 		(ai as AIPlayer).teammates = roster
 
 
+func _club_of(team: int) -> ClubData:
+	return _home_club if team == 0 else _away_club
+
+
 ## Build the 15-man squad (Array[PlayerData]) for a team, indexed to match the
 ## formation arrays: 0 = GK, 1–6 backs, 7–8 midfield, 9–14 forwards. A career match
 ## passes a ClubData whose squad supplies each player's attributes; Quick Play's
@@ -1191,13 +1195,13 @@ func _score_for_home(is_goal: bool) -> void:
 		_home_goals += 1
 		_credit_scorer(_ball.shooter, true)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("GOAL!  Home %d-%02d" % [_home_goals, _home_points])
+		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
 		_celebrate_goal(1)   # away keeper restarts
 	else:
 		_home_points += 1
 		_credit_scorer(_ball.shooter, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("Point!  Home %d-%02d" % [_home_goals, _home_points])
+		_hud.show_event("Point!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
 		_crowd_audio.react_score(0, false)
 		_begin_settle(1)   # let it sail through before the away kickout
 
@@ -1208,13 +1212,13 @@ func _score_for_away(is_goal: bool) -> void:
 		_away_goals += 1
 		_credit_scorer(_ball.shooter, true)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("GOAL!  Away %d-%02d" % [_away_goals, _away_points])
+		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
 		_celebrate_goal(0)   # home keeper restarts
 	else:
 		_away_points += 1
 		_credit_scorer(_ball.shooter, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("Point!  Away %d-%02d" % [_away_goals, _away_points])
+		_hud.show_event("Point!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
 		_crowd_audio.react_score(1, false)
 		_begin_settle(0)   # let it sail through before the home kickout
 
@@ -1514,7 +1518,7 @@ func _rule(ruling: FoulAdvantage.Ruling) -> void:
 	match ruling:
 		FoulAdvantage.Ruling.ADVANTAGE:
 			_official.signal_advantage()
-			_hud.set_status("Advantage — %s" % ("Home" if _foul.team == 0 else "Away"))
+			_hud.set_status("Advantage — %s" % _club_of(_foul.team).club_name)
 		FoulAdvantage.Ruling.OVER:
 			_official.end_signal()
 			_hud.clear_status()
