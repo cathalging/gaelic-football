@@ -3,7 +3,8 @@ extends RefCounted
 ## Difficulty — how sharply the AI plays in a match with people in it.
 ##
 ## It changes only decisions and reactions: how soon defenders press, how closely they mark,
-## how fast they line up a tackle on a person, how long an AI holds the ball under pressure
+## how fast they line up a tackle on a person, how soon an AI on the ball sees a tackler
+## coming, how long it holds on under pressure
 ## and how fast keepers react. Every AI player on both teams follows it, team-mates included.
 ## Nobody runs faster, shoots straighter or gets luckier rolls, so neither side is favoured.
 ##
@@ -27,6 +28,11 @@ var patience := 1.0
 var space := 1.0
 ## Times the seconds an AI holds the ball under pressure, which is the chance to tackle it.
 var composure := 1.0
+## Times how near an opponent comes before an AI on the ball feels pressure and looks to pass.
+## Kicks take time to charge, so seeing the tackler sooner is what gets the ball away.
+var awareness := 1.0
+## Times the seconds an AI takes to settle on a ball it has just won before it can release it.
+var settle := 1.0
 ## Times the seconds an AI needs to line up a tackle on a person.
 var tackle_time := 1.0
 ## Times the warning a person gets before that tackle lands.
@@ -39,17 +45,19 @@ static func of(wanted: Level) -> Difficulty:
 	var d := Difficulty.new()
 	d.level = wanted
 	match wanted:
-		Level.EASY:        d._set_all(1.7, 1.25, 2.4, 1.6, 1.45, 1.6)
-		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 0.65, 0.8, 0.7)
-		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 0.4, 0.65, 0.4)
+		Level.EASY:        d._set_all(1.7, 1.25, 2.4, 0.85, 1.25, 1.6, 1.45, 1.6)
+		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 1.45, 0.6, 0.65, 0.8, 0.7)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 2.1, 0.25, 0.4, 0.65, 0.4)
 	return d
 
 
-func _set_all(p_patience: float, p_space: float, p_composure: float, p_tackle_time: float,
-		p_tackle_warning: float, p_keeper_reaction: float) -> void:
+func _set_all(p_patience: float, p_space: float, p_composure: float, p_awareness: float,
+		p_settle: float, p_tackle_time: float, p_tackle_warning: float, p_keeper_reaction: float) -> void:
 	patience        = p_patience
 	space           = p_space
 	composure       = p_composure
+	awareness       = p_awareness
+	settle          = p_settle
 	tackle_time     = p_tackle_time
 	tackle_warning  = p_tackle_warning
 	keeper_reaction = p_keeper_reaction
@@ -63,4 +71,5 @@ func adjusted(tactics: TacticsData) -> TacticsData:
 	out.contain_distance   *= space
 	out.mark_goalside_far  = maxf(out.mark_goalside_far * space, out.mark_goalside)
 	out.composure          *= composure
+	out.press_trigger_distance *= awareness
 	return out

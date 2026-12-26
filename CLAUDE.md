@@ -401,8 +401,10 @@ tunables, with their home file:
 - **Time on the ball.** Defenders hold off a new carrier (`TacticsData.press_patience`,
   `contain_distance`) and mark loosely away from the ball (`mark_goalside_far`), but close
   up near their own goal (`AIBrain.danger`). `composure` is how long an AI carrier stays
-  under pressure before passing, which is a person's chance to tackle. These are the main
-  difficulty settings.
+  under pressure before passing, and `press_trigger_distance` how near a tackler comes before
+  that starts. AI kicks take time to charge, so a longer distance is what beats a tackle; turning
+  their back or refusing to kick under pressure made AI carriers easier to tackle. These are the
+  main difficulty settings.
 - **Difficulty** is `Difficulty` (`systems/match/difficulty.gd`): multipliers on the settings
   above and on the AI's tackle and keeper timings, the same for every AI player on both teams.
   Normal is all 1.0, so tune the game itself first and the other levels follow. It must never
