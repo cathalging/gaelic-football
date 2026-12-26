@@ -25,18 +25,20 @@ class_name TacticsData
 @export_range(-1.0, 1.0, 0.05) var defensive_line_height: float = 0.0
 
 # ── Attacking shape & off-the-ball runs ───────────────────────────────────────
-## How far forwards push toward goal off the ball (px) when the team has it.
+## How far the forward lines push beyond their formation slots (px) when the team has the
+## ball. They still stop short of the scoring area unless making a run (see TeamPlanner).
 @export var support_distance: float = 100.0
 ## How far a pass leads a running forward toward goal (px) — the through-ball bias.
 @export var pass_lead: float = 74.0
 ## Lateral spread multiplier for the attacking block (1 = as drawn).
 @export_range(0.5, 1.5, 0.05) var attacking_width: float = 1.0
-## How many attackers commit to active off-the-ball runs at once.
+## How often forwards make runs: this many start, one after another, every few seconds
+## (TeamPlanner.RUN_WINDOW). They take turns, so a higher number is busier, not a pack.
 @export_range(0, 5, 1) var runner_count: int = 4
 ## Seconds after a turnover in which the side attacks before the opponent has reset.
 @export_range(1.0, 5.0, 0.25) var counter_window: float = 2.75
-## Directness, 0 (patient — keep the ball, recycle) … 1 (direct — early ball
-## forward, back the carry).
+## Directness, 0 (patient — runners come short for the ball) … 1 (direct — runners go
+## in behind the defence).
 @export_range(0.0, 1.0, 0.05) var directness: float = 0.5
 
 # ── Movement / steering ───────────────────────────────────────────────────────

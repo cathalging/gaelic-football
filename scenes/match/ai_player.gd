@@ -101,8 +101,8 @@ const AVOID_STRENGTH := 1.3    # base lateral weight (× tactics.avoidance_stren
 # A full-power hand pass lands at about 130 px (see BallPhysics), so longer AI
 # options must be kicked rather than falling well short of their target.
 const HAND_PASS_RANGE := 145.0
-# Off-the-ball runs — the receiving-spot fan and its scoring live in AIBrain
-# (run_into_space / receive_spot_score); _run_into_space gathers the perception.
+# Off-the-ball runs — holding positions, whose turn it is to run and where to all live
+# in TeamPlanner (attack_target).
 # Sidestep — dashing while carrying beats a close defender: a lateral kink around
 # them plus a brief window where their tackle can't land.
 const SIDESTEP_IMMUNITY := 0.35
@@ -216,6 +216,9 @@ var is_press_support    := false
 ## Assigned centrally by MatchScene from TeamPlanner. The phase turns a formation
 ## into a starting shape: players can counter or recover together after a turnover.
 var team_phase := TeamPlanner.Phase.SETTLED_DEFENCE
+## Seconds since the ball last changed hands between the teams. Set with team_phase; it
+## is the shared clock that staggers the forwards' runs.
+var possession_age := 0.0
 var is_human_controlled := false
 var is_selected         := false  # draw the selection marker
 ## Colour of this player's selection marker — set per human seat so two players on
@@ -779,7 +782,7 @@ func _off_ball_target() -> Vector2:
 		return _recovery_target()
 	if _should_mark():
 		return _marking_position()
-	if _team_in_possession() == team and not is_keeper and not is_carrying:
+	if _is_team_attacking() and not is_keeper and not is_carrying:
 		return _attack_off_ball_target()
 	return _tactical_position()
 
@@ -802,6 +805,16 @@ func _pressure_cover_target() -> Vector2:
 	# Leave enough space for the carrier to choose a line and spend their dash. This
 	# defender closes the exit after that move; it should not be a second instant tackle.
 	return carrier.global_position + goalside * 128.0 + lateral * side * 62.0
+
+
+## True while our side has the ball, including while one of our passes is in the air, so
+## runs carry on through a pass instead of breaking off each time the ball is released.
+func _is_team_attacking() -> bool:
+	if _team_in_possession() == team:
+		return true
+	return ball != null and ball.ball_state == Ball.State.FLYING \
+			and ball.intended_receiver != null \
+			and (ball.intended_receiver as AIPlayer).team == team
 
 
 ## Which team currently holds the ball (carrier's team), or -1 if it's loose.
@@ -835,23 +848,26 @@ func _marking_position() -> Vector2:
 			_tactics().mark_goalside) + _separation()
 
 
-## Off-the-ball destination when our team has the ball: the chosen runners break
-## into open space to receive; everyone else holds a supporting attacking shape that
-## stretches the defence and offers a recycle outlet. This is what gives the carrier
-## (AI or human) someone to pass to instead of a static line.
+## Off-the-ball destination when our team has the ball: forwards hold width outside the
+## scoring area and take turns to make a run (see TeamPlanner.attack_target); everyone
+## else keeps a supporting shape as a recycle outlet.
 func _attack_off_ball_target() -> Vector2:
-	var carrier := _own_carrier()
-	if carrier != null and team_phase == TeamPlanner.Phase.COUNTER_ATTACK:
-		return _counter_attack_target(carrier)
-	if carrier != null and _is_attacker() and _is_active_runner(carrier):
-		return _run_into_space(carrier)
-	return _support_shape_position()
+	if team_phase == TeamPlanner.Phase.COUNTER_ATTACK:
+		return _counter_attack_target()
+	if _is_attacker():
+		var target := TeamPlanner.attack_target(home_position, ball.global_position, _goal_centre,
+				_attack_dir, jersey, possession_age, _tactics())
+		if TeamPlanner.should_burst(jersey, possession_age, _tactics().runner_count,
+				global_position, target):
+			_maybe_dash(target - global_position)
+		return target + _separation()
+	return _tactical_position(_tactics().attacking_width)
 
 
 ## A short coordinated wave after a turnover: three remain as rest-defence, the
 ## inside line stays high, and everyone else offers a line-breaking angle.
-func _counter_attack_target(carrier: AIPlayer) -> Vector2:
-	return TeamPlanner.counter_target(global_position, home_position, carrier.global_position,
+func _counter_attack_target() -> Vector2:
+	return TeamPlanner.counter_target(global_position, home_position, ball.global_position,
 			_goal_centre, _attack_dir, jersey, _tactics().attacking_width) + _separation()
 
 
@@ -862,66 +878,16 @@ func _recovery_target() -> Vector2:
 			Vector2(-_goal_centre.x, 0.0)) + _separation()
 
 
-## Our team's current ball carrier (the human or an AI teammate), or null.
-func _own_carrier() -> AIPlayer:
-	for t in teammates:
-		var tm := t as AIPlayer
-		if tm.is_carrying:
-			return tm
-	return null
-
-
 ## A forward — holds no marking duty and is not the keeper, so it plays high and is
 ## eligible to make off-the-ball runs. (Backs and midfielders mark / hold shape.)
 func _is_attacker() -> bool:
 	return not is_keeper and mark_target == null
 
 
-## True if this attacker is one of the team's `runner_count` designated runners — the
-## attackers nearest the opposition goal. Every teammate evaluates the same ranking
-## over the same data (deterministically, tie-broken by jersey), so they agree on who
-## runs without any central assignment. The carrier and the human pick their own
-## movement, so both are excluded from the runner pool.
-func _is_active_runner(carrier: AIPlayer) -> bool:
-	var rc := _tactics().runner_count
-	if rc <= 0:
-		return false
-	var my_d := global_position.distance_to(_goal_centre)
-	var ahead := 0   # eligible attackers ranked above us (nearer goal)
-	for t in teammates:
-		var tm := t as AIPlayer
-		if tm == self or tm == carrier or tm.is_human_controlled or not tm._is_attacker():
-			continue
-		var d := tm.global_position.distance_to(_goal_centre)
-		if d < my_d or (is_equal_approx(d, my_d) and tm.jersey < jersey):
-			ahead += 1
-	return ahead < rc
-
-
-## Pick a spot to run onto — sample a fan goalside of ourselves and choose the most
-## open one in a clear passing lane from the carrier (geometry in AIBrain). Separation
-## keeps multiple runners apart.
-func _run_into_space(carrier: AIPlayer) -> Vector2:
-	return AIBrain.run_into_space(global_position, _goal_centre, _attack_dir,
-			carrier.global_position, _tactics().directness, _enemy_positions()) + _separation()
-
-
-## A supporting attacking shape for non-runners: the zonal slot (widened by the
-## tactics' attacking width), with forwards still pushing toward goal so the defence
-## has to come up and space opens behind. Midfielders/backs hold to offer a recycle.
-func _support_shape_position() -> Vector2:
-	var base := _tactical_position(_tactics().attacking_width)
-	if _is_attacker():
-		var to_goal := _goal_centre - global_position
-		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
-			base += to_goal.normalized() * _tactics().support_distance
-	return base
-
-
 ## The zonal slot, with the whole team sliding toward the ball as one block so each
 ## player keeps their formation lane instead of converging on the ball (this is what
 ## stops the "everyone in one pile" behaviour). `width` scales the lane's spread off
-## centre — the attacking shape widens it (see _support_shape_position); defaults to
+## centre — the attacking shape widens it (see _attack_off_ball_target); defaults to
 ## 1.0 so every other caller is unchanged.
 func _tactical_position(width: float = 1.0) -> Vector2:
 	return AIBrain.tactical_position(home_position, ball.global_position, width) + _separation()
