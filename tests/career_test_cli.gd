@@ -16,6 +16,7 @@ func _initialize() -> void:
 	for club in career.clubs:
 		_check(_line_up_is_valid(club), "%s line-up" % club.club_name)
 	_test_tactics()
+	_test_squad_life()
 	_test_old_saves()
 	_test_decisions(career)
 	for _season in 2:
@@ -65,6 +66,61 @@ func _test_decisions(career: Career) -> void:
 	DecisionRules.apply(career, ManagerDecision.make(DecisionRules.PICK_BEST, club))
 
 
+## Injuries, training, playing-time promises and the inbox.
+func _test_squad_life() -> void:
+	var career := CareerFactory.create("Glenvarra", 5, Career.PRO)
+	var club := career.managed_club
+	var hurt := club.squad[3]
+	hurt.injury_weeks = 3
+	var changes := SquadRules.replace_unavailable(club)
+	_check(changes.size() == 1 and changes[0][0] == hurt and club.squad[3].position == "DEF",
+			"a back stands in for an injured back")
+	_check(not DecisionRules.apply(career, ManagerDecision.make(DecisionRules.SWAP_PLAYERS, club,
+			[hurt.id, club.squad[3].id])), "an injured player can't be put in the team")
+	for p in club.squad:
+		if p.position == "GK":
+			p.injury_weeks = 2
+	SquadRules.pick_best(club)
+	_check(club.squad.size() == 26 and SquadLife.is_available(club.squad[0]),
+			"someone goes in goal when both keepers are out")
+
+	_check(DecisionRules.apply(career, ManagerDecision.make(DecisionRules.SET_TRAINING, club, [2, 1]))
+			and club.training_intensity == 2 and club.training_focus == 1, "a training decision")
+	_check(not DecisionRules.apply(career, ManagerDecision.make(DecisionRules.SET_TRAINING, club,
+			[3, 0])), "a bad training decision is refused")
+
+	var p := club.squad[20]
+	var m := Inbox.ask(career, Inbox.WANTS_GAMES, "", "", ["Yes", "No"], 2)
+	m.player_id = p.id
+	_check(not DecisionRules.apply(career, ManagerDecision.make(DecisionRules.ANSWER, club, [m.id, 2])),
+			"an answer that wasn't offered is refused")
+	_check(DecisionRules.apply(career, ManagerDecision.make(DecisionRules.ANSWER, club, [m.id, 0]))
+			and p.promised_starts > 0 and p.morale > 50, "a promise lifts a player")
+	_check(not DecisionRules.apply(career, ManagerDecision.make(DecisionRules.ANSWER, club, [m.id, 1])),
+			"a message is answered once")
+	for _week in SquadLife.PROMISE_WEEKS:
+		SquadLife.after_week(career)
+	_check(p.morale < 50 and p.promise_weeks == 0, "a broken promise hurts")
+
+	_check(_growth(SquadLife.Intensity.HARD) > _growth(SquadLife.Intensity.LIGHT),
+			"hard training brings youngsters on faster")
+
+
+## Rating points the under-23s of a world gain in a season of one kind of training.
+func _growth(intensity: int) -> int:
+	var career := CareerFactory.create("Glenvarra", 5, Career.PRO)
+	var gain := 0
+	for club in career.clubs:
+		club.training_intensity = intensity
+	for _week in 18:
+		SquadLife.after_week(career)
+	for club in career.clubs:
+		for p in club.squad:
+			if p.age < 23:
+				gain += SquadRules.natural_rating(p) - p.season_start_rating
+	return gain
+
+
 func _test_tactics() -> void:
 	var fresh := TacticsData.new()
 	for choice in TacticsChoices.CHOICES.size():
@@ -81,12 +137,7 @@ func _play_season(career: Career) -> void:
 	if career.current_round == 1:
 		_check_fixtures(career)
 	while not LeagueRules.is_season_over(career):
-		for f in career.fixtures:
-			if f.round_number == career.current_round:
-				f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
-				f.played = true
-		LeagueRules.add_fixtures_after(career, career.current_round)
-		career.current_round += 1
+		WeekRules.finish_week(career)
 	for division in range(1, 5):
 		var rows := LeagueRules.table(career, division)
 		var points := 0

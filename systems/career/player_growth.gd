@@ -20,27 +20,23 @@ static func gap_at(age: int) -> float:
 	return _GAP_OLD[mini(age - 30, _GAP_OLD.size() - 1)]
 
 
-## Make the player a year older. `rate` is how well the year went for a young player: 1 is an
-## ordinary one, 0 is no progress at all.
-static func a_year_on(p: PlayerData, rng: RandomNumberGenerator, rate: float = 1.0) -> void:
+## Move one attribute on by a week of a season that has `season_weeks`. `rate` is how well a
+## young player is coming on: 1 is ordinary. Age wins in the end, whatever the rate.
+static func a_week_on(p: PlayerData, attribute: String, season_weeks: int, rate: float,
+		rng: RandomNumberGenerator) -> void:
 	var step := gap_at(p.age + 1) - gap_at(p.age)
+	var change := 0.0
 	if step < 0.0:
 		# Close the same share of whatever gap this player has, so late developers catch up.
-		var headroom := maxf(p.potential - SquadRules.natural_rating(p), 0.0)
-		var gain := headroom * -step / gap_at(p.age) * rng.randf_range(0.6, 1.4) * rate
-		for attribute in PlayerFactory.ATTRIBUTES:
-			_change(p, attribute, gain + rng.randf_range(-1.0, 1.0), rng)
-	else:
-		for attribute in PlayerFactory.ATTRIBUTES:
-			_change(p, attribute, rng.randf_range(-1.0, 1.0) \
-					- step * _DECLINE[attribute] * rng.randf_range(0.6, 1.4), rng)
-	p.age += 1
-
-
-## Move an attribute by a whole number that averages out at `by`.
-static func _change(p: PlayerData, attribute: String, by: float, rng: RandomNumberGenerator) -> void:
-	var whole := floori(by) + int(rng.randf() < by - floorf(by))
-	p.set(attribute, clampi(int(p.get(attribute)) + whole, 1, 99))
+		change = maxf(p.potential - SquadRules.natural_rating(p), 0.0) * -step / gap_at(p.age) * rate
+	elif step > 0.0:
+		change = -step * _DECLINE[attribute]
+	elif p.age < 30 and p.potential > SquadRules.natural_rating(p):
+		change = 0.8 * rate   # a little more to find at their peak
+	change /= season_weeks
+	var whole := floori(change) + int(rng.randf() < change - floorf(change))
+	if whole != 0:
+		p.set(attribute, clampi(int(p.get(attribute)) + whole, 1, 99))
 
 
 ## A potential for a player who was made before there was one.

@@ -24,3 +24,6 @@ class_name ClubData
 @export var division: int = 0
 ## How the team plays. null = the baseline default.
 @export var tactics: TacticsData
+## How the club trains: a SquadLife.Intensity, and a place in SquadLife.FOCUS_NAMES.
+@export var training_intensity: int = 1
+@export var training_focus: int = 0

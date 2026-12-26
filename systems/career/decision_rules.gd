@@ -11,6 +11,10 @@ const SWAP_PLAYERS := "swap_players"
 const PICK_BEST := "pick_best"
 ## A choice and an option from TacticsChoices.
 const SET_TACTIC := "set_tactic"
+## A SquadLife.Intensity, and a place in SquadLife.FOCUS_NAMES.
+const SET_TRAINING := "set_training"
+## An InboxMessage id, and the place of the answer in its choices.
+const ANSWER := "answer"
 
 
 ## Carry out the decision. Returns false, with the career unchanged, if it isn't allowed.
@@ -26,6 +30,11 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 			return true
 		SET_TACTIC:
 			return d.numbers.size() == 2 and _set_tactic(club, d.numbers[0], d.numbers[1])
+		SET_TRAINING:
+			return d.numbers.size() == 2 and _set_training(club, d.numbers[0], d.numbers[1])
+		ANSWER:
+			return d.numbers.size() == 2 and club == career.managed_club \
+					and Inbox.answer(career, d.numbers[0], d.numbers[1])
 	return false
 
 
@@ -49,6 +58,11 @@ static func _swap(club: ClubData, a: int, b: int) -> bool:
 	var j := place_of(club, b)
 	if i == -1 or j == -1:
 		return false
+	# An injured player can be taken out of the team, but not put into it.
+	for pair: Array in [[i, j], [j, i]]:
+		if pair[1] < SquadRules.STARTERS and pair[0] >= SquadRules.STARTERS \
+				and not SquadLife.is_available(club.squad[pair[0]]):
+			return false
 	var moved := club.squad[i]
 	club.squad[i] = club.squad[j]
 	club.squad[j] = moved
@@ -59,4 +73,13 @@ static func _set_tactic(club: ClubData, choice: int, option: int) -> bool:
 	if choice < 0 or choice >= TacticsChoices.CHOICES.size() or option < 0 or option > 2:
 		return false
 	TacticsChoices.apply(club.tactics, choice, option)
+	return true
+
+
+static func _set_training(club: ClubData, intensity: int, focus: int) -> bool:
+	if intensity < 0 or intensity >= SquadLife.INTENSITY_NAMES.size() \
+			or focus < 0 or focus >= SquadLife.FOCUS_NAMES.size():
+		return false
+	club.training_intensity = intensity
+	club.training_focus = focus
 	return true

@@ -63,14 +63,34 @@ static func start_next_season(career: Career) -> void:
 	career.current_day = 0
 	career.decisions.clear()
 	var rng := _season_rng(career)
+	var before := career.managed_club.squad.duplicate()
 	for club in career.clubs:
 		club.division = next[club]
 		for i in club.squad.size():
 			club.squad[i] = _a_year_older(career, club, club.squad[i], rng)
 		if club != career.managed_club:
 			SquadRules.pick_best(club)
+	SquadRules.replace_unavailable(career.managed_club)
+	_tell_of_changes(career, before)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
+
+
+## Tell the manager who has retired and who has come up in their place.
+static func _tell_of_changes(career: Career, before: Array[PlayerData]) -> void:
+	var now := career.managed_club.squad
+	var gone := before.filter(func(p: PlayerData) -> bool: return p not in now)
+	if gone.is_empty():
+		return
+	var lines: Array[String] = ["Retired:"]
+	for p: PlayerData in gone:
+		lines.append("%s, %d" % [p.display_name, p.age])
+	lines.append("\nUp from the youth team:")
+	for p in now:
+		if p not in before:
+			lines.append("%s, %d, %s" % [p.display_name, p.age,
+					PlayerWords.ROLE_NAMES[p.position].to_lower()])
+	Inbox.post(career, Inbox.NEWS, "Your squad for %d" % career.season, "\n".join(lines))
 
 
 ## Kits for clubs, and looks for players, that have none yet. Has its own randomness, so that
@@ -124,6 +144,7 @@ static func _new_player(career: Career, club: ClubData, role: String, age: int,
 	var nationality := ProWorld.nationality_for(club, rng) if career.world == Career.PRO \
 			else club.country
 	var p := PlayerFactory.make(career, club, role, age, potential, nationality, rng)
+	p.season_start_rating = SquadRules.natural_rating(p)
 	if career.world == Career.PRO:
 		sign_contract(p, career.season + rng.randi_range(0, LONGEST_CONTRACT))
 	return p
@@ -140,7 +161,8 @@ static func _a_year_older(career: Career, club: ClubData, p: PlayerData,
 	if p.age + 1 >= PlayerGrowth.RETIRES_AT:
 		return _new_player(career, club, p.position,
 				rng.randi_range(PlayerGrowth.YOUTH_AGES.x, PlayerGrowth.YOUTH_AGES.y), rng)
-	PlayerGrowth.a_year_on(p, rng)
+	p.age += 1
+	SquadLife.new_season(p)
 	if career.world == Career.PRO and p.contract_until < career.season:
 		sign_contract(p, career.season + rng.randi_range(1, LONGEST_CONTRACT))
 	return p

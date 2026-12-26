@@ -46,18 +46,19 @@ static func team_rating(club: ClubData) -> int:
 	return roundi(float(sum) / STARTERS)
 
 
-## Reorder the squad so that the best player for each place starts. Goalkeepers are only
-## picked in goal, and nobody else is.
+## How well a player can be expected to do in a role this week, tiredness and mood included.
+static func rating_today(p: PlayerData, role: String) -> float:
+	return rating(p, role) * SquadLife.match_factor(p)
+
+
+## Reorder the squad so that the best fifteen for the next match start. Goalkeepers are only
+## picked in goal and nobody else is, and injured players are left out, unless there are too
+## few others.
 static func pick_best(club: ClubData) -> void:
 	var left := club.squad.duplicate()
 	var picked: Array[PlayerData] = []
 	for role in LINE_UP:
-		var best: PlayerData = null
-		for p in left:
-			if (p.position == "GK") != (role == "GK"):
-				continue
-			if best == null or _suits_better(p, best, role):
-				best = p
+		var best := _best_for(role, left)
 		picked.append(best)
 		left.erase(best)
 	left.sort_custom(func(a: PlayerData, b: PlayerData) -> bool:
@@ -67,8 +68,34 @@ static func pick_best(club: ClubData) -> void:
 	club.squad.assign(picked)
 
 
-## Someone listed at the position comes before a better player from another line.
-static func _suits_better(p: PlayerData, best: PlayerData, role: String) -> bool:
-	if (p.position == role) != (best.position == role):
-		return p.position == role
-	return rating(p, role) > rating(best, role)
+## Swap each injured starter for the best substitute. Returns [who went out, who came in] for
+## each.
+static func replace_unavailable(club: ClubData) -> Array[Array]:
+	var changes: Array[Array] = []
+	for i in STARTERS:
+		if SquadLife.is_available(club.squad[i]):
+			continue
+		var best := _best_for(LINE_UP[i], club.squad.slice(STARTERS))
+		if best == null or not SquadLife.is_available(best):
+			continue
+		var out := club.squad[i]
+		club.squad[club.squad.find(best)] = out
+		club.squad[i] = best
+		changes.append([out, best])
+	return changes
+
+
+## The most suitable of some players: fit before injured, then a keeper for goal and an
+## outfielder for elsewhere, then someone from the right line, then the better player.
+static func _best_for(role: String, players: Array[PlayerData]) -> PlayerData:
+	var best: PlayerData = null
+	var best_score := -INF
+	for p in players:
+		var score := rating_today(p, role)
+		score += 1000.0 if p.position == role else 0.0
+		score += 10000.0 if (p.position == "GK") == (role == "GK") else 0.0
+		score += 100000.0 if SquadLife.is_available(p) else 0.0
+		if score > best_score:
+			best = p
+			best_score = score
+	return best

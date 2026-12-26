@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_hub/players_panel.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/player_table/player_table.tscn" id="2"]
+
+[node name="PlayersPanel" type="VBoxContainer"]
+script = ExtResource("1")
+
+[node name="Players" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+shown = PackedStringArray("name", "position", "age", "rating", "change", "condition", "form", "morale", "value", "wage", "contract", "status")
+
+[node name="About" type="HBoxContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 150)
+theme_override_constants/separation = 40
+
+[node name="PlayerName" type="Label" parent="About"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 0
+custom_minimum_size = Vector2(420, 0)
+theme_type_variation = &"HeadingLabel"
+
+[node name="Summary" type="Label" parent="About"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[connection signal="player_selected" from="Players" to="." method="_on_player_selected"]
