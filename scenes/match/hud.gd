@@ -18,11 +18,10 @@ var _team_names: Array[String] = ["HOME", "AWAY"]
 var _possession := -2     # cached so we only restyle on change (-1 loose, 0/1 team)
 const C_POSS_NONE := Color(0.8, 0.8, 0.8)
 
-# Per-seat player panels (bottom-left, stacked) — colour-coded label + stamina
-# bar per human seat, so players can be told apart. Built by setup_player_hud.
+# Per-seat player panels (bottom-left, stacked) — a colour-coded label
+# per human seat, so players can be told apart. Built by setup_player_hud.
 const PHUD_W     := 168.0
-const PHUD_BAR_H := 14.0
-var _player_panels: Array = []   # [{root: Control, fill: ColorRect}]
+var _player_panels: Array = []   # [{root: Control}]
 
 # Minimap (bottom-right).
 const MINIMAP_W := 240.0
@@ -225,10 +224,10 @@ func set_possession(team: int) -> void:
 			_poss_label.add_theme_color_override("font_color", C_POSS_NONE)
 
 
-# ── Per-seat player panels (stamina + colour) ─────────────────────────────────--
+# ── Per-seat player panels (colour) ─────────────────────────────────--
 
 ## Build one bottom-left panel per human seat: a colour-coded label (matching the
-## player's on-pitch selection marker) over a stamina bar. `slots` is the match
+## player's on-pitch selection marker). `slots` is the match
 ## scene's Array[PlayerInput]; each must expose label, team and marker_color.
 func setup_player_hud(slots: Array) -> void:
 	for p in _player_panels:
@@ -243,47 +242,19 @@ func setup_player_hud(slots: Array) -> void:
 		root.anchor_bottom = 1.0
 		root.offset_left   = 18.0
 		root.offset_right  = 18.0 + PHUD_W
-		var y := -40.0 - i * 44.0
+		var y := -34.0 - i * 28.0
 		root.offset_top    = y
-		root.offset_bottom = y + 34.0
+		root.offset_bottom = y + 24.0
 		root.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 
 		var label := Label.new()
 		label.text = "%s  %s" % [slot.label, "HOME" if slot.team == 0 else "AWAY"]
 		label.add_theme_font_size_override("font_size", 20)
 		label.add_theme_color_override("font_color", slot.marker_color)
-		label.position = Vector2(0.0, -12.0)
 		root.add_child(label)
 
-		var track := ColorRect.new()
-		track.color    = Color(0.05, 0.05, 0.07, 0.85)
-		track.position = Vector2(0.0, 16.0)
-		track.size     = Vector2(PHUD_W, PHUD_BAR_H)
-		root.add_child(track)
-
-		var fill := ColorRect.new()
-		fill.position = Vector2(2.0, 18.0)
-		fill.size     = Vector2(PHUD_W - 4.0, PHUD_BAR_H - 4.0)
-		fill.color    = Color(0.30, 0.85, 0.40)
-		root.add_child(fill)
-
 		$UIRoot.add_child(root)
-		_player_panels.append({"root": root, "fill": fill})
-
-
-## Set a seat's stamina (0..1). Bar shrinks and shifts green→amber→red.
-func set_player_stamina(index: int, value: float) -> void:
-	if index < 0 or index >= _player_panels.size():
-		return
-	var fill: ColorRect = _player_panels[index]["fill"]
-	var v := clampf(value, 0.0, 1.0)
-	fill.size.x = (PHUD_W - 4.0) * v
-	if v > 0.5:
-		fill.color = Color(0.30, 0.85, 0.40)        # green
-	elif v > 0.2:
-		fill.color = Color(0.95, 0.78, 0.20)        # amber
-	else:
-		fill.color = Color(0.90, 0.30, 0.25)        # red
+		_player_panels.append({"root": root})
 
 
 # ── Minimap ──────────────────────────────────────────────────────────────────--

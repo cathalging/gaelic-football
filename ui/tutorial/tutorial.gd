@@ -14,7 +14,7 @@ const CONTROLS := [
 	["Move", "WASD", "Left stick / D-pad", "Run your player around the pitch."],
 	["Pass", "Left click", "A button", "Tap for a hand pass. Double-tap and hold for a kick pass — the longer you hold, the more power."],
 	["Shoot", "Right click", "B button", "Hold for a point attempt. Double-tap and hold the second press for a goal attempt — power comes from the hold."],
-	["Sprint", "Shift", "Right trigger", "A dash burst, then a per-player cooldown. The ring around your player shows when it is ready."],
+	["Sprint", "Shift", "Right trigger", "A dash burst. You can always dash, but it is weaker when the stamina bar at your player's feet has no green block."],
 	["Solo", "C", "X button", "Toe-tap the ball to yourself. Resets your carry-step counter — unlimited uses."],
 	["Bounce", "V", "Y button", "Bounce the ball. Also resets the carry-step counter, but only once per possession."],
 	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
@@ -56,7 +56,7 @@ const MECHANICS := [
 	],
 	[
 		"Sprint & switching on defence",
-		"[b]Sprint[/b] is a dash burst on a per-player cooldown that recovers in the background — when you switch to a player their dash is topped up and ready. On defence, [b]switch player[/b] hands you whoever is nearest the ball, so you can chase down the play without micromanaging the whole team.",
+		"[b]Sprint[/b] is a dash burst that uses one block of the stamina bar at your player's feet. The bar refills by itself, even while you run. You can always dash, but with no [color=#5CE666]green[/color] block left it is shorter and slower. A player you switch to or pass to always has a full dash ready. On defence, [b]switch player[/b] hands you whoever is nearest the ball, so you can chase down the play without micromanaging the whole team.",
 	],
 	[
 		"Set pieces & kickouts",

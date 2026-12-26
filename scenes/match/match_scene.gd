@@ -185,7 +185,7 @@ var _team_b: Array = []   # Array[AIPlayer]
 
 # One PlayerInput per human seat (built from GameManager.match_config), each
 # driving the AIPlayer it controls. Empty = an all-AI exhibition. Seat 0 is the
-# "primary" seat the shared HUD power bar / stamina readout follows.
+# "primary" seat the shared HUD power bar follows.
 var _slots: Array = []   # Array[PlayerInput]
 
 # Turn-based give-and-go: the last human passer and their team. When a teammate
@@ -532,7 +532,7 @@ func _slot_controlling(player: AIPlayer) -> PlayerInput:
 
 
 ## Hand `slot` control of `target`: release the seat's previous player back to AI,
-## take the target off any other seat, and wire the new one. Dash refills so a
+## take the target off any other seat, and wire the new one. They always get a full dash, so a
 ## switched-to player can immediately make a decisive break after winning the ball.
 func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	if target == null or slot.controlled == target:
@@ -1895,15 +1895,11 @@ func _all_players() -> Array:
 	return _team_a + _team_b
 
 
-# ── Live HUD indicators (possession + stamina) ─────────────────────────────────--
+# ── Live HUD indicators (possession) ─────────────────────────────────--
 
 func _update_hud_indicators() -> void:
 	var carrier := _current_carrier()
 	_hud.set_possession(carrier.team if carrier else -1)
-	for i in _slots.size():
-		var c := (_slots[i] as PlayerInput).controlled as AIPlayer
-		if c:
-			_hud.set_player_stamina(i, c.stamina)
 
 
 # ── Slow-motion goal replay ──────────────────────────────────────────────────────

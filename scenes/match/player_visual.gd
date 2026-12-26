@@ -21,9 +21,11 @@ const DOTS_Y  := -SPRITE_HEIGHT - 18.0    # step dots / stun stars, above the he
 const GLOW_WIDTH := 2.0                   # outline thickness, in art pixels
 
 const C_CHEVRON    := Color(1.0, 1.0, 1.0, 0.5)      # ground facing chevron
-const C_DASH_RDY   := Color(0.30, 1.00, 0.55, 0.95)  # dash ready ring
-const C_DASH_CD    := Color(0.45, 0.45, 0.50, 0.55)  # dash cooling ring (track)
-const C_DASH_FILL  := Color(0.30, 0.80, 1.00, 0.90)  # dash cooldown progress arc
+const DASH_BAR     := Vector2(34.0, 5.0)             # stamina bar under the feet …
+const DASH_BAR_Y   := 14.0                           # … this far below them
+const C_DASH_READY := Color(0.36, 0.90, 0.40)        # a full dash
+const C_DASH_PART  := Color(1.00, 0.72, 0.10)        # part of one: a weaker dash
+const C_DASH_EMPTY := Color(0.20, 0.22, 0.28)
 const C_STUN       := Color(1.0, 0.85, 0.2, 0.95)    # stun indicator
 const C_TACKLE_CD  := Color(0.55, 0.30, 0.28, 0.55)  # post-tackle recovery (can't yet)
 const C_RING_TRACK := Color(0.05, 0.08, 0.15, 0.45)  # carrier: tackle ring, empty part …
@@ -90,7 +92,6 @@ func _draw() -> void:
 	if _p._stun_timer > 0.0:
 		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 6.0, 0.0, TAU, 28, C_STUN, 2.0, true)
 	if _p.is_human_controlled:
-		_draw_dash_ring()   # dash is available to any controlled player (trial)
 		if not _p.is_carrying:
 			if _p._jockeying:
 				_draw_jockey()
@@ -124,6 +125,8 @@ func _draw() -> void:
 	if _p.tackle_windup > 0.0 and not _p.replay:
 		_draw_warning()
 	if _p.is_human_controlled:
+		if not _p.replay:
+			_draw_dash_bar()
 		if _p.is_carrying:
 			_draw_step_dots()
 
@@ -154,17 +157,18 @@ func _draw_facing_chevron() -> void:
 	draw_colored_polygon(PackedVector2Array([bl, br, tip]), C_CHEVRON)
 
 
-## Ring around the human carrier showing dash availability: solid green when
-## ready, otherwise a dim track with a blue arc filling as the cooldown recovers.
-func _draw_dash_ring() -> void:
-	var r := AIPlayer.PLAYER_RADIUS + 6.0
-	if _p._dash_cd > 0.0:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_DASH_CD, 2.0, true)
-		var frac  := clampf(1.0 - _p._dash_cd / AIPlayer.DASH_COOLDOWN, 0.0, 1.0)
-		var start := -PI * 0.5
-		draw_arc(Vector2.ZERO, r, start, start + TAU * frac, 32, C_DASH_FILL, 2.5, true)
-	else:
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, C_DASH_RDY, 2.5, true)
+## The stamina bar at a controlled player's feet, in one block per full dash. A block is green
+## once it holds a full dash, and amber while it refills.
+func _draw_dash_bar() -> void:
+	var bar := Rect2(Vector2(-DASH_BAR.x * 0.5, DASH_BAR_Y), DASH_BAR)
+	draw_rect(bar.grow(1.5), MatchSprites.OUTLINE)
+	var width := (DASH_BAR.x - (DashRules.DASHES - 1.0) * 1.5) / DashRules.DASHES
+	for i in int(DashRules.DASHES):
+		var block := Rect2(bar.position + Vector2(i * (width + 1.5), 0.0), Vector2(width, DASH_BAR.y))
+		var full := clampf(_p.stamina * DashRules.DASHES - i, 0.0, 1.0)
+		draw_rect(block, C_DASH_EMPTY)
+		block.size.x *= full
+		draw_rect(block, C_DASH_READY if full >= 1.0 else C_DASH_PART)
 
 
 ## Stun "stars" above the head (the matching ground ring is drawn in _draw).
