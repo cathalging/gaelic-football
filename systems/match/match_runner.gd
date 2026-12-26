@@ -995,7 +995,7 @@ func _can_tackle(p: SimPlayer) -> bool:
 
 func _ai_attempt_tackle(defender: SimPlayer, victim: SimPlayer) -> void:
 	var roll := _st.rng.randf()
-	var skill := _tackle_skill(defender)
+	var skill := Referee.tackle_contest(defender.data, victim.data)
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	if roll < perfect:
@@ -1403,7 +1403,7 @@ func _reset_player(p: SimPlayer) -> void:
 	p.has_target = false
 
 
-# ── Attribute scaling (mirrors AIPlayer._attr_mult / _pace_mult / _tackle_skill) ──--
+# ── Attribute scaling (mirrors AIPlayer._attr_mult / _pace_mult) ──--
 
 func _attr_mult(value: int, spread: float) -> float:
 	return 1.0 + (clampf(float(value), 0.0, 100.0) - 50.0) / 50.0 * spread
@@ -1411,10 +1411,6 @@ func _attr_mult(value: int, spread: float) -> float:
 
 func _pace_mult(p: SimPlayer) -> float:
 	return _attr_mult(p.data.pace if p.data != null else 50, AIPlayer.PACE_SPREAD)
-
-
-func _tackle_skill(p: SimPlayer) -> float:
-	return _attr_mult(p.data.tackling if p.data != null else 50, AIPlayer.TACKLE_SKILL_SPREAD)
 
 
 func _run_speed(p: SimPlayer) -> float:

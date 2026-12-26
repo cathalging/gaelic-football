@@ -12,6 +12,7 @@ var _status_label: Label = null
 
 # Possession indicator (top-left) — built in code.
 var _poss_label: Label = null
+var _team_names: Array[String] = ["HOME", "AWAY"]
 var _possession := -2     # cached so we only restyle on change (-1 loose, 0/1 team)
 const C_POSS_HOME := Color(0.40, 0.62, 1.0)
 const C_POSS_AWAY := Color(1.0, 0.42, 0.42)
@@ -120,6 +121,7 @@ func clear_status() -> void:
 ## leaves the scene's default HOME / AWAY; a career match passes the real club names
 ## from MatchConfig.home_club / away_club.
 func set_team_names(home: String, away: String) -> void:
+	_team_names = [home, away]
 	var home_name := $UIRoot/ScoreBox/HomeName as Label
 	var away_name := $UIRoot/ScoreBox/AwayName as Label
 	if home_name != null and not home.is_empty():
@@ -240,9 +242,9 @@ func setup_player_hud(slots: Array) -> void:
 
 		var label := Label.new()
 		label.text = "%s  %s" % [slot.label, "HOME" if slot.team == 0 else "AWAY"]
-		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_font_size_override("font_size", 20)
 		label.add_theme_color_override("font_color", slot.marker_color)
-		label.position = Vector2(0.0, -2.0)
+		label.position = Vector2(0.0, -12.0)
 		root.add_child(label)
 
 		var track := ColorRect.new()
@@ -373,7 +375,8 @@ func show_scoreboard(home_g: int, home_p: int, away_g: int, away_p: int, scorers
 	vbox.add_child(title)
 
 	var score := Label.new()
-	score.text = "HOME  %d-%02d    —    %d-%02d  AWAY" % [home_g, home_p, away_g, away_p]
+	score.text = "%s  %d-%02d    —    %d-%02d  %s" % [
+			_team_names[0], home_g, home_p, away_g, away_p, _team_names[1]]
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score.add_theme_font_size_override("font_size", 26)
 	vbox.add_child(score)
@@ -395,9 +398,10 @@ func show_scoreboard(home_g: int, home_p: int, away_g: int, away_p: int, scorers
 		vbox.add_child(none)
 	else:
 		for s in scorers:
-			var side: String = "HOME" if s["team"] == 0 else "AWAY"
 			var row := Label.new()
-			row.text = "%s  #%d    %d-%02d" % [side, s["jersey"], s["goals"], s["points"]]
+			row.text = "%s    %d-%02d" % [
+				s["name"] if s["name"] != "" else "%s  #%d" % [_team_names[s["team"]], s["jersey"]],
+				s["goals"], s["points"]]
 			row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			row.add_theme_font_size_override("font_size", 18)
 			row.add_theme_color_override("font_color", C_POSS_HOME if s["team"] == 0 else C_POSS_AWAY)

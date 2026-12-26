@@ -52,15 +52,10 @@ const REPLAY_SPEED   := 0.3     # 0.3× = slow motion
 const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 
 @onready var _camera: BroadcastCamera = $BroadcastCamera
-@onready var _crowd_audio: Node = $CrowdAudio
+@onready var _crowd_audio: CrowdAudio = $CrowdAudio
+@onready var _audio: MatchAudio = $MatchAudio
 @onready var _crowd: Node2D = $Crowd
 var _kick_preview := KickPreview.new()
-
-var _sfx: AudioStreamPlayer = null
-const _SFX_WHISTLE  := "res://assets/audio/whistle.wav"
-const _SFX_TACKLE   := "res://assets/audio/tackle.wav"
-const _SFX_SAVE     := "res://assets/audio/save.wav"
-const _SFX_BLOCK    := "res://assets/audio/block.wav"
 
 # The TV-style broadcast camera (follow + screen-shake) lives in its own node now —
 # see scenes/match/broadcast_camera.gd. match_scene wires the ball into it on spawn
@@ -200,11 +195,12 @@ var _slots: Array = []   # Array[PlayerInput]
 var _last_pass_passer: AIPlayer = null
 var _last_pass_team := -1
 
-# Per-team tactics profiles. Quick Play uses the baseline default for both; career
-# mode will later supply each club's own profile here. Passed to every AIPlayer on
+# Per-team tactics profiles: each club's own in a career (see _ready), the baseline
+# default in Quick Play. Passed to every AIPlayer on
 # spawn so behaviour is driven by data, not baked constants.
 var _tactics_a: TacticsData = TacticsData.new()
 var _tactics_b: TacticsData = TacticsData.new()
+var _difficulty := Difficulty.new()
 
 # TeamPlanner phase clock. A possession change opens a short counter/recovery
 # window, after which both sides settle into their normal attacking/defensive shape.
@@ -230,6 +226,12 @@ const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
 
+# Leaving a career match early takes a second press within this many seconds.
+const LEAVE_CONFIRM_TIME := 3.0
+var _leave_confirm_until := 0   # msec
+var _full_time := false
+
+
 func _ready() -> void:
 	var cfg: MatchConfig = GameManager.match_config
 	if cfg == null:
@@ -239,6 +241,14 @@ func _ready() -> void:
 	_match_seed = cfg.match_seed
 	if _home_club != null and _away_club != null:
 		_hud.set_team_names(_home_club.club_name, _away_club.club_name)
+	if _home_club != null and _home_club.tactics != null:
+		_tactics_a = _home_club.tactics
+	if _away_club != null and _away_club.tactics != null:
+		_tactics_b = _away_club.tactics
+
+	_difficulty = Difficulty.of(cfg.difficulty)
+	_tactics_a  = _difficulty.adjusted(_tactics_a)
+	_tactics_b  = _difficulty.adjusted(_tactics_b)
 
 	_spawn_team(0, _TEAM_A_POSITIONS, _team_a, _resolve_squad(_home_club, 0))
 	_spawn_team(1, _TEAM_B_POSITIONS, _team_b, _resolve_squad(_away_club, 1))
@@ -260,9 +270,8 @@ func _ready() -> void:
 	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
 	_rng.seed = 0x6AA11 ^ _match_seed
 
-	_sfx = AudioStreamPlayer.new()
-	_sfx.bus = "Master"
-	add_child(_sfx)
+	_audio.follow(_ball)
+	_crowd_audio.follow(_ball)
 
 	_setup_slots()
 
@@ -288,14 +297,6 @@ func _ready() -> void:
 	_camera.global_position = PitchProjection.ground(_ball.global_position)
 
 
-func _play_sfx(path: String, vol_db: float = 0.0) -> void:
-	if _sfx == null:
-		return
-	_sfx.stream = load(path)
-	_sfx.volume_db = vol_db
-	_sfx.play()
-
-
 ## Pick a steady match wind from the seeded RNG and tell the ball about it. Drawn
 ## once at kick-off so it's deterministic for the match.
 func _setup_wind() -> void:
@@ -307,10 +308,22 @@ func _setup_wind() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Pause from any device returns to the menu. Per-seat switch and tackle are
+	# Pause from any device leaves the match. Per-seat switch and tackle are
 	# polled per device in _poll_seat_actions so each player drives only their own.
 	if event.is_action_pressed("pause"):
-		GameManager.return_to_main_menu()
+		_ask_to_leave()
+
+
+## Leave the match. In a career, one press only warns, because the match would have to be
+## started again.
+func _ask_to_leave() -> void:
+	var now := Time.get_ticks_msec()
+	if GameManager.career_mode == GameManager.CareerMode.NONE or _full_time \
+			or now < _leave_confirm_until:
+		GameManager.leave_match()
+		return
+	_leave_confirm_until = now + int(LEAVE_CONFIRM_TIME * 1000.0)
+	_hud.show_event("Press again to leave. This match won't count.", LEAVE_CONFIRM_TIME)
 
 
 func _physics_process(delta: float) -> void:
@@ -405,6 +418,7 @@ func _spawn_team(team_id: int, positions: Array, roster: Array, squad: Array) ->
 		ai.is_keeper = i == 0   # roster index 0 is the goalkeeper
 		ai.ball    = _ball
 		ai.tactics = _tactics_a if team_id == 0 else _tactics_b
+		ai.difficulty = _difficulty
 		ai.data    = squad[i] if i < squad.size() else null   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
 		var shape  := CollisionShape2D.new()
@@ -798,11 +812,11 @@ func _tick_lunge() -> void:
 	if not victim.is_carrying:
 		return   # lost the ball some other way first
 	if outcome == TackleRules.Chance.CLEAN:
-		_play_sfx(_SFX_TACKLE)
+		_audio.play(&"tackle")
 		defender.steal_from(victim)
 		_hud.show_event("Clean tackle!", 1.0)
 	else:
-		_play_sfx(_SFX_TACKLE, -4.0)
+		_audio.play(&"tackle", 0.8)
 		defender.knock_loose(victim, TackleRules.spill_direction(
 				defender.global_position, victim.global_position, _rng))
 		_hud.show_event("Ball loose!", 1.0)
@@ -883,7 +897,7 @@ func _ai_tackles(delta: float) -> void:
 		if victim.is_human_controlled:
 			_windup_defender = d
 			_windup_victim   = victim
-			d.tackle_windup  = TackleRules.AI_WINDUP_TIME
+			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * _difficulty.tackle_warning
 		else:
 			_ai_attempt_tackle(d, victim)
 		return
@@ -906,20 +920,21 @@ func _tick_windup(delta: float) -> void:
 		defender.miss_tackle()
 		_hud.show_event("Beat the tackle!", 0.8)
 	else:
-		_play_sfx(_SFX_TACKLE, -4.0)
 		_ai_attempt_tackle(defender, victim)
 
 
 func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
-	# A better tackler (higher tackling attribute) widens both success bands; 50 = the
-	# original constants, so a default squad rolls exactly as before.
-	var skill := defender.tackle_skill()
+	# A tackler who is better than the carrier widens both success bands; evenly matched
+	# players roll with the constants as they are.
+	var skill := Referee.tackle_contest(defender.data, victim.data)
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
 	if victim.is_human_controlled and not defender.is_legal_tackle_angle(victim):
 		perfect = 0.0
+	if roll < success:
+		_audio.play(&"tackle", 0.7)
 	if roll < perfect:
 		defender.steal_from(victim)
 	elif roll < success:
@@ -1077,7 +1092,7 @@ func _check_shot_block(delta: float) -> void:
 		_ball.last_touch_team = ai.team
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
-		_play_sfx(_SFX_BLOCK)
+		_audio.play(&"block")
 		_camera.add_shake(FOUL_SHAKE)
 		_hud.show_event("Blocked!", 1.0)
 		return
@@ -1113,7 +1128,8 @@ func _check_keeper_save() -> void:
 	if _rng.randf() >= Goalkeeping.save_chance(gap):
 		return   # beaten — the ball runs on to _check_scoring for the goal
 	var spot := _prev_ball_pos   # still in front of the line, whatever the ball's pace
-	_play_sfx(_SFX_SAVE)
+	_audio.play(&"save")
+	_crowd_audio.react_near_miss()
 	_camera.add_shake(FOUL_SHAKE)
 	_hud.show_event("Save!", 1.0)
 	_ball.is_goal_attempt = false
@@ -1176,8 +1192,7 @@ func _score_for_home(is_goal: bool) -> void:
 		_credit_scorer(_ball.shooter, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("Point!  Home %d-%02d" % [_home_goals, _home_points])
-		if _crowd_audio:
-			_crowd_audio.react_score(false)
+		_crowd_audio.react_score(0, false)
 		_begin_settle(1)   # let it sail through before the away kickout
 
 
@@ -1194,8 +1209,7 @@ func _score_for_away(is_goal: bool) -> void:
 		_credit_scorer(_ball.shooter, false)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("Point!  Away %d-%02d" % [_away_goals, _away_points])
-		if _crowd_audio:
-			_crowd_audio.react_score(false)
+		_crowd_audio.react_score(1, false)
 		_begin_settle(0)   # let it sail through before the home kickout
 
 
@@ -1203,8 +1217,7 @@ func _score_for_away(is_goal: bool) -> void:
 ## The ball is left to hit the net first. The kickout to `kickout_team` follows the replay.
 func _celebrate_goal(kickout_team: int) -> void:
 	_camera.add_shake(GOAL_SHAKE)
-	if _crowd_audio:
-		_crowd_audio.react_score(true)
+	_crowd_audio.react_score(_other_team(kickout_team), true)
 	_ball.in_net = true
 	_begin_settle(kickout_team, true)
 
@@ -1290,6 +1303,7 @@ func _check_out_of_bounds() -> void:
 			# settle beat before the kickout, the same as a point, rather than snapping
 			# straight to the restart.
 			_hud.show_event("Wide!", 1.0)
+			_crowd_audio.react_wide(bp.y)
 			_begin_settle(defending)
 		else:
 			# A loose ball run out over the end line off an attacker → kickout now.
@@ -1350,7 +1364,8 @@ func _on_half_over() -> void:
 		_ball.global_position = Vector2.ZERO   # park it safely in-bounds for the break
 		_ball.height          = 0.0
 		_ball.vertical_speed  = 0.0
-		_play_sfx(_SFX_WHISTLE, 2.0)
+		_audio.play(&"whistle_half")
+		_crowd_audio.react_break()
 		_hud.show_event("HALF TIME", 3.0)
 		await get_tree().create_timer(3.5).timeout
 		_half       = 2
@@ -1361,17 +1376,19 @@ func _on_half_over() -> void:
 		_halftime_pause = false
 		_clock_frozen = false
 	else:
-		_play_sfx(_SFX_WHISTLE, 2.0)
+		_full_time = true
+		_audio.play(&"whistle_full")
+		_crowd_audio.react_break()
 		_hud.show_event("FULL TIME", 3.0)
 		_hud.show_scoreboard(
 			_home_goals, _home_points, _away_goals, _away_points, _top_scorers()
 		)
 		# Deliver the played result in MatchEngine's canonical shape, so career
-		# systems treat a played and a simulated fixture identically. Quick Play has
-		# no listener; career flow will connect to match_finished to record it.
+		# systems treat a played and a simulated fixture identically. CareerManager
+		# records it; in Quick Play nobody does.
 		MatchEngine.report_play_result(_build_result())
 		await get_tree().create_timer(9.0).timeout
-		GameManager.return_to_main_menu()
+		GameManager.leave_match()
 
 
 # ── HUD updates ────────────────────────────────────────────────────────────────
@@ -1464,13 +1481,13 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 	var spot := victim.global_position
 	var from_behind := not defender.is_legal_tackle_angle(victim)
 	var penalty := Referee.in_large_square(spot, signf(_attack_goal_x(victim.team)))
-	if _crowd_audio:
-		_crowd_audio.react_foul()
-	_play_sfx(_SFX_TACKLE, -2.0)
+	_crowd_audio.react_foul()
+	_audio.play(&"tackle", 0.9)
 	if not penalty and not from_behind and _rng.randf() < Referee.STAY_UP_CHANCE:
 		defender.foul_ridden_by(victim)
 	else:
 		defender.knock_down(victim, FOUL_SPILL_SPEED)
+		_audio.play(&"fall")
 		_camera.add_shake(FOUL_SHAKE)
 	if penalty:
 		_blow_whistle("Penalty!", "Penalty!", victim.team, _penalty_spot(victim.team), Referee.Card.RED)
@@ -1519,7 +1536,7 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 	_whistle_timer = 0.0
 	_whistle_label = label
 	_whistle_spot  = _clamp_to_pitch(spot)
-	_play_sfx(_SFX_WHISTLE, -2.0)
+	_audio.play(&"whistle_foul")
 	_official.signal_free(team, card)
 	_hud.clear_status()
 	_hud.hide_power()
@@ -1621,7 +1638,7 @@ func _award_square_ball(defending_team: int) -> void:
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
 	if _play_state != Play.WHISTLE:   # already blown for a foul
-		_play_sfx(_SFX_WHISTLE, -4.0)
+		_audio.play(&"whistle_short")
 	_cancel_tackles()
 	# Any whistle ends a running advantage and clears a pending mark.
 	_close_foul()
@@ -1810,7 +1827,7 @@ func _give_ball_to(taker: AIPlayer, spot: Vector2) -> void:
 	taker.has_bounced      = false
 	taker._tackle_immunity = AIPlayer.TACKLE_IMMUNITY
 	_ball.global_position  = spot
-	_ball.pick_up(taker)
+	_ball.pick_up(taker, true)
 	# Re-anchor the swept-score tracker on the placed ball so the restart can't read
 	# as a goal-line crossing.
 	_prev_ball_pos    = spot
@@ -1990,6 +2007,8 @@ func _top_scorers() -> Array:
 		entries.append({
 			"team":   ai.team,
 			"jersey": ai.jersey,
+			# Only a career has real names; a Quick Play player goes by team and number.
+			"name":   ai.data.display_name if ai.data != null and ai.data.id != 0 else "",
 			"goals":  tally.x,
 			"points": tally.y,
 		})

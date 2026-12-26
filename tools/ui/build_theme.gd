@@ -115,6 +115,11 @@ func _panels() -> void:
 		var highlight: String = "HighlightPanel" if type == "PanelContainer" else "HighlightRow"
 		_variation(highlight, type)
 		_theme.set_stylebox("panel", highlight, _box("panel_highlight", 3, 1, 1))
+	# The lines of a settings screen (ui/setting_row): plain, and with the focus.
+	_variation("SettingRow", "PanelContainer")
+	_theme.set_stylebox("panel", "SettingRow", _empty(4, 1))
+	_variation("FocusedRow", "PanelContainer")
+	_theme.set_stylebox("panel", "FocusedRow", _box("panel_highlight", 4, 1, 1))
 	_variation("WellPanel", "PanelContainer")
 	_theme.set_stylebox("panel", "WellPanel", _box("well", 4, 3, 3))
 

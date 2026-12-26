@@ -12,6 +12,10 @@ enum State { FREE, CARRIED, FLYING }
 ## KICK or HAND_PASS. Presentation only: nothing in the match logic may depend on it.
 signal released(by: Node2D, kind: StringName, direction: Vector2)
 
+## Something happened to the ball that can be heard: `sound` is one of MatchAudio's sounds and
+## `strength` (0..1) how hard it was. Presentation only, like `released`.
+signal heard(sound: StringName, strength: float)
+
 const KICK      := &"kick"
 const HAND_PASS := &"hand_pass"
 
@@ -81,24 +85,19 @@ const C_OVER_BAR := Color(1.0, 0.85, 0.25, 0.9)  # halo when the ball is over cr
 ## Texture2D before the first draw and nothing else changes.
 var sprite: Texture2D = null
 
-var _sfx_kick: AudioStreamPlayer = null
-var _sfx_pass: AudioStreamPlayer = null
+# A ball that comes down waits this long to be heard, so that one caught as it lands sounds
+# like a catch and not like a bounce as well.
+const LANDING_WAIT := 0.05
+const HARD_LANDING := 170.0   # falling speed (px/s) of the loudest bounce
+var _landing_speed := 0.0     # of a landing not heard yet; 0 = none
+var _landing_age   := 0.0
+var _net_shaken    := false
 
 
 func _ready() -> void:
 	if sprite == null:
 		sprite = MatchSprites.ball()
 	material = MatchSprites.pixel_art_material()
-
-	_sfx_kick = AudioStreamPlayer.new()
-	_sfx_kick.stream = load("res://assets/audio/kick.wav")
-	_sfx_kick.volume_db = -4.0
-	add_child(_sfx_kick)
-
-	_sfx_pass = AudioStreamPlayer.new()
-	_sfx_pass.stream = load("res://assets/audio/hand_pass.wav")
-	_sfx_pass.volume_db = -6.0
-	add_child(_sfx_pass)
 
 
 func _physics_process(delta: float) -> void:
@@ -114,6 +113,7 @@ func _physics_process(delta: float) -> void:
 	skid_time = maxf(0.0, skid_time - delta)
 	match ball_state:
 		State.FREE:
+			_hear_landing(delta)
 			velocity = BallPhysics.ground_friction_step(velocity, delta)
 			move_and_slide()
 		State.CARRIED:
@@ -127,6 +127,8 @@ func _physics_process(delta: float) -> void:
 			vertical_speed -= GRAVITY * delta
 			height += vertical_speed * delta
 			if height <= 0.0:
+				_landing_speed = -vertical_speed
+				_landing_age   = 0.0
 				height = 0.0
 				vertical_speed = 0.0
 				ball_state = State.FREE
@@ -135,11 +137,23 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+func _hear_landing(delta: float) -> void:
+	if _landing_speed <= 0.0:
+		return
+	_landing_age += delta
+	if _landing_age >= LANDING_WAIT:
+		heard.emit(&"bounce", clampf(_landing_speed / HARD_LANDING, 0.0, 1.0))
+		_landing_speed = 0.0
+
+
 ## Keep the ball inside the net, which takes the pace off it.
 func _stop_in_net() -> void:
 	var end_sign := signf(global_position.x)
 	var deepest := PitchGeometry.HALF_LENGTH + PitchGeometry.GOAL_DEPTH - RADIUS
 	var widest := PitchGeometry.GOAL_HW - RADIUS
+	if not _net_shaken and (global_position.x * end_sign > deepest or absf(global_position.y) > widest):
+		_net_shaken = true
+		heard.emit(&"net", clampf(velocity.length() / 500.0, 0.0, 1.0))
 	if global_position.x * end_sign > deepest:
 		global_position.x = end_sign * deepest
 		velocity = Vector2.ZERO
@@ -148,8 +162,14 @@ func _stop_in_net() -> void:
 		velocity.y = 0.0
 
 
-## Called by a player node when it picks the ball up.
-func pick_up(new_carrier: Node2D) -> void:
+## Called by a player node when it picks the ball up. `placed` is for a ball put in their
+## hands for a restart, which makes no sound.
+func pick_up(new_carrier: Node2D, placed: bool = false) -> void:
+	if not placed and ball_state != State.CARRIED:
+		var from_air := ball_state == State.FLYING or _landing_speed > 0.0
+		heard.emit(&"catch" if from_air else &"pickup", 1.0)
+	_landing_speed = 0.0
+	_net_shaken    = false
 	ball_state   = State.CARRIED
 	carrier      = new_carrier
 	carried_for  = 0.0
@@ -173,8 +193,7 @@ func pick_up(new_carrier: Node2D) -> void:
 ## Hand pass — punched along `direction`; distance scaled by `power` (0..1).
 func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D = null) -> void:
 	released.emit(carrier, HAND_PASS, direction)
-	if _sfx_pass:
-		_sfx_pass.play()
+	heard.emit(HAND_PASS, power)
 	carrier      = null
 	ball_state   = State.FLYING
 	var launch := BallPhysics.hand_pass(direction, power)
@@ -190,8 +209,7 @@ func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D 
 ## full-power kick pass is a long, raking ball downfield. power 0..1 from the hold.
 func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null) -> void:
 	released.emit(carrier, KICK, direction)
-	if _sfx_kick:
-		_sfx_kick.play()
+	heard.emit(KICK, power)
 	carrier        = null
 	ball_state     = State.FLYING
 	is_goal_attempt = false
@@ -209,9 +227,7 @@ func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null
 func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
 	# A first-time strike has no carrier, only a shooter.
 	released.emit(carrier if carrier != null else shooter, KICK, direction)
-	if _sfx_kick:
-		_sfx_kick.volume_db = lerpf(-10.0, 0.0, power)
-		_sfx_kick.play()
+	heard.emit(KICK, power)
 	from_set_piece = carrier != null and carrier.get("is_set_piece_taker") == true
 	carrier      = null
 	ball_state   = State.FLYING

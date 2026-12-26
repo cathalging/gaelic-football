@@ -117,12 +117,14 @@ static func advance(ring: float, delta: float, distance: float, degrees: float, 
 	return 0.0 if ring - 1.0 >= white_time(degrees, skill) + FADE_TIME else ring
 
 
-## Move an AI's ring on. It stays full until the AI commits.
+## Move an AI's ring on. It stays full until the AI commits. `time_scale` stretches the time it
+## takes to fill (see Difficulty).
 static func advance_ai(ring: float, delta: float, distance: float, degrees: float,
-		charging: bool = false) -> float:
+		time_scale := 1.0, charging := false) -> float:
 	if distance > REACH:
 		return 0.0
-	return minf(ring + delta * charging_rate(charging) / lerpf(AI_FILL_TIME_AHEAD, AI_FILL_TIME_BEHIND, difficulty(degrees)), 1.0)
+	var full := lerpf(AI_FILL_TIME_AHEAD, AI_FILL_TIME_BEHIND, difficulty(degrees)) * time_scale
+	return minf(ring + delta * charging_rate(charging) / full, 1.0)
 
 
 ## How fast an AI gets ready to tackle, against a carrier who is or isn't charging a kick.

@@ -34,7 +34,8 @@ const SCENE_SETTINGS    := "res://ui/settings/settings.tscn"
 const SCENE_TUTORIAL    := "res://ui/tutorial/tutorial.tscn"
 const SCENE_MATCH       := "res://scenes/match/MatchScene.tscn"
 const SCENE_MATCH_SETUP := "res://ui/match_setup/match_setup.tscn"
-# const SCENE_MANAGER_HUB := "res://scenes/manager/manager_hub.tscn"
+const SCENE_CAREER_START := "res://ui/career_start/career_start.tscn"
+const SCENE_CAREER_HUB   := "res://ui/career_hub/career_hub.tscn"
 
 var current_state: State = State.BOOT
 var career_mode: CareerMode = CareerMode.NONE
@@ -46,7 +47,14 @@ var career_mode: CareerMode = CareerMode.NONE
 var match_config: MatchConfig = MatchConfig.single_player()
 
 
+## The player's settings on this computer, loaded at start-up. See GameSettings.
+var settings: GameSettings = GameSettings.load_saved()
+
+
 func _ready() -> void:
+	settings.apply_volumes()
+	if settings.fullscreen or settings.window_size != GameSettings.DEFAULT_WINDOW:
+		settings.apply_display(get_window())   # the default comes from the project settings
 	# Autoloads initialise before the main scene. The main scene IS the menu,
 	# so we just record state here; routing happens via the methods below.
 	current_state = State.MAIN_MENU
@@ -54,9 +62,22 @@ func _ready() -> void:
 
 func start_manager_career() -> void:
 	career_mode = CareerMode.MANAGER
-	# TODO: CareerManager.new_career() then route to the manager hub scene.
-	push_warning("Manager Career not implemented yet (scaffold).")
 	_set_state(State.MANAGER_CAREER)
+	change_scene(SCENE_CAREER_START)
+
+
+## The career's home screen. CareerManager must have an active career.
+func open_career_hub() -> void:
+	_set_state(State.MANAGER_CAREER)
+	change_scene(SCENE_CAREER_HUB)
+
+
+## Leave the match scene for wherever it was started from.
+func leave_match() -> void:
+	if career_mode == CareerMode.MANAGER:
+		open_career_hub()
+	else:
+		return_to_main_menu()
 
 
 func start_player_career() -> void:
@@ -82,9 +103,11 @@ func open_match_setup() -> void:
 
 
 ## Launch the match with the given setup. The match scene reads match_config on
-## load and spawns one PlayerInput per seat. Called by the setup lobby.
+## load and spawns one PlayerInput per seat. Called by the setup lobby. The difficulty comes
+## from the settings here, so nothing that starts a match has to think of it.
 func start_match(config: MatchConfig) -> void:
 	match_config = config if config != null else MatchConfig.single_player()
+	match_config.difficulty = settings.difficulty
 	_set_state(State.MATCH)
 	change_scene(SCENE_MATCH)
 

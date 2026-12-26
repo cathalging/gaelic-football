@@ -1,64 +1,122 @@
+class_name CrowdAudio
 extends Node
-## CrowdAudio — placeholder crowd-noise event hub.
+## CrowdAudio — everything heard from the stands. Presentation only.
 ##
-## Real audio assets aren't in yet, so this is a thin shim: match_scene calls
-## react_score() / react_foul() at the right moments, and we play whatever stream
-## has been assigned (none, for now). When real clips are added, drop them into the
-## exported slots in the inspector and the events already fire in the right places.
-##
-## Until then each event is logged so you can see the crowd "reacting" while testing.
+## Two recordings run all through the match: a murmur, and a louder buzz that rises over it as
+## an attack nears goal or a shot goes in. Match events set off reactions on top.
 
-## Big roar when a goal goes in.
-@export var cheer_goal: AudioStream = null
-## Lighter cheer for a point.
-@export var cheer_point: AudioStream = null
-## Groan / jeer when a foul or card is shown.
-@export var groan: AudioStream = null
-## Looping background murmur (started on _ready if assigned).
-@export var ambience: AudioStream = null
+const BUS := &"Crowd"
 
-var _sfx: AudioStreamPlayer = null
-var _ambient: AudioStreamPlayer = null
+# Loudness in dB. The files all have the same level, so these are the whole mix.
+const MURMUR_CALM := -15.0
+const MURMUR_TENSE := -13.0
+const BUZZ_TENSE := -11.0
+const SILENT := -60.0
+const LEVELS := {
+	&"crowd_goal": 1.0, &"crowd_point": -6.0, &"crowd_ooh": -6.0, &"crowd_groan": -9.0,
+	&"crowd_applause": -7.0,
+}
+## The away support is smaller, so its scores are quieter by this much.
+const AWAY_LEVEL := -3.0
+
+const TENSE_FROM := 380.0   # px from halfway at which an attack starts to lift the crowd
+const TENSE_FULL := 800.0
+const SHOT_TENSION := 0.45  # added while a shot is in the air
+const RISE := 1.4           # tension gained per second at most …
+const FALL := 0.35          # … and lost: a crowd takes longer to settle
+const REST_BETWEEN := 1.2   # seconds before another small reaction, so they don't pile up
+const NEAR_MISS := 2.5      # a wide within this many goal half-widths of the centre is close
+
+## How worked up the crowd is, 0 to 1.
+var tension := 0.0
+
+var _ball: Ball = null
+var _murmur: AudioStreamPlayer = null
+var _buzz: AudioStreamPlayer = null
+var _reactions: Dictionary = {}   # sound → AudioStreamPlayer
+var _rest := 0.0
 
 
 func _ready() -> void:
-	if cheer_goal == null:
-		cheer_goal = load("res://assets/audio/score_goal.wav")
-	if cheer_point == null:
-		cheer_point = load("res://assets/audio/score_point.wav")
-	if groan == null:
-		groan = load("res://assets/audio/groan.wav")
-
-	_sfx = AudioStreamPlayer.new()
-	_sfx.bus = "Master"
-	add_child(_sfx)
-
-	_ambient = AudioStreamPlayer.new()
-	_ambient.bus = "Master"
-	_ambient.volume_db = -8.0
-	add_child(_ambient)
-	if ambience:
-		_ambient.stream = ambience
-		_ambient.play()
+	_murmur = _add_player(SoundTakes.loop(&"crowd_murmur"), MURMUR_CALM)
+	_buzz   = _add_player(SoundTakes.loop(&"crowd_buzz"), SILENT)
+	_murmur.play()
+	_buzz.play()
+	for sound: StringName in LEVELS:
+		_reactions[sound] = _add_player(SoundTakes.stream(sound, 1.04), LEVELS[sound])
 
 
-## A score went in. is_goal = true for a goal (3 pts), false for a point.
-func react_score(is_goal: bool) -> void:
-	if is_goal:
-		_play(cheer_goal, "CROWD: goal roar")
+## Watch `ball` for how close each attack gets.
+func follow(ball: Ball) -> void:
+	_ball = ball
+
+
+## `team` scored: a goal, or else a point.
+func react_score(team: int, is_goal: bool) -> void:
+	var support := 0.0 if team == 0 else AWAY_LEVEL
+	_react(&"crowd_goal" if is_goal else &"crowd_point", support, true)
+	tension = 1.0 if is_goal else maxf(tension, 0.6)
+
+
+## A save.
+func react_near_miss() -> void:
+	_react(&"crowd_ooh")
+
+
+## A shot went wide, crossing the end line at `y`.
+func react_wide(y: float) -> void:
+	if absf(y) <= PitchGeometry.GOAL_HW * NEAR_MISS:
+		_react(&"crowd_ooh")
 	else:
-		_play(cheer_point, "CROWD: point cheer")
+		_react(&"crowd_groan")
 
 
-## A foul / card — the crowd groans.
+## A foul.
 func react_foul() -> void:
-	_play(groan, "CROWD: foul groan")
+	_react(&"crowd_groan")
 
 
-func _play(stream: AudioStream, placeholder_label: String) -> void:
-	if stream:
-		_sfx.stream = stream
-		_sfx.play()
-	else:
-		# Placeholder until real audio lands — keep the event visible in the log.
-		print("[crowd_audio] %s" % placeholder_label)
+## Half time or full time.
+func react_break() -> void:
+	_react(&"crowd_applause", 0.0, true)
+
+
+func _process(delta: float) -> void:
+	_rest = maxf(0.0, _rest - delta)
+	var target := _target_tension()
+	tension = move_toward(tension, target, (RISE if target > tension else FALL) * delta)
+	_murmur.volume_db = lerpf(MURMUR_CALM, MURMUR_TENSE, tension)
+	# In loudness, not dB, so that it fades up evenly from nothing.
+	_buzz.volume_db = maxf(SILENT, BUZZ_TENSE + linear_to_db(tension))
+
+
+## How worked up the crowd should be: by how near goal the team on the ball has got, and more
+## for a shot. The ball at a team's own end lifts nobody.
+func _target_tension() -> float:
+	if _ball == null or _ball.replay_frozen or _ball.last_touch_team == -1:
+		return 0.0
+	var forward := _ball.global_position.x * signf(Referee.attack_goal_x(_ball.last_touch_team))
+	var near := clampf(inverse_lerp(TENSE_FROM, TENSE_FULL, forward), 0.0, 1.0)
+	if _ball.ball_state == Ball.State.FLYING and _ball.shooter != null:
+		near += SHOT_TENSION
+	return minf(near, 1.0)
+
+
+## Set off `sound`. Unless it is `certain`, it is skipped when they have only just reacted.
+func _react(sound: StringName, offset: float = 0.0, certain: bool = false) -> void:
+	if _rest > 0.0 and not certain:
+		return
+	_rest = REST_BETWEEN
+	var player: AudioStreamPlayer = _reactions[sound]
+	player.volume_db = LEVELS[sound] + offset
+	player.play()
+
+
+func _add_player(stream: AudioStream, level: float) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	player.volume_db = level
+	player.bus = BUS
+	player.max_polyphony = 2
+	add_child(player)
+	return player

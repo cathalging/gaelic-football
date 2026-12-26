@@ -95,8 +95,8 @@ static func create(home: ClubData, away: ClubData, seed: int = 0) -> MatchState:
 	var st := MatchState.new()
 	st.match_seed = seed
 	st.rng.seed = seed
-	st.tactics_a = TacticsData.new()
-	st.tactics_b = TacticsData.new()
+	st.tactics_a = _resolve_tactics(home)
+	st.tactics_b = _resolve_tactics(away)
 	st._spawn_team(0, TEAM_A_POSITIONS, st.team_a, _resolve_squad(home, 0))
 	st._spawn_team(1, TEAM_B_POSITIONS, st.team_b, _resolve_squad(away, 1))
 	st.players.assign(st.team_a + st.team_b)
@@ -132,6 +132,11 @@ func _assign_marks() -> void:
 		var j: int = MARK_MIRROR[i]
 		team_a[i].mark_target = team_b[j]
 		team_b[i].mark_target = team_a[j]
+
+
+## The club's own tactics, or the baseline default.
+static func _resolve_tactics(club: ClubData) -> TacticsData:
+	return club.tactics if club != null and club.tactics != null else TacticsData.new()
 
 
 ## Build a 15-man squad indexed to the formation (0 GK, 1–6 backs, 7–8 mid, 9–14 fwd),
