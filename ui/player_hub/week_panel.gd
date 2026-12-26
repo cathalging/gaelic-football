@@ -23,7 +23,7 @@ func _ready() -> void:
 		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		%Helpers.add_child(about)
 		var row := ChoiceRow.new()
-		row.custom_minimum_size.x = 800
+		row.custom_minimum_size.x = 760
 		var names: Array[String] = []
 		for level in PlayerLife.HELPER_LEVELS.size():
 			var cost := PlayerLife.HELPER_COST[level]

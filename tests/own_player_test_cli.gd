@@ -78,6 +78,14 @@ func _check_screens() -> void:
 		await process_frame
 	_check("then goes on to the next", career.current_round == 2 and hub.get_node("%HomePanel").visible
 			and not hub.get_node("%Working").visible)
+	var too_big: Array[String] = []
+	for button: Button in hub._panels:
+		button.pressed.emit()
+		await _frames(2)
+		var page: Control = hub.get_node("Margin")
+		if page.size.x > hub.size.x or page.size.y > hub.size.y:
+			too_big.append("%s %s" % [button.text, page.size])
+	_check("every screen fits %s" % ", ".join(too_big), too_big.is_empty())
 	hub.get_node("%MenuButton").pressed.emit()
 	await _frames(3)
 	_check("the save can be opened again", _careers.load_career(_careers.save_path)
