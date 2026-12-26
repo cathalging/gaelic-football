@@ -201,10 +201,13 @@ club; network play that sends `ManagerDecision`s; a ready check that closes the 
 sent to someone joining. Head-to-head matches played live online are a separate, larger
 job; until then they can be simulated.
 
-### Later: Club and County
+### 7. Club and County — championship done
 
-Provincial championships and an All-Ireland series for the county career, invented clubs in each
-county, and players shared between the two.
+- [x] Provincial championships, the All-Ireland series and the Tailteann Cup, as played in 2026 and
+  2027 (`ChampionshipRules`). Left out: New York, neutral venues, replays, weekends when only some
+  counties play, and the seeding of provincial semi-finals.
+- [ ] Invented clubs in each county, and players shared between club and county.
+- [ ] Something at stake for a county manager: a county board with an aim, as in Pro World.
 
 ## Open questions for Cathal
 

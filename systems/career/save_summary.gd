@@ -21,7 +21,7 @@ static func of(career: Career) -> SaveSummary:
 	s.progress = "%d, %s, %s" % [career.season,
 			LeagueRules.league_of(career, career.managed_club).league_name,
 			"season over" if LeagueRules.is_season_over(career) \
-			else LeagueRules.round_name(career, career.current_round).to_lower()]
+			else LeagueRules.round_name_in_text(career, career.current_round)]
 	return s
 
 
