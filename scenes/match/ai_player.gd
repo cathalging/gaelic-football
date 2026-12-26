@@ -114,7 +114,7 @@ const SIDESTEP_RANGE    := 42.0
 # AI decision timing
 const SHOOT_RANGE    := 200.0   # px from goal centre — comfortable goal range
 const EASY_POINT_RANGE := 360.0 # a straightforward point; run on from here only with a clear goal lane
-const DECISION_DELAY := 0.5     # seconds after pickup before pass/shoot decision
+const DECISION_DELAY := 0.4     # seconds after pickup before pass/shoot decision
 
 # Carrier decision-making — the AI backs itself to carry and commits to a run;
 # it only looks for a pass when it is actually pressured (or grinding to a halt),
@@ -924,7 +924,7 @@ func _run_with_ball(delta: float) -> void:
 		return
 
 	# Settle on the ball briefly before deciding anything.
-	if _carry_timer < DECISION_DELAY:
+	if _carry_timer < DECISION_DELAY * difficulty.settle:
 		_move_dir(_carry_steer_dir(), _carry_speed(), delta)
 		return
 
