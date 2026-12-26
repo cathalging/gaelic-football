@@ -50,12 +50,20 @@ var _figure: PlayerFigure = null
 func _ready() -> void:
 	if _p == null:
 		_p = get_parent() as AIPlayer
-	_glow = PlayerGlow.new(_p.look)
-	add_child(_glow)
-	_figure = PlayerFigure.new(_p.look, _p.kit, _p.jersey)
-	add_child(_figure)
+	dress()
 	if _p.ball != null:
 		_p.ball.released.connect(_on_ball_released)
+
+
+## Draw whoever the player is now.
+func dress() -> void:
+	for old: Node in [_glow, _figure]:
+		if old != null:
+			old.queue_free()
+	_glow = PlayerGlow.new(_p.look)
+	add_child(_glow)
+	_figure = PlayerFigure.new(_p.look, _p.kit, _p.shirt)
+	add_child(_figure)
 
 
 func _physics_process(delta: float) -> void:

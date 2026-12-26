@@ -147,17 +147,16 @@ Each step should be several small pull requests that leave the game playable.
 - [x] Ageing and development towards a player's potential, contracts renewing (a proper youth intake
   comes with step 4; until then a youngster replaces each player who retires)
 
-### 2. Matchday as a manager
+### 2. Matchday as a manager — done
 
-Watch your match from the sideline: AI plays both teams, with speed controls. Change
-tactics and make up to five substitutions during it. Afterwards see scorers, player ratings and
-team statistics, and add them to each player's season.
+Watch your match from the sideline with speed controls, or play it. Change tactics and make up to
+five substitutions in the match menu. Scorers, ratings and team statistics follow, and count
+towards each player's season. The tactics editor sets the formation, roles, instructions and who
+runs where at kickouts and frees, and keeps named tactics.
 
-*Needs:* the match scene with no human seat; substitutions in the scene and in `MatchRunner`;
-live tactics (the AI reads `TacticsData` every frame already); `events` with player ids;
-a match report screen; tiredness, so that substitutions matter. Then the tactics and formations
-editor, with who runs where at kickouts and frees (`RestartRun` lists are ready for it).
-*Decisions:* mid-match changes are `ManagerDecision`s stamped with the match clock.
+*Not done:* cards that send a player off, injuries during a match, a manager's instructions for one
+opponent, and skipping to the end of a watched match. Matches simulated instantly (every one but
+the manager's) have no substitutions.
 
 ### 3. Squad life — mostly done
 

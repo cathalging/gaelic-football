@@ -14,6 +14,8 @@ class_name ManagerDecision
 ## When it was made. CareerManager fills these in.
 @export var season: int = 0
 @export var week: int = 0
+## The minute of the match, for an order given during one (see MatchSquad).
+@export var minute: int = 0
 
 
 static func make(decision_kind: String, club: ClubData, with_numbers: Array[int] = [],

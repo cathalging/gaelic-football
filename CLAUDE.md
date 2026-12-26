@@ -382,6 +382,15 @@ manager in charge; with no human seats as well, `is_watched()` is true and the A
 - **Pause.** The `pause` action opens `MatchMenu`, which stops the scene tree. Timers in the match
   must stop too: `create_timer(seconds, false)`.
 
+- **The team during a match** is a `MatchSquad` (`systems/match/match_squad.gd`) for each side, in
+  the match scene and in `MatchRunner`: who is on, the bench, energy, and the tactics in use. It
+  works on copies, so never change `ClubData` during a match. A manager's orders are
+  `ManagerDecision`s given to `order()`. Tactics count at once; substitutions wait for
+  `make_changes()`, called when the ball is dead. The `AIPlayer` stays with its place in the team
+  (`jersey`) and `become()`s the substitute, who has their own `shirt` number. An assistant makes
+  the changes for AI teams, and for a person who plays unless they turn it off.
+- **Tiredness** is `AIPlayer.ability` / `SimPlayer.ability`, which multiplies attributes, and is the
+  same for both teams. Only career players tire. Any new use of an attribute must include it.
 - **Reports.** `MatchRecorder` is told what happens by the match scene (from signals),
   `MatchRunner` and `MatchSimulator`, and keeps each player's `PlayerMatchStats` and the
   timeline. It never affects the match. `MatchRatings` turns them into a rating out of ten; if

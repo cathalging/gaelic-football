@@ -188,6 +188,9 @@ var data: PlayerData = null
 ## What they have done in this match so far (see MatchRecorder).
 var stats: PlayerMatchStats = null
 
+## What their attributes are multiplied by now, for tiredness, form and mood (see MatchSquad).
+var ability := 1.0
+
 ## This match's deterministic seed (see MatchConfig.match_seed), mixed into this
 ## player's shot-spread RNG so a fixture is reproducible across peers while differing
 ## from match to match. 0 (Quick Play) leaves the original per-player seed unchanged.
@@ -236,8 +239,10 @@ var replay := false
 ## aim but not yet kick; cleared when the countdown ends and play resumes.
 var set_piece_locked := false
 
-## Squad number (1..15), assigned on spawn. Used to credit/display scorers.
+## Their place in the line-up, from 1 to 15. It stays with the place when a substitute comes on.
 var jersey := 0
+## The number on their back.
+var shirt := 0
 
 ## What they look like and wear, for PlayerVisual only. Set on spawn.
 var look := LookData.new()
@@ -393,6 +398,17 @@ func _ready() -> void:
 	add_child(_render)
 
 
+## Somebody else takes over this place in the team: a substitute, or a team-mate switching. The
+## node, and whoever controls it, carries on as them.
+func become(player: PlayerData, their_stats: PlayerMatchStats, number: int) -> void:
+	data  = player
+	stats = their_stats
+	shirt = number
+	look  = Appearance.look_of(player)
+	refill_dash()
+	_render.dress()
+
+
 ## Shared fallback profile so the node is runnable even if match_scene never wired
 ## one (isolated scene, tests). Construct lazily — every default plays as the old
 ## hand-tuned constants did.
@@ -413,13 +429,13 @@ func _tactics() -> TacticsData:
 ## squad is unchanged), 100 → 1 + spread, 0 → 1 − spread. A negative `spread` inverts
 ## the sense (used where a *higher* attribute should mean a *smaller* number, e.g.
 ## shot spread). The one place attributes turn into behaviour, so it is consistent.
-func _attr_mult(value: int, spread: float) -> float:
-	return 1.0 + (clampf(float(value), 0.0, 100.0) - 50.0) / 50.0 * spread
+func _attr_mult(value: float, spread: float) -> float:
+	return 1.0 + (clampf(value, 0.0, 100.0) - 50.0) / 50.0 * spread
 
 
 ## Pace multiplier on running/chase/carry speed (1.0 for an average or null player).
 func _pace_mult() -> float:
-	return _attr_mult(data.pace if data != null else 50, PACE_SPREAD)
+	return _attr_mult(data.pace * ability if data != null else 50.0, PACE_SPREAD)
 
 
 ## Walking/off-ball running speed, scaled by pace.
@@ -430,7 +446,7 @@ func _run_speed() -> float:
 ## Tackle-skill multiplier (>1 = better) for how long a person's clean
 ## chance lasts. AI tackles use Referee.tackle_contest() instead.
 func tackle_skill() -> float:
-	return _attr_mult(data.tackling if data != null else 50, TACKLE_SKILL_SPREAD)
+	return _attr_mult(data.tackling * ability if data != null else 50.0, TACKLE_SKILL_SPREAD)
 
 
 func _physics_process(delta: float) -> void:
@@ -552,7 +568,7 @@ func _update_tackle_engagement(delta: float) -> void:
 func _update_stamina(delta: float) -> void:
 	if _dash_cd <= 0.0:
 		stamina = DashRules.refill(stamina, delta,
-				_attr_mult(data.stamina if data != null else 50, STAMINA_SPREAD))
+				_attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD))
 
 
 # ── Tackling outcomes ───────────────────────────────────────────────────────--
@@ -1261,13 +1277,13 @@ func _shot_spread(power: float) -> float:
 	var pressure := 1.0 - clampf(_nearest_enemy_distance() / AIBrain.SHOT_PRESSURE, 0.0, 1.0)
 	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
 	# A better shooter sprays less (negative spread → higher attribute = smaller mult).
-	var accuracy := _attr_mult(data.shooting if data != null else 50, -SHOOT_ACCURACY_SPREAD)
+	var accuracy := _attr_mult(data.shooting * ability if data != null else 50.0, -SHOOT_ACCURACY_SPREAD)
 	return (difficulty * MAX_SHOT_SPREAD + KickPower.spread(power)) * accuracy
 
 
 ## Aim error (radians) for a kick pass: none unless it is charged past the green.
 func _pass_spread(power: float) -> float:
-	return KickPower.spread(power) * _attr_mult(data.passing if data != null else 50, -PASS_ACCURACY_SPREAD)
+	return KickPower.spread(power) * _attr_mult(data.passing * ability if data != null else 50.0, -PASS_ACCURACY_SPREAD)
 
 
 ## Release a kick pass in `dir`, straying by its aim error. Shared by AI and human passes.

@@ -1,0 +1,252 @@
+class_name MatchSquad
+extends RefCounted
+## MatchSquad — one team for the length of a match: who is on the pitch, who can come on, how
+## tired they are and the tactics in use. The played match and MatchRunner each keep two.
+##
+## The manager's orders are ManagerDecisions. New tactics count at once; substitutions and
+## switches wait for the next time the ball is dead. Nothing here changes the club itself, so its
+## line-up and tactics are the same again after the match.
+
+## Two player ids: who goes off, and who comes on.
+const SUBSTITUTE := "substitute"
+## Two player ids on the pitch, who take each other's place.
+const SWITCH_PLACES := "switch_places"
+## The place of a waiting change in `waiting`, to call it off.
+const CANCEL_CHANGE := "cancel_change"
+
+## 1 to leave substitutions to the assistant, or 0.
+const SET_ASSISTANT := "set_assistant"
+
+const MAX_SUBS := 5
+const BENCH_SIZE := 11
+## Ability lost for each point of energy spent in this match, on top of what SquadLife takes for
+## starting it tired. A whole match costs an average player about twelve points in a hundred.
+const TIRING := 0.004
+const FULL_MATCH := 60.0
+
+## The minutes from which an assistant will have made this many changes.
+const ASSISTANT_SUBS_FROM: Array[int] = [38, 43, 47, 51, 55]
+
+var team := 0
+var tactics: TacticsData = null
+## By place in the line-up.
+var players: Array[PlayerData] = []
+var stats: Array[PlayerMatchStats] = []
+## Who can still come on. Someone who went off can't come back.
+var bench: Array[PlayerData] = []
+var subs_left := MAX_SUBS
+## Changes for the next time the ball is dead.
+var waiting: Array[ManagerDecision] = []
+## Everything the manager ordered that was carried out or is waiting.
+var orders: Array[ManagerDecision] = []
+## An assistant makes the substitutions, for AI teams and for a manager who leaves it to them.
+var has_assistant := true
+## Named tactics the manager can switch to.
+var saved_tactics: Array[TacticsData] = []
+
+var _since: Array[float] = []           # the minute each place's player came on
+var _shirts: Dictionary[PlayerData, int] = {}
+var _tires := false                     # only in a career: exhibition players never tire
+
+
+## `starters` are the fifteen who line out, made up with placeholders if the club is short.
+static func of(club: ClubData, for_team: int, starters: Array) -> MatchSquad:
+	var out := MatchSquad.new()
+	out.team = for_team
+	out.players.assign(starters)
+	out.tactics = TacticsData.new()
+	for i in out.players.size():
+		out._shirts[out.players[i]] = i + 1
+		out._since.append(0.0)
+	if club == null:
+		return out
+	if club.tactics != null:
+		out.tactics = TacticsEdits.copy(club.tactics)
+	out.saved_tactics = club.saved_tactics
+	out._tires = club.id > 0
+	for i in range(SquadRules.STARTERS, club.squad.size()):
+		var p := club.squad[i]
+		if p != null and p.id != 0 and SquadLife.is_available(p) and out.bench.size() < BENCH_SIZE:
+			out._shirts[p] = SquadRules.STARTERS + out.bench.size() + 1
+			out.bench.append(p)
+	return out
+
+
+## Put the starting fifteen in the report.
+func line_out(recorder: MatchRecorder) -> void:
+	var roles := Formation.roles_of(tactics)
+	for i in players.size():
+		stats.append(recorder.add_player(team, roles[i], _shirts[players[i]], players[i]))
+
+
+func shirt_of(p: PlayerData) -> int:
+	return _shirts.get(p, 0)
+
+
+# ── Orders ────────────────────────────────────────────────────────────────────
+
+## Take an order at `minute`. Returns false, with nothing changed, if it isn't allowed.
+func order(d: ManagerDecision, minute: int) -> bool:
+	if not _take(d):
+		return false
+	d.minute = minute
+	orders.append(d)
+	return true
+
+
+func _take(d: ManagerDecision) -> bool:
+	if d.kind in TacticsEdits.KINDS:
+		return TacticsEdits.apply(tactics, d.kind, d.numbers)
+	match d.kind:
+		DecisionRules.USE_TACTICS:
+			if d.numbers.size() != 1 or d.numbers[0] < 0 or d.numbers[0] >= saved_tactics.size():
+				return false
+			tactics = TacticsEdits.copy(saved_tactics[d.numbers[0]])
+			return true
+		SUBSTITUTE:
+			if d.numbers.size() != 2 or subs_left <= _waiting_subs() \
+					or _place_of(d.numbers[0]) == -1 or _on_bench(d.numbers[1]) == null \
+					or _is_waiting(d.numbers[0]) or _is_waiting(d.numbers[1]):
+				return false
+			waiting.append(d)
+			return true
+		SWITCH_PLACES:
+			if d.numbers.size() != 2 or d.numbers[0] == d.numbers[1] \
+					or _place_of(d.numbers[0]) == -1 or _place_of(d.numbers[1]) == -1 \
+					or _is_waiting(d.numbers[0]) or _is_waiting(d.numbers[1]):
+				return false
+			waiting.append(d)
+			return true
+		SET_ASSISTANT:
+			if d.numbers.size() != 1 or d.numbers[0] not in [0, 1]:
+				return false
+			has_assistant = d.numbers[0] == 1
+			return true
+		CANCEL_CHANGE:
+			if d.numbers.size() != 1 or d.numbers[0] < 0 or d.numbers[0] >= waiting.size():
+				return false
+			waiting.remove_at(d.numbers[0])
+			return true
+	return false
+
+
+## The ball is dead: make the changes that are waiting. Returns the places that have somebody
+## new, for the match to dress and place them.
+func make_changes(recorder: MatchRecorder) -> Array[int]:
+	if has_assistant:
+		_ask_assistant(recorder.minute)
+	var changed: Array[int] = []
+	for d in waiting:
+		var a := _place_of(d.numbers[0])
+		if d.kind == SUBSTITUTE:
+			_bring_on(a, _on_bench(d.numbers[1]), recorder)
+			changed.append(a)
+		else:
+			var b := _place_of(d.numbers[1])
+			_switch(a, b)
+			changed.append_array([a, b])
+	waiting.clear()
+	return changed
+
+
+func player_by_id(id: int) -> PlayerData:
+	for p: PlayerData in _shirts:
+		if p.id == id:
+			return p
+	return null
+
+
+func _bring_on(place: int, p: PlayerData, recorder: MatchRecorder) -> void:
+	bench.erase(p)
+	subs_left -= 1
+	players[place] = p
+	_since[place] = recorder.minute
+	stats[place] = recorder.substituted(stats[place], _shirts[p], p,
+			Formation.roles_of(tactics)[place])
+
+
+func _switch(a: int, b: int) -> void:
+	for list: Array in [players, stats, _since]:
+		var moved: Variant = list[a]
+		list[a] = list[b]
+		list[b] = moved
+
+
+func _place_of(id: int) -> int:
+	for i in players.size():
+		if id != 0 and players[i].id == id:
+			return i
+	return -1
+
+
+func _on_bench(id: int) -> PlayerData:
+	for p in bench:
+		if p.id == id:
+			return p
+	return null
+
+
+func _is_waiting(id: int) -> bool:
+	return waiting.any(func(d: ManagerDecision) -> bool: return id in d.numbers)
+
+
+func _waiting_subs() -> int:
+	return waiting.filter(func(d: ManagerDecision) -> bool: return d.kind == SUBSTITUTE).size()
+
+
+# ── Tiredness ─────────────────────────────────────────────────────────────────
+
+## Energy left (0 to 100) of the player at `place`.
+func energy(place: int, minute: int) -> int:
+	return clampi(roundi(players[place].condition - _spent(place, minute)), 0, 100)
+
+
+## What their attributes are multiplied by now. 1 is their usual self.
+func ability(place: int, minute: int) -> float:
+	if not _tires:
+		return 1.0
+	return SquadLife.match_factor(players[place]) - _spent(place, minute) * TIRING
+
+
+func _spent(place: int, minute: int) -> float:
+	if not _tires:
+		return 0.0
+	return SquadLife.match_drain(players[place]) * maxf(minute - _since[place], 0.0) / FULL_MATCH
+
+
+# ── The assistant ─────────────────────────────────────────────────────────────
+
+## Once the match is far enough on, bring on whoever improves the team most by now.
+func _ask_assistant(minute: int) -> void:
+	var due := 0
+	for from in ASSISTANT_SUBS_FROM:
+		due += int(minute >= from)
+	while MAX_SUBS - subs_left + _waiting_subs() < due:
+		var d := _best_change(minute)
+		if d == null:
+			return
+		d.minute = minute
+		waiting.append(d)
+
+
+func _best_change(minute: int) -> ManagerDecision:
+	var roles := Formation.roles_of(tactics)
+	var best_gain := 0.0
+	var best: Array[int] = []
+	for i in range(1, players.size()):
+		if _is_waiting(players[i].id):
+			continue
+		var now := SquadRules.rating(players[i], roles[i]) * ability(i, minute)
+		for p in bench:
+			if p.position != roles[i] or _is_waiting(p.id):
+				continue
+			var gain := SquadRules.rating_today(p, roles[i]) - now
+			if gain > best_gain:
+				best_gain = gain
+				best = [players[i].id, p.id]
+	if best.is_empty():
+		return null
+	var d := ManagerDecision.new()
+	d.kind = SUBSTITUTE
+	d.numbers = best
+	return d
