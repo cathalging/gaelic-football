@@ -49,7 +49,10 @@ res://
 │   ├── career/            #   Career root save object
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
-└── assets/                # Art, audio, fonts
+├── assets/                # Art, audio, fonts
+│   └── sprites/player/    #   player sprite sheets, rendered by tools/sprites/
+└── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
+    └── sprites/           #   Blender script and poses for the player sheets
 ```
 
 **Rule of thumb for where code goes:**
@@ -321,6 +324,12 @@ tunables, with their home file:
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.
+- **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
+  must never write to it. `PlayerFrames` holds the sheet layout (128 px frames, 8 frames,
+  8 directions, separate tinted kit layer), so new art that keeps the layout needs no
+  code. `SPRITE_HEIGHT` in `player_visual.gd` sets the player size. While the ball is
+  held, `PlayerVisual` draws it, not `ball.gd`. To re-render the sheets:
+  `pip install bpy`, then `python tools/sprites/render_player.py [animation ...]`.
 - **Visual reads.** The crossbar is drawn in a warm colour (`pitch.gd`); the ball
   gains a ring when it's above crossbar height (`ball.gd`).
 

@@ -35,21 +35,39 @@ const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 ## the parent as a fallback so the node still works if added without explicit wiring.
 var _p: AIPlayer = null
 
+## Chooses the animation frame. Reads the player, never changes it.
+var animator := PlayerAnimator.new()
+
 
 func _ready() -> void:
 	if _p == null:
 		_p = get_parent() as AIPlayer
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if _p.ball != null:
+		_p.ball.released.connect(_on_ball_released)
+
+
+func _physics_process(delta: float) -> void:
+	if _p.replay:
+		return   # match_scene shows the recorded poses
+	animator.update(_p, delta)
+	queue_redraw()
+
+
+func _on_ball_released(by: Node2D, kind: StringName, direction: Vector2) -> void:
+	if by == _p:
+		animator.strike(kind, direction)
 
 
 func _draw() -> void:
 	if _p == null:
 		return
-	# 2.5D sprite billboard (see PitchProjection / MatchSprites). Drawing happens in
+	# 2.5D sprite billboard (see PitchProjection / PlayerFrames). Drawing happens in
 	# three layered transforms, all hung off the projected ground point of the (never
 	# moved) physics body:
 	#   • the GROUND plane (flattened ellipse) — shadow, facing chevron and the status
 	#     rings, which read best lying flat around the feet like a broadcast overlay;
-	#   • the UPRIGHT figure — the depth-scaled sprite standing feet-on-ground;
+	#   • the UPRIGHT figure — the depth-scaled animation frame standing feet-on-ground;
 	#   • the UPRIGHT labels — selection marker, step dots, stun, aim arrow, anchored
 	#     above the head / at the chest.
 	var gp   := _p.global_position
@@ -74,14 +92,7 @@ func _draw() -> void:
 
 	# ── Upright billboard ───────────────────────────────────────────────────────
 	draw_set_transform(base, 0.0, Vector2(s, s))
-	if _p.sprite != null:
-		var ts := _p.sprite.get_size()
-		var h  := SPRITE_HEIGHT
-		var w  := h * ts.x / ts.y
-		draw_texture_rect(_p.sprite, Rect2(-w * 0.5, -h, w, h), false)
-	else:
-		# Fallback if no texture was built — a plain upright disc.
-		draw_circle(Vector2(0.0, -AIPlayer.PLAYER_RADIUS), AIPlayer.PLAYER_RADIUS, _p._c_body)
+	_draw_figure()
 
 	# ── Upright labels (above the head / at the chest) ──────────────────────────
 	if _p.is_selected:
@@ -98,8 +109,26 @@ func _draw() -> void:
 			_draw_step_dots()
 
 
-## A small ground-plane arrow at the feet pointing where the player faces — the
-## billboard sprite is front-on, so this is what reads facing/aim in the tilted view.
+## The animated figure, with the ball in front of or behind it while it is held.
+func _draw_figure() -> void:
+	var a := animator
+	var held := Vector3.ZERO
+	if a.shows_ball:
+		held = PlayerFrames.ball_anchor(a.anim, a.direction, a.frame)
+		if held.z < 0.5:
+			_draw_held_ball(held)
+	PlayerFrames.draw(self, a.anim, a.direction, a.frame, _p._c_body)
+	if a.shows_ball and held.z >= 0.5:
+		_draw_held_ball(held)
+
+
+func _draw_held_ball(at: Vector3) -> void:
+	var r := Ball.HELD_RADIUS
+	draw_texture_rect(_p.ball.sprite, Rect2(at.x - r, at.y - r, r * 2.0, r * 2.0), false)
+
+
+## A small ground-plane arrow at the feet pointing where the player faces. The figure
+## only turns in eight steps (and may be watching the ball), so this is the exact read.
 func _draw_facing_chevron() -> void:
 	if _p.facing.length() < 0.01:
 		return

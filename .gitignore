@@ -11,3 +11,6 @@ export_presets.cfg
 
 # Claude Code — personal/local settings
 .claude/settings.local.json
+
+# Python bytecode (tools/)
+__pycache__/

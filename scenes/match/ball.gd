@@ -8,6 +8,13 @@ extends CharacterBody2D
 
 enum State { FREE, CARRIED, FLYING }
 
+## Emitted when a player strikes the ball, so their figure can play the strike. `kind` is
+## KICK or HAND_PASS. Presentation only: nothing in the match logic may depend on it.
+signal released(by: Node2D, kind: StringName, direction: Vector2)
+
+const KICK      := &"kick"
+const HAND_PASS := &"hand_pass"
+
 var ball_state: State = State.FREE
 var carrier: Node2D = null
 
@@ -29,6 +36,8 @@ var intended_receiver: Node2D = null
 ## Set by match_scene during the goal replay — the ball suspends its own physics
 ## and is positioned frame-by-frame from the recorded buffer.
 var replay_frozen := false
+## During the replay, whether the recorded frame has the ball in a player's hands.
+var replay_held := false
 
 # Horizontal & vertical physics now live in BallPhysics (systems/match/) as pure,
 # node-free maths the headless sim shares — see release_* and _physics_process. GRAVITY
@@ -60,11 +69,10 @@ var landing_target := Vector2.ZERO
 const RADIUS  := 11.0
 const C_OVER_BAR := Color(1.0, 0.85, 0.25, 0.9)  # halo when the ball is over crossbar height
 const C_LANDING  := Color(1.0, 1.0, 1.0, 0.85)   # predicted landing cross while powering up a kick
-## Gaelic football is carried in the hands, not at the feet. While CARRIED the ball
-## is drawn (presentation only — the sim position is unchanged) lifted to about chest
-## height and nudged to the carrier's leading side, so it reads as held, not dribbled.
-const CARRY_HEIGHT := 22.0   # world-z the held ball sits at (≈ chest/hands)
-const CARRY_SIDE   := 5.0    # screen px the held ball sits to the carrier's facing side
+## Drawn radius while a player holds the ball. PlayerVisual draws it then, because it has to
+## follow the hands and go behind the body, and this node draws nothing. A little smaller
+## than in flight, where the ball has to stand out.
+const HELD_RADIUS := 8.0
 
 ## Generated ball billboard (see MatchSprites). Swappable for real art — assign a
 ## Texture2D before the first draw and nothing else changes.
@@ -139,6 +147,7 @@ func pick_up(new_carrier: Node2D) -> void:
 
 ## Hand pass — punched along `direction`; distance scaled by `power` (0..1).
 func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D = null) -> void:
+	released.emit(carrier, HAND_PASS, direction)
 	if _sfx_pass:
 		_sfx_pass.play()
 	carrier      = null
@@ -155,6 +164,7 @@ func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D 
 ## Kicked pass — flatter than a shot, but with far more range than a hand pass: a
 ## full-power kick pass is a long, raking ball downfield. power 0..1 from the hold.
 func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null) -> void:
+	released.emit(carrier, KICK, direction)
 	if _sfx_kick:
 		_sfx_kick.play()
 	carrier        = null
@@ -172,6 +182,8 @@ func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null
 ## A point attempt is lofted so it clears the bar; a goal attempt is driven in
 ## low and hard, so a defender standing in front can block it (see match_scene).
 func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
+	# A first-time strike has no carrier, only a shooter.
+	released.emit(carrier if carrier != null else shooter, KICK, direction)
 	if _sfx_kick:
 		_sfx_kick.volume_db = lerpf(-10.0, 0.0, power)
 		_sfx_kick.play()
@@ -202,23 +214,14 @@ func _draw() -> void:
 	# the ball climbs. The ball SPRITE lifts along the same height→screen mapping the
 	# goalposts use, so a lofted point visibly clears the crossbar, while its size is
 	# led by depth (near = big, far = small) so it sits properly in the tilted space.
+	if (replay_held if replay_frozen else ball_state == State.CARRIED):
+		return   # the carrier's PlayerVisual draws it in their hands
 	var gp   := global_position
 	var s    := PitchProjection.scale_at(gp.y)
 	var base := PitchProjection.ground(gp) - gp   # node origin → projected ground
 
-	# While carried, lift the ball to hand height and offset it to the carrier's
-	# leading side so it reads as held in the hands rather than at the feet.
-	var carried  := ball_state == State.CARRIED and carrier != null
-	var draw_h   := height
-	var side_off := 0.0
-	if carried:
-		draw_h = CARRY_HEIGHT
-		var cf: Variant = carrier.get("facing")
-		if cf is Vector2 and (cf as Vector2).length() > 0.01:
-			side_off = signf((cf as Vector2).x) * CARRY_SIDE
-
 	# Ground shadow — a flattened ellipse that shrinks as the ball climbs.
-	var shrink := clampf(1.0 - draw_h / 240.0, 0.35, 1.0)
+	var shrink := clampf(1.0 - height / 240.0, 0.35, 1.0)
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, RADIUS * shrink, Color(0.0, 0.0, 0.0, 0.30))
 
@@ -227,9 +230,9 @@ func _draw() -> void:
 	# and the over-bar ring, not by ballooning the ball — in a side-on view a lofted
 	# ball rises and recedes, it doesn't grow. So `grow` is only a subtle "coming at
 	# you" pop, capped low, and never fights the depth cue.
-	var lift_px := PitchProjection.lift(gp.y, draw_h)
-	var grow    := clampf(1.0 + draw_h / 320.0, 1.0, 1.2)
-	draw_set_transform(base + Vector2(side_off * s, -lift_px), 0.0, Vector2(s * grow, s * grow))
+	var lift_px := PitchProjection.lift(gp.y, height)
+	var grow    := clampf(1.0 + height / 320.0, 1.0, 1.2)
+	draw_set_transform(base + Vector2(0.0, -lift_px), 0.0, Vector2(s * grow, s * grow))
 	if sprite != null:
 		var d := RADIUS * 2.0
 		draw_texture_rect(sprite, Rect2(-d * 0.5, -d * 0.5, d, d), false)
@@ -239,7 +242,7 @@ func _draw() -> void:
 	# Over the crossbar — ring the ball so "this is a point, sailing over the bar"
 	# reads instantly (and a driven goal attempt staying under the bar does not). Not
 	# while carried — the carry lift isn't a shot clearing the bar.
-	if not carried and height > CROSSBAR_HEIGHT:
+	if height > CROSSBAR_HEIGHT:
 		draw_arc(Vector2.ZERO, RADIUS + 4.0, 0.0, TAU, 24, C_OVER_BAR, 2.0)
 
 	# Predicted landing cross — a flat white "X" decal on the projected ground at the
