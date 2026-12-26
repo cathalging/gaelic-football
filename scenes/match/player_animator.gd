@@ -152,6 +152,8 @@ func _choose_loop(p: AIPlayer, speed: float, delta: float) -> void:
 		_loop(&"stunned", IDLE_FPS / PlayerFrames.FRAME_COUNT, delta)
 	elif p.is_carrying and not _moving and _is_winding_up(p):
 		_show_wind_up(p)
+	elif not p.is_carrying and p.leap_left > 0.0:
+		_show(&"hand_pass" if p.is_leap_punch else &"catch", STRIKE_FRAME - 1)
 	elif not p.is_carrying and _is_ball_dropping_in(p):
 		_show(&"catch", int(lerpf(CATCH_FRAME, 0.0, _time_to_land(p.ball) / REACH_TIME)))
 	elif _is_containing(p):

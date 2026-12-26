@@ -26,6 +26,12 @@ const AIR_Z       := 5      # over the players and goals
 const LANDING_RING  := Vector2i(31, 17)
 const RECEIVER_RING := Vector2i(27, 15)
 
+# The ring that closes on the landing ring of a high ball (see HighBall), in world px.
+const CATCH_RING_NEAR := 24.0
+const CATCH_RING_FAR  := 95.0
+const C_CATCH_RING := Color(0.45, 0.78, 1.0)   # closing …
+const C_CATCH_NOW  := Color(1.0, 1.0, 1.0)     # … and the moment to press
+
 # Marks as art pixels: # is tinted, o is the dark outline.
 const _CROSS: Array[String] = [
 	".oooo...................oooo.",
@@ -60,6 +66,7 @@ var _colour := C_FLIGHT
 var _spread := 0.0
 var _lost := false
 var _show_path := false
+var _high_ball: HighBall = null
 var _air: Node2D = null
 
 
@@ -85,9 +92,11 @@ func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: 
 
 
 ## Show where a ball already in the air will come down. Red if it is a shot going wide.
-func show_flight(forecast: KickForecast) -> void:
+## `high_ball` is the contest for it, or null.
+func show_flight(forecast: KickForecast, high_ball: HighBall) -> void:
 	var wide := forecast.result == KickForecast.WIDE
 	_set_marks(forecast, C_LOST if wide else C_FLIGHT, null, wide, 0.0)
+	_high_ball = high_ball
 	_show_path = false
 	modulate.a = 1.0
 
@@ -105,6 +114,7 @@ func _set_marks(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost:
 	_receiver = receiver
 	_lost     = lost
 	_spread   = spread
+	_high_ball = null
 	queue_redraw()
 	_air.queue_redraw()
 
@@ -116,10 +126,23 @@ func _draw() -> void:
 		_draw_roll()
 		if _spread > 0.0:
 			_draw_spread()
+	if _high_ball != null and _high_ball.is_open():
+		_draw_catch_ring()
 	if _forecast.landing_height <= 0.0 or _lost:
 		_stamp(self, &"cross" if _lost else &"landing", _forecast.landing, 0.0)
 	if _receiver != null:
 		_stamp(self, &"receiver", _receiver.global_position, 0.0)
+
+
+## The ring closing on the spot where a high ball lands: press as it arrives, when it is white.
+func _draw_catch_ring() -> void:
+	var now := _high_ball.is_catch_on()
+	var depth := PitchProjection.scale_at(_forecast.landing.y)
+	var radius := lerpf(CATCH_RING_NEAR, CATCH_RING_FAR, _high_ball.ring())
+	draw_set_transform(PitchProjection.ground(_forecast.landing), 0.0, Vector2(depth, depth * 0.55))
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, MatchSprites.OUTLINE, 9.0 if now else 7.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, C_CATCH_NOW if now else C_CATCH_RING, 6.0 if now else 4.0)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Small dots from the landing spot to where the ball stops rolling.

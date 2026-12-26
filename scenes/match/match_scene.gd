@@ -82,6 +82,13 @@ const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
 const STAND_BACK_SPEED := 135.0  # how fast the other team is moved back from the spot
 const FOUL_SPILL_SPEED := 130.0  # speed the ball runs loose at when the carrier is knocked over
 var _foul := FoulAdvantage.new()
+
+# The contest for the ball in the air, or null.
+var _high_ball: HighBall = null
+var _flight_judged := false   # whether this flight has been looked at for one
+var _contest_pressed: Array[PlayerInput] = []   # seats that have had their go
+var _contest_grace := 0.0     # >0 just after one is decided, when a late press isn't a tackle
+const CONTEST_GRACE := 0.25
 var _official: MatchOfficial = null
 var _whistle_timer := 0.0
 var _whistle_label := ""
@@ -290,6 +297,7 @@ func _ready() -> void:
 	_official.take_position()
 
 	add_child(_kick_preview)
+	_ball.released.connect(_on_ball_struck)
 
 	_setup_wind()
 
@@ -336,6 +344,7 @@ func _ask_to_leave() -> void:
 func _physics_process(delta: float) -> void:
 	# Per-seat switch / tackle / flick (the handlers gate themselves by play state).
 	_poll_seat_actions()
+	_contest_grace = maxf(0.0, _contest_grace - delta)
 	if _play_state == Play.REPLAY:
 		return
 	if _play_state == Play.SETTLE:
@@ -352,6 +361,7 @@ func _physics_process(delta: float) -> void:
 		_update_hud_indicators()
 		return
 	_record_frame()
+	_update_high_ball()
 	_resolve_pickups()
 	_update_restart_runs(delta)
 	_update_team_phases(delta)
@@ -650,7 +660,12 @@ func _switch_in_direction(slot: PlayerInput, dir: Vector2) -> void:
 func _poll_seat_actions() -> void:
 	for s in _slots:
 		var slot := s as PlayerInput
-		if slot.just_pressed("tackle"):
+		if _is_contest_open():
+			if slot.just_pressed("tackle"):
+				_on_contest_pressed(slot, false)
+			elif slot.just_pressed("pass"):
+				_on_contest_pressed(slot, true)
+		elif slot.just_pressed("tackle") and _contest_grace <= 0.0:
 			_on_tackle_pressed(slot)
 	if _play_state != Play.LIVE:
 		return
@@ -852,8 +867,9 @@ func _end_windup() -> void:
 	_windup_victim   = null
 
 
-## Call off tackles in progress and clear their markings, whenever play stops.
+## Call off tackles and contests in progress and clear their markings, whenever play stops.
 func _cancel_tackles() -> void:
+	_end_high_ball()
 	_end_lunge()
 	_end_windup()
 	for t in _all_players():
@@ -970,6 +986,183 @@ func _is_foul(defender: AIPlayer, victim: AIPlayer) -> bool:
 	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND)
 
 
+# ── High balls ────────────────────────────────────────────────────────────────
+
+## Run the contest for a ball in the air (see HighBall): give people the players who can get to
+## it, let the AI go for it, and act on the result.
+func _update_high_ball() -> void:
+	if _high_ball == null:
+		if _ball.ball_state != Ball.State.FLYING or _flight_judged:
+			return
+		_flight_judged = true
+		_begin_high_ball()
+		if _high_ball == null:
+			return
+	if _ball.ball_state == Ball.State.CARRIED:
+		_end_high_ball()
+		return
+	var landed := _ball.ball_state == Ball.State.FREE
+	if landed and _ball.global_position.distance_to(_high_ball.spot) > HighBall.CONTEST_RANGE:
+		_end_high_ball()   # it was stopped on the way
+		return
+	_high_ball.follow(_ball.height, _ball.vertical_speed)
+	if not landed and not _high_ball.is_open():
+		return
+	var players := _all_players()
+	var positions := PackedVector2Array()
+	var able := PackedInt32Array()
+	var ai_able := PackedInt32Array()
+	for i in players.size():
+		var ai := players[i] as AIPlayer
+		positions.append(ai.global_position)
+		ai.catch_on = ai.is_human_controlled and _high_ball.is_catch_on() \
+				and not _high_ball.has_pressed(i) and _high_ball.in_reach(ai.global_position)
+		if ai.can_pick_up():
+			able.append(i)
+			if not ai.is_human_controlled:
+				ai_able.append(i)
+	for i in _high_ball.ai_presses(ai_able, positions):
+		(players[i] as AIPlayer).leap(_high_ball.is_punch(i))
+	_settle_high_ball(landed, _high_ball.settle(landed, able, positions, _rng), players, positions)
+
+
+func _begin_high_ball() -> void:
+	var teams := PackedInt32Array()
+	for t in _all_players():
+		teams.append((t as AIPlayer).team)
+	_high_ball = HighBall.begin(_ball.global_position, _ball.velocity, _ball.wind, _ball.height,
+			_ball.vertical_speed, teams, _rng, _difficulty.catch_timing)
+	_contest_pressed.clear()
+	if _high_ball == null:
+		return
+	for t in _all_players():
+		(t as AIPlayer).high_ball_spot = _high_ball.spot
+	for team in [0, 1]:
+		_send_human_to_high_ball(team)
+
+
+## If nobody on `team` is controlling a player who can get to the ball in time, give one of
+## them the player who can. After a pass it goes to someone other than the passer, if possible.
+func _send_human_to_high_ball(team: int) -> void:
+	var humans := _humans_on(team)
+	if humans.is_empty():
+		return
+	for s in humans:
+		var current := (s as PlayerInput).controlled as AIPlayer
+		if current != null and _spare_at_high_ball(current) >= 0.0:
+			return
+	var best := _ball.intended_receiver as AIPlayer
+	if best == null or best.team != team or best.is_keeper:
+		best = null
+		for t in (_team_a if team == 0 else _team_b):
+			var ai := t as AIPlayer
+			if not ai.is_keeper and (best == null or _spare_at_high_ball(ai) > _spare_at_high_ball(best)):
+				best = ai
+	if best == null or _spare_at_high_ball(best) < 0.0:
+		return
+	var slot: PlayerInput = null
+	if _last_pass_passer != null and _last_pass_team == team:
+		slot = _other_human(humans, _slot_controlling(_last_pass_passer))
+	if slot == null:
+		slot = _nearest_human(humans, _high_ball.spot)
+	_assign(slot, best)
+	best.run_onto_ball()
+
+
+## Px to spare for `player` in reaching the high ball in time; negative if they can't.
+func _spare_at_high_ball(player: AIPlayer) -> float:
+	if not player.can_pick_up():
+		return -INF
+	return AIPlayer.CHASE_SPEED * player._pace_mult() * _high_ball.time_left + HighBall.REACH \
+			- player.global_position.distance_to(_high_ball.spot)
+
+
+## A seat goes for the high ball. One go each, whichever player they switch to.
+func _on_contest_pressed(slot: PlayerInput, punch: bool) -> void:
+	var player := slot.controlled as AIPlayer
+	if player == null or not player.can_pick_up() or slot in _contest_pressed:
+		return
+	if _high_ball.press(_all_players().find(player), punch):
+		_contest_pressed.append(slot)
+		player.leap(punch)
+		player.catch_on = false
+
+
+## True while presses go to the high ball rather than to a tackle.
+func _is_contest_open() -> bool:
+	return _play_state == Play.LIVE and not _halftime_pause and _high_ball != null \
+			and _ball.ball_state == Ball.State.FLYING and _high_ball.is_open()
+
+
+func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
+		positions: PackedVector2Array) -> void:
+	var outcome: HighBall.Outcome = result["outcome"]
+	if outcome == HighBall.Outcome.NONE and not landed:
+		return
+	var contest := _high_ball
+	_end_high_ball()
+	_contest_grace = CONTEST_GRACE
+	var index: int = result["player"]
+	var winner: AIPlayer = players[index] if index != -1 else null
+	# Missing costs you the ball only if there was somebody to lose it to.
+	for i in players.size():
+		var ai := players[i] as AIPlayer
+		if ai != winner and contest.has_pressed(i) and contest.is_contested(ai.team, positions):
+			ai.fumble(HighBall.FUMBLE_TIME)
+	match outcome:
+		HighBall.Outcome.CATCH:
+			winner.pick_up_ball()
+		HighBall.Outcome.POSITION:
+			winner.pick_up_ball()
+		HighBall.Outcome.PUNCH:
+			_kickout_pending = false   # only a catch can be a mark
+			if winner.is_human_controlled:
+				winner.punch_ball(winner.aim_dir.normalized(), BallPhysics.hand_pass_distance(1.0))
+			else:
+				var gap := contest.punch_target(index, winner._attack_dir, positions) - winner.global_position
+				winner.punch_ball(gap.normalized(), gap.length())
+			_flight_judged = true
+		HighBall.Outcome.BREAK:
+			_kickout_pending = false
+			winner.break_ball(contest.break_direction(_rng))
+			_audio.play(&"block", 0.5)
+	_say_high_ball(contest, outcome, winner, players)
+
+
+## Tell people how the contest went: the result if they had a part in it, or what was wrong
+## with their timing.
+func _say_high_ball(contest: HighBall, outcome: HighBall.Outcome, winner: AIPlayer, players: Array) -> void:
+	for slot in _contest_pressed:
+		var i := players.find(slot.controlled)
+		if slot.controlled != winner and i != -1 and contest.has_pressed(i) \
+				and contest.grade(i) != HighBall.Grade.GOOD:
+			_hud.show_event("Too late!" if contest.was_late(i) else "Too early!", 0.8)
+			return
+	if _contest_pressed.is_empty() and (winner == null or not winner.is_human_controlled):
+		return
+	if winner != null and _humans_on(winner.team).is_empty() and outcome != HighBall.Outcome.BREAK:
+		_hud.show_event("Beaten in the air!", 1.0)
+		return
+	match outcome:
+		HighBall.Outcome.CATCH: _hud.show_event("High catch!", 1.0)
+		HighBall.Outcome.PUNCH: _hud.show_event("Punched away!", 1.0)
+		HighBall.Outcome.BREAK: _hud.show_event("Breaking ball!", 1.0)
+
+
+func _end_high_ball() -> void:
+	_high_ball = null
+	for t in _all_players():
+		var ai := t as AIPlayer
+		ai.high_ball_spot = Vector2.INF
+		ai.catch_on = false
+
+
+## Any strike starts a new flight.
+func _on_ball_struck(_by: Node2D, _kind: StringName, _direction: Vector2) -> void:
+	_end_high_ball()
+	_flight_judged = false
+
+
 # ── Pickups ───────────────────────────────────────────────────────────────────
 
 ## Give a loose ball to the nearest eligible player in reach. This is decided here for
@@ -1016,7 +1209,7 @@ func _assign_chaser(team: Array) -> void:
 	# carrier, assign a primary chaser plus one goalside cover defender; the rest keep
 	# their marks and lanes so pressure stays compact rather than congested.
 	for t in team:
-		if (t as AIPlayer).is_carrying:
+		if (t as AIPlayer).is_carrying or (t as AIPlayer).running_onto_ball:
 			return
 	var enemy_carrier := _opponent_carrier_of((team[0] as AIPlayer).team)
 	if enemy_carrier != null:
@@ -1336,6 +1529,7 @@ func _freeze_all(on: bool) -> void:
 ## Send both teams back to their formation spots and drop the ball on the centre
 ## spot for a fresh contest — the second-half restart.
 func _reset_to_centre() -> void:
+	_end_high_ball()
 	_phase_possession_team = -1
 	_phase_possession_age  = 0.0
 	_set_restart_runs(null)
@@ -1437,7 +1631,7 @@ func _update_kick_preview() -> void:
 			return   # over the line but not judged until the next tick: keep the last marks
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
-		_kick_preview.show_flight(fall)
+		_kick_preview.show_flight(fall, _high_ball)
 		_camera.look_at_spot = fall.landing
 		return
 	var kicker := _current_carrier()

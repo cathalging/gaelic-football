@@ -33,6 +33,7 @@ const C_RING_FILL  := Color(0.45, 0.78, 1.00, 0.85)  # … and the part filled s
 const C_GLOW_WHITE := Color(1.00, 1.00, 1.00)        # carrier: tackle now
 const C_GLOW_LATE  := Color(1.00, 0.72, 0.10)        # carrier: late, only knocks it loose
 const C_GLOW_WARN  := Color(1.00, 0.15, 0.15)        # AI about to tackle a person
+const LEAP_HEIGHT  := 12.0                           # px a player rises for a high ball
 const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 
 ## The player this renders. Set by AIPlayer right after add_child; also resolved from
@@ -106,7 +107,8 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 8.0, 0.0, TAU, 32, glow, 4.0, true)
 
 	# ── Upright billboard ───────────────────────────────────────────────────────
-	var standing := Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base)
+	var leap := LEAP_HEIGHT * s * sin(PI * _p.leap_left / AIPlayer.LEAP_TIME) if not _p.replay else 0.0
+	var standing := Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base - Vector2(0.0, leap))
 	_glow.transform = standing
 	_glow.show_frame(glow, GLOW_WIDTH, animator.anim, animator.direction, animator.frame)
 	_figure.transform = standing
@@ -131,13 +133,16 @@ func _draw() -> void:
 			_draw_step_dots()
 
 
-## The outline and ring that mark a tackle: on the carrier when a person can make one, on an
+## The outline and ring that mark a tackle or catch: on a person's player under a high ball
+## they could catch now, on the carrier when a person can tackle them, and on an
 ## AI about to make one on a person. Transparent when there is none.
 func _glow_color() -> Color:
 	if _p.replay:
 		return Color.TRANSPARENT
 	if _p.tackle_windup > 0.0:
 		return C_GLOW_WARN
+	if _p.catch_on:
+		return C_GLOW_WHITE
 	match _p.ring_phase:
 		TackleRules.Phase.WHITE:  return C_GLOW_WHITE
 		TackleRules.Phase.FADING: return C_GLOW_LATE

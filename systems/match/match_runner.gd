@@ -57,6 +57,8 @@ var _sp_taker: SimPlayer = null
 
 # Swept-score tracking (the ball path between ticks) and the once-per-shot save guard.
 var _save_rolled := false
+var _high_ball: HighBall = null   # the contest for the ball in the air, or null
+var _flight_judged := false       # whether this flight has been looked at for one
 var _match_over := false
 var _goal_flight := 0.0        # seconds the current goal attempt has been in flight
 var _restart_runs: RestartRuns = null   # the runs for the current kickout or free
@@ -171,6 +173,7 @@ func _tick_live(dt: float) -> void:
 	var prev := _st.ball.pos
 	var prev_h := _st.ball.height
 	_integrate_ball(dt)
+	_update_high_ball()
 	_resolve_pickups()
 	_check_shot_block(dt)
 	_check_keeper_save(prev)
@@ -263,6 +266,7 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 	p.tackle_immunity = maxf(0.0, p.tackle_immunity - dt)
 	p.tackle_cd       = maxf(0.0, p.tackle_cd - dt)
 	p.stun_timer      = maxf(0.0, p.stun_timer - dt)
+	p.fumble_time     = maxf(0.0, p.fumble_time - dt)
 	p.dash_cd         = maxf(0.0, p.dash_cd - dt)
 	p.dash_time       = maxf(0.0, p.dash_time - dt)
 	p.pass_cd         = maxf(0.0, p.pass_cd - dt)
@@ -945,6 +949,80 @@ func _integrate_ball(dt: float) -> void:
 				b.state = SimBall.State.FREE
 
 
+func _can_pick_up(p: SimPlayer) -> bool:
+	return not p.is_carrying and p.stun_timer <= 0.0 and p.down_time <= 0.0 and p.fumble_time <= 0.0
+
+
+## The contest for a high ball (mirrors match_scene._update_high_ball).
+func _update_high_ball() -> void:
+	var b := _st.ball
+	if b.state == SimBall.State.CARRIED:
+		_high_ball = null
+		_flight_judged = false
+		return
+	if _high_ball == null:
+		if b.state == SimBall.State.FREE:
+			_flight_judged = false
+		if b.state == SimBall.State.FREE or _flight_judged:
+			return
+		_flight_judged = true
+		var teams := PackedInt32Array()
+		for p in _st.players:
+			teams.append(p.team)
+		_high_ball = HighBall.begin(b.pos, b.vel, b.wind, b.height, b.vertical_speed, teams, _st.rng)
+		if _high_ball == null:
+			return
+	var landed := b.state == SimBall.State.FREE
+	if landed and b.pos.distance_to(_high_ball.spot) > HighBall.CONTEST_RANGE:
+		_high_ball = null
+		return
+	_high_ball.follow(b.height, b.vertical_speed)
+	if not landed and not _high_ball.is_open():
+		return
+	var positions := PackedVector2Array()
+	var able := PackedInt32Array()
+	for p in _st.players:
+		positions.append(p.pos)
+		if _can_pick_up(p):
+			able.append(p.index)
+	_high_ball.ai_presses(able, positions)
+	_settle_high_ball(landed, _high_ball.settle(landed, able, positions, _st.rng), positions)
+
+
+func _settle_high_ball(landed: bool, result: Dictionary, positions: PackedVector2Array) -> void:
+	var outcome: HighBall.Outcome = result["outcome"]
+	if outcome == HighBall.Outcome.NONE and not landed:
+		return
+	var contest := _high_ball
+	_high_ball = null
+	var index: int = result["player"]
+	for p in _st.players:
+		if p.index != index and contest.has_pressed(p.index) and contest.is_contested(p.team, positions):
+			p.fumble_time = HighBall.FUMBLE_TIME
+	if index == -1:
+		return
+	var winner := _st.players[index]
+	if outcome == HighBall.Outcome.CATCH or outcome == HighBall.Outcome.POSITION:
+		_pick_up(winner)
+		return
+	var b := _st.ball
+	_kickout_team = -1   # only a catch can be a mark
+	winner.fumble_time = HighBall.FUMBLE_TIME
+	b.last_touch_team = winner.team
+	if outcome == HighBall.Outcome.PUNCH:
+		var gap := contest.punch_target(index, winner.attack_dir, positions) - winner.pos
+		b.pos = winner.pos
+		_launch_hand_pass(gap.normalized(), BallPhysics.hand_pass_power_for_distance(gap.length()))
+		return
+	b.state = SimBall.State.FREE
+	b.vel = contest.break_direction(_st.rng) * HighBall.BREAK_SPEED
+	b.height = 0.0
+	b.vertical_speed = 0.0
+	b.shooter = null
+	b.intended_receiver = null
+	b.skid_time = HighBall.BREAK_SKID
+
+
 ## A loose ball is gathered by the nearest eligible player within pick-up range.
 func _resolve_pickups() -> void:
 	var b := _st.ball
@@ -953,7 +1031,7 @@ func _resolve_pickups() -> void:
 	var taker: SimPlayer = null
 	var best := AIPlayer.PICK_RADIUS
 	for p in _acting:
-		if p.is_carrying or p.stun_timer > 0.0 or p.down_time > 0.0:
+		if not _can_pick_up(p):
 			continue
 		var d := p.pos.distance_to(b.pos)
 		if d < best:
@@ -1302,6 +1380,8 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_sp_goes_long = _st.rng.randf() < AIBrain.LONG_KICKOUT_CHANCE
 	_sp_taker = taker
 	_kickout_team = -1
+	_high_ball = null
+	_flight_judged = false
 	for t in _st.players:
 		var p := t as SimPlayer
 		p.is_carrying    = false
@@ -1398,6 +1478,7 @@ func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
 # ── Half-time / restart ───────────────────────────────────────────────────────────
 
 func _reset_to_centre() -> void:
+	_high_ball = null
 	for t in _st.players:
 		var p := t as SimPlayer
 		_reset_player(p)
@@ -1433,6 +1514,7 @@ func _reset_player(p: SimPlayer) -> void:
 	p.stuck_timer = 0.0
 	p.stuck_anchor = p.home_position
 	p.stun_timer = 0.0
+	p.fumble_time = 0.0
 	p.down_time = 0.0
 	p.shot_seen = 0.0
 	p.tackle_cd = 0.0

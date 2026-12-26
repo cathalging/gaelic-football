@@ -60,6 +60,7 @@ const TACKLE_CD_MISS   := 2.2    # longer cooldown after a mistimed (failed) tac
 const STUN_LOSE_BALL   := 1.0    # carrier stun after a clean steal
 const STUN_KNOCK_LOOSE := 0.6    # carrier stun after the ball is knocked loose
 const STUN_MISS        := 1.0    # tackler stun after a failed tackle
+const LEAP_TIME        := 0.35   # going up for a high ball
 const STUN_FOUL        := 0.8    # fouler stun, so they can't gain from the foul
 const DOWN_TIME        := 1.7    # how long a fouled player is on the ground, getting up included
 const KNOCK_DOWN_SPEED := 165.0  # how hard they go down …
@@ -299,6 +300,18 @@ var fell_forward := true
 ## jogging to the ball. Vector2.INF for nowhere.
 var ordered_to := Vector2.INF
 
+## Where a high ball in the air will land, or Vector2.INF. Set by match_scene.
+var high_ball_spot := Vector2.INF
+## True while a person's player runs onto a high ball by themselves, until the person steers.
+var running_onto_ball := false
+var _steer_at_switch := Vector2.ZERO   # what the person was holding when they got this player
+
+## A person could catch the high ball cleanly by pressing now. Set by match_scene.
+var catch_on := false
+var leap_left := 0.0        # >0 while in the air for a high ball
+var is_leap_punch := false  # … with a fist rather than two hands
+var _fumble_time := 0.0     # >0 after a failed go at a high ball: can't gather it
+
 ## Seconds until this AI's tackle on a person lands; 0 when it isn't making one. Set by
 ## match_scene, and shown as a warning.
 var tackle_windup := 0.0
@@ -442,6 +455,8 @@ func _physics_process(delta: float) -> void:
 	_dash_time       = maxf(0.0, _dash_time - delta)
 	_pass_cd         = maxf(0.0, _pass_cd - delta)
 	_solo_slow       = maxf(0.0, _solo_slow - delta)
+	leap_left        = maxf(0.0, leap_left - delta)
+	_fumble_time     = maxf(0.0, _fumble_time - delta)
 
 	# Lunging into a tackle — committed until match_scene lands it.
 	if _lunge_time > 0.0:
@@ -1434,7 +1449,7 @@ func _aim_in_place() -> void:
 
 
 func _process_human_movement(delta: float) -> void:
-	var dir := input.move_vector() if input != null else Vector2.ZERO
+	var dir := _steer_onto_ball(input.move_vector() if input != null else Vector2.ZERO)
 
 	# Any controlled player can always dash, with or without the ball. The stamina bar at
 	# their feet shows how strong it will be.
@@ -1458,6 +1473,8 @@ func _process_human_movement(delta: float) -> void:
 			spd = _carry_speed()        # carriers dip for a moment after a solo
 		elif _jockeying:
 			spd = JOCKEY_SPEED
+		elif high_ball_spot.is_finite() and dir.dot(global_position.direction_to(high_ball_spot)) > 0.7:
+			spd = CHASE_SPEED * _pace_mult()   # as quick to a high ball as the AI
 		velocity = velocity.lerp(dir * spd, ACCEL * delta)
 		facing   = _contain_facing(dir)
 	else:
@@ -1791,6 +1808,61 @@ func cancel_windup() -> void:
 	_jockeying    = false
 
 
+## Go up for a high ball. match_scene decides who gets it.
+func leap(punch: bool) -> void:
+	leap_left     = LEAP_TIME
+	is_leap_punch = punch
+
+
+## Beaten to a high ball: can't gather it for `seconds`.
+func fumble(seconds: float) -> void:
+	_fumble_time = seconds
+
+
+## Outcome: got a hand to a high ball but didn't hold it. It breaks away along `dir`.
+func break_ball(dir: Vector2) -> void:
+	ball.ball_state      = Ball.State.FREE
+	ball.velocity        = dir * HighBall.BREAK_SPEED
+	ball.height          = 0.0
+	ball.vertical_speed  = 0.0
+	ball.shooter         = null
+	ball.intended_receiver = null
+	ball.skid_time       = HighBall.BREAK_SKID
+	ball.last_touch_team = team
+	fumble(HighBall.FUMBLE_TIME)
+
+
+## Outcome: punched a high ball away, `distance` px along `dir`.
+func punch_ball(dir: Vector2, distance: float) -> void:
+	ball.global_position = global_position
+	ball.carrier         = self
+	ball.last_touch_team = team
+	ball.release_hand_pass(dir, BallPhysics.hand_pass_power_for_distance(distance))
+	fumble(HighBall.FUMBLE_TIME)
+
+
+## A person has just been given this player to go for a high ball. They run onto it until the
+## person steers, so whatever was already held for the last player doesn't drag them away.
+func run_onto_ball() -> void:
+	running_onto_ball = true
+	_steer_at_switch  = input.move_vector() if input != null else Vector2.ZERO
+
+
+## The way a person's player moves for `steer`: towards the high ball until they steer.
+func _steer_onto_ball(steer: Vector2) -> Vector2:
+	if not high_ball_spot.is_finite() or is_carrying:
+		running_onto_ball = false
+	if not running_onto_ball:
+		return steer
+	if steer == Vector2.ZERO:
+		_steer_at_switch = Vector2.ZERO
+	elif _steer_at_switch == Vector2.ZERO or steer.normalized().dot(_steer_at_switch.normalized()) < 0.8:
+		running_onto_ball = false
+		return steer
+	var gap := high_ball_spot - global_position
+	return gap.normalized() if gap.length() > PLAYER_RADIUS else Vector2.ZERO
+
+
 ## Send the player back to a formation spot for a restart (half-time, etc.),
 ## clearing possession, wind-ups and every transient timer so the second half
 ## starts from a clean slate.
@@ -1814,6 +1886,9 @@ func reset_for_restart(pos: Vector2) -> void:
 	ordered_to       = Vector2.INF
 	get_up()
 	tackle_windup    = 0.0
+	leap_left        = 0.0
+	_fumble_time     = 0.0
+	running_onto_ball = false
 	end_lunge()
 	_dash_time       = 0.0
 	_dash_cd         = 0.0
@@ -1828,7 +1903,7 @@ func reset_for_restart(pos: Vector2) -> void:
 ## decided once for both teams in match_scene._resolve_pickups.
 func can_pick_up() -> bool:
 	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 \
-			and not ball.dead and ball.skid_time <= 0.0
+			and _fumble_time <= 0.0 and not ball.dead and ball.skid_time <= 0.0
 
 
 ## Take possession of the ball.
