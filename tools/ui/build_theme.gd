@@ -81,6 +81,8 @@ func _buttons() -> void:
 		_theme.set_color("font_pressed_color", type, Color.WHITE)
 		_theme.set_color("font_hover_pressed_color", type, Color.WHITE)
 		_theme.set_color("font_disabled_color", type, INK_OFF)
+	_variation("SmallButton", "Button")
+	_theme.set_font_size("font_size", "SmallButton", SMALL)
 	_theme.set_icon("arrow", "OptionButton", _icon("arrow_down"))
 	_theme.set_constant("arrow_margin", "OptionButton", 20)
 

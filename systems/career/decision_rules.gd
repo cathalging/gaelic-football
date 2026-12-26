@@ -1,0 +1,62 @@
+class_name DecisionRules
+extends RefCounted
+## DecisionRules — checks a ManagerDecision and carries it out. This is the only way a
+## manager changes a career, so that a host can later do it for players elsewhere.
+##
+## To add a kind: a constant, and a function here that returns false, having changed nothing,
+## if the decision isn't allowed. Never trust the numbers: they may come from another computer.
+
+## Two player ids, who swap places in the squad.
+const SWAP_PLAYERS := "swap_players"
+const PICK_BEST := "pick_best"
+## A choice and an option from TacticsChoices.
+const SET_TACTIC := "set_tactic"
+
+
+## Carry out the decision. Returns false, with the career unchanged, if it isn't allowed.
+static func apply(career: Career, d: ManagerDecision) -> bool:
+	var club := club_by_id(career, d.club_id)
+	if club == null:
+		return false
+	match d.kind:
+		SWAP_PLAYERS:
+			return d.numbers.size() == 2 and _swap(club, d.numbers[0], d.numbers[1])
+		PICK_BEST:
+			SquadRules.pick_best(club)
+			return true
+		SET_TACTIC:
+			return d.numbers.size() == 2 and _set_tactic(club, d.numbers[0], d.numbers[1])
+	return false
+
+
+static func club_by_id(career: Career, id: int) -> ClubData:
+	for club in career.clubs:
+		if club.id == id:
+			return club
+	return null
+
+
+## The player's place in the club's squad, or -1.
+static func place_of(club: ClubData, player_id: int) -> int:
+	for i in club.squad.size():
+		if club.squad[i].id == player_id:
+			return i
+	return -1
+
+
+static func _swap(club: ClubData, a: int, b: int) -> bool:
+	var i := place_of(club, a)
+	var j := place_of(club, b)
+	if i == -1 or j == -1:
+		return false
+	var moved := club.squad[i]
+	club.squad[i] = club.squad[j]
+	club.squad[j] = moved
+	return true
+
+
+static func _set_tactic(club: ClubData, choice: int, option: int) -> bool:
+	if choice < 0 or choice >= TacticsChoices.CHOICES.size() or option < 0 or option > 2:
+		return false
+	TacticsChoices.apply(club.tactics, choice, option)
+	return true

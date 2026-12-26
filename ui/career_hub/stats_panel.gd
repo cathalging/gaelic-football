@@ -1,5 +1,5 @@
 extends VBoxContainer
-## The season in numbers: the managed squad's totals, the best players in the division, and
+## The season in numbers: the managed squad's totals, the best players in the league, and
 ## the report of each match the club has played.
 
 const SQUAD_TITLES: Array[String] = ["Player", "", "Apps", "Score", "Assists", "Average"]

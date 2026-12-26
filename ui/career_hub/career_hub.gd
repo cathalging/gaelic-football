@@ -60,9 +60,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _refresh() -> void:
 	var career := CareerManager.active_career
 	%ClubName.text = career.managed_club.club_name
-	%Season.text = "%d  Division %d" % [career.season, career.managed_club.division]
+	%Season.text = "%s %d   %s" % [Calendar.date_text(career, career.current_day), career.season,
+			LeagueRules.league_of(career, career.managed_club).league_name]
 	%OverviewPanel.show_career(career, CareerManager.managed_fixture())
-	%SquadPanel.show_club(career.managed_club)
+	%SquadPanel.show_club(career.managed_club, career.season)
 	%TacticsPanel.show_club(career.managed_club)
 	%TablePanel.show_career(career)
 	%FixturesPanel.show_career(career)
@@ -71,7 +72,7 @@ func _refresh() -> void:
 
 func _on_team_changed() -> void:
 	var career := CareerManager.active_career
-	%SquadPanel.show_club(career.managed_club)
+	%SquadPanel.show_club(career.managed_club, career.season)
 	%OverviewPanel.show_career(career, CareerManager.managed_fixture())   # the team rating
 
 

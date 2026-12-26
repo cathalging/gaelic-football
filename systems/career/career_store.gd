@@ -7,8 +7,12 @@ extends RefCounted
 ## that several others point to (a club in many fixtures) is written once and referred to by
 ## number, so it is still one shared object after loading. Fields missing from an older save
 ## keep their defaults. Renaming a field or class loses it from existing saves.
+##
+## A save file is two lines of JSON. The first has the version and a SaveSummary. The second
+## has the field names of each type once, and then the values of every object in that order.
 
-const VERSION := 1
+## Raise this, and add a step to CareerUpgrade, when old saves need changing.
+const VERSION := 2
 const _REF := "$ref"
 const _NATIVE := "$native"
 
@@ -16,34 +20,63 @@ const _NATIVE := "$native"
 static func to_text(career: Career) -> String:
 	var objects: Array[Resource] = []
 	var index := {}
+	var fields := {}   # type → its field names
 	_ref(career, objects, index)
-	var written: Array[Dictionary] = []
+	var written: Array[Array] = []
 	var i := 0
 	while i < objects.size():   # grows as the walk finds more
-		written.append(_write_object(objects[i], objects, index))
+		var type := String(objects[i].get_script().get_global_name())
+		if not fields.has(type):
+			fields[type] = _saved_fields(objects[i])
+		written.append([type, fields[type].map(func(field: String) -> Variant:
+			return _write_value(objects[i].get(field), objects, index))])
 		i += 1
-	return JSON.stringify({"version": VERSION, "objects": written}, "", true, true)
+	return "%s\n%s" % [
+		JSON.stringify({"version": VERSION, "summary": SaveSummary.of(career).to_data()}),
+		JSON.stringify({"fields": fields, "objects": written}, "", true, true)]
 
 
 ## The saved Career, or null if the text is not a save this version can read.
 static func from_text(text: String) -> Career:
-	var json := JSON.new()
-	if json.parse(text) != OK or not json.data is Dictionary:
+	var head: Variant = _parsed(text.get_slice("\n", 0))
+	if not head is Dictionary:
 		return null
-	var data: Dictionary = json.data
-	if int(data.get("version", 0)) != VERSION or not data.get("objects") is Array:
+	var version := int(head.get("version", 0))
+	if version < 1 or version > VERSION:
+		return null
+	# In version 1 everything was on one line, with the fields named in every object.
+	var body: Variant = head if version == 1 else _parsed(text.get_slice("\n", 1))
+	if not body is Dictionary or not body.get("objects") is Array:
 		return null
 	var scripts := _saveable_scripts()
 	var objects: Array[Resource] = []
-	for entry in data["objects"]:
-		if not entry is Dictionary or not scripts.has(entry.get("type")) \
-				or not entry.get("fields") is Dictionary:
+	var values: Array[Dictionary] = []   # parallel to objects
+	for entry: Variant in body["objects"]:
+		var type: Variant = null
+		var saved := {}
+		if entry is Dictionary and entry.get("fields") is Dictionary:
+			type = entry.get("type")
+			saved = entry["fields"]
+		elif entry is Array and entry.size() == 2 and body["fields"].has(entry[0]):
+			type = entry[0]
+			for i in mini(entry[1].size(), body["fields"][type].size()):
+				saved[body["fields"][type][i]] = entry[1][i]
+		if not scripts.has(type):
 			return null
-		objects.append((load(scripts[entry["type"]]) as GDScript).new())
+		objects.append((load(scripts[type]) as GDScript).new())
+		values.append(saved)
 	for i in objects.size():
-		_read_fields(objects[i], data["objects"][i]["fields"], objects)
+		_read_fields(objects[i], values[i], objects)
 	var career := objects[0] as Career if not objects.is_empty() else null
-	return career if _is_usable(career) else null
+	if not _is_usable(career):
+		return null
+	CareerUpgrade.upgrade(career, version)
+	return career
+
+
+static func _parsed(text: String) -> Variant:
+	var json := JSON.new()
+	return json.data if json.parse(text) == OK else null
 
 
 ## Write a save file. It is written in full beside the old one first, so a crash part way
@@ -65,16 +98,27 @@ static func read(path: String) -> Career:
 	return from_text(FileAccess.get_file_as_string(path))
 
 
+## What a save file holds, from its first line alone where possible.
+static func summary(path: String) -> SaveSummary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	var head: Variant = _parsed(file.get_line()) if file != null else null
+	var out := SaveSummary.new()
+	if head is Dictionary and head.get("summary") is Dictionary:
+		out = SaveSummary.from_data(head["summary"])
+		out.is_readable = int(head["version"]) <= VERSION
+	else:   # version 1, or damaged
+		var career := read(path)
+		if career != null:
+			out = SaveSummary.of(career)
+		out.is_readable = career != null
+	out.path = path
+	out.saved_at = FileAccess.get_modified_time(path)
+	return out
+
+
 static func _is_usable(career: Career) -> bool:
 	return career != null and career.managed_club != null and not career.fixtures.is_empty() \
 			and career.managed_club in career.clubs
-
-
-static func _write_object(object: Resource, objects: Array[Resource], index: Dictionary) -> Dictionary:
-	var fields := {}
-	for field in _saved_fields(object):
-		fields[field] = _write_value(object.get(field), objects, index)
-	return {"type": object.get_script().get_global_name(), "fields": fields}
 
 
 static func _write_value(value: Variant, objects: Array[Resource], index: Dictionary) -> Variant:

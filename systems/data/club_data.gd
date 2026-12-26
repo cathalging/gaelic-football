@@ -2,6 +2,8 @@ extends Resource
 class_name ClubData
 ## A club or county team and its squad. Pure data, no behaviour.
 
+## Unique within a career, and never reused. 0 = not part of a career.
+@export var id: int = 0
 @export var club_name: String = ""
 ## County teams are assembled from club players; flagged here so the call-up
 ## logic in Player Career can treat them differently.
@@ -16,7 +18,9 @@ class_name ClubData
 @export var short_name: String = ""
 ## Roughly how good the squad is (0–100). Used to generate players, not in matches.
 @export var strength: int = 50
-## League division this season, 1 (top) to 4. 0 = not in the league.
+## A key of PlayerFactory.NAMES.
+@export var country: String = "Ireland"
+## Number of the league it plays in this season, see LeagueData. 0 = none.
 @export var division: int = 0
 ## How the team plays. null = the baseline default.
 @export var tactics: TacticsData

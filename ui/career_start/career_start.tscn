@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/career_start/career_start.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://ui/career_start/club_picker.tscn" id="3"]
 
 [node name="CareerStart" type="Control"]
 layout_mode = 3
@@ -38,42 +39,97 @@ theme_type_variation = &"TitleLabel"
 text = "MANAGER CAREER"
 horizontal_alignment = 1
 
-[node name="Hint" type="Label" parent="Margin/Page"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Pick a county to start a new career"
-horizontal_alignment = 1
-
-[node name="Divisions" type="HBoxContainer" parent="Margin/Page"]
+[node name="SavesView" type="HBoxContainer" parent="Margin/Page"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 20
+theme_override_constants/separation = 48
 
-[node name="Footer" type="HBoxContainer" parent="Margin/Page"]
+[node name="New" type="VBoxContainer" parent="Margin/Page/SavesView"]
 layout_mode = 2
-theme_override_constants/separation = 20
-alignment = 1
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
 
-[node name="Back" type="Button" parent="Margin/Page/Footer"]
+[node name="NewHeading" type="Label" parent="Margin/Page/SavesView/New"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "New career"
+
+[node name="NewPro" type="Button" parent="Margin/Page/SavesView/New"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(280, 64)
-text = "Back"
+custom_minimum_size = Vector2(0, 76)
+text = "Pro World"
 
-[node name="Continue" type="Button" parent="Margin/Page/Footer"]
+[node name="ProHelp" type="Label" parent="Margin/Page/SavesView/New"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "A made-up professional game: 70 clubs in seven leagues, from Ireland to Australia. Players have contracts, wages and a value."
+autowrap_mode = 2
+
+[node name="NewCounty" type="Button" parent="Margin/Page/SavesView/New"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(440, 64)
-text = "Continue saved career"
+custom_minimum_size = Vector2(0, 76)
+text = "County"
 
-[node name="Start" type="Button" parent="Margin/Page/Footer"]
+[node name="CountyHelp" type="Label" parent="Margin/Page/SavesView/New"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Take a county through the four divisions of the National League with the players it has."
+autowrap_mode = 2
+
+[node name="Saved" type="VBoxContainer" parent="Margin/Page/SavesView"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.8
+theme_override_constants/separation = 18
+
+[node name="SavedHeading" type="Label" parent="Margin/Page/SavesView/Saved"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(640, 64)
+theme_type_variation = &"HeadingLabel"
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/Page/SavesView/Saved"]
+layout_mode = 2
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="SaveList" type="VBoxContainer" parent="Margin/Page/SavesView/Saved/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="ClubsView" type="VBoxContainer" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+visible = false
+
+[node name="ClubPicker" parent="Margin/Page/ClubsView" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Start" type="Button" parent="Margin/Page/ClubsView"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(760, 64)
 disabled = true
 text = "Start career"
 
-[connection signal="pressed" from="Margin/Page/Footer/Continue" to="." method="_on_continue_pressed"]
-[connection signal="pressed" from="Margin/Page/Footer/Back" to="." method="_on_back_pressed"]
-[connection signal="pressed" from="Margin/Page/Footer/Start" to="." method="_on_start_pressed"]
+[node name="Back" type="Button" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(280, 64)
+text = "Back"
+
+[connection signal="pressed" from="Margin/Page/SavesView/New/NewPro" to="." method="_on_new_pro_pressed"]
+[connection signal="pressed" from="Margin/Page/SavesView/New/NewCounty" to="." method="_on_new_county_pressed"]
+[connection signal="club_picked" from="Margin/Page/ClubsView/ClubPicker" to="." method="_on_club_picked"]
+[connection signal="pressed" from="Margin/Page/ClubsView/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="Margin/Page/Back" to="." method="_on_back_pressed"]

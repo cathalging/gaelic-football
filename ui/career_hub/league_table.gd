@@ -3,16 +3,26 @@ extends Tree
 
 const TITLES: Array[String] = ["", "Team", "P", "W", "D", "L", "+/-", "Pts"]
 const NUMBER_WIDTH := 58
+## Columns a compact table leaves out: won, drawn, lost.
+const DETAIL_COLUMNS: Array[int] = [3, 4, 5]
+
+## Leave some columns out, to make room for the names where the table is narrow.
+@export var compact := false
+
+var _shown: Array[int] = []   # places in TITLES
 
 
 func _ready() -> void:
-	columns = TITLES.size()
+	_shown.assign(range(TITLES.size()).filter(func(c: int) -> bool:
+		return not (compact and c in DETAIL_COLUMNS)))
+	columns = _shown.size()
 	column_titles_visible = true
-	for i in TITLES.size():
-		set_column_title(i, TITLES[i])
-		set_column_title_alignment(i, _alignment(i))
-		set_column_expand(i, i == 1)
-		set_column_custom_minimum_width(i, NUMBER_WIDTH if i != 6 else NUMBER_WIDTH + 24)
+	for i in _shown.size():
+		var c := _shown[i]
+		set_column_title(i, TITLES[c])
+		set_column_title_alignment(i, _alignment(c))
+		set_column_expand(i, c == 1)
+		set_column_custom_minimum_width(i, NUMBER_WIDTH if c != 6 else NUMBER_WIDTH + 24)
 
 
 func show_rows(rows: Array[LeagueRow], managed: ClubData) -> void:
@@ -23,9 +33,9 @@ func show_rows(rows: Array[LeagueRow], managed: ClubData) -> void:
 		var item := create_item()
 		var cells := [i + 1, row.club.club_name, row.played, row.won, row.drawn, row.lost,
 				"%+d" % row.difference() if row.difference() != 0 else "0", row.league_points()]
-		for c in cells.size():
-			item.set_text(c, str(cells[c]))
-			item.set_text_alignment(c, _alignment(c))
+		for c in _shown.size():
+			item.set_text(c, str(cells[_shown[c]]))
+			item.set_text_alignment(c, _alignment(_shown[c]))
 		if row.club == managed:
 			item.select(0)
 

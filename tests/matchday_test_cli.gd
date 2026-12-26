@@ -2,7 +2,9 @@ extends SceneTree
 ## Checks a career match watched from the sideline: the choice in the career hub, speeds, the
 ## match menu and the report.
 ## Run: godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.gd
-## Exits with code 1 if any check fails. The player's own career is put back at the end.
+## Exits with code 1 if any check fails. The player's own careers are left alone.
+
+const SAVE := "user://matchday_test.json"
 
 var _failures := 0
 var _finished := 0   # parts that ran to the end; a script error stops one without a word
@@ -18,16 +20,11 @@ func _initialize() -> void:
 func _run() -> void:
 	_game = root.get_node("GameManager")
 	_careers = root.get_node("CareerManager")
-	var had_save := FileAccess.file_exists(_careers.SAVE_PATH)
-	var own_save := FileAccess.get_file_as_bytes(_careers.SAVE_PATH)
 	await _check_watching()
 	await _check_speed_changes_nothing()
 	await _check_report()
 	_check("every part ran to the end", _finished == 3)
-	if had_save:
-		FileAccess.open(_careers.SAVE_PATH, FileAccess.WRITE).store_buffer(own_save)
-	else:
-		DirAccess.remove_absolute(_careers.SAVE_PATH)
+	DirAccess.remove_absolute(SAVE)
 	print("Matchday checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -130,6 +127,7 @@ func _check_report() -> void:
 
 
 func _open_hub() -> void:
+	_careers.save_path = SAVE
 	_careers._set_career(CareerFactory.create("Kerry", 7))
 	_game.career_mode = _game.CareerMode.MANAGER
 	_game.open_career_hub()

@@ -1,5 +1,5 @@
 extends VBoxContainer
-## The league table of any division, starting with the managed club's.
+## The league table of any league, starting with the managed club's.
 
 var _career: Career = null
 var _shown := 1
@@ -12,18 +12,20 @@ func show_career(career: Career) -> void:
 
 
 func _refresh() -> void:
-	%Division.text = "Division %d" % _shown
+	var league := LeagueRules.league(_career, _shown)
+	%Division.text = league.league_name
 	%LeagueTable.show_rows(LeagueRules.table(_career, _shown), _career.managed_club)
-	var note := "The top two play the final."
-	if _shown > 1:
-		note += " Both go up a division."
-	if _shown < LeagueRules.DIVISIONS:
-		note += " The bottom two go down."
-	%Note.text = note
+	var notes: Array[String] = ["The top two play the final." if league.has_final \
+			else "The top of the table is champion."]
+	if league.above != 0:
+		notes.append("The top two go up.")
+	if league.below != 0:
+		notes.append("The bottom two go down.")
+	%Note.text = " ".join(notes)
 
 
 func _step(by: int) -> void:
-	_shown = wrapi(_shown + by, 1, LeagueRules.DIVISIONS + 1)
+	_shown = wrapi(_shown + by, 1, _career.leagues.size() + 1)
 	_refresh()
 
 
