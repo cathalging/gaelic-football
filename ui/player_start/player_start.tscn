@@ -1,0 +1,241 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/player_start/player_start.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://ui/career_start/club_picker.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/career_start/save_list.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="5"]
+[ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="6"]
+
+[node name="PlayerStart" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="MenuBackdrop" parent="." instance=ExtResource("2")]
+layout_mode = 1
+dim = 0.7
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 36
+
+[node name="Page" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Margin/Page"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "PLAYER CAREER"
+horizontal_alignment = 1
+
+[node name="SavesView" type="HBoxContainer" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 48
+
+[node name="New" type="VBoxContainer" parent="Margin/Page/SavesView"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="NewHeading" type="Label" parent="Margin/Page/SavesView/New"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "New career"
+
+[node name="NewPlayer" type="Button" parent="Margin/Page/SavesView/New"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 76)
+text = "Create a player"
+
+[node name="Help" type="Label" parent="Margin/Page/SavesView/New"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+text = "Be one player for a whole career in the Pro World. Win your place, grow, move clubs, and see how far you get. In matches you control only your own player."
+
+[node name="SaveList" parent="Margin/Page/SavesView" instance=ExtResource("4")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.8
+
+[node name="CreateView" type="HBoxContainer" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+size_flags_vertical = 3
+theme_override_constants/separation = 32
+
+[node name="Form" type="VBoxContainer" parent="Margin/Page/CreateView"]
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+theme_override_constants/separation = 6
+
+[node name="Names" type="HBoxContainer" parent="Margin/Page/CreateView/Form"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FirstName" type="LineEdit" parent="Margin/Page/CreateView/Form/Names"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 14
+placeholder_text = "First name"
+
+[node name="Surname" type="LineEdit" parent="Margin/Page/CreateView/Form/Names"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 14
+placeholder_text = "Surname"
+
+[node name="AnotherName" type="Button" parent="Margin/Page/CreateView/Form/Names"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+text = "Another name"
+
+[node name="Nationality" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "From"
+
+[node name="Position" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Position"
+
+[node name="Kind" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Style"
+
+[node name="Build" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Build"
+
+[node name="Skin" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Skin"
+
+[node name="Hair" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Hair"
+
+[node name="HairColor" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Hair colour"
+
+[node name="Beard" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Beard"
+
+[node name="About" type="VBoxContainer" parent="Margin/Page/CreateView"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Look" type="Control" parent="Margin/Page/CreateView/About"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("6")
+
+[node name="KindName" type="Label" parent="Margin/Page/CreateView/About"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+horizontal_alignment = 1
+
+[node name="KindHelp" type="Label" parent="Margin/Page/CreateView/About"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Attributes" type="Label" parent="Margin/Page/CreateView/About"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Continue" type="Button" parent="Margin/Page/CreateView/About"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 68)
+text = "Choose a club"
+
+[node name="ClubsView" type="VBoxContainer" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+size_flags_vertical = 3
+
+[node name="ClubPicker" parent="Margin/Page/ClubsView" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Start" type="Button" parent="Margin/Page/ClubsView"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(760, 64)
+disabled = true
+text = "Start career"
+
+[node name="Back" type="Button" parent="Margin/Page"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(280, 64)
+text = "Back"
+
+[connection signal="pressed" from="Margin/Page/SavesView/New/NewPlayer" to="." method="_on_new_player_pressed"]
+[connection signal="opened" from="Margin/Page/SavesView/SaveList" to="." method="_on_save_opened"]
+[connection signal="emptied" from="Margin/Page/SavesView/SaveList" to="Margin/Page/SavesView/New/NewPlayer" method="grab_focus"]
+[connection signal="text_changed" from="Margin/Page/CreateView/Form/Names/FirstName" to="." method="_on_name_edited"]
+[connection signal="text_changed" from="Margin/Page/CreateView/Form/Names/Surname" to="." method="_on_name_edited"]
+[connection signal="pressed" from="Margin/Page/CreateView/Form/Names/AnotherName" to="." method="_make_name"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Nationality" to="." method="_on_nationality_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Position" to="." method="_on_position_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Kind" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Build" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Skin" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Hair" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/HairColor" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Beard" to="." method="_on_choice_changed"]
+[connection signal="pressed" from="Margin/Page/CreateView/About/Continue" to="." method="_show_clubs"]
+[connection signal="club_picked" from="Margin/Page/ClubsView/ClubPicker" to="." method="_on_club_picked"]
+[connection signal="pressed" from="Margin/Page/ClubsView/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="Margin/Page/Back" to="." method="_on_back_pressed"]

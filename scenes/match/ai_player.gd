@@ -93,7 +93,7 @@ const HAND_PASS_RANGE := 145.0
 const CALL_TIME       := 1.5     # seconds a call for the ball lasts
 const LEFT_ALONE_TIME := 0.6     # …and without steering before a person's own player follows the play
 const CALLED_FOR      := 400.0   # pass score that calling for it is worth
-const OWN_PLAYER_BONUS := 50.0   # …and that being the person's own player is, so they stay involved
+const OWN_PLAYER_BONUS := 150.0   # …and that being the person's own player is, so they stay involved
 const RECEIVE_RANGE := 200.0   # a team-mate this close to where a human's pass lands goes to meet it
 # Off-the-ball runs — holding positions, whose turn it is to run and where to all live
 # in TeamPlanner (attack_target).

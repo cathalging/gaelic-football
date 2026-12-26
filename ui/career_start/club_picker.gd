@@ -31,7 +31,18 @@ func show_world(world: String) -> void:
 			button.button_pressed = true
 			_show_league(i + 1))
 		%Leagues.add_child(button)
-	(%Leagues.get_child(0) as Button).grab_focus()
+	(%Leagues.get_child(_first_league(leagues.size())) as Button).grab_focus()
+
+
+## The place of the league to start on: for a player, the one with the most clubs in reach.
+func _first_league(count: int) -> int:
+	if player_rating == 0:
+		return 0
+	var in_reach: Array[int] = []
+	in_reach.resize(count)
+	for club in _clubs:
+		in_reach[club.division - 1] += int(PlayerDeals.prospects(player_rating, club.strength) != "")
+	return in_reach.find(in_reach.max())
 
 
 func _show_league(number: int) -> void:

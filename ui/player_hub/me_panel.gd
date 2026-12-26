@@ -1,0 +1,126 @@
+extends HBoxContainer
+## The player themselves: how good they are, how things stand, and what they can ask for.
+
+signal games_requested
+signal loan_requested
+## Whether they want to leave, or have changed their mind.
+signal leave_requested(wants_to: bool)
+signal retire_requested
+
+const RETIRE_TEXT := "Retire"
+const CONFIRM_TEXT := "Really retire?"
+
+var _career: Career = null
+
+
+func show_career(career: Career) -> void:
+	_career = career
+	var p := career.controlled_player
+	var club := career.managed_club
+	var place := club.squad.find(p)
+	%Look.show_look(Appearance.look_of(p), Appearance.home_kit_of(club), place + 1)
+	%PlayerName.text = p.display_name
+	%Who.text = "%s, age %d, %s" % [PlayerWords.ROLE_NAMES[p.position], p.age, p.nationality]
+	_show_abilities(p)
+	_show_standing(career)
+	_show_requests(career)
+
+
+func _show_abilities(p: PlayerData) -> void:
+	var rating := SquadRules.natural_rating(p)
+	%AbilityHeading.text = "Rated %d" % rating
+	_empty(%Bars)
+	for attribute in PlayerFactory.ATTRIBUTES:
+		%Bars.add_child(_label(attribute.capitalize()))
+		var bar := ProgressBar.new()
+		bar.value = p.get(attribute)
+		bar.show_percentage = false
+		bar.custom_minimum_size.y = 22
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		%Bars.add_child(bar)
+		%Bars.add_child(_label(str(p.get(attribute))))
+	var change := rating - p.season_start_rating if p.season_start_rating > 0 else 0
+	%Ability.text = "%s. %s" % [PlayerWords.promise(p), "Good matches raise how far you can go." \
+			if change == 0 else "%+d this season." % change]
+
+
+func _show_standing(career: Career) -> void:
+	var p := career.controlled_player
+	var life := career.player_life
+	var contract := "%s a week until %d" % [PlayerMarket.money_text(p.wage), p.contract_until]
+	if p.loan_from != 0:
+		contract += ", on loan"
+	var sponsors := PlayerLife.sponsorship(life)
+	_empty(%Standing)
+	for line: Array in [
+		["Manager", PlayerLife.trust_text(p.trust)],
+		["Form", PlayerWords.form(p)],
+		["Spirits", PlayerWords.morale(p)],
+		["Energy", "%d%%" % p.condition],
+		["Fame", PlayerLife.fame_text(life.fame)],
+		["Contract", contract],
+		["Sponsors", "None yet" if sponsors == 0 else "%s a week" % PlayerMarket.money_text(sponsors)],
+		["Savings", PlayerMarket.money_text(life.savings)],
+	]:
+		var title := _label(line[0])
+		title.theme_type_variation = &"SmallLabel"
+		%Standing.add_child(title)
+		%Standing.add_child(_label(line[1]))
+
+
+func _show_requests(career: Career) -> void:
+	var p := career.controlled_player
+	var life := career.player_life
+	var is_over := PlayerLife.is_over(career)
+	%Games.disabled = is_over or not PlayerDecisions.can_ask_for_games(career)
+	%GamesHelp.text = "The manager has heard you. Give it %s." % SquadLife.weeks_text(life.talk_wait) \
+			if life.talk_wait > 0 else "It can go against you if they don't think you are ready."
+	%Loan.disabled = is_over or not PlayerDecisions.can_ask_for_loan(career)
+	%LoanHelp.text = "You are on loan until the end of the season." if p.loan_from != 0 \
+			else ("A smaller club where you would play, until the end of the season." if not %Loan.disabled \
+			else "Only for players outside the team, while the transfer window is open.")
+	%Leave.disabled = is_over or p.loan_from != 0
+	%Leave.text = "Stay after all" if life.wants_move else "Ask to leave"
+	%LeaveHelp.text = "Clubs know that you want a move, and the manager isn't pleased." \
+			if life.wants_move else "More clubs will bid for you, but the manager won't like it."
+	%Retire.visible = PlayerDecisions.can_retire(career)
+	%Retire.text = RETIRE_TEXT
+	%RetireHelp.visible = %Retire.visible
+	%RetireHelp.text = "This ends the career for good."
+
+
+func _label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	return label
+
+
+func _empty(container: Control) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
+
+
+func _on_games_pressed() -> void:
+	games_requested.emit()
+
+
+func _on_loan_pressed() -> void:
+	loan_requested.emit()
+
+
+func _on_leave_pressed() -> void:
+	leave_requested.emit(not _career.player_life.wants_move)
+
+
+## Takes a second press.
+func _on_retire_pressed() -> void:
+	if %Retire.text == RETIRE_TEXT:
+		%Retire.text = CONFIRM_TEXT
+	else:
+		retire_requested.emit()
+
+
+func _on_retire_focus_exited() -> void:
+	%Retire.text = RETIRE_TEXT

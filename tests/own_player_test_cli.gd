@@ -1,0 +1,225 @@
+extends SceneTree
+## Checks a match in a Player Career, where the person plays as one player: the AI passes to them
+## and leaves the rest of the team alone, they can start on the bench, come on and be taken off.
+## Run: godot --headless --fixed-fps 60 --path . -s tests/own_player_test_cli.gd
+## Exits with code 1 if any check fails. The player's own careers are left alone.
+
+const SAVE := "user://own_player_test.json"
+const PARTS := 5
+
+var _failures := 0
+var _finished := 0   # parts that ran to the end; a script error stops one without a word
+# By node, because a script run with -s is compiled before the autoloads have names.
+var _game: Node = null
+var _careers: Node = null
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_game = root.get_node("GameManager")
+	_careers = root.get_node("CareerManager")
+	await _check_playing()
+	await _check_calling()
+	await _check_taken_off()
+	await _check_bench()
+	await _check_left_out()
+	_check("every part ran to the end", _finished == PARTS)
+	DirAccess.remove_absolute(SAVE)
+	print("Own player checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
+	quit(1 if _failures > 0 else 0)
+
+
+## For some minutes of only calling for the ball, their player is the only one they control, finds
+## their own place and sees some of the ball.
+func _check_playing() -> void:
+	var scene := await _open_match(8)
+	var own := _own(scene)
+	var seat: PlayerInput = scene._slots[0]
+	_check("they control their own player", own != null and seat.controlled == own
+			and own.is_human_controlled and own.is_own_player)
+	_check("the manager isn't them", scene._managed_team == -1)
+	_check("no speed controls while they are on", not scene.get_node("%WatchBar").visible)
+	var gets := [0]
+	var team_gets := [0]
+	scene._ball.gathered.connect(func(by: Node2D) -> void:
+		if by == own:
+			gets[0] += 1
+		elif (by as AIPlayer).team == own.team:
+			team_gets[0] += 1)
+	var only_own := true
+	var held := 0.0
+	for i in 60 * 100:
+		await physics_frame
+		only_own = only_own and seat.controlled == own and scene._all_players().filter(
+				func(p: AIPlayer) -> bool: return p.is_human_controlled).size() == 1
+		held = held + 1.0 / 60.0 if own.is_carrying else 0.0
+		if held > 0.5 or (scene._sp_taker == own and scene._play_state == scene.Play.SET_PIECE):
+			await _tap("pass")
+			held = 0.0
+		elif i % 240 == 0 and not own.is_carrying:
+			await _tap("pass")
+	_check("they never control anyone else", only_own)
+	_check("the ball comes to them (%d of the team's %d)" % [gets[0], gets[0] + team_gets[0]],
+			gets[0] >= 2)
+	_check("they got through play (%d min)" % int(scene._match_time / 60.0), scene._match_time > 60.0)
+	_finished += 1
+
+
+## Calling for the ball brings it, and says so.
+func _check_calling() -> void:
+	var scene := await _open_match(11)
+	var own := _own(scene)
+	scene._play_state = scene.Play.LIVE
+	var came := 0
+	for attempt in 6:
+		scene._reset_to_centre()
+		scene._play_state = scene.Play.LIVE
+		await _frames(2)
+		var mate: AIPlayer = (scene._team_a if own.team == 0 else scene._team_b)[5]
+		mate.global_position = Vector2.ZERO
+		own.global_position = mate.global_position + Vector2(130.0 * own._attack_dir.x, 60.0)
+		for p: AIPlayer in scene._all_players():
+			if p.team != own.team:
+				p.global_position.y = -330.0
+		scene._give_ball_to(mate, mate.global_position)
+		scene._play_state = scene.Play.LIVE
+		await _frames(2)
+		await _tap("pass")
+		if attempt == 0:
+			_check("the call is on", own.calling > 0.0)
+		for i in 180:
+			await physics_frame
+			if own.is_carrying:
+				came += 1
+				break
+	_check("a call brings the ball (%d of 6)" % came, came >= 4)
+	_finished += 1
+
+
+## Taken off, they watch, and the match can be speeded up.
+func _check_taken_off() -> void:
+	var scene := await _open_match(11)
+	var own := _own(scene)
+	var squad: MatchSquad = scene._squads[own.team]
+	var id := own.data.id
+	var on: PlayerData = squad.bench.filter(func(p: PlayerData) -> bool:
+		return p.position == own.data.position)[0]
+	squad.has_assistant = false
+	_check("the change is taken", squad.order(ManagerDecision.make(MatchSquad.SUBSTITUTE,
+			_careers.active_career.managed_club, [id, on.id]), 40))
+	scene._award_kickout(own.team)
+	await _frames(3)
+	_check("they are off", scene._slots[0].controlled == null and own.data == on)
+	_check("the AI has the place", not own.is_human_controlled and not own.is_own_player
+			and own.input == null)
+	_check("speed controls appear", scene.get_node("%WatchBar").visible)
+	scene._set_speed(4)
+	await _play_out(scene)
+	var fixture: FixtureData = _careers.managed_fixture()
+	_check("the match counts", fixture.played)
+	var stats := fixture.report.players.filter(func(s: PlayerMatchStats) -> bool: return s.player_id == id)
+	_check("their part of the match is in the report", stats.size() == 1 and stats[0].minutes < 60)
+	_check("the career saves", CareerStore.from_text(CareerStore.to_text(_careers.active_career)) != null)
+	_check("speed goes back to normal on leaving", await _leaves(scene))
+	_finished += 1
+
+
+## On the bench they watch, and take over their player on coming on.
+func _check_bench() -> void:
+	var scene := await _open_match(17)
+	_check("on the bench they control nobody", scene._slots[0].controlled == null)
+	_check("and have the speed controls", scene.get_node("%WatchBar").visible)
+	scene._set_speed(4)
+	await _frames(120)
+	_check("nor anybody later", scene._slots[0].controlled == null)
+	var team: int = scene._slots[0].team
+	var squad: MatchSquad = scene._squads[team]
+	var id: int = scene._slots[0].player_id
+	var me: PlayerData = squad.bench.filter(func(p: PlayerData) -> bool: return p.id == id)[0]
+	var off: PlayerData = squad.players[11]
+	_check("the change is taken", squad.order(ManagerDecision.make(MatchSquad.SUBSTITUTE,
+			_careers.active_career.managed_club, [off.id, me.id]), 40))
+	scene._award_kickout(team)
+	await _frames(3)
+	var own := _own(scene)
+	_check("coming on, they take over", own != null and own.data == me and own.is_own_player)
+	_check("at normal speed", Engine.time_scale == 1.0 and not scene.get_node("%WatchBar").visible)
+	scene._leave()
+	await _frames(3)
+	_finished += 1
+
+
+## Not even in the squad: the match can still be watched to the end.
+func _check_left_out() -> void:
+	var scene := await _open_match(-1)
+	_check("left out, they control nobody", scene._slots[0].controlled == null
+			and scene.get_node("%WatchBar").visible)
+	scene._set_speed(4)
+	await _play_out(scene)
+	_check("the match counts", _careers.managed_fixture().played)
+	_finished += 1
+
+
+func _leaves(scene: Node) -> bool:
+	scene._leave()
+	await _frames(3)
+	return Engine.time_scale == 1.0 and not paused
+
+
+func _play_out(scene: Node) -> void:
+	scene._half = 2
+	scene._match_time = 1700.0
+	var limit := 60 * 240
+	while not scene._full_time and limit > 0:
+		await process_frame
+		limit -= 1
+	await _frames(300)
+
+
+## The first match of a new Player Career, with the player at `place` in the squad, or injured for -1.
+func _open_match(place: int) -> Node:
+	var career := PlayerCareerFactory.create("Tobernash", 5, "Test", "Person", PlayerFactory.NAMES.keys()[0],
+			"FWD", 0, LookData.new())
+	var me := career.controlled_player
+	var squad := career.managed_club.squad
+	squad.erase(me)
+	if place == -1:
+		me.injury_weeks = 3
+		squad.append(me)
+	else:
+		squad.insert(place, me)
+	_careers.save_path = SAVE
+	_careers._set_career(career)
+	_game.career_mode = _game.CareerMode.PLAYER
+	var seat := MatchPlayerSlot.new()
+	seat.is_keyboard = true
+	_careers.play_match(seat)
+	await _frames(4)
+	return current_scene
+
+
+func _own(scene: Node) -> AIPlayer:
+	return scene._slots[0].controlled as AIPlayer
+
+
+func _tap(action: String) -> void:
+	var seat: PlayerInput = current_scene._slots[0]
+	seat._pressed[action] = true
+	await physics_frame
+	await physics_frame
+	seat._pressed[action] = false
+	await physics_frame
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _check(what: String, passed: bool) -> void:
+	print("%s %s" % ["ok   " if passed else "FAIL ", what])
+	if not passed:
+		_failures += 1

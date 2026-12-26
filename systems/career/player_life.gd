@@ -84,6 +84,17 @@ static func sponsorship(life: PlayerLifeData) -> int:
 	return PlayerMarket.rounded(life.fame * life.fame * 0.6) if life.fame >= 15 else 0
 
 
+## Everything the player has done in league and cup, at every club.
+static func totals(career: Career) -> PlayerSeasonStats:
+	var sum := PlayerSeasonStats.new()
+	for total in career.controlled_player.seasons:
+		sum.appearances += total.appearances
+		sum.goals += total.goals
+		sum.points += total.points
+		sum.assists += total.assists
+	return sum
+
+
 static func trust_text(trust: int) -> String:
 	for step: Array in [[20, "Doesn't rate you"], [40, "Has doubts"], [60, "Fair"], [80, "Trusts you"]]:
 		if trust < step[0]:
@@ -99,6 +110,13 @@ static func fame_text(fame: int) -> String:
 	return "World famous"
 
 
+## Whether the player is on the bench for the next match, or in the team.
+static func is_in_squad(career: Career) -> bool:
+	var p := career.controlled_player
+	return career.managed_club.squad.find(p) < SquadRules.STARTERS and SquadLife.is_available(p) \
+			or p in MatchSquad.bench_of(career.managed_club)
+
+
 ## Where the player stands for the next match, in a few words.
 static func selection_text(career: Career) -> String:
 	var p := career.controlled_player
@@ -107,7 +125,9 @@ static func selection_text(career: Career) -> String:
 		return "You are out for %s with %s." % [SquadLife.weeks_text(p.injury_weeks), p.injury]
 	if place < SquadRules.STARTERS:
 		return "You are in the team, wearing number %d." % (place + 1)
-	return "You are not in the starting team this week."
+	if is_in_squad(career):
+		return "You are on the bench this week."
+	return "You are not in the squad this week."
 
 
 ## Rating of the weakest player starting in the player's position, or the lowest bar to clear.

@@ -64,11 +64,19 @@ static func of(club: ClubData, for_team: int, starters: Array) -> MatchSquad:
 		out.tactics = TacticsEdits.copy(club.tactics)
 	out.saved_tactics = club.saved_tactics
 	out._tires = club.id > 0
+	out.bench = bench_of(club)
+	for i in out.bench.size():
+		out._shirts[out.bench[i]] = SquadRules.STARTERS + i + 1
+	return out
+
+
+## The substitutes a club would name today.
+static func bench_of(club: ClubData) -> Array[PlayerData]:
+	var out: Array[PlayerData] = []
 	for i in range(SquadRules.STARTERS, club.squad.size()):
 		var p := club.squad[i]
-		if p != null and p.id != 0 and SquadLife.is_available(p) and out.bench.size() < BENCH_SIZE:
-			out._shirts[p] = SquadRules.STARTERS + out.bench.size() + 1
-			out.bench.append(p)
+		if p != null and p.id != 0 and SquadLife.is_available(p) and out.size() < BENCH_SIZE:
+			out.append(p)
 	return out
 
 
