@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://ui/match_menu/match_menu.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/match_report/match_report_view.tscn" id="2"]
 
+[ext_resource type="PackedScene" path="res://ui/match_menu/bench_page.tscn" id="bench"]
+[ext_resource type="PackedScene" path="res://ui/tactics_editor/tactics_editor.tscn" id="tactics"]
+
 [node name="MatchMenu" type="CanvasLayer"]
 process_mode = 3
 layer = 5
@@ -72,6 +75,22 @@ layout_mode = 2
 toggle_mode = true
 text = "Match stats"
 
+[node name="BenchButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+toggle_mode = true
+text = "Line-up"
+
+[node name="TacticsButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+toggle_mode = true
+text = "Tactics"
+
 [node name="Gap" type="Control" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -96,6 +115,16 @@ size_flags_vertical = 3
 
 [node name="Report" parent="Margin/Page/Body/Content" instance=ExtResource("2")]
 unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Bench" parent="Margin/Page/Body/Content" instance=ExtResource("bench")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Tactics" parent="Margin/Page/Body/Content" instance=ExtResource("tactics")]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 
 [connection signal="pressed" from="Margin/Page/Body/Nav/ResumeButton" to="." method="close"]

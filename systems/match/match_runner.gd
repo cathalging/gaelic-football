@@ -106,8 +106,11 @@ func run(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
 func begin(home: ClubData, away: ClubData, seed: int = 0) -> void:
 	_st = MatchState.create(home, away, seed)
 	_recorder = MatchRecorder.new()
-	for p in _st.players:
-		p.stats = _recorder.add_player(p.team, p.brief.role(), p.jersey, p.data)
+	for squad in _st.squads:
+		squad.line_out(_recorder)
+		for p in _st.roster(squad.team):
+			p.stats = squad.stats[p.jersey - 1]
+	_tire()
 	_neighbours.clear()
 	for i in _st.players.size():
 		_st.players[i].index = i
@@ -154,7 +157,10 @@ func _setup_wind() -> void:
 # ── Top-level tick ────────────────────────────────────────────────────────────────
 
 func _tick(dt: float) -> void:
+	var before := _recorder.minute
 	_recorder.set_clock(_st.half, _st.match_time)
+	if _recorder.minute != before:
+		_tire()
 	_recorder.hold(_team_in_possession(), dt)
 	_acting = _acting_forward if _ticks % 2 == 0 else _acting_reverse
 	_st.refresh_perception()   # snapshot opponent/teammate positions once for the whole tick
@@ -200,11 +206,30 @@ func _tick_clock(dt: float) -> void:
 
 func _on_half_over() -> void:
 	if _st.half == 1:
+		_make_changes()
 		_reset_to_centre()
 		_st.half = 2
 		_st.match_time = 0.0
 	else:
 		_match_over = true
+
+
+# ── Substitutions and tiredness (mirrors match_scene) ─────────────────────────────
+
+## The ball is dead: each team makes its changes.
+func _make_changes() -> void:
+	for squad in _st.squads:
+		for place in squad.make_changes(_recorder):
+			var p := _st.roster(squad.team)[place]
+			p.data    = squad.players[place]
+			p.stats   = squad.stats[place]
+			p.stamina = 1.0
+			p.ability = squad.ability(place, _recorder.minute)
+
+
+func _tire() -> void:
+	for p in _st.players:
+		p.ability = _st.squads[p.team].ability(p.jersey - 1, _recorder.minute)
 
 
 # ── Ball-chaser assignment (mirrors match_scene._assign_chaser) ───────────────────--
@@ -370,7 +395,7 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 func _update_stamina(p: SimPlayer, dt: float) -> void:
 	if p.dash_cd <= 0.0:
 		p.stamina = DashRules.refill(p.stamina, dt,
-				_attr_mult(p.data.stamina if p.data != null else 50, AIPlayer.STAMINA_SPREAD))
+				_attr_mult(p.data.stamina * p.ability if p.data != null else 50.0, AIPlayer.STAMINA_SPREAD))
 
 
 # ── Goalkeeper movement (mirrors AIPlayer._run_keeper) ────────────────────────────--
@@ -534,7 +559,7 @@ func _shot_spread(p: SimPlayer, power: float) -> float:
 	var range_factor := clampf(dist / AIPlayer.POINT_RANGE, 0.0, 1.0)
 	var pressure := 1.0 - clampf(_nearest_enemy_distance(p) / AIBrain.SHOT_PRESSURE, 0.0, 1.0)
 	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
-	var accuracy := _attr_mult(p.data.shooting if p.data != null else 50, -AIPlayer.SHOOT_ACCURACY_SPREAD)
+	var accuracy := _attr_mult(p.data.shooting * p.ability if p.data != null else 50.0, -AIPlayer.SHOOT_ACCURACY_SPREAD)
 	return (difficulty * AIPlayer.MAX_SHOT_SPREAD + KickPower.spread(power)) * accuracy
 
 
@@ -549,7 +574,7 @@ func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
 	if dist > AIPlayer.HAND_PASS_RANGE:
 		var power := BallPhysics.kick_pass_power_for_distance(dist)
 		var spread := KickPower.spread(power) \
-				* _attr_mult(p.data.passing if p.data != null else 50, -AIPlayer.PASS_ACCURACY_SPREAD)
+				* _attr_mult(p.data.passing * p.ability if p.data != null else 50.0, -AIPlayer.PASS_ACCURACY_SPREAD)
 		if spread > 0.0:
 			dir = dir.rotated(_st.rng.randf_range(-spread, spread))
 		_launch_kick_pass(dir, power, target)
@@ -1096,7 +1121,7 @@ func _can_tackle(p: SimPlayer) -> bool:
 
 func _ai_attempt_tackle(defender: SimPlayer, victim: SimPlayer) -> void:
 	var roll := _st.rng.randf()
-	var skill := Referee.tackle_contest(defender.data, victim.data)
+	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability)
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	if roll < perfect:
@@ -1381,6 +1406,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_sp_taker = taker
 	_kickout_team = -1
 	_recorder.ball_dead()
+	_make_changes()
 	_high_ball = null
 	_flight_judged = false
 	for t in _st.players:
@@ -1480,6 +1506,7 @@ func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
 
 func _reset_to_centre() -> void:
 	_recorder.ball_dead()
+	_make_changes()
 	_high_ball = null
 	for t in _st.players:
 		var p := t as SimPlayer
@@ -1532,12 +1559,12 @@ func _reset_player(p: SimPlayer) -> void:
 
 # ── Attribute scaling (mirrors AIPlayer._attr_mult / _pace_mult) ──--
 
-func _attr_mult(value: int, spread: float) -> float:
-	return 1.0 + (clampf(float(value), 0.0, 100.0) - 50.0) / 50.0 * spread
+func _attr_mult(value: float, spread: float) -> float:
+	return 1.0 + (clampf(value, 0.0, 100.0) - 50.0) / 50.0 * spread
 
 
 func _pace_mult(p: SimPlayer) -> float:
-	return _attr_mult(p.data.pace if p.data != null else 50, AIPlayer.PACE_SPREAD)
+	return _attr_mult(p.data.pace * p.ability if p.data != null else 50.0, AIPlayer.PACE_SPREAD)
 
 
 func _run_speed(p: SimPlayer) -> float:

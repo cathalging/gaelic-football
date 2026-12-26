@@ -48,9 +48,10 @@ const TACKLE_CONTEST_SPREAD := 2.0
 ## Multiplier on the AI tackle odds above, from the tackler's tackling against how well the
 ## carrier keeps the ball (passing and pace). Evenly matched players give exactly 1. A null
 ## player counts as 50 for everything.
-static func tackle_contest(tackler: PlayerData, carrier: PlayerData) -> float:
-	var tackling := float(tackler.tackling) if tackler != null else 50.0
-	var keeping := (carrier.passing + carrier.pace) * 0.5 if carrier != null else 50.0
+static func tackle_contest(tackler: PlayerData, carrier: PlayerData,
+		tackler_ability: float = 1.0, carrier_ability: float = 1.0) -> float:
+	var tackling := tackler.tackling * tackler_ability if tackler != null else 50.0
+	var keeping := (carrier.passing + carrier.pace) * 0.5 * carrier_ability if carrier != null else 50.0
 	return maxf(1.0 + (tackling - keeping) / 50.0 * TACKLE_CONTEST_SPREAD, 0.1)
 
 

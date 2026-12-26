@@ -183,6 +183,7 @@ unique_name_in_owner = true
 layout_mode = 2
 
 [node name="SaveLine" type="HBoxContainer" parent="SavedPage"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 16
 
