@@ -65,6 +65,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(360, 68)
 text = "Find a new job"
 
+[node name="Waiting" type="Label" parent="Next"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
 [node name="ResultsHeading" type="Label" parent="Next"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -83,6 +89,11 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
+
+[node name="Aim" type="Label" parent="Table"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
 
 [node name="LeagueTable" parent="Table" instance=ExtResource("2")]
 compact = true

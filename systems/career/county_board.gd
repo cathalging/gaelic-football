@@ -71,8 +71,8 @@ static func start_season(career: Career) -> void:
 				break
 	for m in career.managers:
 		Inbox.tell(career, m.club, "What the board wants in %d" % career.season,
-				"In the league, the board asks you to %s in %s. In the championship, it asks you to %s." % [
-				Finance.aim_text(m.club).to_lower(), LeagueRules.league_of(career, m.club).league_name,
+				"In %s, the board asks you to %s. In the championship, it asks you to %s." % [
+				LeagueRules.league_of(career, m.club).league_name, league_aim_text(m.club),
 				championship_aim_text(m.club)])
 
 
@@ -137,7 +137,12 @@ static func championship_aim_text(club: ClubData) -> String:
 
 ## Both targets, for the middle of a sentence.
 static func aim_text(club: ClubData) -> String:
-	return "%s in the league and %s" % [Finance.aim_text(club).to_lower(), championship_aim_text(club)]
+	return "%s and %s" % [league_aim_text(club), championship_aim_text(club)]
+
+
+## "win the league", or "finish 3rd or better in the league".
+static func league_aim_text(club: ClubData) -> String:
+	return Finance.aim_text(club).to_lower() + (" in the league" if club.aim_position > 1 else "")
 
 
 static func reached_text(stage: int) -> String:

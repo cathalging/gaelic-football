@@ -26,6 +26,9 @@ const OUT_OF_CONTRACT := "out_of_contract"
 ## Life around the game (see PlayerEvents), with the answers of the event.
 const LIFE := "life"
 
+## Who has been injured and who is fit again, all of a week's in one message.
+const TEAM_NEWS := "team_news"
+
 const KEPT := 60   ## older messages are thrown away
 
 
@@ -50,6 +53,20 @@ static func tell(career: Career, club: ClubData, title: String, text: String) ->
 		return null
 	return Managers.as_manager_of(career, club, func() -> InboxMessage:
 		return post(career, NEWS, title, text))
+
+
+## Add to the week's team news of a club. Tells nobody if no person runs it.
+static func team_news(career: Career, club: ClubData, title: String, text: String) -> void:
+	var manager := Managers.of(career, club)
+	if manager == null:
+		return
+	for m in manager.inbox:
+		if m.kind == TEAM_NEWS and m.season == career.season and m.week == career.current_round:
+			m.title = "Team news: %s" % ", ".join([m.title.trim_prefix("Team news: "), title])
+			m.text += "\n\n" + text
+			return
+	var m := tell(career, club, title, text)
+	m.kind = TEAM_NEWS
 
 
 ## Tell every manager the same.

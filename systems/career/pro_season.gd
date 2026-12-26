@@ -72,7 +72,8 @@ static func after_week(career: Career) -> void:
 		if p.contract_until == career.season and p.loan_from == 0:
 			names.append("%s, %d, rated %d" % [p.display_name, p.age, SquadRules.natural_rating(p)])
 	if not names.is_empty():
-		Inbox.ask(career, Inbox.CONTRACTS, "%d contracts run out this season" % names.size(),
+		Inbox.ask(career, Inbox.CONTRACTS, ("%d contracts run out this season" % names.size()) if names.size() > 1 \
+				else "A contract runs out this season",
 				"These players leave for nothing at the end of the season unless they get a new contract. You can deal with each one on the Squad screen.\n\n%s" \
 				% "\n".join(names), ["Offer them all what they ask for", "I'll see to it"], 30)
 

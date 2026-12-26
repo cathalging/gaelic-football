@@ -9,7 +9,7 @@ signal next_season_requested
 ## A sacked manager wants to see who will have them.
 signal jobs_requested
 
-const LONGEST_TITLE := 26
+const LONGEST_TITLE := 19
 
 
 ## `can_kick_off` = the match can be played or watched now.
@@ -40,15 +40,39 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool) -> vo
 
 	# Long club names would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
-			else &"HeadingLabel"
+			else &"SubtitleLabel"
 
 	var last_round := career.current_round - 1
-	%ResultsHeading.text = "%s results" % LeagueRules.round_name(career, last_round) \
-			if last_round >= 1 else "Round 1"
-	%ResultList.show_fixtures(LeagueRules.followed_fixtures(career, maxi(last_round, 1),
-			club), club)
+	%ResultsHeading.text = _results_heading(career, last_round) if last_round >= 1 else "Round 1"
+	var results := LeagueRules.followed_fixtures(career, maxi(last_round, 1), club)
+	var own := results.filter(func(f: FixtureData) -> bool: return club in [f.home, f.away])
+	for f: FixtureData in own:   # the manager's comes first, in sight without scrolling
+		if f.cup == results[0].cup:
+			results.erase(f)
+			results.push_front(f)
+	%ResultList.show_fixtures(results, club)
+	var waiting := career.inbox.filter(Inbox.can_answer).size()
+	%Waiting.visible = waiting > 0 and not career.is_sacked
+	%Waiting.text = "%s in your inbox." % ("A question is waiting for your answer" if waiting == 1 \
+			else "%d questions are waiting for your answer" % waiting)
+	%Aim.text = "The board's target: %s" % (CountyBoard.championship_aim_text(club) if club.is_county \
+			and career.current_round > LeagueRules.league_rounds(career) + 1 else Finance.aim_text(club).to_lower())
 	%TableHeading.text = LeagueRules.league_of(career, club).league_name
 	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
+
+
+## The last round, and how the managed club did in it.
+func _results_heading(career: Career, last_round: int) -> String:
+	var round_name := LeagueRules.round_name(career, last_round)
+	var f := LeagueRules.club_fixture(career, career.managed_club, last_round)
+	if f == null or not f.played:
+		return "%s results" % round_name
+	var margin := LeagueRules.home_total(f) - LeagueRules.away_total(f)
+	if f.away == career.managed_club:
+		margin = -margin
+	if margin == 0:
+		return "%s: you drew" % round_name
+	return "%s: you %s by %d" % [round_name, "won" if margin > 0 else "lost", absi(margin)]
 
 
 ## The button a controller should start on.
@@ -142,7 +166,8 @@ func _show_season_over(career: Career) -> void:
 	var league := LeagueRules.league_of(career, club)
 	%Match.text = "%s are %s champions" % [champion.club_name, league.league_name]
 	var next: int = LeagueRules.next_divisions(career)[club]
-	var move := "Next season you play in %s." % LeagueRules.league(career, next).league_name
+	var move := "Next season you play in %s%s." % ["" if club.is_county else "the ",
+			LeagueRules.league(career, next).league_name]
 	if next == league.above:
 		move = "You are promoted! " + move
 	elif next == league.below:
@@ -177,7 +202,8 @@ func _championship_text(career: Career, club: ClubData, league_champion: ClubDat
 		won.append(league)
 	if won.is_empty():
 		return "%s won %s." % [league_champion.club_name, league]
-	return "You won %s!" % " and ".join(won)
+	var last: String = won.pop_back()
+	return "You won %s!" % (last if won.is_empty() else "%s and %s" % [", ".join(won), last])
 
 
 func _on_play_pressed() -> void:
