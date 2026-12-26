@@ -24,21 +24,21 @@ const SILVER := Color8(176, 180, 192)
 const KIT_COLORS: Array[Color] = [
 	WHITE, BLACK, NAVY, ROYAL, SKY, TEAL, RED, MAROON, ORANGE, GOLD, GREEN, PURPLE]
 
-## The sides Quick Play picks from: pattern, main colour, second colour, shorts, socks.
+## The sides Quick Play picks from: made-up name, pattern, main colour, second colour, shorts, socks.
 ## The first two are the match scene's own default.
-const EXHIBITION_KITS: Array[Array] = [
-	[KitData.Pattern.PLAIN, ROYAL, WHITE, WHITE, ROYAL],
-	[KitData.Pattern.BAND, RED, WHITE, WHITE, RED],
-	[KitData.Pattern.HOOPS, GREEN, WHITE, WHITE, GREEN],
-	[KitData.Pattern.SASH, WHITE, BLACK, BLACK, WHITE],
-	[KitData.Pattern.STRIPES, BLACK, GOLD, BLACK, GOLD],
-	[KitData.Pattern.YOKE, MAROON, SKY, WHITE, MAROON],
-	[KitData.Pattern.HALVES, ORANGE, NAVY, NAVY, ORANGE],
-	[KitData.Pattern.CHEVRON, SKY, NAVY, NAVY, SKY],
-	[KitData.Pattern.SLEEVES, GOLD, PURPLE, PURPLE, GOLD],
-	[KitData.Pattern.QUARTERS, WHITE, RED, WHITE, RED],
-	[KitData.Pattern.HOOPS, NAVY, GOLD, NAVY, NAVY],
-	[KitData.Pattern.STRIPES, TEAL, WHITE, WHITE, TEAL],
+const EXHIBITION_SIDES: Array[Array] = [
+	["Glenvarra", KitData.Pattern.PLAIN, ROYAL, WHITE, WHITE, ROYAL],
+	["Rathmullock", KitData.Pattern.BAND, RED, WHITE, WHITE, RED],
+	["Ballykeen", KitData.Pattern.HOOPS, GREEN, WHITE, WHITE, GREEN],
+	["Tobernash", KitData.Pattern.SASH, WHITE, BLACK, BLACK, WHITE],
+	["Dunlarkin", KitData.Pattern.STRIPES, BLACK, GOLD, BLACK, GOLD],
+	["Carrowbeg", KitData.Pattern.YOKE, MAROON, SKY, WHITE, MAROON],
+	["Knockfinn", KitData.Pattern.HALVES, ORANGE, NAVY, NAVY, ORANGE],
+	["Inishdara", KitData.Pattern.CHEVRON, SKY, NAVY, NAVY, SKY],
+	["Kilbrack", KitData.Pattern.SLEEVES, GOLD, PURPLE, PURPLE, GOLD],
+	["Moyderry", KitData.Pattern.QUARTERS, WHITE, RED, WHITE, RED],
+	["Cloonagh", KitData.Pattern.HOOPS, NAVY, GOLD, NAVY, NAVY],
+	["Ardcullen", KitData.Pattern.STRIPES, TEAL, WHITE, WHITE, TEAL],
 ]
 
 ## Kits for the counties, by club name: pattern, main colour, second colour, shorts. The
@@ -156,11 +156,12 @@ static func make_look(rng: RandomNumberGenerator) -> LookData:
 
 
 ## One of the made-up sides for a match outside a career. `index` always gives the same
-## colours and the same players. It has no name, so the scoreboard keeps HOME and AWAY.
+## name, colours and players.
 static func exhibition_club(index: int) -> ClubData:
 	var club := ClubData.new()
-	var design := EXHIBITION_KITS[index]
-	club.home_kit = make_kit(design[0], design[1], design[2], design[3], design[4])
+	var design := EXHIBITION_SIDES[index]
+	club.club_name = design[0]
+	club.home_kit = make_kit(design[1], design[2], design[3], design[4], design[5])
 	for i in SQUAD_SIZE:
 		var player := PlayerData.new()
 		player.position = "GK" if i == 0 else ("DEF" if i <= 6 else ("MID" if i <= 8 else "FWD"))
