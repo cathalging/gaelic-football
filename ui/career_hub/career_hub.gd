@@ -42,6 +42,8 @@ func _ready() -> void:
 		pane.contract_offered.connect(CareerManager.offer_contract)
 		pane.listed.connect(CareerManager.list_player)
 		pane.released.connect(CareerManager.release_player)
+		pane.borrowed.connect(CareerManager.borrow_player)
+		pane.lent.connect(CareerManager.lend_player)
 		pane.scouted.connect(CareerManager.scout_player)
 	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
 	%ClubPanel.sacking_chosen.connect(CareerManager.allow_sacking)

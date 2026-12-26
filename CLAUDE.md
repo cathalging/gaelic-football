@@ -339,6 +339,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   The rules themselves always use the real numbers.
 - **Jobs.** `JobRules` sacks the manager, makes offers and moves them to another club, so `Career.managed_club` can
   change: never keep it between decisions. While `Career.is_sacked`, no week can be played.
+- **Loans.** A borrowed player is in the squad they play for, with the owner in `PlayerData.loan_from`. Move them
+  only through `LoanRules`, and leave them out of anything that sells, signs or releases.
 - **Inbox.** `Inbox.post()` tells the manager something, `Inbox.ask()` wants an answer, which
   `Inbox.answer()` carries out. For a new kind of question, add a constant and a case there.
 - **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.

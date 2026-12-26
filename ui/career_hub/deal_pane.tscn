@@ -64,6 +64,13 @@ layout_mode = 2
 custom_minimum_size = Vector2(220, 56)
 text = "Make bid"
 
+[node name="Borrow" type="Button" parent="Actions/BidRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 56)
+text = "Take on loan"
+tooltip_text = "Until the end of the season, for no fee. You pay the wages"
+
 [node name="ContractRow" type="HBoxContainer" parent="Actions"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -144,6 +151,14 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 
+[node name="Lend" type="Button" parent="Actions/OwnRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(230, 56)
+text = "Send on loan"
+
+[connection signal="pressed" from="Actions/BidRow/Borrow" to="." method="_on_borrow_pressed"]
+[connection signal="pressed" from="Actions/OwnRow/Lend" to="." method="_on_lend_pressed"]
 [connection signal="pressed" from="Actions/ScoutRow/Scout" to="." method="_on_scout_pressed"]
 [connection signal="pressed" from="Actions/BidRow/FeeDown" to="." method="_change_fee" binds= [false]]
 [connection signal="pressed" from="Actions/BidRow/FeeUp" to="." method="_change_fee" binds= [true]]

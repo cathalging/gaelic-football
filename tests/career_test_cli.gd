@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_dealings()
 	_test_scouting()
 	_test_jobs()
+	_test_loans()
 	_test_old_saves()
 	_test_decisions(career)
 	for _season in 2:
@@ -246,6 +247,43 @@ func _test_jobs() -> void:
 	var stayed := career.managed_club
 	_check(_decide(career, DecisionRules.ANSWER, [offers[0].id, 2]) and career.managed_club == stayed,
 			"offers can be turned down")
+
+
+func _test_loans() -> void:
+	var career := CareerFactory.create("Frisco Foghorns", 11, Career.PRO)
+	var club := career.managed_club
+	var target: PlayerData = null
+	var home: ClubData = null
+	for other in career.clubs:
+		for p in other.squad:
+			if target == null and LoanRules.can_borrow(career, p, other, club):
+				target = p
+				home = other
+	_check(not _decide(career, DecisionRules.LOAN_IN, [home.squad[3].id]), "starters are not lent")
+	_check(_decide(career, DecisionRules.LOAN_IN, [target.id]) and target in club.squad
+			and target not in home.squad, "a player can be borrowed")
+	_check(not _decide(career, DecisionRules.OFFER_CONTRACT, [target.id, 90000, 2030])
+			and not _decide(career, DecisionRules.LIST_PLAYER, [target.id, 1])
+			and not _decide(career, DecisionRules.RELEASE, [target.id]), "a borrowed player is not ours")
+	var lent: PlayerData = null
+	for p in club.squad:
+		if lent == null and LoanRules.best_club_for(career, p) != null:
+			lent = p
+	_check(lent != null and _decide(career, DecisionRules.LOAN_OUT, [lent.id])
+			and lent not in club.squad and _line_up_is_valid(club), "a player can be lent")
+	_check(career.clubs.any(func(c: ClubData) -> bool: return c.squad.slice(0, 15).has(lent)),
+			"a lent player starts")
+	lent.contract_until = 2030
+	target.contract_until = 2030
+	while not LeagueRules.is_season_over(career):
+		WeekRules.finish_week(career)
+	_check(target in club.squad, "loans last the season")
+	_check(career.inbox.filter(func(m: InboxMessage) -> bool:
+		return m.title.begins_with("How the 2027") or m.title.begins_with("Around the")).size() == 3,
+			"news from the leagues")
+	CareerFactory.start_next_season(career)
+	_check(lent in club.squad and lent.loan_from == 0 and target not in club.squad
+			and TransferRules.club_of(career, target.id) != null, "everyone goes home")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

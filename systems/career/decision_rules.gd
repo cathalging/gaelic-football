@@ -29,6 +29,9 @@ const BID := "bid"                    ## and the fee
 const OFFER_CONTRACT := "offer_contract"   ## and the weekly wage, and the last season
 const LIST_PLAYER := "list_player"    ## and 1 to put them up for sale, or 0 not to
 const RELEASE := "release"
+const LOAN_IN := "loan_in"
+## To the club that suits the player best.
+const LOAN_OUT := "loan_out"
 const SCOUT := "scout"                ## and 1 to have them watched, or 0 to stop
 ## 1 if the board may sack the manager, or 0 for a career without that.
 const SET_SACKING := "set_sacking"
@@ -84,10 +87,14 @@ static func _deal(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 			return d.numbers.size() == 3 \
 					and ContractRules.offer(career, p, club, d.numbers[1], d.numbers[2])
 		LIST_PLAYER:
-			if d.numbers.size() != 2 or p not in club.squad:
+			if d.numbers.size() != 2 or p not in club.squad or p.loan_from != 0:
 				return false
 			p.is_listed = d.numbers[1] == 1
 			return true
+		LOAN_IN:
+			return LoanRules.borrow(career, p, club)
+		LOAN_OUT:
+			return club == career.managed_club and LoanRules.send(career, p)
 		SCOUT:
 			return d.numbers.size() == 2 \
 					and Scouting.watch(career, club, p, d.numbers[1] == 1)
