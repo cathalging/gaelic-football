@@ -6,20 +6,21 @@ const HOME := Color(0.20, 0.45, 1.00)
 const AWAY := Color(1.00, 0.25, 0.20)
 const RUN_SPEED := 74.0   # px/s along the flat pitch
 
-## A lap is solo runs with plain running between them, counted in run cycles.
+## They solo once in this many run cycles.
 const CYCLES_PER_SOLO := 3
 
-## Joggers: the ends of the line they run up and down, their colour and a head start (px).
+## Joggers: the ends of the line they run up and down, their colour and a head start (px), and whether
+## they have a ball.
 const JOGGERS: Array[Array] = [
-	[Vector2(60, -60), Vector2(1000, -60), HOME, 380.0, true],
-	[Vector2(120, -210), Vector2(1000, -210), AWAY, 900.0, true],
-	[Vector2(180, 40), Vector2(1060, 40), HOME, 120.0, false],
-	[Vector2(150, 58), Vector2(1030, 58), HOME, 120.0, false],
+	[Vector2(60, -60), Vector2(850, -60), HOME, 380.0, true],
+	[Vector2(120, -210), Vector2(850, -210), AWAY, 900.0, true],
+	[Vector2(60, 40), Vector2(850, 40), HOME, 120.0, false],
+	[Vector2(30, 64), Vector2(820, 64), HOME, 120.0, false],
 ]
 ## Standing players: where, their colour and which way they face (see PlayerFrames).
 const STANDING: Array[Array] = [
 	[Vector2(620, -330), AWAY, 2], [Vector2(668, -318), AWAY, 4], [Vector2(716, -350), AWAY, 3],
-	[Vector2(420, -140), HOME, 1], [Vector2(880, -16), HOME, 5],
+	[Vector2(420, -140), HOME, 1], [Vector2(780, 100), HOME, 5],
 ]
 
 

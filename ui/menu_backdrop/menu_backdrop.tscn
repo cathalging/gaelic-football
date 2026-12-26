@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scenes/match/crowd.gd" id="2"]
 [ext_resource type="Script" path="res://scenes/match/pitch.gd" id="3"]
 [ext_resource type="Script" path="res://ui/menu_backdrop/warm_up.gd" id="4"]
+[ext_resource type="Script" path="res://scenes/match/goals.gd" id="5"]
 
 [node name="MenuBackdrop" type="Control"]
 layout_mode = 3
@@ -25,6 +26,9 @@ script = ExtResource("2")
 [node name="Pitch" type="Node2D" parent="World"]
 z_index = -1
 script = ExtResource("3")
+
+[node name="Goals" type="Node2D" parent="World"]
+script = ExtResource("5")
 
 [node name="WarmUp" type="Node2D" parent="World"]
 script = ExtResource("4")
