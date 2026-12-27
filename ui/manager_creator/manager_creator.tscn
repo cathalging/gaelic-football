@@ -18,8 +18,6 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="Name" type="LineEdit" parent="Form/Names"]
-focus_neighbor_bottom = NodePath("../../Home")
-focus_neighbor_right = NodePath("../AnotherName")
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -27,15 +25,12 @@ focus_neighbor_bottom = NodePath("../AnotherName")
 placeholder_text = "Your name"
 
 [node name="AnotherName" type="Button" parent="Form/Names"]
-focus_neighbor_bottom = NodePath("../../Home")
-focus_neighbor_left = NodePath("../Name")
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 text = "Another name"
 
 [node name="Home" parent="Form" instance=ExtResource("2")]
-focus_neighbor_top = NodePath("../Names/Name")
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(800, 0)
