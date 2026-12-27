@@ -136,6 +136,8 @@ func start_match(config: MatchConfig) -> void:
 			else settings.difficulty
 	if match_config.home_club == null and match_config.away_club == null:
 		_pick_exhibition_sides()
+		if match_config.occasion == null:
+			match_config.occasion = Occasions.exhibition(match_config.home_club, randi())
 	_set_state(State.MATCH)
 	change_scene(SCENE_MATCH)
 

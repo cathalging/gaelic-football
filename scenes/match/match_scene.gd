@@ -242,7 +242,7 @@ func _ready() -> void:
 	_spawn_team(0, _team_a, briefs[0], kits.home, kits.home_keeper)
 	_spawn_team(1, _team_b, briefs[1], kits.away, kits.away_keeper)
 	_kits = [[kits.home, kits.home_keeper], [kits.away, kits.away_keeper]]
-	_crowd.dress(kits.home, kits.away)
+	_crowd.dress(kits.home, kits.away, cfg.occasion)
 	_team_colors = [kits.home_label, kits.away_label]
 	_hud.set_team_colors(kits.home_label, kits.away_label)
 
@@ -268,6 +268,9 @@ func _ready() -> void:
 
 	_audio.follow(_ball)
 	_crowd_audio.follow(_ball)
+	if cfg.occasion != null:
+		_crowd_audio.fill(cfg.occasion)
+		_hud.show_occasion(cfg.occasion)
 
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
