@@ -577,7 +577,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. Separate from charging down a shot from the front. Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
-| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball |
+| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball. With the ball: send a team-mate on a run (`LinkPlay`) |
 | `pause`     | Esc              | Start                          |                                            |
 | aim dir     | Mouse position   | Player's facing direction      | No named action — read directly. Gamepad aims where the player faces; mouse aims at the cursor. |
 | menu nav    | Arrows / WASD    | Left stick / D-pad (`ui_*`)    |                                            |
@@ -692,6 +692,16 @@ tunables, with their home file:
   out of the goalmouth. They take turns to run (`PlayerBrief.run_slot`, `RUN_TIME`), timed from the
   possession clock. `TacticsData.runner_count` sets how often runs start and
   `directness` how many go in behind. The played match and `MatchRunner` share it.
+- **One-twos and called runs.** `LinkPlay` (`systems/match/link_play.gd`) holds where the runner goes and whether
+  the ball is on, for people, the AI and `MatchRunner`; each player's `link` is the run they are on. A person asks for
+  the return by dashing while their hand pass is in the air (`match_scene._ask_for_return()`), and keeps the passer
+  until it comes back or `ASKED_TIME` is up (`_is_awaited()`). `AIPlayer.send_runner()` is the `switch_player` button with
+  the ball. A return must never start another one-two between AIs. `TacticsData.link_play` is how often a team does either,
+  0 for never, so `measure.gd -- 48 0 "set link_play 0"` plays it against a team without. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/link_play_test_cli.gd`.
+- **Working it short.** AI teams hand pass or kick low by choice. `AIBrain.KICK_COST_PER_PX` and `LONG_KICK_*` keep the kicks that go
+  high, for a fight in the air, to receivers in space or a carrier with no way out: about 20 a match for both teams,
+  against about 110 hand passes. They were a third of all passes before.
 - **Formations.** `Formation` (`systems/match/formation.gd`) turns both teams' tactics into a
   `PlayerBrief` for each place: home spots, line, duty, opponent and turn to run. A line follows
   from where a place is, never from the jersey, so any shape works; don't test jersey numbers to

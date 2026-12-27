@@ -111,6 +111,11 @@ func _check_mistakes() -> void:
 		_hold_for(JOY_BUTTON_B, 0.6)) == 0)
 	_check("a hand pass isn't a kick", await _attempt(&"kick_pass", func(_d: RefCounted) -> void:
 		_hold(JOY_BUTTON_A, _frame > 5 and _frame < 9)) == 0)
+	_check("passing without the dash isn't a one-two", await _attempt(&"one_two", func(d: RefCounted) -> void:
+		_steer(_ground.trainee.global_position.direction_to(d._mate.global_position) if _frame < 6 else Vector2.ZERO)
+		_hold(JOY_BUTTON_A, _frame > 20 and _frame < 24)) == 0)
+	_check("a runner has to be sent", await _attempt(&"called_run", func(_d: RefCounted) -> void:
+		_hold_for(JOY_BUTTON_A, 0.5)) == 0)
 	_check("the match goes on as usual", Engine.time_scale == 1.0 and _ground._play_state == 0)
 	_finished += 1
 
@@ -229,6 +234,17 @@ func _play(d: RefCounted) -> void:
 			_steer(gap if gap.length() > 8.0 else Vector2.ZERO)
 			_hold(JOY_BUTTON_A if d.id == &"punch" else JOY_BUTTON_RIGHT_SHOULDER,
 					contest != null and me.catch_left <= 0.0)
+		&"one_two":
+			_steer(me.global_position.direction_to(d._mate.global_position) if t < 6 else Vector2.ZERO)
+			_hold(JOY_BUTTON_A, t > 20 and t < 24)
+			if d._struck_at >= 0.0:   # on past the defender, on the side away from the team-mate
+				_steer(Vector2(1.0, 0.0))
+			_trigger(JOY_AXIS_TRIGGER_RIGHT, d._struck_at >= 0.0 and d.elapsed < d._struck_at + 0.15)
+		&"called_run":
+			var spot := me._pass_spot(d._mate)
+			_steer(me.global_position.direction_to(d._mate.global_position if t < 8 else spot) if me.is_carrying else Vector2.ZERO)
+			_hold(JOY_BUTTON_LEFT_SHOULDER, t > 10 and t < 14)
+			_hold_for(JOY_BUTTON_A, BallPhysics.kick_pass_power_for_distance(me.global_position.distance_to(spot)), t)
 		&"attack":
 			var on: AIPlayer = _ground._slots[0].controlled
 			var goal := Vector2(900.0, 0.0)

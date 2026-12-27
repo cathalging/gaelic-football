@@ -57,6 +57,14 @@ const SHIFT_Y_MAX := 110.0   # …and (y)
 const CROWDED_RANGE     := 90.0    # an opponent this close starts to put them off a kick
 const CROWDED_KICK_COST := 260.0   # …by this much score, once right on top of them
 const KICK_BIAS         := 320.0   # what TacticsData.kick_bias is worth to a kick, by score, at its most
+# A pass is worked short by choice. A kick loses score for every px past a hand pass, and a long one,
+# which goes high enough to be fought for, needs a receiver in plenty of space.
+const KICK_COST_PER_PX  := 1.5
+const LONG_KICK         := 300.0   # px from which a kick goes high (see HighBall.MIN_PEAK)
+const LONG_KICK_COST    := 400.0
+const LONG_KICK_OPEN    := 160.0   # px of space round the receiver; half as much for a team told to kick it long
+const LONG_KICK_FORCED  := 30.0    # …unless a tackler this close forces it (see should_wait_to_pass)
+const CONTESTED_COST    := 2000.0  # score lost without that space, so that any other pass comes first
 const KICKOUT_OPEN         := 110.0      # …and one this close rules out a kickout to them
 const LAST_RESORT_RANGE    := 45.0       # px to a tackler before a pass that could be cut out is worth a try
 const RISKY_PASS_COST      := 400.0      # score lost by a pass that could be cut out
@@ -294,8 +302,13 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	if dist > AIPlayer.HAND_PASS_RANGE:
 		if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM):
 			return -INF   # needs a charge into the red
-		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - nearest_distance(from, enemy_positions) / CROWDED_RANGE) \
-				- kick_bias * KICK_BIAS
+		var pressure := nearest_distance(from, enemy_positions)
+		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - pressure / CROWDED_RANGE) \
+				- kick_bias * KICK_BIAS + (dist - AIPlayer.HAND_PASS_RANGE) * KICK_COST_PER_PX
+		if dist > LONG_KICK:
+			kick_cost += LONG_KICK_COST
+			if is_contested_kick(from, candidate, enemy_positions, kick_bias):
+				kick_cost += CONTESTED_COST
 	# Reward forwards who have run closer to goal than the carrier — the through ball to
 	# a runner in behind, not the safe square pass.
 	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
@@ -303,12 +316,19 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5 - kick_cost - risk
 
 
+## True if a kick from `from` would go high and come down to a fight for it.
+static func is_contested_kick(from: Vector2, spot: Vector2, enemy_positions: Array, kick_bias: float) -> bool:
+	return from.distance_to(spot) > LONG_KICK \
+			and nearest_distance(spot, enemy_positions) < LONG_KICK_OPEN * (1.0 - 0.5 * kick_bias)
+
+
 ## True if a carrier at `from` had better keep the ball than pass to `spot`: an opponent could
-## cut it out, and there is no tackler right there to force it.
-static func should_wait_to_pass(from: Vector2, spot: Vector2, enemy_positions: Array,
+## cut it out or fight for it, and there is no tackler right there to force it.
+static func should_wait_to_pass(from: Vector2, spot: Vector2, enemy_positions: Array, kick_bias: float = 0.0,
 		expected_read: float = PassCut.EXPECTED_READ) -> bool:
-	return nearest_distance(from, enemy_positions) > LAST_RESORT_RANGE \
-			and PassCut.is_risky(from, spot, enemy_positions, expected_read)
+	var pressure := nearest_distance(from, enemy_positions)
+	return (pressure > LAST_RESORT_RANGE and PassCut.is_risky(from, spot, enemy_positions, expected_read)) \
+			or (pressure > LONG_KICK_FORCED and is_contested_kick(from, spot, enemy_positions, kick_bias))
 
 
 ## True if a kickout can go to a team-mate the ball would meet at `candidate`. They must be

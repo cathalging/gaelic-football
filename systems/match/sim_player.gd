@@ -56,6 +56,10 @@ var shoots_through := false
 var stuck_timer := 0.0
 var stuck_anchor := Vector2.ZERO
 
+## The run they are on with a team-mate, and seconds until their team may call for another.
+var link := LinkPlay.new()
+var call_wait := 0.0
+
 var dash_time := 0.0
 var dash_cd := 0.0
 var dash_dir := Vector2.RIGHT

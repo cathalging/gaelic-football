@@ -22,6 +22,7 @@ var drills: Array[Drill] = [
 	PenaltyDrill.taking(),
 	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
 	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
+	LinkDrill.one_two(), LinkDrill.called_run(),
 	GameDrill.attack(), GameDrill.defend(),
 ]
 var drill: Drill = null

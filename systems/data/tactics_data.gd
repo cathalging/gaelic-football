@@ -71,6 +71,9 @@ class_name TacticsData
 ## How far out they take a simple point, against the usual distance (see AIBrain.easy_point_range).
 ## Higher = more shots from further out; lower = they work it closer first.
 @export_range(0.5, 1.2, 0.01) var shot_range: float = 1.0
+## How often they work one-twos and send a team-mate on a run for a long ball (see LinkPlay).
+## 1 is the usual, 0 never.
+@export_range(0.0, 2.0, 0.05) var link_play: float = 1.0
 
 # ── Tackling and tracking back ────────────────────────────────────────────────
 ## How hard they go into tackles: multiplies the odds of winning the ball and raises
