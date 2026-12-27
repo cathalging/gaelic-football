@@ -134,6 +134,14 @@ AI players have to fill a slower ring to tackle you, so turning your back shield
 When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
 them. **Dash**, pass or shoot in that half second and you beat the tackle.
 
+### Penalty shoot-outs
+**Taking one:** aim, hold **shoot** and let go. Every kick is for goal.
+
+**Saving one:** steer **up or down** and press **Tackle** to dive that way. The ball is too quick to
+react to, so watch the taker: they turn towards their corner just before they kick, and can't change
+their mind after that. Dive any sooner and they go the other way. If they don't turn, it is going
+down the middle, so stay where you are. Harder difficulty levels give you less warning.
+
 ### GAA carry rules (enforced)
 - **4 steps** maximum before a foul is called (about a second and a half of running; a dash uses them up faster).
 - **Solo** resets the step counter with no limit on uses.
@@ -179,7 +187,7 @@ Between two houses, see "Playing over the internet" in `docs/career-design.md`.
 
 ## Training Ground
 
-On the main menu. Fifteen drills teach the controls one at a time, from hand passing to a three on
+On the main menu. Seventeen drills teach the controls one at a time, from hand passing to a three on
 three. Do one five times (three for the small games) to finish it. Pick up a controller or the keyboard
 at any time and the words change to match. **Esc / Start** goes back to the list of drills.
 

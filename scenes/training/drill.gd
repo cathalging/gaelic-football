@@ -64,6 +64,11 @@ func on_high_ball(_contest: HighBall, _outcome: HighBall.Outcome, _winner: AIPla
 	pass
 
 
+## A penalty is over. `miss` says what became of one that wasn't a goal.
+func on_penalty(_is_goal: bool, _miss: String) -> void:
+	pass
+
+
 ## The whistle went: a foul by the other side, or by us.
 func on_foul(by_us: bool) -> void:
 	if by_us:
