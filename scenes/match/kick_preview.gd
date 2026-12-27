@@ -14,12 +14,14 @@ const PIXEL := PlayerFrames.DRAW_SCALE   # one art pixel, the same size as the p
 
 const C_FLIGHT   := Color(1.0, 0.97, 0.88)   # a ball in flight belongs to nobody yet
 const C_LOST     := Color(1.0, 0.36, 0.28)   # an opponent gets there first, or it goes out
+const C_TWO      := Color(1.0, 0.62, 0.16)   # over the bar for two, like the umpire's orange flag
 const IDLE_ALPHA := 0.7                      # the hand pass on offer before pass is pressed
 
 const DOT_SPACING := 26.0   # world px between dots, so more dots means farther
 const DOT_SIZE    := 3      # art px
 const ROLL_DOT    := 2      # art px
 const DROP_SPACING := 9.0   # world px between the dots below a shot's ring
+const TWO_ABOVE   := 44.0   # screen px the 2 stands above a two-pointer's ring
 const AIR_Z       := 5      # over the players and goals
 
 # Rings on the grass, in art pixels.
@@ -58,6 +60,18 @@ const _ARROW: Array[String] = [
 	".....o.....",
 ]
 
+const _TWO: Array[String] = [
+	".ooooooo.",
+	"oo#####oo",
+	"o##ooo##o",
+	"ooo.oo##o",
+	"..ooo##oo",
+	".oo##ooo.",
+	"oo##ooooo",
+	"o#######o",
+	"ooooooooo",
+]
+
 static var _textures: Dictionary = {}   # mark name → ImageTexture
 
 var _forecast: KickForecast = null
@@ -65,6 +79,7 @@ var _receiver: AIPlayer = null
 var _colour := C_FLIGHT
 var _spread := 0.0
 var _lost := false
+var _is_two := false
 var _show_path := false
 var _high_ball: HighBall = null
 var _air: Node2D = null
@@ -84,18 +99,19 @@ func _ready() -> void:
 ## Show a kick that has not been made yet. `colour` is the kicking seat's, `receiver` the
 ## teammate likely to gather it (or null), `lost` that the other side would. `spread` is a
 ## kick's aim error in radians either way. `committed` is false while no button is down.
+## `is_two` is whether it would be worth two over the bar.
 func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: bool,
-		spread: float, committed: bool) -> void:
-	_set_marks(forecast, C_LOST if lost else colour, receiver, lost, spread)
+		spread: float, committed: bool, is_two: bool) -> void:
+	_set_marks(forecast, C_LOST if lost else colour, receiver, lost, spread, is_two)
 	_show_path = true
 	modulate.a = 1.0 if committed else IDLE_ALPHA
 
 
 ## Show where a ball already in the air will come down. Red if it is a shot going wide.
 ## `high_ball` is the contest for it, or null.
-func show_flight(forecast: KickForecast, high_ball: HighBall) -> void:
+func show_flight(forecast: KickForecast, high_ball: HighBall, is_two: bool) -> void:
 	var wide := forecast.result == KickForecast.WIDE
-	_set_marks(forecast, C_LOST if wide else C_FLIGHT, null, wide, 0.0)
+	_set_marks(forecast, C_LOST if wide else C_FLIGHT, null, wide, 0.0, is_two)
 	_high_ball = high_ball
 	_show_path = false
 	modulate.a = 1.0
@@ -104,12 +120,13 @@ func show_flight(forecast: KickForecast, high_ball: HighBall) -> void:
 ## Hide everything.
 func clear() -> void:
 	if _forecast != null:
-		_set_marks(null, C_FLIGHT, null, false, 0.0)
+		_set_marks(null, C_FLIGHT, null, false, 0.0, false)
 
 
 func _set_marks(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: bool,
-		spread: float) -> void:
+		spread: float, is_two: bool) -> void:
 	_forecast = forecast
+	_is_two   = is_two and forecast != null and forecast.result == KickForecast.POINT
 	_colour   = colour
 	_receiver = receiver
 	_lost     = lost
@@ -186,7 +203,10 @@ func _draw_air() -> void:
 			_dot(_air, PitchProjection.at_height(_forecast.landing, z),
 					PitchProjection.scale_at(_forecast.landing.y), ROLL_DOT)
 			z += DROP_SPACING
-		_stamp(_air, &"landing", _forecast.landing, _forecast.landing_height * PitchProjection.Z_GAIN)
+		var up := _forecast.landing_height * PitchProjection.Z_GAIN
+		_stamp(_air, &"landing", _forecast.landing, up, C_TWO if _is_two else _colour)
+		if _is_two:
+			_stamp(_air, &"two", _forecast.landing, up + TWO_ABOVE, C_TWO)
 	if _receiver != null:
 		_stamp(_air, &"arrow", _receiver.global_position, PlayerVisual.SPRITE_HEIGHT + 10.0)
 
@@ -200,12 +220,12 @@ func _dot(on: CanvasItem, at: Vector2, depth: float, size: int) -> void:
 
 
 ## Draw a mark centred on the projected ground at `world`, raised `up` px, sized by depth.
-func _stamp(on: CanvasItem, mark: StringName, world: Vector2, up: float) -> void:
+func _stamp(on: CanvasItem, mark: StringName, world: Vector2, up: float, colour: Color = _colour) -> void:
 	var depth := PitchProjection.scale_at(world.y)
 	var tex := _texture(mark)
 	var size := tex.get_size() * PIXEL * depth
 	var at := PitchProjection.ground(world) - Vector2(0.0, up * depth)
-	on.draw_texture_rect(tex, Rect2(at - size * 0.5, size), false, _colour)
+	on.draw_texture_rect(tex, Rect2(at - size * 0.5, size), false, colour)
 
 
 static func _texture(mark: StringName) -> ImageTexture:
@@ -215,6 +235,9 @@ static func _texture(mark: StringName) -> ImageTexture:
 			&"landing":  img = _ring(LANDING_RING, true)
 			&"receiver": img = _ring(RECEIVER_RING, false)
 			&"cross":    img = _from_rows(_CROSS)
+			&"two":
+				img = _from_rows(_TWO)
+				img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
 			_:           img = _from_rows(_ARROW)
 		_textures[mark] = ImageTexture.create_from_image(img)
 	return _textures[mark]

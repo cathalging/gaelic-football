@@ -13,6 +13,7 @@ class_name PlayerMatchStats
 
 @export var goals: int = 0
 @export var points: int = 0
+@export var two_pointers: int = 0     ## points kicked from outside the arc, each two of `points`
 @export var shots: int = 0
 @export var assists: int = 0
 @export var passes: int = 0
@@ -25,3 +26,8 @@ class_name PlayerMatchStats
 @export var times_tackled: int = 0
 ## Out of ten, worked out at the end by MatchRatings.
 @export var rating: float = 0.0
+
+
+## How many times they scored, whatever each was worth.
+func scores() -> int:
+	return goals + points - two_pointers

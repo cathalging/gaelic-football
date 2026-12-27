@@ -22,6 +22,7 @@ const LARGE_SQ_HW    := 124.0
 
 const STRIPE_W   := 130.0   # about how wide a mowing stripe is; rounded to fit the pitch
 const GOAL_WEAR  := 120.0   # how far the worn patch reaches out from each goal
+const ARC_PARTS  := 48      # straight pieces the 40 m arc is painted with
 const LINE_PX    := 2       # line width in art pixels
 ## Grass beyond the lines, up to the front of the stands (GroundPlan.GAP).
 const MARGIN     := PitchGeometry.RUN_OFF
@@ -97,6 +98,7 @@ func _paint_lines(on: CanvasItem) -> void:
 		_vline(on,  HALF_LENGTH - dist)
 	for end_x: float in [-HALF_LENGTH, HALF_LENGTH]:
 		_rectangles(on, end_x, -signf(end_x))
+		_arc(on, end_x, -signf(end_x))
 
 
 func _vline(on: CanvasItem, x: float) -> void:
@@ -116,6 +118,18 @@ func _rect_open_to_field(on: CanvasItem, end_x: float, facing: float, depth: flo
 	_wline(on, Vector2(end_x, -hw),   Vector2(front_x, -hw))  # top side
 	_wline(on, Vector2(front_x, -hw), Vector2(front_x,  hw))  # front edge
 	_wline(on, Vector2(front_x,  hw), Vector2(end_x,    hw))  # bottom side
+
+
+## The 40 m arc: a kick over the bar from outside it is worth two. It stops at the 20 m line.
+func _arc(on: CanvasItem, end_x: float, facing: float) -> void:
+	var most := acos(LINES_FROM_END[1] / Referee.ARC_RADIUS)
+	var from := Vector2.INF
+	for i in ARC_PARTS + 1:
+		var angle := lerpf(-most, most, float(i) / ARC_PARTS)
+		var to := Vector2(end_x + facing * cos(angle) * Referee.ARC_RADIUS, sin(angle) * Referee.ARC_RADIUS)
+		if from.is_finite():
+			_wline(on, from, to)
+		from = to
 
 
 ## A straight line between two flat world points, projected.

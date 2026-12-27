@@ -1529,11 +1529,17 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 		return   # not part of anyone's match
 	var player := by as AIPlayer
 	if by == _ball.shooter:
+		_ball.is_two = _is_two_from(player)
 		_recorder.shot(player.stats, player.global_position.distance_to(player._goal_centre))
 	else:
 		_recorder.passed(player.stats, kind != Ball.HAND_PASS)
 	_end_high_ball()
 	_flight_judged = false
+
+
+## True if a kick over the bar by `kicker`, from where they stand, is worth two.
+func _is_two_from(kicker: AIPlayer) -> bool:
+	return not _ball.is_45 and Referee.is_outside_arc(kicker.global_position, kicker._goal_centre)
 
 
 # ── Pickups ───────────────────────────────────────────────────────────────────
@@ -1778,10 +1784,10 @@ func _score_for_home(is_goal: bool) -> void:
 		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
 		_celebrate_goal(1)   # away keeper restarts
 	else:
-		_home_points += 1
-		_recorder.scored((_ball.shooter as AIPlayer).stats, false)
+		_home_points += 2 if _ball.is_two else 1
+		_recorder.scored((_ball.shooter as AIPlayer).stats, false, _ball.is_two)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("Point!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
+		_hud.show_event("%s  %s %d-%02d" % ["Two points!" if _ball.is_two else "Point!", _club_of(0).club_name, _home_goals, _home_points])
 		_crowd_audio.react_score(0, false)
 		_begin_settle(1)   # let it sail through before the away kickout
 
@@ -1795,10 +1801,10 @@ func _score_for_away(is_goal: bool) -> void:
 		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
 		_celebrate_goal(0)   # home keeper restarts
 	else:
-		_away_points += 1
-		_recorder.scored((_ball.shooter as AIPlayer).stats, false)
+		_away_points += 2 if _ball.is_two else 1
+		_recorder.scored((_ball.shooter as AIPlayer).stats, false, _ball.is_two)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("Point!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
+		_hud.show_event("%s  %s %d-%02d" % ["Two points!" if _ball.is_two else "Point!", _club_of(1).club_name, _away_goals, _away_points])
 		_crowd_audio.react_score(1, false)
 		_begin_settle(0)   # let it sail through before the home kickout
 
@@ -2324,7 +2330,7 @@ func _update_kick_preview() -> void:
 			return   # over the line but not judged until the next tick: keep the last marks
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
-		_kick_preview.show_flight(fall, _high_ball)
+		_kick_preview.show_flight(fall, _high_ball, _ball.is_two)
 		if on.is_empty():
 			_camera.look_at_spot = fall.landing
 		return
@@ -2350,7 +2356,7 @@ func _update_kick_preview() -> void:
 		_kick_preview.clear()
 		return
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
-			kick["spread"], kick["committed"])
+			kick["spread"], kick["committed"], _is_two_from(kicker))
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
 	if kicker.windup_power() >= 0.0:
 		_camera.look_at_spot = forecast.landing
@@ -2507,6 +2513,7 @@ func _penalty_spot(team: int) -> Vector2:
 func _award_45(team: int, end_sign: float, y: float) -> void:
 	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X, clampf(y, -HALF_WIDTH + 40.0, HALF_WIDTH - 40.0))
 	_award_set_piece("45", spot, _nearest_player(team, spot))
+	_ball.is_45 = true
 
 
 func _award_sideline(team: int, spot: Vector2) -> void:
@@ -2989,6 +2996,8 @@ func snapshot() -> MatchSnapshot:
 	out.ball_held     = _ball.replay_held if _ball.replay_frozen else _ball.ball_state == Ball.State.CARRIED
 	out.is_shot       = _ball.shooter != null
 	out.last_touch    = _ball.last_touch_team
+	out.is_two        = _ball.is_two
+	out.is_45         = _ball.is_45
 	out.is_high_ball  = _high_ball != null
 	out.official_position = _official.global_position
 	out.official_pose     = _official.pack()

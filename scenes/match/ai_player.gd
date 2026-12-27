@@ -316,6 +316,7 @@ var is_carrying := false
 var steps_taken := 0.0
 var has_bounced := false   # the last play to themselves was a hop, so a solo is next
 var _carry_timer := 0.0
+var _weighed_two := false   # this AI carrier has made up their mind about going for two points
 var _pressured_for := 0.0   # seconds this AI carrier has been under pressure
 var _solo_slow  := 0.0   # >0 for the split-second stride check just after a solo
 
@@ -1066,6 +1067,10 @@ func _run_with_ball(delta: float) -> void:
 		_begin_ai_shot(false)
 		return
 
+	if _goes_for_two():
+		_begin_ai_shot(false)
+		return
+
 	var pressured := _nearest_enemy_distance() < AIBrain.pressure_range(dist_goal, POINT_RANGE,
 			_tactics().press_trigger_distance)
 	_pressured_for = _pressured_for + delta if pressured else 0.0
@@ -1093,6 +1098,15 @@ func _run_with_ball(delta: float) -> void:
 	if pressured:
 		_maybe_dash(steer)
 	_move_dir(steer, _carry_speed(), delta)
+
+
+## Whether to have a go for two points from here. They make up their mind once in each run with the ball.
+func _goes_for_two() -> bool:
+	if _weighed_two or not ShotRules.is_two_on(global_position, _goal_centre, _nearest_enemy_distance()):
+		return false
+	_weighed_two = true
+	return _shot_rng.randf() < ShotRules.two_chance(global_position, _goal_centre, _nearest_enemy_distance(),
+			_shot_accuracy(), _tactics())
 
 
 ## Hop or solo if it is due, as a person would.
@@ -1129,7 +1143,8 @@ func _charge_ai_kick(delta: float) -> void:
 	_ai_kick_t += delta
 	if _ai_kick_t < KickPower.charge_time(_ai_kick_power):
 		_ai_solo()
-		var settled := global_position.distance_to(_goal_centre) < AI_SETTLE_RANGE
+		var settled := global_position.distance_to(_goal_centre) < AI_SETTLE_RANGE \
+				or (_ai_kick == KickForecast.POINT and Referee.is_outside_arc(global_position, _goal_centre))
 		_move_dir(_carry_steer_dir(), 0.0 if settled else _carry_speed(), delta)
 		return
 	var kind := _ai_kick
@@ -1346,7 +1361,7 @@ func _ai_shoot(go_for_goal: bool) -> void:
 
 
 func _ai_shot_power(go_for_goal: bool) -> float:
-	return AI_GOAL_POWER if go_for_goal else AIBrain.point_power(global_position.distance_to(_goal_centre))
+	return AI_GOAL_POWER if go_for_goal else ShotRules.point_power(global_position, _goal_centre)
 
 
 ## Release a shot in `dir`, applying an accuracy spread that grows with shot
@@ -1364,13 +1379,13 @@ func _shoot_ball(dir: Vector2, power: float, is_goal: bool) -> void:
 ## both spray it wider, so a good shot is a well-chosen one. Charging past the
 ## green on the power bar adds more on top (see KickPower).
 func _shot_spread(power: float) -> float:
-	var dist := global_position.distance_to(_goal_centre)
-	var range_factor := clampf(dist / POINT_RANGE, 0.0, 1.0)
-	var pressure := 1.0 - clampf(_nearest_enemy_distance() / AIBrain.SHOT_PRESSURE, 0.0, 1.0)
-	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
-	# A better shooter sprays less (negative spread → higher attribute = smaller mult).
-	var accuracy := _attr_mult(data.shooting * ability if data != null else 50.0, -SHOOT_ACCURACY_SPREAD)
-	return (difficulty * MAX_SHOT_SPREAD + KickPower.spread(power)) * accuracy
+	return ShotRules.spread(global_position.distance_to(_goal_centre), _nearest_enemy_distance(), power,
+			_shot_accuracy(), is_set_piece_taker)
+
+
+## Multiplier on this player's aim error: a better shooter sprays less.
+func _shot_accuracy() -> float:
+	return _attr_mult(data.shooting * ability if data != null else 50.0, -SHOOT_ACCURACY_SPREAD)
 
 
 ## Aim error (radians) for a kick pass: none unless it is charged past the green.
@@ -1467,6 +1482,9 @@ func take_set_piece(must_kick: bool, goes_long: bool) -> void:
 		return
 	if global_position.distance_to(_goal_centre) < SHOOT_RANGE:
 		_ai_shoot(true)
+		return
+	if not ball.is_45 and ShotRules.is_placed_two_on(global_position, _goal_centre, _shot_accuracy()):
+		_ai_shoot(false)
 		return
 	var target := _best_pass_target()
 	if target:
@@ -2071,6 +2089,7 @@ func can_pick_up() -> bool:
 func pick_up_ball() -> void:
 	_ai_kick         = &""
 	_pressured_for   = 0.0
+	_weighed_two     = false
 	is_carrying      = true
 	steps_taken      = 0.0
 	has_bounced      = false

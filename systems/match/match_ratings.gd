@@ -42,7 +42,7 @@ static func rate(report: MatchReport, home_score: int, away_score: int) -> void:
 static func _rating(s: PlayerMatchStats, against: int, result: int) -> float:
 	var played := s.minutes / FULL_MATCH
 	var earned := s.goals * GOAL + s.points * POINT + s.assists * ASSIST \
-			+ (s.shots - s.goals - s.points) * MISSED_SHOT \
+			+ (s.shots - s.scores()) * MISSED_SHOT \
 			+ s.tackles * TACKLE + s.interceptions * INTERCEPTION + s.catches * CATCH \
 			+ s.saves * SAVE + s.fouls * FOUL + s.times_tackled * TIMES_TACKLED \
 			+ s.passes_completed * PASS_COMPLETED + (s.passes - s.passes_completed) * PASS_LOST \

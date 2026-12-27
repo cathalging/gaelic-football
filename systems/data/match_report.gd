@@ -32,6 +32,11 @@ func total(team: int, field: StringName) -> int:
 	return sum
 
 
+## How many times a team scored, whatever each was worth.
+func scores(team: int) -> int:
+	return total(team, &"goals") + total(team, &"points") - total(team, &"two_pointers")
+
+
 ## The highest rated player, or null if nobody was rated.
 func player_of_the_match() -> PlayerMatchStats:
 	var best: PlayerMatchStats = null

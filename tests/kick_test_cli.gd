@@ -122,7 +122,7 @@ func _check_ai_charges() -> void:
 		carrier.global_position = SPOT
 		await physics_frame
 		ticks += 1
-	var wanted := KickPower.charge_time(AIBrain.point_power(SPOT.distance_to(carrier._goal_centre))) * 60.0
+	var wanted := KickPower.charge_time(ShotRules.point_power(SPOT, carrier._goal_centre)) * 60.0
 	_check("an AI takes time over a kick", absf(ticks - wanted) <= 3.0)
 	await _give_ball(carrier)
 	carrier._begin_ai_shot(false)
