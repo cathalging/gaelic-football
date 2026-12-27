@@ -11,6 +11,8 @@
 | Pass (kick)  | Left click (hold) | A (hold)                    | Charged kick pass; longer hold = farther     |
 | Shoot (point)| Right click (tap or hold) | B (tap or hold)     | Over the bar; longer hold = more power       |
 | Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
+| One-two      | Shift, straight after a hand pass | Right trigger, straight after a hand pass | Keep running, and your teammate gives it back (see below) |
+| Send a runner | Q                | Left bumper                 | **With the ball** — sends the teammate you are aiming at on a run (see below) |
 | Hop / solo   | C                 | X                           | Starts your four steps again; a hop and a solo in turn (see below) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press while the ring on you is white (see below) |
@@ -73,6 +75,22 @@ of AI players, who have to charge their kicks too, so close them down when the l
 
 A **hand pass** is short, but it is quick, always accurate and never speeds up a tackle. It
 drops to a teammate you are aiming at, or goes full length if nobody is in line.
+
+### One-twos and runners
+**One-two:** hand pass, then press **Dash** while the ball is on its way. You stay with your player:
+run on past your marker, and your teammate gives the ball back once you are ahead of them and free.
+If that doesn't happen within about two and a half seconds you are given the teammate instead. Press
+**Switch player** to take them sooner.
+
+If you don't dash, you get your teammate at once as usual. Your player still runs on when there is a
+marker to leave behind, so you can give it back yourself.
+
+**Send a runner:** with the ball, aim at a teammate and press **Switch player** (**Q / left bumper**).
+They run into space towards goal for about three seconds, for you to kick ahead of them. Press it
+again to send somebody else as well.
+
+Two blue arrows over a teammate show they are running for the ball. In a Player Career
+you can do both too. Computer teams use one-twos and runners against you, so follow a player who has just passed.
 
 ### Seeing where the ball will go
 While you have the ball, a dotted path in your marker colour shows the kick you would make
@@ -262,7 +280,7 @@ Between two houses, see "Playing over the internet" in `docs/career-design.md`.
 
 ## Training Ground
 
-On the main menu. Eighteen drills teach the controls one at a time, from hand passing to a three on
+On the main menu. Twenty-two drills teach the controls one at a time, from hand passing to a three on
 three. Do one five times (three for the small games) to finish it. Pick up a controller or the keyboard
 at any time and the words change to match. **Esc / Start** goes back to the list of drills.
 

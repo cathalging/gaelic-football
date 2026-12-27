@@ -354,6 +354,8 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 	p.dash_time       = maxf(0.0, p.dash_time - dt)
 	p.pass_cd         = maxf(0.0, p.pass_cd - dt)
 	p.solo_slow       = maxf(0.0, p.solo_slow - dt)
+	p.call_wait       = maxf(0.0, p.call_wait - dt)
+	_tick_link(p, dt)
 
 	if p.down_time > 0.0:   # a keeper who has dived
 		p.down_time -= dt
@@ -511,7 +513,12 @@ func _go_for_shot(p: SimPlayer, dt: float) -> bool:
 func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	p.carry_timer += dt
 	if p.kick != &"":
+		if p.kick == KickForecast.KICK_PASS and _give_it_back(p):
+			p.cancel_kick()   # the return is better than the kick they had in mind
+			return
 		_charge_kick(p, dt)
+		return
+	if _give_it_back(p):
 		return
 	if p.carry_timer < AIPlayer.DECISION_DELAY:
 		_move_dir(p, _carry_steer_dir(p), _carry_speed(p), dt)
@@ -534,9 +541,12 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 			_tactics(p).press_trigger_distance)
 	p.pressured_for = p.pressured_for + dt if pressured else 0.0
 	var stuck := _carry_is_stuck(p, dt)
+	if _play_long_to_runner(p):
+		return
 	if (p.pressured_for >= _tactics(p).composure or stuck) and p.pass_cd <= 0.0:
 		var target := _best_pass_target(p)
-		if target != null and not AIBrain.should_wait_to_pass(p.pos, _pass_spot(p, target), _st.enemy_positions(p)):
+		if target != null and not AIBrain.should_wait_to_pass(p.pos, _pass_spot(p, target), _st.enemy_positions(p),
+				_tactics(p).kick_bias):
 			_begin_pass(p, target)
 			return
 		if dist_goal < AIBrain.hurried_point_range(_tactics(p)):
@@ -578,6 +588,7 @@ func _begin_pass(p: SimPlayer, target: SimPlayer) -> void:
 	var dist := p.pos.distance_to(_pass_spot(p, target))
 	if dist <= AIPlayer.HAND_PASS_RANGE:
 		_ai_pass_to(p, target)
+		_run_on_after_pass(p, target)
 		return
 	p.kick_target = target
 	_begin_kick(p, KickForecast.KICK_PASS, BallPhysics.kick_pass_power_for_distance(dist))
@@ -682,12 +693,97 @@ func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
 func _pass_spot(p: SimPlayer, target: SimPlayer) -> Vector2:
 	if _restart_runs != null and _restart_runs.has_run(target.team, target.jersey):
 		return _restart_runs.meeting_point(target.jersey, target.pos, _run_speed(target))
+	if target.link.kind == LinkPlay.Kind.CALLED:
+		return LinkPlay.meeting_point(p.pos, target.pos, target.link.spot, _run_speed(target))
 	var spot := target.pos
+	if target.link.is_one_two_with(p.jersey):
+		spot += target.vel.limit_length(_run_speed(target)) * BallPhysics.pass_time(p.pos.distance_to(spot))
+		return spot.clamp(-AIPlayer._INSIDE, AIPlayer._INSIDE)
 	if _is_attacker(target):
 		var to_goal := p.goal_centre - target.pos
 		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
 			spot += to_goal.normalized() * _tactics(p).pass_lead
 	return spot
+
+
+# ── Working with a team-mate (mirrors AIPlayer; see LinkPlay) ─────────────────────--
+
+func _tick_link(p: SimPlayer, dt: float) -> void:
+	if not p.link.is_on():
+		return
+	p.link.tick(dt)
+	var carrier := _st.ball.carrier
+	if p.is_carrying or p.down_time > 0.0 or p.stun_timer > 0.0 \
+			or (carrier != null and (carrier.team != p.team or carrier.jersey != p.link.mate)):
+		p.link.stop()
+
+
+func _run_on_after_pass(p: SimPlayer, receiver: SimPlayer) -> void:
+	if _tactics(p).link_play > 0.0 and not p.is_keeper and not receiver.is_keeper \
+			and not p.link.is_on() and LinkPlay.runs_on(p.pos, receiver.pos, p.goal_centre, p.attack_dir,
+			_st.enemy_positions(p)):
+		p.link.start_one_two(receiver.jersey, false)
+
+
+func _give_it_back(p: SimPlayer) -> bool:
+	if p.carry_timer < LinkPlay.RETURN_DELAY:
+		return false
+	for passer in _st.teammates_of(p):
+		if passer != p and passer.link.is_one_two_with(p.jersey):
+			if LinkPlay.is_return_on(p.pos, _pass_spot(p, passer), p.goal_centre, _st.enemy_positions(p), false):
+				_ai_pass_to(p, passer)
+				return true
+			return false
+	return false
+
+
+func _play_long_to_runner(p: SimPlayer) -> bool:
+	if _tactics(p).link_play <= 0.0 or p.is_keeper or p.pass_cd > 0.0:
+		return false
+	for runner in _st.teammates_of(p):
+		if not runner.link.is_called_by(p.jersey):
+			continue
+		var charging := LinkPlay.charge_time(p.pos, _pass_spot(p, runner))
+		var spot := LinkPlay.meeting_point(p.pos, runner.pos, runner.link.spot, _run_speed(runner), charging)
+		if _nearest_enemy_distance(p) > LinkPlay.CLOSING_IN or not LinkPlay.is_ball_on(p.pos, spot, _st.enemy_positions(p)):
+			return false
+		_begin_pass(p, runner)
+		return true
+	if p.call_wait <= 0.0 and p.carry_timer >= LinkPlay.CALL_AFTER \
+			and p.pos.distance_to(p.goal_centre) > LinkPlay.CALL_FROM and \
+			LinkPlay.is_time_to_call(_nearest_enemy_distance(p)):
+		_send_runner(p)
+	return false
+
+
+func _send_runner(p: SimPlayer) -> void:
+	var best: SimPlayer = null
+	var best_score := -INF
+	var best_spot := Vector2.INF
+	var enemy_pos := _st.enemy_positions(p)
+	for t in _st.teammates_of(p):
+		t.call_wait = LinkPlay.wait_after_call(_tactics(p))
+		if t == p or t.is_keeper or t.down_time > 0.0 or t.link.is_on() or not _is_attacker(t):
+			continue
+		var spot := LinkPlay.run_into_space(t.pos, p.goal_centre, p.attack_dir, enemy_pos)
+		var score := LinkPlay.call_score(p.pos, t.pos, spot, p.goal_centre, enemy_pos, Vector2.ZERO)
+		if score > best_score:
+			best_score = score
+			best = t
+			best_spot = spot
+	if best != null:
+		best.link.start_called(p.jersey, best_spot, LinkPlay.AI_CALLED_TIME)
+
+
+func _link_target(p: SimPlayer) -> Vector2:
+	var target := p.link.spot
+	if p.link.kind == LinkPlay.Kind.ONE_TWO:
+		for t in _st.teammates_of(p):
+			if p.link.is_one_two_with(t.jersey):
+				target = LinkPlay.return_run(p.pos, t.pos, p.goal_centre)
+	if p.pos.distance_to(target) > TeamPlanner.BURST_MIN_DISTANCE:
+		_maybe_dash(p, target - p.pos)
+	return target
 
 
 # ── Set-piece kicks (mirrors AIPlayer.take_set_piece / _take_kickout) ─────────────--
@@ -828,6 +924,8 @@ func _keep_halves() -> void:
 func _free_off_ball_target(p: SimPlayer) -> Vector2:
 	if p.is_press_support:
 		return _pressure_cover_target(p)
+	if p.link.is_on() and _is_team_attacking(p):
+		return _link_target(p)
 	if _restart_runs != null and not p.is_keeper:
 		if _restart_runs.has_run(p.team, p.jersey):
 			return _restart_run_target(p)
@@ -1788,6 +1886,8 @@ func _reset_player(p: SimPlayer) -> void:
 	p.dash_cd = 0.0
 	p.pass_cd = 0.0
 	p.solo_slow = 0.0
+	p.link.stop()
+	p.call_wait = 0.0
 	p.stamina = 1.0
 	p.has_target = false
 

@@ -12,7 +12,7 @@ const NOBODY := 255
 ## What is going on with a player, one bit each. LEAP and RING are where larger numbers start.
 enum Mark {
 	STUNNED = 1, JOCKEYING = 2, TACKLE_SPENT = 4, WINDING_UP = 8, CATCH_ON = 16, CALLING = 32,
-	OPEN = 64, DOWN = 128, LEAP = 256, RING = 4096,
+	OPEN = 64, DOWN = 128, LEAP = 256, RING = 4096, RUNNING = 32768,
 }
 const LEAP_STEPS := 15
 

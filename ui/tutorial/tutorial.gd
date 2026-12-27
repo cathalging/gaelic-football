@@ -20,7 +20,7 @@ const CONTROLS := [
 	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
 	["Catch / punch", "F / left click", "Right bumper / A", "Under a high ball: press once while the ring closing on your player is white. Tackle catches it, pass punches it away."],
 	["Jockey", "E (hold)", "Left trigger (hold)", "Defender only. Shadow the carrier at contain speed, staying square to set up a tackle."],
-	["Switch player", "Q", "Left bumper", "On defence, take control of the player nearest the ball."],
+	["Switch player", "Q", "Left bumper", "On defence, take control of the player nearest the ball. With the ball, send the teammate you are aiming at on a run."],
 	["Pause", "Esc", "Start", "Pause the match / back out of menus."],
 	["Aim", "Mouse position", "Player's facing", "No button — passes and shots go where you aim. Mouse aims at the cursor; gamepad aims where the player faces."],
 ]
@@ -34,6 +34,10 @@ const MECHANICS := [
 	[
 		"Passing",
 		"A quick [b]tap[/b] of pass plays a short, quick hand pass to a teammate in the direction you are aiming. For distance, [b]hold[/b] pass to wind up a kick — the power bar fills while you hold, and the ball travels further the longer you charge. Defenders get a tackle in faster while you charge a kick, but not for a hand pass, so use your hands under pressure. Passes can never score: the ball stops being a shot the moment it leaves your hands.",
+	],
+	[
+		"One-twos and runners",
+		"Hand pass, then press [b]sprint[/b] while the ball is on its way: you stay with your player, and the teammate gives it back once you have run on ahead of them and are free. To play it long, aim at a teammate and press [b]switch player[/b] while you have the ball. They run into space, with two blue arrows over them, for you to kick ahead of them. The other side does both too, so don't let a player go because they have passed.",
 	],
 	[
 		"Shooting & the power bar",

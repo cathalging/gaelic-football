@@ -33,6 +33,7 @@ const C_RING_FILL  := Color(0.45, 0.78, 1.00, 0.85)  # … and the part filled s
 const C_GLOW_WHITE := Color(1.00, 1.00, 1.00)        # carrier: tackle now
 const C_GLOW_LATE  := Color(1.00, 0.72, 0.10)        # carrier: late, only knocks it loose
 const C_GLOW_WARN  := Color(1.00, 0.15, 0.15)        # AI about to tackle a person
+const C_RUN        := Color(0.55, 0.95, 1.00)        # team-mate on a run for the ball
 const LEAP_HEIGHT  := 12.0                           # px a player rises for a high ball
 const CATCH_RING   := 20.0                           # px: the ring a closing one meets at the moment to go up …
 const CATCH_CLOSES := 105.0                          # … and how fast that closes, px/s
@@ -148,6 +149,8 @@ func _draw() -> void:
 		_draw_stun_stars()
 	if _p.tackle_windup > 0.0 and not _p.replay:
 		_draw_warning()
+	if not _p.replay and _p.run_is_shown():
+		_draw_run()
 	if _p.calling > 0.0 and not _p.replay:
 		_draw_call()
 	if _p.is_human_controlled:
@@ -243,6 +246,19 @@ func _draw_open(left: Vector2, right: Vector2, tip: Vector2) -> void:
 			tip + Vector2(0.0, 5.0), left + Vector2(-5.0, -4.0)])
 	draw_polyline(frame, MatchSprites.OUTLINE, 6.0)
 	draw_polyline(frame, Color.WHITE, 3.0)
+
+
+## Two arrowheads over a team-mate on a run for the ball, pointing the way they are going.
+func _draw_run() -> void:
+	var way := (_p.velocity if _p.velocity.length() > 20.0 else _p.facing) * Vector2(1.0, 0.5)
+	way = way.normalized()
+	var across := way.orthogonal()
+	var centre := Vector2(0.0, SEL_Y - 26.0)   # clear of the kick preview's arrow
+	for pass_color: Color in [MatchSprites.OUTLINE, C_RUN]:
+		for along: float in [-5.0, 4.0]:
+			var tip := centre + way * (along + 4.0)
+			draw_polyline(PackedVector2Array([tip - way * 7.0 + across * 7.0, tip, tip - way * 7.0 - across * 7.0]),
+					pass_color, 7.0 if pass_color == MatchSprites.OUTLINE else 3.5)
 
 
 ## Lines like a shout above somebody calling for the ball.

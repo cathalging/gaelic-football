@@ -185,6 +185,7 @@ var _all_seats: Array = []   # the same as they were at the start, with null for
 # the handoff resolves. See _on_player_passed / _update_human_assignment.
 var _last_pass_passer: AIPlayer = null
 var _last_pass_team := -1
+var _last_was_hand_pass := false   # the last time the ball was struck
 
 # Per-team tactics profiles: each club's own in a career (see _ready), the baseline
 # default in Quick Play. Passed to every AIPlayer on
@@ -1062,6 +1063,13 @@ func _poll_seat_actions() -> void:
 		return
 	for s in _slots:
 		var slot := s as PlayerInput
+		var on := slot.controlled as AIPlayer
+		if on != null and slot.just_pressed("sprint"):
+			_ask_for_return(slot, on)
+		if on != null and on.is_carrying:
+			if slot.just_pressed("switch_player") and on.send_runner(on.aim_dir) == null:
+				_hud.show_event("Nobody there to send", 0.8)
+			continue
 		if slot.player_id != 0:
 			continue
 		var stays := _is_under_high_ball(slot.controlled as AIPlayer)
@@ -1070,6 +1078,25 @@ func _poll_seat_actions() -> void:
 		var dir := slot.flick(RS_FLICK_ON, RS_FLICK_OFF)
 		if dir != Vector2.ZERO and not stays:
 			_switch_in_direction(slot, dir)
+
+
+## Somebody dashed while their own hand pass was in the air: they stay with the passer, and an AI
+## receiver gives it back once they are free (see LinkPlay). Another person who gets it does as they like.
+func _ask_for_return(slot: PlayerInput, passer: AIPlayer) -> void:
+	var receiver := _ball.intended_receiver as AIPlayer
+	if _last_pass_passer != passer or not _last_was_hand_pass or _ball.ball_state != Ball.State.FLYING \
+			or receiver == null or receiver.team != passer.team or receiver.is_keeper or receiver.is_human_controlled \
+			or _other_human(_roaming_humans_on(passer.team), slot) != slot:
+		return
+	passer.link.start_one_two(receiver.jersey, true)
+	_hud.show_event("One-two!", 0.6)
+
+
+## Whether a person is running on for the ball that `carrier` has, so keeps the player they have.
+func _is_awaited(carrier: AIPlayer) -> bool:
+	return _last_pass_passer != null and _last_pass_team == carrier.team and _last_pass_passer.link.is_asked \
+			and _last_pass_passer.link.is_one_two_with(carrier.jersey) \
+			and _slot_controlling(_last_pass_passer) != null
 
 
 ## True while `player` is where a dropping ball will land. Nobody is switched away from them then, as
@@ -1106,15 +1133,20 @@ func _update_human_assignment() -> void:
 			if _last_pass_team == team:
 				_last_pass_passer = null   # receiver already human-held — handoff done
 			continue
+		if _is_awaited(carrier):
+			continue
 		# Carrier is AI-driven — a human should take over.
 		var slot: PlayerInput = null
+		var passer: AIPlayer = null
 		if _last_pass_passer != null and _last_pass_team == team and carrier != _last_pass_passer:
-			var passer_slot := _slot_controlling(_last_pass_passer)
-			slot = _other_human(humans, passer_slot)
+			passer = _last_pass_passer
+			slot = _other_human(humans, _slot_controlling(passer))
 		else:
 			slot = _nearest_human(humans, carrier.global_position)
 		if slot != null:
 			_assign(slot, carrier)
+		if passer != null and _last_was_hand_pass and not passer.is_human_controlled:
+			passer.run_on_after_pass(carrier)   # and can be given it back
 		_last_pass_team   = -1
 		_last_pass_passer = null
 	_ensure_seats_assigned()
@@ -1626,6 +1658,7 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 	if _play_state == Play.SHOOTOUT:
 		return   # not part of anyone's match
 	var player := by as AIPlayer
+	_last_was_hand_pass = kind == Ball.HAND_PASS
 	if by == _ball.shooter:
 		_ball.is_two = _is_two_from(player)
 		_recorder.shot(player.stats, player.global_position.distance_to(player._goal_centre))

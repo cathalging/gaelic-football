@@ -103,7 +103,6 @@ const _INSIDE := Vector2(PitchGeometry.HALF_LENGTH, PitchGeometry.HALF_WIDTH) - 
 const GAVE_IT_TIME := 4.0        # seconds after a person's player passes in which …
 const RETURN_AHEAD := 40.0       # … they get it back only this far ahead of the ball: a one-two
 const BACK_PASS    := 60.0       # otherwise a call brings it back this far at most
-const DROPS_FROM := 0.7          # share of a kick after which it is low enough to cut out
 const RECEIVE_RANGE := 200.0   # a team-mate this close to where a human's pass lands goes to meet it
 # Off-the-ball runs — holding positions, whose turn it is to run and where to all live
 # in TeamPlanner (attack_target).
@@ -407,6 +406,11 @@ var _tired_sidestep := false   # the current shield is from a tired dash (DashRu
 var _broke_tackle := false      # …or got clear of a tackle with a dash, as an AI
 var _dash_dir  := Vector2.RIGHT   # locked direction for the current dash
 
+## The run they are on with a team-mate: a one-two, or one they were sent on.
+var link := LinkPlay.new()
+var _call_wait := 0.0       # seconds until this AI's team may call for another run
+var _shows_run := false     # for a puppet, what run_is_shown() is at the host's
+
 # Team-derived values — computed in _ready.
 var _goal_centre: Vector2
 var _attack_dir:  Vector2
@@ -528,6 +532,8 @@ func _physics_process(delta: float) -> void:
 	_solo_slow       = maxf(0.0, _solo_slow - delta)
 	leap_left        = maxf(0.0, leap_left - delta)
 	_fumble_time     = maxf(0.0, _fumble_time - delta)
+	_call_wait       = maxf(0.0, _call_wait - delta)
+	_tick_link(delta)
 
 	# Lunging into a tackle — committed until match_scene lands it.
 	if _lunge_time > 0.0:
@@ -1090,7 +1096,13 @@ func _maybe_ai_dash() -> void:
 func _run_with_ball(delta: float) -> void:
 	_carry_timer += delta
 	if _ai_kick != &"":
+		if _ai_kick == KickForecast.KICK_PASS and not _ai_kick_target.link.is_asked and _give_it_back(delta):
+			_ai_kick = &""   # the return is better than the kick they had in mind
+			return
 		_charge_ai_kick(delta)
+		return
+
+	if _give_it_back(delta):
 		return
 
 	# Settle on the ball briefly before deciding anything.
@@ -1125,12 +1137,15 @@ func _run_with_ball(delta: float) -> void:
 	_pressured_for = _pressured_for + delta if pressured else 0.0
 	var stuck := _carry_is_stuck(delta)
 
+	if _play_long_to_runner():
+		return
+
 	# Only offload when actually pressured (or grinding to a halt). Otherwise back
 	# yourself to carry — this is what leaves a defender a carrier to engage.
 	if (_pressured_for >= _tactics().composure or stuck) and _pass_cd <= 0.0:
 		var target := _best_pass_target()
 		if target and not AIBrain.should_wait_to_pass(global_position, _pass_spot(target), _enemy_positions(),
-				PassCut.EXPECTED_READ * difficulty.pass_reading):
+				_tactics().kick_bias, PassCut.EXPECTED_READ * difficulty.pass_reading):
 			_begin_ai_pass(target)
 			return
 		# No pass on, but in range — take the point on rather than running into the
@@ -1173,6 +1188,7 @@ func _begin_ai_pass(target: AIPlayer) -> void:
 	var dist := global_position.distance_to(_pass_spot(target))
 	if dist <= HAND_PASS_RANGE:
 		_ai_pass_to(target)
+		run_on_after_pass(target)
 		return
 	_ai_kick_target = target
 	_begin_ai_kick(KickForecast.KICK_PASS, BallPhysics.kick_pass_power_for_distance(dist))
@@ -1260,6 +1276,8 @@ func _off_ball_target() -> Vector2:
 func _free_off_ball_target() -> Vector2:
 	if is_press_support:
 		return _pressure_cover_target()
+	if link.is_on() and _is_team_attacking():
+		return _link_target()
 	if restart_runs != null and not is_keeper:
 		if restart_runs.has_run(team, jersey):
 			return _restart_run_target()
@@ -1522,7 +1540,12 @@ func _ai_pass_to(target: AIPlayer) -> void:
 func _pass_spot(target: AIPlayer) -> Vector2:
 	if restart_runs != null and restart_runs.has_run(target.team, target.jersey):
 		return restart_runs.meeting_point(target.jersey, target.global_position, target._run_speed())
+	if target.link.kind == LinkPlay.Kind.CALLED:
+		return LinkPlay.meeting_point(global_position, target.global_position, target.link.spot, target._run_speed())
 	var spot := target.global_position
+	if target.link.is_one_two_with(jersey):   # as they run, dash or no dash
+		spot += target.velocity.limit_length(target._run_speed()) * BallPhysics.pass_time(global_position.distance_to(spot))
+		return spot.clamp(-_INSIDE, _INSIDE)
 	if target.is_own_player:   # a person runs where they like, so meet them there
 		spot += target.velocity * BallPhysics.pass_time(global_position.distance_to(spot))
 		return spot.clamp(-_INSIDE, _INSIDE)
@@ -1641,7 +1664,7 @@ func _can_find(target: AIPlayer) -> bool:
 	if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
 			or ahead < (RETURN_AHEAD if target._gave_it > 0.0 else -BACK_PASS):
 		return false
-	var low_from := global_position if dist <= HAND_PASS_RANGE else global_position.lerp(spot, DROPS_FROM)
+	var low_from := global_position if dist <= HAND_PASS_RANGE else global_position.lerp(spot, LinkPlay.DROPS_FROM)
 	return not _pass_lane_blocked(low_from, spot)
 
 
@@ -1653,6 +1676,128 @@ func _pass_lane_blocked(from: Vector2, to: Vector2) -> bool:
 ## Distance from `pos` to the nearest opponent — a read on how open a spot is.
 func _nearest_enemy_to(pos: Vector2) -> float:
 	return AIBrain.nearest_distance(pos, _enemy_positions())
+
+
+# ── Working with a team-mate (see LinkPlay) ───────────────────────────────────
+
+## A run together is over once the ball is lost, or somebody else on the team has it.
+func _tick_link(delta: float) -> void:
+	if not link.is_on():
+		return
+	link.tick(delta)
+	var carrier := ball.carrier as AIPlayer
+	if is_carrying or is_down() or _stun_timer > 0.0 \
+			or (carrier != null and (carrier.team != team or carrier.jersey != link.mate)):
+		link.stop()
+
+
+## Keep going after a hand pass to `receiver`, for the return, if it would leave an opponent behind.
+func run_on_after_pass(receiver: AIPlayer) -> void:
+	if _tactics().link_play > 0.0 and not is_keeper and not receiver.is_keeper \
+			and not link.is_on() and LinkPlay.runs_on(global_position, receiver.global_position,
+			_goal_centre, _attack_dir, _enemy_positions()):
+		link.start_one_two(receiver.jersey, false)
+
+
+## Give the ball back to whoever passed it and ran on, if they are free. Returns true if this
+## carrier has nothing else to decide now: it went, or a person is waiting for it.
+func _give_it_back(delta: float) -> bool:
+	for t in teammates:
+		var passer := t as AIPlayer
+		if passer == self or not passer.link.is_one_two_with(jersey):
+			continue
+		var asked := passer.link.is_asked
+		if _carry_timer >= LinkPlay.RETURN_DELAY and LinkPlay.is_return_on(global_position, _pass_spot(passer),
+				_goal_centre, _enemy_positions(), asked):
+			if asked:
+				_begin_ai_pass(passer)   # which may be a kick
+			else:
+				_ai_pass_to(passer)
+			return true
+		if not asked:
+			return false
+		_ai_solo()   # and wait for them to get ahead
+		_move_dir(_carry_steer_dir(), _carry_speed() * LinkPlay.HOLD_UP, delta)
+		return true
+	return false
+
+
+## Kick to the runner this AI sent, once the ball is on, or send one. Returns true if it kicks.
+func _play_long_to_runner() -> bool:
+	if _tactics().link_play <= 0.0 or is_keeper or _pass_cd > 0.0:
+		return false
+	for t in teammates:
+		var runner := t as AIPlayer
+		if not runner.link.is_called_by(jersey):
+			continue
+		var charging := LinkPlay.charge_time(global_position, _pass_spot(runner))
+		var spot := LinkPlay.meeting_point(global_position, runner.global_position, runner.link.spot,
+				runner._run_speed(), charging)
+		if _nearest_enemy_distance() > LinkPlay.CLOSING_IN \
+				or not LinkPlay.is_ball_on(global_position, spot, _enemy_positions()):
+			return false
+		_begin_ai_pass(runner)
+		return true
+	if _call_wait <= 0.0 and _carry_timer >= LinkPlay.CALL_AFTER \
+			and global_position.distance_to(_goal_centre) > LinkPlay.CALL_FROM and \
+			LinkPlay.is_time_to_call(_nearest_enemy_distance()):
+		send_runner(Vector2.ZERO)
+	return false
+
+
+## Send a team-mate on a run for a long ball: whoever `aim` points at, or for an AI (zero) the
+## forward with the most space. Returns them, or null if there is nobody to send.
+func send_runner(aim: Vector2) -> AIPlayer:
+	var best: AIPlayer = null
+	var best_score := -INF
+	var best_spot := Vector2.INF
+	var enemy_pos := _enemy_positions()
+	for t in teammates:
+		var tm := t as AIPlayer
+		if tm == self or tm.is_keeper or tm.is_down() or tm.is_human_controlled \
+				or tm.link.kind == LinkPlay.Kind.CALLED \
+				or (aim == Vector2.ZERO and (tm.link.is_on() or not tm._is_attacker())):
+			continue
+		var spot := LinkPlay.run_into_space(tm.global_position, _goal_centre, _attack_dir, enemy_pos)
+		var score := LinkPlay.call_score(global_position, tm.global_position, spot, _goal_centre, enemy_pos, aim)
+		if score > best_score:
+			best_score = score
+			best       = tm
+			best_spot  = spot
+	for t in teammates:
+		(t as AIPlayer)._call_wait = LinkPlay.wait_after_call(_tactics())
+	if best != null:
+		best.link.start_called(jersey, best_spot,
+				LinkPlay.AI_CALLED_TIME if aim == Vector2.ZERO else LinkPlay.CALLED_TIME)
+	return best
+
+
+## Where a run with a team-mate takes this player now.
+func _link_target() -> Vector2:
+	var target := link.spot
+	if link.kind == LinkPlay.Kind.ONE_TWO:
+		var receiver := _receiver_of_one_two()
+		if receiver == null:
+			return global_position
+		target = LinkPlay.return_run(global_position, receiver.global_position, _goal_centre)
+	if global_position.distance_to(target) > TeamPlanner.BURST_MIN_DISTANCE:
+		_maybe_dash(target - global_position)
+	return target
+
+
+func _receiver_of_one_two() -> AIPlayer:
+	for t in teammates:
+		if link.is_one_two_with((t as AIPlayer).jersey):
+			return t
+	return null
+
+
+## Whether to mark this player as running for the ball, for a person on their team who has it.
+func run_is_shown() -> bool:
+	if is_puppet:
+		return _shows_run
+	var carrier := ball.carrier as AIPlayer
+	return link.is_on() and carrier != null and carrier.team == team and carrier.is_human_controlled
 
 
 # ── Human-controlled input ────────────────────────────────────────────────────
@@ -2238,6 +2383,8 @@ func reset_for_restart(pos: Vector2) -> void:
 	_fumble_time     = 0.0
 	running_onto_ball = false
 	end_lunge()
+	link.stop()
+	_call_wait       = 0.0
 	_dash_time       = 0.0
 	_dash_cd         = 0.0
 	_pass_cd         = 0.0
@@ -2425,7 +2572,8 @@ func marks() -> int:
 	for mark: Array in [[MatchSnapshot.Mark.STUNNED, _stun_timer > 0.0], [MatchSnapshot.Mark.JOCKEYING, _jockeying],
 			[MatchSnapshot.Mark.TACKLE_SPENT, _tackle_cd > 0.0], [MatchSnapshot.Mark.WINDING_UP, tackle_windup > 0.0],
 			[MatchSnapshot.Mark.CATCH_ON, catch_on], [MatchSnapshot.Mark.CALLING, calling > 0.0],
-			[MatchSnapshot.Mark.OPEN, is_open], [MatchSnapshot.Mark.DOWN, is_down()]]:
+			[MatchSnapshot.Mark.OPEN, is_open], [MatchSnapshot.Mark.DOWN, is_down()],
+			[MatchSnapshot.Mark.RUNNING, run_is_shown()]]:
 		if mark[1]:
 			out |= mark[0]
 	return out
@@ -2440,6 +2588,7 @@ func show_marks(bits: int) -> void:
 	catch_on      = bits & MatchSnapshot.Mark.CATCH_ON != 0
 	calling       = float(bits & MatchSnapshot.Mark.CALLING != 0)
 	is_open       = bits & MatchSnapshot.Mark.OPEN != 0
+	_shows_run    = bits & MatchSnapshot.Mark.RUNNING != 0
 	_down_time    = float(bits & MatchSnapshot.Mark.DOWN != 0)
 	leap_left     = (bits / MatchSnapshot.Mark.LEAP & MatchSnapshot.LEAP_STEPS) * LEAP_TIME / MatchSnapshot.LEAP_STEPS
 	ring_phase    = mini(bits / MatchSnapshot.Mark.RING & 7, TackleRules.Phase.size() - 1) as TackleRules.Phase
