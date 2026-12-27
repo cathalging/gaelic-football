@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/transfers_panel.tscn" id="transfers"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/club_panel.tscn" id="club"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/board_panel.tscn" id="board"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/clubs_panel.tscn" id="clubs"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/managers_panel.tscn" id="managers"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
@@ -254,6 +255,11 @@ layout_mode = 2
 visible = false
 
 [node name="BoardPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("board")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="ClubsPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("clubs")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

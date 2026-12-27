@@ -509,6 +509,15 @@ func allow_sacking(allowed: bool) -> void:
 	_deal(DecisionRules.SET_SACKING, [int(allowed)])
 
 
+## Call a club player up to the managed county's panel, or let one go back to their club.
+func call_up(player_id: int) -> void:
+	_deal(DecisionRules.CALL_UP, [player_id])
+
+
+func drop_player(player_id: int) -> void:
+	_deal(DecisionRules.DROP_PLAYER, [player_id])
+
+
 func build_academy() -> void:
 	_deal(DecisionRules.BUILD_ACADEMY, [])
 

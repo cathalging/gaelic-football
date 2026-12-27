@@ -11,6 +11,8 @@ class_name SeasonRecord
 @export var second_cup_winner: ClubData = null
 ## Winners of each province, in the order of CountyWorld.PROVINCES.
 @export var provincial_champions: Array[ClubData] = []
+## Who won the club championship of the managed county, by name because clubs don't last for ever.
+@export var club_champions: String = ""
 ## The club managed at the end of the season, or null in careers from before this was kept.
 @export var managed_club: ClubData = null
 ## The managed club's division and league position that season.

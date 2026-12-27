@@ -53,7 +53,7 @@ static func round_at(career: Career, week: int) -> int:
 static func round_name(career: Career, week: int) -> String:
 	if week > 0 and week == provincial_replay_week(career):
 		return "Provincial replays"
-	if round_at(career, week) > FINAL and replay_weeks(career) > 0 and week <= LeagueRules.last_round(career):
+	if round_at(career, week) > FINAL and replay_weeks(career) > 0 and week <= LeagueRules.main_season_end(career):
 		return "All-Ireland final replay"
 	return ROUND_NAMES[clampi(round_at(career, week), 0, FINAL)]
 
@@ -62,13 +62,14 @@ static func round_name(career: Career, week: int) -> String:
 
 ## What happens if a match is level at full time.
 static func ending_of(f: FixtureData) -> MatchEnding.Rule:
-	if f.cup == "" or f.cup == SeriesRules.NAME:
+	if f.cup == "" or f.cup == SeriesRules.NAME or (ClubChampionship.is_club_match(f) and not f.is_final):
 		return MatchEnding.Rule.DRAW
 	return MatchEnding.Rule.EXTRA_TIME if can_be_replayed(f) else MatchEnding.Rule.PENALTIES
 
 
 static func can_be_replayed(f: FixtureData) -> bool:
-	return not f.is_replay and f.cup != TAILTEANN and f.competition == "%s final" % f.cup
+	return not f.is_replay and f.cup != TAILTEANN and not ClubChampionship.is_club_match(f) \
+			and f.competition == "%s final" % f.cup
 
 
 ## The week of this season's provincial replays, or 0 if there are none.

@@ -41,6 +41,10 @@ const SCOUT := "scout"                ## and 1 to have them watched, or 0 to sto
 ## Nothing with it: build the academy up a level.
 const BUILD_ACADEMY := "build_academy"
 
+# In county careers. Each has a player id (see CountyClubs).
+const CALL_UP := "call_up"
+const DROP_PLAYER := "drop_player"
+
 
 ## Carry out the decision, as the manager of the club it is for. Returns false, with the career
 ## unchanged, if it isn't allowed.
@@ -79,6 +83,10 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 				return false
 			career.can_be_sacked = d.numbers[0] == 1
 			return true
+		CALL_UP:
+			return d.numbers.size() == 1 and CountyClubs.call_up(career, club, d.numbers[0])
+		DROP_PLAYER:
+			return d.numbers.size() == 1 and CountyClubs.drop(career, club, d.numbers[0])
 		READY:
 			return d.numbers.size() == 1 and set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)

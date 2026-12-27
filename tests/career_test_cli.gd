@@ -47,7 +47,7 @@ func _test_old_saves() -> void:
 	_check(career.current_round == 4 and career.managed_club.club_name == "Kerry"
 			and career.managed_club.squad[3].display_name == "Keeper Of Saves", "its progress is kept")
 	_check(career.world == Career.COUNTY and career.leagues.size() == 4
-			and career.managed_club.id == 1 and career.next_club_id == 33, "leagues and ids are added")
+			and career.managed_club.id == 1 and career.next_club_id == 33 + CountyClubs.CLUBS, "leagues and ids are added")
 	_check(LeagueRules.table(career, 1)[0].played == 3, "its results still count")
 	for p in career.managed_club.squad:
 		_check(p.potential >= SquadRules.natural_rating(p), "players get a potential")

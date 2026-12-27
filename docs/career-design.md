@@ -257,12 +257,18 @@ outside servers, and friends join by the same address as now.
 *Recommended.* Play some shared careers first. If simulating the meetings is what everyone complains about,
 build the Quick Play trial.
 
-### 7. Club and County — championship done
+### 7. Club and County — under way
 
 - [x] Provincial championships, the All-Ireland series and the Tailteann Cup, as played in 2026 and
   2027 (`ChampionshipRules`). Left out: New York, neutral venues, weekends when only some
   counties play, and the seeding of provincial semi-finals.
-- [ ] Invented clubs in each county, and players shared between club and county.
+- [x] Eight invented clubs in each county a person manages (`CountyClubs`), whose best players are the
+  county's. The manager calls players up and lets them go, with a panel of 24 to 32. The other counties
+  have no clubs, which keeps saves small.
+- [x] A club championship in the autumn (`ClubChampionship`): two groups of four, semi-finals and a final.
+- [ ] Taking charge of a club for the autumn.
+- [ ] Provincial and All-Ireland club championships.
+- [ ] The pull between club and county during the county season.
 - [x] Something at stake for a county manager: a county board with a league and a championship target,
   the sack and offers from other counties (`CountyBoard`). The sack can be turned off.
 

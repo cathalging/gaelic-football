@@ -25,14 +25,31 @@ func show_fixtures(fixtures: Array[FixtureData], managed: ClubData) -> void:
 		if cups.size() > 1 and f.cup != cup:
 			cup = f.cup
 			_add_heading(cup)
-		var item := create_item()
-		item.set_text(1, f.home.club_name)
-		item.set_text_alignment(1, HORIZONTAL_ALIGNMENT_RIGHT)
-		item.set_text(2, LeagueRules.score_text(f) + MatchEnding.short_text(f.result))
-		item.set_text_alignment(2, HORIZONTAL_ALIGNMENT_CENTER)
-		item.set_text(3, f.away.club_name)
-		if f.home == managed or f.away == managed:
-			item.select(0)
+		_add_match(f, managed)
+
+
+## The matches of a club championship, with a heading for each round. `fixtures` are in the order they are played.
+func show_club_rounds(career: Career, fixtures: Array[FixtureData], managed: ClubData) -> void:
+	clear()
+	create_item()
+	_fit_scores(fixtures)
+	var week := 0
+	for f in fixtures:
+		if f.round_number != week:
+			week = f.round_number
+			_add_heading(ClubChampionship.SHORT_NAMES[ClubChampionship.round_at(career, week) - 1])
+		_add_match(f, managed)
+
+
+func _add_match(f: FixtureData, managed: ClubData) -> void:
+	var item := create_item()
+	item.set_text(1, f.home.club_name)
+	item.set_text_alignment(1, HORIZONTAL_ALIGNMENT_RIGHT)
+	item.set_text(2, LeagueRules.score_text(f) + MatchEnding.short_text(f.result))
+	item.set_text_alignment(2, HORIZONTAL_ALIGNMENT_CENTER)
+	item.set_text(3, f.away.club_name)
+	if f.home == managed or f.away == managed:
+		item.select(0)
 
 
 ## Leave room for how the matches ended, if any went past full time.
