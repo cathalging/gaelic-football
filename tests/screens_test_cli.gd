@@ -83,7 +83,7 @@ func _check_hub(label: String) -> void:
 		await _check_screen("%s, %s" % [label, nav.text])
 		for button: Button in panel.find_children("*", "Button", true, false):
 			if button.text in ["Instructions", "Kickouts", "Frees", "Saved", "Best in the league", "Match reports",
-					"Talk to this player, or set their training", "Change name or look", "Championship"]:
+					"Talk to this player, or set their training", "Change name or look", "Relations", "Championship"]:
 				button.pressed.emit()
 				await _check_screen("%s, %s" % [label, button.text])
 	await _press(KEY_ESCAPE)

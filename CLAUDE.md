@@ -340,7 +340,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   a draw, and `Shootout` the penalties, for the played match, `MatchRunner` and `MatchSimulator`. A new caller must
   pass on `ChampionshipRules.ending_of(fixture)`. A level provincial or All-Ireland final is replayed in a week of its
   own, which moves the rounds after it: so ask `ChampionshipRules.week_of()`, `round_at()` and `Calendar.day_of()`,
-  never count weeks. A played shoot-out is the `SHOOTOUT` play state of the match scene. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
+  never count weeks. A played shoot-out is the `SHOOTOUT` play state of the match scene. `PenaltyDuel` is an AI's kick against a
+  person in goal: `TELL` is how long they have to read it. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/level_match_test_cli.gd`.
 - **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
@@ -402,7 +403,11 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   (never in `Career.clubs`), and a county player is the same `PlayerData` in both squads (`PlayerData.home_club`). So
   anything done to every player must not reach them twice. `ClubChampionship` is their autumn, after
   `LeagueRules.main_season_end()`, which is the end of the season for anything about counties; `last_round()` is the
-  end of the year. Ask `LeagueRules.seen_fixtures()` for a week's matches to show. Check with
+  end of the year. Ask `LeagueRules.seen_fixtures()` for a week's matches to show.
+  In an `AutumnClub` the manager runs a club for those weeks: `Career.managed_club` is the club, and
+  `Managers.county_of()` or `CountyClubs.own_county()` the county. Its division is 0, so use `LeagueRules.table_of()`,
+  `competition_name()` and `rivals_of()`. If it wins the county, `ProvincialClubs` adds weeks to the year.
+  `ClubTerms` moves `ClubData.goodwill`, what a club thinks of the county manager. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/club_championship_test_cli.gd`.
 - **Early deals.** `EarlyDeals`: once the last window has closed, a player in the last season of their contract can
   agree to join another club next season (`PlayerData.next_club`). `ProSeason.turn_over()` moves them.
@@ -518,7 +523,8 @@ Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.
 a script that extends `match_scene.gd`. So everything in it is the real match, at the chosen difficulty.
 
 - **What it replaces.** Only what comes next in a match: scores, the ball going out, whistles and the clock. It
-  overrides `_score_for_*`, `_check_out_of_bounds`, `_check_shot_block`, `_begin_restart_runs`, `_settle_high_ball` and `_blow_whistle`. If you rename one of
+  overrides `_score_for_*`, `_check_out_of_bounds`, `_check_shot_block`, `_begin_restart_runs`, `_settle_high_ball`, `_judge_penalty`,
+  `_next_penalty` and `_blow_whistle`. If you rename one of
   those in `match_scene.gd`, or give it other arguments, change it there too.
 - **Drills** are `Drill`s, one script for each kind in `scenes/training/drills/`. A drill places players and judges the
   attempt with `ground.succeed()`, `fail()` or `try_again()`. It must never move the ball or decide a contest, so

@@ -16,6 +16,8 @@ class_name ClubData
 @export var squad: Array[PlayerData] = []
 ## For a club inside a county, the county's id (see CountyClubs). 0 = not one.
 @export var county_id: int = 0
+## What such a club thinks of the county's manager (0–100, see ClubTerms).
+@export var goodwill: int = 50
 ## Three-letter name for tight spaces, e.g. "KER".
 @export var short_name: String = ""
 ## Roughly how good the squad is (0–100). Used to generate players, not in matches.

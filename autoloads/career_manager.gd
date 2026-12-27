@@ -262,6 +262,18 @@ func simulate_round() -> void:
 	_close_round()
 
 
+## Finish the rounds of the club championship that have no match for the manager, all at once. Not for
+## shared careers, where the others may have matches.
+func skip_autumn() -> void:
+	if _closing or is_shared() or not ClubChampionship.can_skip(active_career):
+		return
+	pause_background()
+	while ClubChampionship.can_skip(active_career):
+		WeekRules.finish_week(active_career)
+	_prepare_round()
+	_start_week()
+
+
 ## True while the round's last results are being worked out.
 func is_closing_round() -> bool:
 	return _closing

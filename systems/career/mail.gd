@@ -151,7 +151,9 @@ static func _notes(career: Career) -> void:
 	var rival := Press.other_side(last, club).club_name
 	var run := Press.run_of_results(career)
 	var margin := Press.last_margin(career)
-	if run == Press.RUN:
+	if club.county_id != 0:   # a club for the autumn has no board to please
+		pass
+	elif run == Press.RUN:
 		_note(career, People.CHAIR, "Three in a row", "I just wanted to say well done. You can feel it around the place. The board's target was to %s, and people have begun to believe it." % _aim(club))
 	elif run == -Press.RUN:
 		_note(career, People.CHAIR, "Three defeats", "I am getting phone calls. I tell people that you know what you are doing.\n\nThe board asked you to %s. We still expect it." % _aim(club))
@@ -224,8 +226,8 @@ static func _subject(career: Career, when: String, rng: RandomNumberGenerator) -
 	var last := Press.last_match(career)
 	var is_so := f != null
 	match when:
-		"county", "county_young": is_so = is_so and club.is_county
-		"pro", "pro_young":       is_so = is_so and not club.is_county
+		"county", "county_young": is_so = is_so and career.world == Career.COUNTY
+		"pro", "pro_young":       is_so = is_so and career.world == Career.PRO
 		"away":                   is_so = is_so and f.away == club
 		"home_match":             is_so = is_so and f.home == club
 		"won":                    is_so = is_so and last != null and LeagueRules.outcome(last, club) > 0

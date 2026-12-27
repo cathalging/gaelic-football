@@ -163,17 +163,20 @@ func _refresh() -> void:
 	for i in m.choices.size():
 		var button := Button.new()
 		button.text = m.choices[i]
-		button.custom_minimum_size.y = 60
+		button.custom_minimum_size.y = 60 if m.choices.size() <= 3 else 50
+		if m.choices.size() > 3:
+			button.theme_type_variation = &"SmallButton"
 		button.pressed.connect(func() -> void: answered.emit(m.id, i))
 		%Answers.add_child(button)
 
 
 func _show_sender(m: InboxMessage) -> void:
 	%Sender.visible = m != null and m.sender != ""
+	%Date.visible = not %Sender.visible
 	if not %Sender.visible:
 		return
 	%SenderName.text = m.sender
-	%SenderJob.text = m.sender_job
+	%SenderJob.text = "%s, %s" % [m.sender_job, %Date.text]
 	var club := DecisionRules.club_by_id(_career, m.sender_club)
 	var player := TransferRules.player_by_id(_career, m.sender_player) if m.sender_player != 0 else null
 	if player != null:

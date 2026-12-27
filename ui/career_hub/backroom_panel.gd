@@ -9,7 +9,9 @@ var _career: Career = null
 func show_career(career: Career) -> void:
 	_career = career
 	var club := career.managed_club
-	if club.is_county:
+	if club.county_id != 0:
+		%Cost.text = "Your helpers are with the county. They will be there when you go back."
+	elif club.is_county:
 		var left := Backroom.levels_allowed(club) - Backroom.levels_used(club)
 		%Cost.text = "Your board pays for %d levels of help, wherever you want it. %s A bigger county gets more, and so does one with a delighted board." % [
 				Backroom.levels_allowed(club), "You have %d left." % left if left > 0 else "All of it is in use."]

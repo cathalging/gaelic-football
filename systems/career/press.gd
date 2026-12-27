@@ -135,7 +135,7 @@ static func _subject(career: Career, when: String, rng: RandomNumberGenerator) -
 		"bottom":
 			is_so = career.current_round > 4 and next.division != 0 and LeagueRules.league_of(career, club).below != 0 \
 					and LeagueRules.position_of(career, club) > LeagueRules.clubs_in(career, club.division).size() - 2
-		"board_worried": is_so = club.board_confidence < Finance.WORRIED + 10 and career.can_be_sacked
+		"board_worried": is_so = club.county_id == 0 and club.board_confidence < Finance.WORRIED + 10 and career.can_be_sacked
 		"window":        is_so = career.world == Career.PRO and TransferRules.is_window_open(career)
 		"star", "youngster", "left_out", "out_of_form", "injury", "veteran":
 			player = player_who(career, when, rng)

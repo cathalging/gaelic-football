@@ -33,7 +33,10 @@ static func level(club: ClubData, job: int) -> int:
 
 
 ## Every job there is at a club: amateurs sign nobody, so a county has no use for scouts.
+## Helpers stay with the county when its manager takes a club for the autumn.
 static func jobs_at(club: ClubData) -> Array:
+	if club.county_id != 0:   # one of the clubs in a county, for the autumn
+		return []
 	return range(JOBS.size() - 1) if club.is_county else range(JOBS.size())
 
 

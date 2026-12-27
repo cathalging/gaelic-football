@@ -6,6 +6,8 @@ signal play_requested
 signal watch_requested
 signal simulate_requested
 signal next_season_requested
+## Play out the rest of the year, which has no matches for the manager.
+signal skip_requested
 ## A manager who has finished wants to go back to their week.
 signal reopen_requested
 ## A sacked manager wants to see who will have them.
@@ -45,6 +47,10 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 	%Jobs.visible = career.is_sacked
 	%Simulate.text = "Simulate" if fixture != null \
 			else "Simulate %s" % LeagueRules.round_name_in_text(career, career.current_round)
+	if ClubChampionship.is_on(career) and fixture == null:
+		%Simulate.text = "Simulate %s" % ClubChampionship.short_name(
+				ClubChampionship.round_at(career, career.current_round)).to_lower()
+	%Skip.visible = not is_shared and ClubChampionship.can_skip(career)
 	if is_shared and not can_kick_off:
 		%Simulate.text = "Finish my week"
 	%NextSeason.visible = LeagueRules.is_season_over(career)
@@ -68,10 +74,11 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 			results.push_front(f)
 	%ResultList.show_fixtures(results, club)
 	_show_jobs(career)
+	%Aim.visible = club.county_id == 0 and not ClubChampionship.is_on(career)
 	%Aim.text = "The board's target: %s" % (CountyBoard.championship_aim_text(club) if club.is_county \
 			and career.current_round > LeagueRules.league_rounds(career) + 1 else Finance.aim_text(club).to_lower())
-	%TableHeading.text = LeagueRules.league_of(career, club).league_name
-	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
+	%TableHeading.text = LeagueRules.competition_name(career, club) if club.county_id == 0 else "Your group"
+	%LeagueTable.show_rows(LeagueRules.table_of(career, club), club)
 
 
 ## What is worth doing before the match, each a button that goes there.
@@ -109,7 +116,7 @@ func _jobs(career: Career) -> Array[Array]:
 		out.append(["BainisteoirButton", "Say who you are"])
 	elif manager.profile.points > 0:
 		out.append(["BainisteoirButton", "Improve a skill"])
-	if club.staff.is_empty() or (club.is_county and Backroom.levels_used(club) < Backroom.levels_allowed(club)):
+	if club.county_id == 0 and (club.staff.is_empty() or club.is_county and Backroom.levels_used(club) < Backroom.levels_allowed(club)):
 		out.append(["BackroomButton", "Hire some help"])
 	return out.slice(0, MOST_JOBS)
 
@@ -155,16 +162,17 @@ func _show_waiting(career: Career, fixture: FixtureData) -> void:
 func _show_match(career: Career, f: FixtureData) -> void:
 	var club := career.managed_club
 	var opponent := f.away if f.home == club else f.home
-	%Heading.text = f.competition if f.is_final \
+	%Heading.text = "%s: %s" % [Calendar.date_text(career, f.day), f.competition] if club.county_id != 0 \
+			else f.competition if f.is_final \
 			else "%s: round %d of %d" % [Calendar.date_text(career, f.day), f.round_number,
 			LeagueRules.league_rounds(career)]
 	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name]
 	var detail := "Team ratings: %s %d, %s %d." % [club.club_name, SquadRules.team_rating(club),
 			opponent.club_name, SquadRules.team_rating(opponent)]
-	if career.current_round > 1 and opponent.division == club.division:
+	if LeagueRules.table_of(career, club)[0].played > 0 and not (f.is_final and club.county_id != 0) and opponent.division == club.division:
 		detail += " %s are %s in the table." % [opponent.club_name,
 				PlayerWords.ordinal(LeagueRules.position_of(career, opponent))]
-	if f.cup != "":
+	if ChampionshipRules.ending_of(f) != MatchEnding.Rule.DRAW:
 		detail += " If it ends level, there is extra time and then %s." % (
 				"a replay" if ChampionshipRules.can_be_replayed(f) else "penalties")
 	elif f.is_final:
@@ -200,9 +208,14 @@ func _show_no_match(career: Career) -> void:
 	%Heading.text = matches[0].competition if not matches.is_empty() else ""
 	%Match.text = "\n".join(names)
 	if ClubChampionship.is_on(career):
-		%Heading.text = "%s: %s" % [Calendar.date_text(career, career.current_day), ClubChampionship.name_in(club)]
+		%Heading.text = "%s: %s" % [Calendar.date_text(career, career.current_day), matches[0].cup \
+				if not matches.is_empty() else ClubChampionship.name_in(CountyClubs.own_county(career))]
 		if matches.size() != 1:
-			%Match.text = ClubChampionship.SHORT_NAMES[ClubChampionship.round_at(career, career.current_round) - 1]
+			%Match.text = ClubChampionship.short_name(ClubChampionship.round_at(career, career.current_round))
+		if club.county_id != 0:
+			%Detail.text = "%s are out of the championship. You are back with %s when it is over." % [
+					club.club_name, CountyClubs.own_county(career).club_name]
+			return
 		%Detail.text = "The county season is over, and your players are with their clubs. Look out for others who could do a job for you: you can call them up on the Clubs screen."
 		return
 	if career.world == Career.COUNTY and matches.any(func(f: FixtureData) -> bool: return f.cup != ""):
@@ -306,6 +319,10 @@ func _on_simulate_pressed() -> void:
 
 func _on_jobs_pressed() -> void:
 	jobs_requested.emit()
+
+
+func _on_skip_pressed() -> void:
+	skip_requested.emit()
 
 
 func _on_next_season_pressed() -> void:

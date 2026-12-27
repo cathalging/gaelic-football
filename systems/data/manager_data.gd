@@ -12,6 +12,11 @@ class_name ManagerData
 @export var life: PlayerLifeData = null
 ## The club they run, or play for. Its line-up, tactics and scouts' notes are on the club itself.
 @export var club: ClubData = null
+## Their county, while they are in charge of one of its clubs for the autumn (see AutumnClub). `club`
+## is that club then. null the rest of the time.
+@export var county: ClubData = null
+## ClubData.id of the last club they had for an autumn. 0 = none.
+@export var autumn_club: int = 0
 ## Messages to them, newest first.
 @export var inbox: Array[InboxMessage] = []
 ## Their dealings this window.
