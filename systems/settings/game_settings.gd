@@ -18,7 +18,7 @@ var fullscreen := false
 var window_size := DEFAULT_WINDOW
 var volumes: Dictionary[StringName, float] = {&"Master": 1.0, &"Effects": 1.0, &"Crowd": 1.0}
 
-## What was typed last to join a friend's career.
+## What was typed last to join a friend's career, or to start one.
 var friend_address := ""
 var manager_name := ""
 
