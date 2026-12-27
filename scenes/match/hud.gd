@@ -13,6 +13,7 @@ signal cued(what: StringName, args: Array)
 
 var _clock_label:  Label = null
 var _status_label: Label = null
+var _power_words := Label.new()   # what kind of shot it is, over the power bar
 
 # Possession indicator (top-left) — built in code.
 var _poss_label: Label = null
@@ -59,6 +60,7 @@ func _ready() -> void:
 	_power_bar.visible   = false
 	_event_label.visible = false
 	_power_bar.draw.connect(_draw_power_stages)
+	_setup_power_words()
 	update_score(0, 0, 0, 0)
 	_setup_clock_label()
 	_setup_score_backing()
@@ -233,13 +235,27 @@ func _draw_power_span(inner: Rect2, from: float, to: float, colour: Color) -> vo
 				Vector2(inner.size.x * (to - from), inner.size.y)), colour)
 
 
-## Show the power bar filled 0..1. Called every frame while a button is held.
-func set_power(value: float) -> void:
+func _setup_power_words() -> void:
+	_power_words.visible = false
+	_power_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_power_words.theme_type_variation = &"SmallLabel"
+	_power_words.add_theme_color_override("font_outline_color", MatchSprites.OUTLINE)
+	_power_words.add_theme_constant_override("outline_size", 8)
+	_power_bar.add_child(_power_words)
+	_power_words.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_power_words.position.y = -40.0
+
+
+## Show the power bar filled 0..1, with `words` over it. Called every frame while a button is held.
+func set_power(value: float, words := "") -> void:
+	_power_words.text = words
+	_power_words.visible = words != ""
 	_power_bar.visible = true
 	_power_bar.value   = clampf(value, 0.0, 1.0) * 100.0
 
 
 func hide_power() -> void:
+	_power_words.visible = false
 	_power_bar.visible = false
 
 

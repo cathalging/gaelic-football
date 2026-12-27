@@ -25,3 +25,8 @@ var last_touch_team := -1
 var is_goal_attempt := false
 var from_set_piece := false  # mirrors Ball.from_set_piece
 var wind := Vector2.ZERO
+var curl := Vector2.ZERO     # mirrors Ball.curl
+
+
+func drift() -> Vector2:
+	return wind + curl

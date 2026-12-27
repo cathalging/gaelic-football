@@ -5,6 +5,8 @@ extends Drill
 const WAIT := 3.0   # seconds after the shot before it is given up on
 
 var _for_goal := false
+var _is_curler := false
+var _way := 0.0   # up or down the pitch, for a run that takes their good foot
 var _for_two := false
 var _struck_at := -1.0
 
@@ -15,9 +17,25 @@ static func points() -> ShootingDrill:
 	d.title = "Kick a point"
 	d.aim = "Kick the ball over the bar"
 	d.how = [
-		"{aim} between the posts, hold {shoot} and let go in the green.",
+		"Run at the posts, hold {shoot} and let go in the green. {line_up}.",
 		"The ring shows where the ball will cross the line. White is good and red is going wide.",
 		"The dots either side of the ring show how far it could stray. Shots are safest close in, with nobody near you.",
+	]
+	return d
+
+
+static func curler() -> ShootingDrill:
+	var d := ShootingDrill.new()
+	d._is_curler = true
+	d.id = &"curler"
+	d.title = "Curl a point"
+	d.aim = "Run across the goal and curl one over the bar"
+	d.hint = "Run the way of the ring, then hold {shoot}. {line_up}"
+	d.how = [
+		"Run across the goal, not at it, and hold {shoot}. You keep running that way. {line_up}.",
+		"Running to the right takes the right foot, and to the left the left. The words over the power bar say if it is the strong one.",
+		"From out wide, a curler on the strong foot is the safest shot there is. On the weak foot it can go anywhere.",
+		"Defenders tackle quicker while you shoot. Dash to pull out of it.",
 	]
 	return d
 
@@ -57,7 +75,12 @@ func set_up() -> void:
 	var from := Vector2(PitchGeometry.HALF_LENGTH, 0.0) + Vector2.LEFT.rotated(ground.rng.randf_range(-0.4, 0.4)) * out if _for_two \
 			else _around(Vector2(PitchGeometry.HALF_LENGTH - 165.0, 0.0), Vector2(20.0, 80.0)) if _for_goal \
 			else _around(Vector2(PitchGeometry.HALF_LENGTH - 250.0, 0.0), Vector2(70.0, 170.0))
-	ground.place(ground.trainee, from)
+	if _is_curler:   # attacking to the right, down the screen is to their right
+		_way = -1.0 if ground.trainee.data.foot == PlayerData.Foot.LEFT else 1.0
+		from = Vector2(PitchGeometry.HALF_LENGTH - ground.rng.randf_range(180.0, 230.0),
+				-_way * ground.rng.randf_range(230.0, 290.0))
+		ground.point_at(from + Vector2(20.0, _way * 150.0))
+	ground.place(ground.trainee, from, Vector2(0.0, _way))
 	ground.give_ball(ground.trainee)
 	_struck_at = -1.0
 
@@ -73,12 +96,20 @@ func on_struck(by: AIPlayer, _kind: StringName) -> void:
 	_struck_at = elapsed
 	if not ground.is_shot():
 		ground.fail("That was a pass. Use {shoot}")
+		return
+	var bend := by._bend(by.aim_dir)
+	if _is_curler and bend == 0.0:
+		ground.fail("That was a straight one. Be running across the goal when you press {shoot}")
+	elif _is_curler and signf(bend) != _way:
+		ground.fail("That was the weak foot. Run the other way")
 
 
 func on_score(by_us: bool, is_goal: bool) -> void:
 	if not by_us:
 		return
-	if _for_two and not is_goal and not ground.is_two():
+	if _is_curler and not is_goal:
+		ground.succeed("What a curler!")
+	elif _for_two and not is_goal and not ground.is_two():
 		ground.try_again("Only one point: you were inside the arc")
 	elif is_goal == _for_goal:
 		ground.succeed("Goal!" if is_goal else "Two points!" if _for_two else "Over the bar!")

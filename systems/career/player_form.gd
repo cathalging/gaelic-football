@@ -17,6 +17,7 @@ var skin := 0                ## a place in Appearance.skin_colors()
 var hair := 0                ## a LookData.Hair
 var hair_color := 0          ## a place in Appearance.hair_colors()
 var has_beard := false
+var foot := 0                ## a PlayerData.Foot
 
 
 func has_name() -> bool:
@@ -34,20 +35,22 @@ func look() -> LookData:
 
 
 func make() -> PlayerData:
-	return PlayerCareerFactory.new_player(first_name, surname, nationality,
+	var p := PlayerCareerFactory.new_player(first_name, surname, nationality,
 			PlayerCareerFactory.POSITIONS[position], kind, look())
+	p.foot = foot as PlayerData.Foot
+	return p
 
 
 func to_data() -> Dictionary:
 	return {"names": [first_name, surname, nationality, province],
-			"choices": [position, kind, build, skin, hair, hair_color, int(has_beard)]}
+			"choices": [position, kind, build, skin, hair, hair_color, int(has_beard), foot]}
 
 
 ## The form in a message, or null if it makes no sense.
 static func from_data(data: Dictionary) -> PlayerForm:
 	var names: Variant = data.get("names")
 	var choices: Variant = data.get("choices")
-	if not names is Array or names.size() != 4 or not choices is Array or choices.size() != 7 \
+	if not names is Array or names.size() != 4 or not choices is Array or choices.size() != 8 \
 			or names.any(func(n: Variant) -> bool: return not n is String) \
 			or choices.any(func(n: Variant) -> bool: return not (n is float or n is int)):
 		return null
@@ -60,7 +63,7 @@ static func from_data(data: Dictionary) -> PlayerForm:
 			or (form.province != "" and form.province not in SeriesRules.PROVINCES):
 		return null
 	var most: Array[int] = [PlayerCareerFactory.POSITIONS.size(), 0, LookData.Build.size(),
-			Appearance.skin_colors().size(), LookData.Hair.size(), Appearance.hair_colors().size(), 2]
+			Appearance.skin_colors().size(), LookData.Hair.size(), Appearance.hair_colors().size(), 2, PlayerData.Foot.size()]
 	for i in choices.size():
 		if i == 1:   # there is a position by now to count its kinds
 			most[1] = PlayerCareerFactory.KINDS[PlayerCareerFactory.POSITIONS[int(choices[0])]].size()
@@ -73,6 +76,7 @@ static func from_data(data: Dictionary) -> PlayerForm:
 	form.hair = int(choices[4])
 	form.hair_color = int(choices[5])
 	form.has_beard = int(choices[6]) == 1
+	form.foot = int(choices[7])
 	return form
 
 

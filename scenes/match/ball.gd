@@ -89,6 +89,9 @@ const CROSSBAR_HEIGHT := PitchGeometry.CROSSBAR_HEIGHT
 ## match_scene. Long kicks drift with it; short hand passes barely feel it.
 var wind := Vector2.ZERO
 
+## The push that bends a curled shot while it is in the air (see ShotRules).
+var curl := Vector2.ZERO
+
 # Visuals
 const RADIUS  := 8.0
 const C_OVER_BAR := Color(1.0, 0.85, 0.25, 0.9)  # halo when the ball is over crossbar height
@@ -134,7 +137,7 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector2.ZERO
 			carried_for += delta
 		State.FLYING:
-			velocity += wind * delta   # the ball drifts on the breeze while airborne
+			velocity += drift() * delta   # the ball drifts on the breeze while airborne
 			move_and_slide()
 			vertical_speed -= GRAVITY * delta
 			height += vertical_speed * delta
@@ -147,6 +150,11 @@ func _physics_process(delta: float) -> void:
 	if in_net:
 		_stop_in_net()
 	queue_redraw()
+
+
+## Everything that pushes the ball sideways in the air.
+func drift() -> Vector2:
+	return wind + curl
 
 
 func _hear_landing(delta: float) -> void:
@@ -198,6 +206,7 @@ func pick_up(new_carrier: Node2D, placed: bool = false) -> void:
 	height       = 0.0
 	vertical_speed = 0.0
 	velocity     = Vector2.ZERO
+	curl         = Vector2.ZERO
 	var t: Variant = new_carrier.get("team")
 	if t != null:
 		last_touch_team = t
@@ -218,6 +227,7 @@ func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D 
 	height         = launch["height"]
 	vertical_speed = launch["vertical_speed"]
 	is_goal_attempt = false
+	curl         = Vector2.ZERO
 	shooter      = null     # a pass is not a shot — it can't register a score
 	intended_receiver = receiver
 
@@ -230,6 +240,7 @@ func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null
 	carrier        = null
 	ball_state     = State.FLYING
 	is_goal_attempt = false
+	curl           = Vector2.ZERO
 	shooter        = null   # a pass is not a shot — it can't register a score
 	intended_receiver = receiver
 	var launch := BallPhysics.kick_pass(direction, power)
@@ -241,7 +252,8 @@ func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null
 ## Charged kick. power 0..1. is_goal drives the scoring branch in match_scene.
 ## A point attempt is lofted so it clears the bar; a goal attempt is driven in
 ## low and hard, so a defender standing in front can block it (see match_scene).
-func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
+## `bend` curls it (see ShotRules.curl).
+func release_kick(direction: Vector2, power: float, is_goal: bool, bend := 0.0) -> void:
 	# A first-time strike has no carrier, only a shooter.
 	released.emit(carrier if carrier != null else shooter, KICK, direction)
 	heard.emit(KICK, power)
@@ -252,7 +264,8 @@ func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
 	intended_receiver = null
 	# A goal attempt stays low (blockable); a point is lofted to clear the bar. Both
 	# launch profiles live in BallPhysics so the sim resolves shots the same way.
-	var launch := BallPhysics.shot(direction, power, is_goal)
+	var launch := ShotRules.launch(global_position, direction, power, is_goal, bend)
+	curl           = launch["curl"]
 	velocity       = launch["velocity"]
 	vertical_speed = launch["vertical_speed"]
 	height         = launch["height"]
@@ -263,7 +276,7 @@ func release_kick(direction: Vector2, power: float, is_goal: bool) -> void:
 func predicted_landing_point() -> Vector2:
 	if ball_state != State.FLYING:
 		return global_position
-	return BallPhysics.landing_point(global_position, velocity, wind, height, vertical_speed)
+	return BallPhysics.landing_point(global_position, velocity, drift(), height, vertical_speed)
 
 
 func _draw() -> void:

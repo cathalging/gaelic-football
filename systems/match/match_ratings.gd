@@ -10,7 +10,7 @@ const HIGHEST := 10.0
 
 ## Taken off over a whole match, by role: what is expected of them anyway. Forwards score and
 ## set up more than the rest.
-const EXPECTED := {"GK": 0.7, "DEF": 0.0, "MID": 0.45, "FWD": 1.4}
+const EXPECTED := {"GK": 0.7, "DEF": 0.2, "MID": 0.6, "FWD": 0.75}
 const FULL_MATCH := 60.0   # minutes
 
 const GOAL := 0.8
@@ -27,7 +27,7 @@ const PASS_COMPLETED := 0.015
 const PASS_LOST := -0.07
 
 ## For each point their team lets in above or below USUAL_AGAINST, by role.
-const USUAL_AGAINST := 25.0
+const USUAL_AGAINST := 22.0
 const AGAINST := {"GK": -0.045, "DEF": -0.03, "MID": -0.015, "FWD": 0.0}
 const WIN := 0.25
 

@@ -165,6 +165,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(900, 0)
 title = "Style"
 
+[node name="Foot" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(900, 0)
+title = "Kicks with"
+
 [node name="Build" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
 unique_name_in_owner = true
 layout_mode = 2
@@ -273,6 +279,7 @@ script = ExtResource("keeper")
 [connection signal="changed" from="Margin/Page/CreateView/Form/Skin" to="." method="_on_choice_changed"]
 [connection signal="changed" from="Margin/Page/CreateView/Form/Hair" to="." method="_on_choice_changed"]
 [connection signal="changed" from="Margin/Page/CreateView/Form/HairColor" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Margin/Page/CreateView/Form/Foot" to="." method="_on_choice_changed"]
 [connection signal="changed" from="Margin/Page/CreateView/Form/Beard" to="." method="_on_choice_changed"]
 [connection signal="pressed" from="Margin/Page/CreateView/About/Continue" to="." method="_show_clubs"]
 [connection signal="club_picked" from="Margin/Page/ClubsView/ClubPicker" to="." method="_on_club_picked"]

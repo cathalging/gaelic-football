@@ -36,7 +36,15 @@ const MECHANICS := [
 	],
 	[
 		"Shooting & the power bar",
-		"[b]Hold shoot[/b] to kick for a point, or [b]hold go for goal[/b] to drive it low at the net. Either takes time, so find some room first. In the [color=#5CCC5C]green[/color] the kick goes where you aim. In the [color=#FFB81A]amber[/color] it starts to stray, and in the [color=#FF4040]red[/color] it can go well wide. Kick passes work the same way. Dots beside the landing ring show how far off it could go.",
+		"[b]Hold shoot[/b] to kick for a point, or [b]hold go for goal[/b] to drive it low at the net. In the [color=#5CCC5C]green[/color] the kick goes where you aim. In the [color=#FFB81A]amber[/color] it starts to stray, and in the [color=#FF4040]red[/color] it can go well wide. Kick passes work the same way. Dots beside the landing ring show how far off it could go.",
+	],
+	[
+		"Lining up a shot",
+		"Within 50 m of goal, holding either button keeps your player running the way they were going, and the camera pulls back. The stick then slides your aim up and down the goal; a mouse aims as ever. Play slows a little for everybody, for about a second. Defenders get a tackle in much faster, so find some room, or [b]dash[/b] to pull out of the shot. A kick let go at once is a wild one: the dots beside the ring close in as you take your time.",
+	],
+	[
+		"Straight or curled",
+		"Run at the posts for a straight shot. Run across them and it curls, bending back to where you aim. Running to your player's right takes the right foot, and to their left the left. On their strong foot that is the best shot there is from out wide, and it bends round defenders and the keeper. On the weak foot it can go anywhere. The words over the power bar say which it is.",
 	],
 	[
 		"Points vs goals",

@@ -224,7 +224,7 @@ func _physics_process(delta: float) -> void:
 	_sent.append(frame)
 	_line.send_fast(MatchLine.HOST, InputFrame.write_all(_sent.slice(-RESEND)))
 	_line.flush()
-	_move_own_player(slot, delta)
+	_move_own_player(slot, STEP * _snapshots[-1].pace)
 
 
 func _move_own_player(slot: FrameInput, delta: float) -> void:
@@ -269,7 +269,7 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 
 func _foretell(player: AIPlayer, slot: FrameInput, i: int) -> void:
 	slot.use(_sent[i], _sent[i - 1].buttons if i > 0 else 0)
-	player.foretell(STEP)
+	player.foretell(STEP * _snapshots[-1].pace)
 
 
 ## Give a seat the player in this place in the list of all of them.
@@ -366,6 +366,7 @@ func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
 	_ball.global_position = _between(now.ball_position, next.ball_position, part)
 	_ball.height          = lerpf(now.ball_height, next.ball_height, part)
 	_ball.velocity        = now.ball_velocity
+	_ball.curl            = now.ball_curl
 	_ball.vertical_speed  = lerpf(now.ball_climb, next.ball_climb, part)
 	_ball.ball_state      = now.ball_state as Ball.State
 	_ball.last_touch_team = now.last_touch

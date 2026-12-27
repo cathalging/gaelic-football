@@ -59,6 +59,9 @@ var ball_position := Vector2.ZERO
 var ball_height := 0.0
 var ball_velocity := Vector2.ZERO
 var ball_climb := 0.0
+var ball_curl := Vector2.ZERO
+## Times the usual length of this step (see ShotPace).
+var pace := 1.0
 var ball_state := 0
 var ball_held := false
 var is_shot := false
@@ -96,6 +99,9 @@ func to_bytes() -> PackedByteArray:
 	b.put_float(ball_velocity.x)
 	b.put_float(ball_velocity.y)
 	b.put_float(ball_climb)
+	b.put_half(ball_curl.x)
+	b.put_half(ball_curl.y)
+	b.put_u8(roundi(pace * 100.0))
 	b.put_u8(carrier)
 	b.put_u8(roundi(clampf(ring_fill, 0.0, 1.0) * 255.0))
 	_put_spot(b, official_position)
@@ -127,7 +133,7 @@ func to_bytes() -> PackedByteArray:
 
 ## The snapshot in a packet, or null if it isn't one.
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
-	const HEAD := 39
+	const HEAD := 44
 	const EACH := 9
 	const SEAT := 47
 	var seats_at := HEAD + PLAYERS * EACH
@@ -157,6 +163,8 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	s.ball_height = _number(b.get_float())
 	s.ball_velocity = Vector2(_number(b.get_float()), _number(b.get_float()))
 	s.ball_climb = _number(b.get_float())
+	s.ball_curl = Vector2(_number(b.get_half()), _number(b.get_half()))
+	s.pace = clampf(b.get_u8() / 100.0, ShotPace.SLOWEST, 1.0)
 	s.carrier = _player_number(b.get_u8())
 	s.ring_fill = b.get_u8() / 255.0
 	s.official_position = _get_spot(b)

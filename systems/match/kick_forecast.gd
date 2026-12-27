@@ -24,6 +24,8 @@ var roll := PackedVector2Array()
 var landing := Vector2.ZERO
 ## The ball's height at `landing`: 0 on the ground, more if it leaves play in the air.
 var landing_height := 0.0
+## Where the ball is when this ends: stopped, or just out of play.
+var end := Vector2.ZERO
 ## True if the ball leaves the pitch before it stops, scores included.
 var goes_out := false
 ## What a shot that goes out would be, if the keeper doesn't stop it: GOAL, POINT or WIDE.
@@ -66,6 +68,7 @@ static func run(pos: Vector2, velocity: Vector2, height: float, vertical_speed: 
 			break
 	f.landing = pos
 	f.landing_height = height
+	f.end = pos
 	if f.goes_out:
 		return f
 	while velocity != Vector2.ZERO and steps_left > 0:
@@ -73,6 +76,7 @@ static func run(pos: Vector2, velocity: Vector2, height: float, vertical_speed: 
 		velocity = BallPhysics.ground_friction_step(velocity, tick)
 		var from := pos
 		pos += velocity * tick
+		f.end = pos
 		if Referee.is_out(pos):
 			f.goes_out = true
 			if is_shot:

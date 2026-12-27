@@ -19,6 +19,15 @@ static func upgrade(career: Career, from_version: int) -> void:
 		CountyBoard.set_up(career)   # version 5: counties have boards
 	if from_version < 6 and career.world == Career.COUNTY:
 		_to_6(career)
+	if from_version < 7:
+		_to_7(career)
+
+
+## Version 7: players have a foot they kick with. A county player is in two squads, and gets the same.
+static func _to_7(career: Career) -> void:
+	for club in career.clubs + career.county_clubs:
+		for p in club.squad:
+			p.foot = PlayerFactory.foot_of(p.id)
 
 
 ## Version 6: the clubs of a managed county play when the county season is over.

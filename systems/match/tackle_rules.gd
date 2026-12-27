@@ -47,8 +47,10 @@ const WHITE_TIME_BEHIND := 0.16
 ## How long after the white a late press can still knock the ball loose.
 const FADE_TIME := 0.30
 ## How much faster a defender gets their tackle ready while the carrier is charging a kick
-## (AIPlayer.is_charging_kick). A hand pass never brings this on, which is its advantage.
+## (AIPlayer.tackle_rate). A hand pass never brings this on, which is its advantage.
 const CHARGING_RATE := 1.75
+## The same for a shot, when the carrier can't turn away either.
+const SHOOTING_RATE := 2.1
 ## …but a person's ring never fills quicker than this, or spamming the button could hit it.
 const CHARGING_FILL_MIN := 0.16
 ## Seconds an AI takes to fill its ring against a person. It must be in reach throughout.
@@ -88,9 +90,9 @@ static func fill_range(degrees: float) -> float:
 	return lerpf(FILL_RANGE_AHEAD, FILL_RANGE_BEHIND, difficulty(degrees))
 
 
-static func fill_time(degrees: float, charging: bool = false) -> float:
+static func fill_time(degrees: float, rate := 1.0) -> float:
 	var seconds := lerpf(FILL_TIME_AHEAD, FILL_TIME_BEHIND, difficulty(degrees))
-	return maxf(seconds / CHARGING_RATE, CHARGING_FILL_MIN) if charging else seconds
+	return maxf(seconds / rate, CHARGING_FILL_MIN) if rate > 1.0 else seconds
 
 
 static func white_time(degrees: float, skill: float) -> float:
@@ -103,14 +105,14 @@ static func is_from_behind(degrees: float) -> bool:
 
 ## Move a person's ring on by `delta`, at `distance` from the carrier. It runs from 0 to 1
 ## while filling and waits there until the carrier is in reach. Then it counts seconds past
-## full on top of 1, and returns to 0 once the chance has gone. `charging` is true while the
-## carrier charges a kick.
+## full on top of 1, and returns to 0 once the chance has gone. `rate` is how much faster it fills
+## for what the carrier is doing (AIPlayer.tackle_rate).
 static func advance(ring: float, delta: float, distance: float, degrees: float, skill: float,
-		charging: bool = false) -> float:
+		rate := 1.0) -> float:
 	if distance > (fill_range(degrees) if ring <= 1.0 else REACH):
 		return 0.0
 	if ring < 1.0:
-		return minf(ring + delta / fill_time(degrees, charging), 1.0)
+		return minf(ring + delta / fill_time(degrees, rate), 1.0)
 	if distance > REACH:
 		return ring
 	ring += delta
@@ -120,16 +122,19 @@ static func advance(ring: float, delta: float, distance: float, degrees: float, 
 ## Move an AI's ring on. It stays full until the AI commits. `time_scale` stretches the time it
 ## takes to fill (see Difficulty).
 static func advance_ai(ring: float, delta: float, distance: float, degrees: float,
-		time_scale := 1.0, charging := false) -> float:
+		time_scale := 1.0, rate := 1.0) -> float:
 	if distance > REACH:
 		return 0.0
 	var full := lerpf(AI_FILL_TIME_AHEAD, AI_FILL_TIME_BEHIND, difficulty(degrees)) * time_scale
-	return minf(ring + delta * charging_rate(charging) / full, 1.0)
+	return minf(ring + delta * rate / full, 1.0)
 
 
-## How fast an AI gets ready to tackle, against a carrier who is or isn't charging a kick.
-static func charging_rate(charging: bool) -> float:
-	return CHARGING_RATE if charging else 1.0
+## How much faster a tackle on somebody charging this kind of kick (see KickForecast) gets ready.
+## Empty for no kick.
+static func charging_rate(kind: StringName) -> float:
+	if kind == &"":
+		return 1.0
+	return CHARGING_RATE if kind == KickForecast.KICK_PASS else SHOOTING_RATE
 
 
 static func phase(ring: float, degrees: float, skill: float) -> Phase:

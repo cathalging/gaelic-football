@@ -388,7 +388,7 @@ func _ball_recovery_target() -> Vector2:
 	var b := _st.ball
 	if b.state != SimBall.State.FLYING:
 		return b.pos
-	return BallPhysics.landing_point(b.pos, b.vel, b.wind, b.height, b.vertical_speed)
+	return BallPhysics.landing_point(b.pos, b.vel, b.drift(), b.height, b.vertical_speed)
 
 
 ## Where a ball-chaser heads: the ball, or a holding spot goalside of it when an opponent
@@ -438,7 +438,7 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 		return
 	var carrier := _enemy_carrier_of(p)
 	if carrier != null and p.pos.distance_to(carrier.pos) <= AIPlayer.TACKLE_ENGAGE_RADIUS:
-		p.engage_time += dt * TackleRules.charging_rate(carrier.kick != &"") * AIBrain.swarm_rate(_tactics(p).double_up)
+		p.engage_time += dt * TackleRules.charging_rate(carrier.kick) * AIBrain.swarm_rate(_tactics(p).double_up)
 	else:
 		p.engage_time = 0.0
 
@@ -465,7 +465,7 @@ func _run_keeper(p: SimPlayer, dt: float) -> void:
 func _go_for_shot(p: SimPlayer, dt: float) -> bool:
 	var b := _st.ball
 	if b.shooter == null or b.shooter.team == p.team or b.state != SimBall.State.FLYING \
-			or not Goalkeeping.is_on_target(b.pos, b.vel, b.height, b.vertical_speed, b.wind,
+			or not Goalkeeping.is_on_target(b.pos, b.vel, b.height, b.vertical_speed, b.drift(),
 					-p.goal_centre.x, true):
 		p.shot_seen = 0.0
 		return false
@@ -619,14 +619,16 @@ func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> voi
 	_st.ball.is_two = Referee.is_outside_arc(p.pos, p.goal_centre) \
 			and not (_play == Play.SET_PIECE and _sp_is_45)
 	_st.ball.last_touch_team = p.team
-	var spread := _shot_spread(p, power)
+	var bend := ShotRules.curl(p.vel, dir)
+	var spread := _shot_spread(p, dir, power, bend)
 	var aimed := dir.rotated(_st.rng.randf_range(-spread, spread))
-	_launch_shot(aimed.normalized(), power, is_goal)
+	_launch_shot(aimed.normalized(), power, is_goal, bend)
 
 
-func _shot_spread(p: SimPlayer, power: float) -> float:
-	return ShotRules.spread(p.pos.distance_to(p.goal_centre), _nearest_enemy_distance(p), power,
-			_shot_accuracy(p), _play == Play.SET_PIECE)
+func _shot_spread(p: SimPlayer, dir: Vector2, power: float, bend: float) -> float:
+	var error := ShotRules.error(p.goal_centre - p.pos, dir, _nearest_enemy_distance(p), bend,
+			p.data.foot if p.data != null else PlayerData.Foot.RIGHT, power, _play == Play.SET_PIECE)
+	return (error + KickPower.spread(power)) * _shot_accuracy(p)
 
 
 func _shot_accuracy(p: SimPlayer) -> float:
@@ -728,6 +730,7 @@ func _launch_hand_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 	b.is_goal_attempt = false
 	b.shooter = null   # a pass is not a shot — it can't score
 	b.intended_receiver = receiver
+	b.curl = Vector2.ZERO
 	var launch := BallPhysics.hand_pass(dir, power)
 	b.vel = launch["velocity"]
 	b.height = launch["height"]
@@ -741,6 +744,7 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 	b.is_goal_attempt = false
 	b.shooter = null
 	b.intended_receiver = receiver
+	b.curl = Vector2.ZERO
 	var launch := BallPhysics.kick_pass(dir, power)
 	b.vel = launch["velocity"]
 	b.vertical_speed = launch["vertical_speed"]
@@ -750,14 +754,15 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 ## Charged kick. Mirrors Ball.release_kick — note it does NOT clear `shooter`, so a shot
 ## (which set the shooter in _shoot_ball) can score, while a clearance (shooter already
 ## null from the last pick-up) cannot.
-func _launch_shot(dir: Vector2, power: float, is_goal: bool) -> void:
+func _launch_shot(dir: Vector2, power: float, is_goal: bool, bend := 0.0) -> void:
 	var b := _st.ball
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = is_goal
 	b.from_set_piece = _play == Play.SET_PIECE
 	b.intended_receiver = null
-	var launch := BallPhysics.shot(dir, power, is_goal)
+	var launch := ShotRules.launch(b.pos, dir, power, is_goal, bend)
+	b.curl = launch["curl"]
 	b.vel = launch["velocity"]
 	b.vertical_speed = launch["vertical_speed"]
 	b.height = launch["height"]
@@ -1045,7 +1050,7 @@ func _integrate_ball(dt: float) -> void:
 			b.vel = BallPhysics.ground_friction_step(b.vel, dt)
 			b.pos += b.vel * dt
 		SimBall.State.FLYING:
-			b.vel += b.wind * dt
+			b.vel += b.drift() * dt
 			b.pos += b.vel * dt
 			b.vertical_speed -= BallPhysics.GRAVITY * dt
 			b.height += b.vertical_speed * dt
@@ -1075,7 +1080,7 @@ func _update_high_ball() -> void:
 		var teams := PackedInt32Array()
 		for p in _st.players:
 			teams.append(p.team)
-		_high_ball = HighBall.begin(b.pos, b.vel, b.wind, b.height, b.vertical_speed, teams, _st.rng)
+		_high_ball = HighBall.begin(b.pos, b.vel, b.drift(), b.height, b.vertical_speed, teams, _st.rng)
 		if _high_ball == null:
 			return
 	var landed := b.state == SimBall.State.FREE
@@ -1324,7 +1329,7 @@ func _check_keeper_save(prev: Vector2) -> void:
 	var goal_x := signf(b.vel.x) * PitchGeometry.HALF_LENGTH
 	var keeper := _st.roster(0 if goal_x < 0.0 else 1)[0]
 	if keeper.team == b.shooter.team or not Goalkeeping.is_on_target(prev, b.vel, b.height,
-			b.vertical_speed, b.wind, goal_x, false):
+			b.vertical_speed, b.drift(), goal_x, false):
 		return
 	var gap := Goalkeeping.passing_gap(keeper.pos, prev, b.pos)
 	if gap == INF:
