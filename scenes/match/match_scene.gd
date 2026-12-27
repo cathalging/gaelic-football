@@ -293,6 +293,7 @@ func _ready() -> void:
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
 	_ceremony.set_up(_all_players(), _crowd, _camera, _hud, %BreakBoard)
+	%BreakBoard.stay_above = %WatchBar
 	_setup_slots()
 	_ceremony.prompt = _break_prompt()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)

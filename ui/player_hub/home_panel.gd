@@ -226,8 +226,9 @@ func _show_season_over(career: Career) -> void:
 	if record.appearances == 0:
 		lines.append("You didn't get a game. You are rated %d." % record.rating)
 	else:
-		lines.append("You played %d times, scored %d-%02d and had %d assists. Your average was %.1f, and you are rated %d." % [
-				record.appearances, record.goals, record.points, record.assists, record.average, record.rating])
+		lines.append("You played %s, scored %d-%02d and had %s. Your average was %.1f, and you are rated %d." % [
+				"once" if record.appearances == 1 else "%d times" % record.appearances, record.goals, record.points,
+				"1 assist" if record.assists == 1 else "%d assists" % record.assists, record.average, record.rating])
 	if not record.honours.is_empty():
 		lines.append("Won: %s." % ", ".join(record.honours))
 	if PlayerDecisions.can_retire(career):

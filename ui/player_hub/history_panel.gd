@@ -16,8 +16,9 @@ func show_career(career: Career) -> void:
 	var records := career.player_life.records
 	var totals := PlayerLife.totals(career)
 	var caps := PlayerLife.caps(career)
-	%Totals.text = "%d matches, %d-%02d, %d assists" % [totals.appearances, totals.goals,
-			totals.points, totals.assists]
+	%Totals.text = "%d %s, %d-%02d, %d %s" % [totals.appearances,
+			"match" if totals.appearances == 1 else "matches", totals.goals,
+			totals.points, totals.assists, "assist" if totals.assists == 1 else "assists"]
 	if caps > 0:
 		%Totals.text += ". %d for %s" % [caps, SeriesRules.name_of_team(career, career.controlled_player)]
 	%Seasons.clear()
