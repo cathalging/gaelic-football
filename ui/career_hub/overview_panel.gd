@@ -15,7 +15,8 @@ signal jobs_requested
 ## Something on the list of things to do before the match: the name of the hub button that opens it.
 signal job_picked(button_name: String)
 
-const LONGEST_TITLE := 19
+## Longer than this wouldn't fit on one line at the size of a title.
+const LONGEST_TITLE := 14
 ## Energy at which a starter is worth resting.
 const TIRED := 80
 ## As many as fit on two lines.
@@ -60,9 +61,9 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 	if _is_waiting:
 		_show_waiting(career, fixture)
 
-	# Long club names would push everything else off the panel at the size of a title.
+	# Long club names, or several matches, would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
-			else &"SubtitleLabel"
+			else &"" if "\n" in %Match.text else &"SubtitleLabel"
 
 	var last_round := career.current_round - 1
 	%ResultsHeading.text = _results_heading(career, last_round) if last_round >= 1 else "Round 1"

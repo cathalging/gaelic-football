@@ -47,6 +47,10 @@ func _ready() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_send.bind(TacticsEdits.SET_FORMATION, [i]))
 		%Presets.add_child(button)
+	# Straight down from the formations is the role, though the pitch beside them is nearer.
+	for i in range(maxi(%Presets.get_child_count() - %Presets.columns, 0), %Presets.get_child_count()):
+		%Presets.get_child(i).focus_neighbor_bottom = %Presets.get_child(i).get_path_to(%Duty)
+	%Duty.focus_neighbor_top = %Duty.get_path_to(%Presets.get_child(-1))
 	var starts: PackedStringArray = []
 	for tenths in range(0, TacticsEdits.LATEST_START + 1, RUN_START_STEP):
 		starts.append("%.1f s" % (tenths / 10.0))
