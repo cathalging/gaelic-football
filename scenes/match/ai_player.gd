@@ -2062,10 +2062,11 @@ func _force_drop() -> void:
 		ball.velocity   = Vector2.ZERO
 
 
-## Move by `velocity`, colliding with other players and staying out of the goals.
+## Move by `velocity`, colliding with other players and staying out of the goals and the stands.
 func _slide() -> void:
 	move_and_slide()
-	var kept_out := PitchGeometry.outside_goals(global_position, PLAYER_RADIUS)
+	var kept_out := PitchGeometry.outside_goals(
+			PitchGeometry.inside_boards(global_position, PLAYER_RADIUS), PLAYER_RADIUS)
 	if kept_out != global_position:
 		velocity = velocity.slide((kept_out - global_position).normalized())
 		global_position = kept_out

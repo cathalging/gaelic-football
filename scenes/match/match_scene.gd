@@ -274,6 +274,7 @@ func _ready() -> void:
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
 	_setup_slots()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 	_official = MatchOfficial.new()
 	_official.ball    = _ball
@@ -324,6 +325,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	# polled per device in _poll_seat_actions so each player drives only their own.
 	if event.is_action_pressed("pause"):
 		_open_menu()
+
+
+## Stop for a player who has switched to another window. A match nobody plays in goes on.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		_stop_for_seat("")
+
+
+## A controller has come out, or run flat, while it was playing.
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	for s in _slots:
+		var slot := s as PlayerInput
+		if not connected and not slot.is_keyboard and slot.device == device:
+			_stop_for_seat("%s's controller has been disconnected." % slot.label)
+
+
+## Open the menu because somebody can't play on, with `words` to say why.
+func _stop_for_seat(words: String) -> void:
+	if _slots.is_empty() or _full_time or get_tree().paused:
+		return
+	for s in _slots:
+		(s as PlayerInput).release_all()
+	_open_menu()
+	%MatchMenu.tell(words)
 
 
 func _exit_tree() -> void:

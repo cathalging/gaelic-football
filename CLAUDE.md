@@ -546,6 +546,9 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
   will drive every player.
 - **Lobby exception.** The lobby reads raw keys and buttons because it needs to
   know which device pressed them, and join/leave have no named action.
+- **Stopping.** Leaving the window, or a seat's controller coming out, opens the match menu
+  (`_stop_for_seat()`). Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/controls_test_cli.gd`.
 - **Control.** A human always takes over their team's ball carrier. With two or
   more on a team, a pass hands the receiver to a different human.
 
