@@ -80,6 +80,8 @@ var _recorder := MatchRecorder.new()
 # stops for a moment (Play.WHISTLE) so the foul and the referee's signal can be seen while
 # the taker walks to the ball.
 const WHISTLE_TIME     := 1.3    # shortest stop before the free can be taken
+const FREE_KICK        := "Free kick"
+const FREE_OUT         := "Free out"
 const WHISTLE_MAX_TIME := 3.0    # longest wait for the taker to get there
 const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
 const STAND_BACK_SPEED := 135.0  # how fast the other team is moved back from the spot
@@ -93,12 +95,15 @@ var _contest_pressed: Array[PlayerInput] = []   # seats that have had their go
 var _contest_grace := 0.0     # >0 just after one is decided, when a late press isn't a tackle
 const CONTEST_GRACE := 0.25
 var _official: MatchOfficial = null
+var _whistle_go    := false        # a person has asked to solo and go before the free is set up
 var _whistle_timer := 0.0
 var _whistle_label := ""
 var _whistle_spot  := Vector2.ZERO
 
 # ── The mark (Group C) ──────────────────────────────────────────────────────────
 # A clean catch from a kickout that travels beyond the 45 m line wins a free (mark).
+var _sp_is_free := false        # a free, which can be taken as a solo and go
+var _sp_ai_goes := false        # …and an AI is about to
 var _sp_goes_long := false      # an AI kickout that will be driven to midfield
 var _restart_runs: RestartRuns = null   # the runs for the current kickout or free (see RestartRuns)
 var _kickout_pending := false   # a kickout has been taken; the first gather resolves it
@@ -2386,7 +2391,7 @@ func _on_foul(pos: Vector2, team: int) -> void:
 	if _foul.is_open() and _foul.team == team:
 		_rule(_foul.lose_ball())
 		return
-	_blow_whistle("Steps! Free kick", "Free kick", _other_team(team), pos, Referee.Card.NONE)
+	_blow_whistle("Steps! Free kick", FREE_KICK, _other_team(team), pos, Referee.Card.NONE)
 
 
 ## Illegal tackle. The carrier is knocked over, or rides it and keeps the ball. In the large
@@ -2428,9 +2433,9 @@ func _rule(ruling: FoulAdvantage.Ruling) -> void:
 			_official.end_signal()
 			_hud.clear_status()
 		FoulAdvantage.Ruling.FREE:
-			_blow_whistle("Free kick!", "Free kick", _foul.team, _foul.spot, _foul.card)
+			_blow_whistle("Free kick!", FREE_KICK, _foul.team, _foul.spot, _foul.card)
 		FoulAdvantage.Ruling.CALL_BACK:
-			_blow_whistle("Called back! Free kick", "Free kick", _foul.team, _foul.spot, _foul.card)
+			_blow_whistle("Called back! Free kick", FREE_KICK, _foul.team, _foul.spot, _foul.card)
 
 
 ## Forget any open foul, because a score or another restart has overtaken it.
@@ -2449,6 +2454,7 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 	_kickout_pending = false
 	_play_state    = Play.WHISTLE
 	_whistle_timer = 0.0
+	_whistle_go    = false
 	_whistle_label = label
 	_whistle_spot  = _clamp_to_pitch(spot)
 	_audio.play(&"whistle_foul")
@@ -2473,11 +2479,16 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 
 func _tick_whistle(delta: float) -> void:
 	_whistle_timer += delta
+	for slot in _roaming_humans_on(_sp_taker.team):
+		_whistle_go = _whistle_go or slot.just_pressed("solo")
 	_update_hud_indicators()
 	_push_opponents_back(_sp_taker.team, _whistle_spot, STAND_BACK_SPEED * delta)
 	var there := _sp_taker.global_position.distance_to(_whistle_spot) <= WHISTLE_ARRIVED
-	if (there and _whistle_timer >= WHISTLE_TIME) or _whistle_timer >= WHISTLE_MAX_TIME:
+	var goes := _whistle_go and _whistle_label == FREE_KICK \
+			and SoloAndGo.is_allowed(_sp_taker.team, _whistle_spot)
+	if (there and (goes or _whistle_timer >= WHISTLE_TIME)) or _whistle_timer >= WHISTLE_MAX_TIME:
 		_award_set_piece(_whistle_label, _whistle_spot, _sp_taker)
+		_sp_taker.wants_to_go = goes
 
 
 # ── The mark ──────────────────────────────────────────────────────────────────--
@@ -2508,7 +2519,7 @@ func _check_mark() -> void:
 
 func _award_free(team: int, pos: Vector2) -> void:
 	var spot := _clamp_to_pitch(pos)
-	_award_set_piece("Free kick", spot, _nearest_player(team, spot))
+	_award_set_piece(FREE_KICK, spot, _nearest_player(team, spot))
 
 
 func _penalty_spot(team: int) -> Vector2:
@@ -2544,7 +2555,7 @@ func _award_square_ball(defending_team: int) -> void:
 	var s    := signf(_defend_goal_x(defending_team))
 	var spot := Vector2(s * KickoutRules.SPOT_X, 0.0)   # 20 m line
 	_hud.show_event("Square ball!", 1.5)
-	_award_set_piece("Free out", spot, _nearest_player(defending_team, spot))
+	_award_set_piece(FREE_OUT, spot, _nearest_player(defending_team, spot))
 
 
 # ── Set-piece framework ─────────────────────────────────────────────────────--
@@ -2589,6 +2600,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 		ai.is_carrying        = false
 		ai.is_set_piece_taker = false
 		ai.set_piece_locked   = false
+		ai.wants_to_go        = false
 		ai.is_ball_chaser     = false
 		ai.frozen             = false
 		ai.ordered_to         = Vector2.INF
@@ -2613,6 +2625,11 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	# free — is nudged off instead of jittering against the taker's body.
 	_separate_from_taker(taker)
 
+	_sp_is_free = label in [FREE_KICK, FREE_OUT] and SoloAndGo.is_allowed(taker.team, spot)
+	_sp_ai_goes = _sp_is_free and not human_team and not taker.is_keeper \
+			and SoloAndGo.is_on(taker.team, spot, taker._enemy_positions()) and _rng.randf() < SoloAndGo.CHANCE
+	if _sp_ai_goes:
+		_sp_countdown = SoloAndGo.AI_WAIT
 	if human_team:
 		# A human team's restart — hand a seat control of the taker and arm it
 		# immediately so there is no enforced wait before they can aim and kick.
@@ -2654,7 +2671,11 @@ func _tick_set_piece(delta: float) -> void:
 
 	# Phase 2 — countdown done, play is armed.
 	if _sp_taker.is_carrying:
-		if not _sp_taker.is_human_controlled:
+		if _sp_is_free and (_sp_ai_goes or _sp_taker.wants_to_go):
+			_sp_taker.solo_and_go()
+			_hud.show_event("Solo and go!", 1.0)
+			_resume_play()
+		elif not _sp_taker.is_human_controlled:
 			_sp_taker.take_set_piece(_sp_timer >= AI_SET_PIECE_LIMIT, _sp_goes_long)
 		else:
 			_update_power_bar()          # human may be charging a shot
@@ -2704,7 +2725,7 @@ func _arm_set_piece() -> void:
 		return
 	_sp_taker.set_piece_locked = false
 	if _sp_taker.is_human_controlled:
-		_hud.set_status("%s — aim & kick" % _sp_label)
+		_hud.set_status(("%s — aim & kick, or solo and go" if _sp_is_free else "%s — aim & kick") % _sp_label)
 	else:
 		_hud.set_status(_sp_label)
 
