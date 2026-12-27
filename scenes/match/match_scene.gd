@@ -11,7 +11,6 @@ extends Node2D
 const HALF_LENGTH   := PitchGeometry.HALF_LENGTH   # single source of truth: PitchGeometry
 const HALF_WIDTH    := PitchGeometry.HALF_WIDTH
 const GOAL_HW       := PitchGeometry.GOAL_HW       # widened so low shots can score
-const HALF_DURATION := 30.0 * 60.0  # 30 game-minutes in game-seconds
 
 # Referee geometry (squares, 45 m line, penalty spot, set-piece retreat) and the
 # scoring now live in systems/match/referee.gd (Referee) as pure,
@@ -137,7 +136,9 @@ var _away_goals  := 0
 var _away_points := 0
 
 var _match_time   := 0.0  # game-seconds elapsed this half
-var _half         := 1
+var _half         := 1    # 3 and 4 are extra time (see MatchEnding)
+var _ending := MatchEnding.Rule.DRAW
+var _penalties: Array[int] = []
 var _clock_frozen := false
 var _halftime_pause := false  # true during the half-time interval — play is suspended
 
@@ -223,6 +224,7 @@ func _ready() -> void:
 	_home_club  = cfg.home_club if cfg.home_club != null else Appearance.exhibition_club(0)
 	_away_club  = cfg.away_club if cfg.away_club != null else Appearance.exhibition_club(1)
 	_match_seed = cfg.match_seed
+	_ending = cfg.ending
 	_watched = cfg.is_watched()
 	_hud.set_team_names(_home_club.club_name, _away_club.club_name)
 	_managed_team = cfg.managed_team
@@ -469,7 +471,7 @@ func _tick_clock(delta: float) -> void:
 		_tire()
 	_recorder.hold(_ball.carrier.team if _ball.carrier != null else -1, delta)
 	_update_clock_display()
-	if _match_time >= HALF_DURATION:
+	if _match_time >= MatchEnding.seconds(_half):
 		_on_half_over()
 
 
@@ -1741,59 +1743,98 @@ func _reset_to_centre() -> void:
 # ── Match clock ────────────────────────────────────────────────────────────────
 
 func _update_clock_display() -> void:
-	var t    := minf(_match_time, HALF_DURATION)
+	var t    := minf(_match_time, MatchEnding.seconds(_half))
 	var mins := int(t) / 60
 	var secs := int(t) % 60
-	_hud.set_clock("H%d  %02d:%02d" % [_half, mins, secs])
+	_hud.set_clock("%s  %02d:%02d" % [MatchEnding.short_name(_half), mins, secs])
 
 
 func _on_half_over() -> void:
 	_clock_frozen = true
-	_match_time   = HALF_DURATION
+	_match_time   = MatchEnding.seconds(_half)
 	_update_clock_display()
-	if _half == 1:
-		# Stop play dead for the interval: end any tackle, freeze everyone,
-		# and kill the ball so a shot in flight can't sneak in during the break.
-		_cancel_tackles()
-		_close_foul()
-		_halftime_pause = true
-		_freeze_all(true)
-		_ball.ball_state      = Ball.State.FREE
-		_ball.carrier         = null
-		_ball.velocity        = Vector2.ZERO
-		_ball.global_position = Vector2.ZERO   # park it safely in-bounds for the break
-		_ball.height          = 0.0
-		_ball.vertical_speed  = 0.0
-		_audio.play(&"whistle_half")
-		_crowd_audio.react_break()
-		_hud.show_event("HALF TIME", 3.0)
-		await get_tree().create_timer(3.5, false).timeout
-		_half       = 2
-		_match_time = 0.0
-		_make_changes()
-		_reset_to_centre()
-		# TODO: teams swap ends at half-time
-		_freeze_all(false)
-		_halftime_pause = false
-		_clock_frozen = false
+	var next := MatchEnding.next_period(_half, _is_level(), _ending)
+	if next != 0:
+		_take_break(next)
+	elif MatchEnding.needs_penalties(_is_level(), _ending):
+		_take_penalties()
 	else:
-		_full_time = true
-		_set_speed(1)
-		_audio.play(&"whistle_full")
-		_crowd_audio.react_break()
+		_finish()
+
+
+func _is_level() -> bool:
+	return _home_goals * 3 + _home_points == _away_goals * 3 + _away_points
+
+
+## Stop play dead between two periods: end any tackle, freeze everyone, and kill the ball so a
+## shot in flight can't sneak in during the break.
+func _stop_play() -> void:
+	_cancel_tackles()
+	_close_foul()
+	_halftime_pause = true
+	_freeze_all(true)
+	_ball.ball_state      = Ball.State.FREE
+	_ball.carrier         = null
+	_ball.velocity        = Vector2.ZERO
+	_ball.global_position = Vector2.ZERO   # park it safely in-bounds for the break
+	_ball.height          = 0.0
+	_ball.vertical_speed  = 0.0
+	_crowd_audio.react_break()
+
+
+func _take_break(next: int) -> void:
+	_stop_play()
+	_audio.play(&"whistle_half")
+	_hud.show_event("LEVEL AT FULL TIME\nExtra time: ten minutes each way" if _half == MatchEnding.FULL_TIME \
+			else "HALF TIME", 3.0)
+	if _half == MatchEnding.FULL_TIME:
+		for squad in _squads:
+			squad.start_extra_time()
+	await get_tree().create_timer(3.5, false).timeout
+	_half       = next
+	_match_time = 0.0
+	_make_changes()
+	_reset_to_centre()
+	# TODO: teams swap ends at half-time
+	_freeze_all(false)
+	_halftime_pause = false
+	_clock_frozen = false
+
+
+## Still level after extra time, and it must finish today.
+func _take_penalties() -> void:
+	_stop_play()
+	_audio.play(&"whistle_half")
+	_hud.show_event("STILL LEVEL\nPenalties", 3.0)
+	await get_tree().create_timer(3.5, false).timeout
+	var teams: Array[Array] = [_squads[0].players, _squads[1].players]
+	_penalties = Shootout.between(teams, _rng).play_out(teams, _rng)
+	_finish()
+
+
+func _finish() -> void:
+	_full_time = true
+	_set_speed(1)
+	_audio.play(&"whistle_full")
+	_crowd_audio.react_break()
+	if _penalties.is_empty():
 		_hud.show_event("FULL TIME", 3.0)
-		# Deliver the played result in MatchEngine's canonical shape, so career
-		# systems treat a played and a simulated fixture identically. CareerManager
-		# records it; in Quick Play nobody does.
-		var result := _build_result()
-		var report: MatchReport = result["report"]
-		MatchEngine.report_play_result(result)
-		_cancel_tackles()
-		_halftime_pause = true
-		_freeze_all(true)
-		%WatchBar.visible = false
-		await get_tree().create_timer(FULL_TIME_WAIT, false).timeout
-		%MatchMenu.show_full_time(_score_line(), report, _team_colors)
+	else:
+		_hud.show_event("%s WIN %d-%d ON PENALTIES" % [
+				_club_of(0 if _penalties[0] > _penalties[1] else 1).club_name.to_upper(),
+				_penalties.max(), _penalties.min()], 3.0)
+	# Deliver the played result in MatchEngine's canonical shape, so career
+	# systems treat a played and a simulated fixture identically. CareerManager
+	# records it; in Quick Play nobody does.
+	var result := _build_result()
+	var report: MatchReport = result["report"]
+	MatchEngine.report_play_result(result)
+	_cancel_tackles()
+	_halftime_pause = true
+	_freeze_all(true)
+	%WatchBar.visible = false
+	await get_tree().create_timer(FULL_TIME_WAIT, false).timeout
+	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), report, _team_colors)
 
 
 # ── HUD updates ────────────────────────────────────────────────────────────────
@@ -2456,11 +2497,11 @@ func _finish_replay() -> void:
 ## UI can show "1-12" lines. A simulated fixture returns the same shape, so leagues,
 ## stats and (later) multiplayer never care which path ran.
 func _build_result() -> Dictionary:
-	return {
+	return MatchEnding.note({
 		"home_score": {"goals": _home_goals, "points": _home_points},
 		"away_score": {"goals": _away_goals, "points": _away_points},
 		"report": _report(),
-	}
+	}, _half, _penalties)
 
 
 ## The report up to now.

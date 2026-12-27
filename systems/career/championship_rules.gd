@@ -6,11 +6,15 @@ extends RefCounted
 ## Pure functions over a Career.
 ##
 ## Every round is one week, and the matches of a round are drawn when the one before is done.
-## The higher-ranked county is at home, and goes through if it ends level. Fixtures belong to no
-## league (division 0), and FixtureData.cup says which competition they are in.
+## The higher-ranked county is at home. Fixtures belong to no league (division 0), and
+## FixtureData.cup says which competition they are in.
 ##
-## Left out of the real thing: New York, neutral venues, replays, and the weekends when only
-## some counties play.
+## A level match goes by the GAA's rules for 2027. There is always extra time. After that it is
+## decided on penalties, except in the provincial finals and the All-Ireland final, which are played
+## again in a week of their own. A replay finishes on the day.
+##
+## Left out of the real thing: New York, neutral venues, and the weekends when only some counties
+## play.
 
 const ALL_IRELAND := "All-Ireland"
 const TAILTEANN := "Tailteann Cup"
@@ -35,7 +39,74 @@ static func rounds(career: Career) -> int:
 
 ## The week a championship round is played in. The league finals come between.
 static func week_of(career: Career, cup_round: int) -> int:
-	return LeagueRules.league_rounds(career) + 2 + cup_round
+	var replay := provincial_replay_week(career) if cup_round > PROVINCIAL_FINAL else 0
+	return LeagueRules.league_rounds(career) + 2 + cup_round + int(replay != 0)
+
+
+## The championship round played in a week, or the one before it in a week of replays. -1 before
+## the championship.
+static func round_at(career: Career, week: int) -> int:
+	var replay := provincial_replay_week(career)
+	return maxi(week - LeagueRules.league_rounds(career) - 2 - int(replay != 0 and week >= replay), -1)
+
+
+static func round_name(career: Career, week: int) -> String:
+	if week > 0 and week == provincial_replay_week(career):
+		return "Provincial replays"
+	if round_at(career, week) > FINAL and replay_weeks(career) > 0 and week <= LeagueRules.last_round(career):
+		return "All-Ireland final replay"
+	return ROUND_NAMES[clampi(round_at(career, week), 0, FINAL)]
+
+
+# ── Level matches ──────────────────────────────────────────────────────────────
+
+## What happens if a match is level at full time.
+static func ending_of(f: FixtureData) -> MatchEnding.Rule:
+	if f.cup == "" or f.cup == SeriesRules.NAME:
+		return MatchEnding.Rule.DRAW
+	return MatchEnding.Rule.EXTRA_TIME if can_be_replayed(f) else MatchEnding.Rule.PENALTIES
+
+
+static func can_be_replayed(f: FixtureData) -> bool:
+	return not f.is_replay and f.cup != TAILTEANN and f.competition == "%s final" % f.cup
+
+
+## The week of this season's provincial replays, or 0 if there are none.
+static func provincial_replay_week(career: Career) -> int:
+	for f in career.fixtures:
+		if f.is_replay and f.cup != ALL_IRELAND:
+			return f.round_number
+	return 0
+
+
+## How many weeks this season's replays add to it.
+static func replay_weeks(career: Career) -> int:
+	var weeks := {}
+	for f in career.fixtures:
+		if f.is_replay:
+			weeks[f.round_number] = true
+	return weeks.size()
+
+
+## Arrange the replays of a finished week's matches for the week after it, with the other county at
+## home. Returns false if there are none.
+static func add_replays(career: Career, week: int, rng: RandomNumberGenerator) -> bool:
+	var level := LeagueRules.round_fixtures(career, week, 0).filter(func(f: FixtureData) -> bool:
+		return can_be_replayed(f) and LeagueRules.winner(f) == null)
+	for f: FixtureData in level:
+		var replay := LeagueRules.make_fixture(career, f.away, f.home, week + 1, 0, rng)
+		replay.is_final = true
+		replay.is_replay = true
+		replay.cup = f.cup
+		replay.competition = "%s replay" % f.competition
+		career.fixtures.append(replay)
+		replay.day = Calendar.day_of(career, week + 1)   # now that the calendar knows of it
+		for club: ClubData in [f.home, f.away]:
+			Inbox.tell(career, club, "The %s goes to a replay" % f.competition,
+					"%s and %s could not be separated after extra time. You meet again on %s, at %s. This time it finishes on the day, with penalties if it comes to that." % [
+					f.home.club_name, f.away.club_name, Calendar.date_text(career, replay.day),
+					"home" if club == replay.home else "the home of %s" % replay.home.club_name])
+	return not level.is_empty()
 
 
 # ── Who plays ──────────────────────────────────────────────────────────────────
@@ -101,6 +172,8 @@ static func _round_fixtures(career: Career, cup_round: int, cup: String = "") ->
 
 
 static func loser(f: FixtureData) -> ClubData:
+	if LeagueRules.winner(f) == null:
+		return null
 	return f.away if LeagueRules.winner(f) == f.home else f.home
 
 
@@ -109,8 +182,10 @@ static func winner(career: Career, cup: String) -> ClubData:
 	var last := FINAL if cup in [ALL_IRELAND, TAILTEANN] else PROVINCIAL_FINAL
 	if rounds(career) == 0:
 		return null
-	var final := _round_fixtures(career, last, cup)
-	return LeagueRules.winner(final[0]) if not final.is_empty() else null
+	for f in career.fixtures:
+		if f.cup == cup and f.round_number >= week_of(career, last) and LeagueRules.winner(f) != null:
+			return LeagueRules.winner(f)
+	return null
 
 
 ## Whether a county has lost for good in the All-Ireland series or the Tailteann Cup: twice, or once

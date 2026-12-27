@@ -99,7 +99,8 @@ func _show_match() -> void:
 		%MatchName.text = "No matches played yet"
 		return
 	var f := _played[_shown]
-	%MatchName.text = "%s %s %s" % [f.home.club_name, LeagueRules.score_text(f), f.away.club_name]
+	%MatchName.text = "%s %s %s%s" % [f.home.club_name, LeagueRules.score_text(f), f.away.club_name,
+			MatchEnding.text(f.result)]
 	%Report.show_report("", f.report)
 
 

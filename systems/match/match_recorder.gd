@@ -5,8 +5,6 @@ extends RefCounted
 ##
 ## Players are passed as their PlayerMatchStats, from add_player().
 
-## Length of a half in game-minutes, as in match_scene and MatchRunner.
-const HALF_MINUTES := 30
 ## A score this soon after winning the ball, in seconds of play, came from winning it.
 const QUICK_SCORE := 10.0
 ## A kickout gathered this far up the pitch, from the middle and towards the other goal, was long.
@@ -57,9 +55,10 @@ func substituted(off: PlayerMatchStats, shirt: int, data: PlayerData, role: Stri
 	return on
 
 
-## Set the clock: the half, and the game-seconds played in it.
-func set_clock(half: int, seconds: float) -> void:
-	minute = (half - 1) * HALF_MINUTES + mini(int(seconds / 60.0) + 1, HALF_MINUTES)
+## Set the clock: the period (see MatchEnding), and the game-seconds played in it.
+func set_clock(period: int, seconds: float) -> void:
+	minute = MatchEnding.minutes_before(period) \
+			+ mini(int(seconds / 60.0) + 1, MatchEnding.minutes(period))
 
 
 ## Count time on the ball for `team`, or for nobody if it is -1.
