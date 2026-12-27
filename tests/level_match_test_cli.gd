@@ -21,7 +21,8 @@ func _run() -> void:
 	_check_season_of_replays()
 	await _check_watched_match(MatchEnding.Rule.PENALTIES)
 	await _check_watched_match(MatchEnding.Rule.EXTRA_TIME)
-	_check("every part ran to the end", _finished == 3)
+	await _check_taking_penalties()
+	_check("every part ran to the end", _finished == 4)
 	print("Level match checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -165,6 +166,42 @@ func _check_watched_match(ending: MatchEnding.Rule) -> void:
 			and results[0].has("penalties") == (ending == MatchEnding.Rule.PENALTIES))
 	root.get_node("MatchEngine").match_finished.disconnect(note)
 	scene._set_speed(1)
+	_finished += 1
+
+
+## A person takes the home side's penalties with the shoot button, and pass does nothing.
+func _check_taking_penalties() -> void:
+	root.get_node("MatchEngine").play(_career.clubs[0], _career.clubs[1], 11, null, MatchEnding.Rule.PENALTIES)
+	for _i in 3:
+		await process_frame
+	var scene := current_scene
+	var seat: PlayerInput = scene._slots[0]
+	seat.is_keyboard = false   # a controller aims where the player faces, not at the mouse
+	scene._half = 4
+	scene._match_time = 599.0
+	var passed := false
+	while not scene._full_time:
+		if scene._shootout == null:
+			scene._home_goals = scene._away_goals
+			scene._home_points = scene._away_points
+		elif scene._shootout.next_team() == 0 and not scene._penalty_judged:
+			var taker: AIPlayer = seat.controlled
+			taker.facing = taker.global_position.direction_to(Vector2(PitchGeometry.HALF_LENGTH, 46.0))
+			if taker.is_carrying and not taker.set_piece_locked:
+				if not passed:   # a press of pass comes to nothing
+					seat._pressed["pass"] = scene._penalty_time < 1.6
+					passed = scene._penalty_time > 2.0
+				else:
+					seat._pressed["shoot"] = taker.windup_power() < 0.65
+			elif scene._penalty_struck:
+				seat._pressed["shoot"] = false
+		await physics_frame
+	var shots: Array = scene._shootout.kicks[0]
+	_check("a person takes the penalties (%d of %d went in)" % [shots.count(true), shots.size()],
+			passed and shots.size() >= 3 and shots.count(true) > 0)
+	var report: MatchReport = scene._report()
+	_check("penalties are not in the scorers' numbers", report.total(0, &"goals") == 0
+			and report.total(0, &"shots") < 2)
 	_finished += 1
 
 

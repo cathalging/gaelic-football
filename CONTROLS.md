@@ -179,7 +179,7 @@ Between two houses, see "Playing over the internet" in `docs/career-design.md`.
 
 ## Training Ground
 
-On the main menu. Twelve drills teach the controls one at a time, from hand passing to a three on
+On the main menu. Fifteen drills teach the controls one at a time, from hand passing to a three on
 three. Do one five times (three for the small games) to finish it. Pick up a controller or the keyboard
 at any time and the words change to match. **Esc / Start** goes back to the list of drills.
 

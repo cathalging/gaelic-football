@@ -288,6 +288,8 @@ var stamina := 1.0
 ## frozen, this player may still aim and pass/shoot (human) or be told to take
 ## the kick (AI) — but cannot run until play resumes.
 var is_set_piece_taker := false
+## Taking a penalty in a shoot-out: every kick is for a goal, and there is no pass.
+var goals_only := false
 
 ## Set by match_scene while a human holds the ball: the team-mate the kick preview says will
 ## gather the pass, or null.
@@ -401,16 +403,7 @@ func _ready() -> void:
 	# Top-down movement. The default (grounded) mode treats bodies below as floor and
 	# above as ceiling, so contact played out differently depending on its direction.
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
-	if team == 0:
-		_goal_centre = Vector2( PITCH_HALF_LENGTH, 0.0)
-		_attack_dir  = Vector2.RIGHT
-		aim_dir      = Vector2.RIGHT
-		facing       = Vector2.RIGHT
-	else:
-		_goal_centre = Vector2(-PITCH_HALF_LENGTH, 0.0)
-		_attack_dir  = Vector2.LEFT
-		aim_dir      = Vector2.LEFT
-		facing       = Vector2.LEFT
+	attack_end(1.0 if team == 0 else -1.0)
 	# Mix the match seed in so shot spread differs match-to-match yet reproduces for a
 	# given seed; XOR with 0 (Quick Play) keeps the original per-player sequence.
 	_shot_rng.seed = hash(Vector2i(team, jersey)) ^ match_seed
@@ -419,6 +412,15 @@ func _ready() -> void:
 	_render = PlayerVisual.new()
 	_render._p = self
 	add_child(_render)
+
+
+## Play towards the goal at one end of the pitch (1 or -1), as each team does for the whole match
+## until a shoot-out.
+func attack_end(end: float) -> void:
+	_goal_centre = Vector2(PITCH_HALF_LENGTH * end, 0.0)
+	_attack_dir  = Vector2(end, 0.0)
+	aim_dir      = _attack_dir
+	facing       = _attack_dir
 
 
 ## Somebody else takes over this place in the team: a substitute, or a team-mate switching. The
@@ -1802,7 +1804,7 @@ func _try_first_time_shot() -> void:
 ##  • Single tap → hand pass (short, flat).
 ##  • Double-tap, holding the second press → kick pass, power from that hold.
 func _process_pass(delta: float) -> void:
-	if not is_carrying or input == null:
+	if not is_carrying or input == null or goals_only:
 		_pass_phase = 0
 		return
 	var pressed := input.pressed("pass")
@@ -1858,7 +1860,7 @@ func _process_shoot(delta: float) -> void:
 	match _shoot_phase:
 		0:
 			if input.just_pressed("shoot"):
-				_shoot_phase  = 1
+				_shoot_phase  = 3 if goals_only else 1
 				_shoot_held_t = 0.0
 		1:
 			_shoot_held_t += delta
@@ -1930,6 +1932,8 @@ func next_kick() -> Dictionary:
 		2: return _kick(KickForecast.POINT, _shoot_tap_power)
 		3: return _kick(KickForecast.GOAL, _held_power(_shoot_held_t, SHOT_MIN_POWER))
 		4: return _kick(KickForecast.POINT, _held_power(_shoot_held_t, SHOT_MIN_POWER))
+	if goals_only:
+		return _kick(KickForecast.GOAL, SHOT_MIN_POWER)
 	if _is_fisted_finish():
 		return _kick(KickForecast.GOAL, FISTED_POWER)
 	return _kick(KickForecast.HAND_PASS, _hand_pass_power())

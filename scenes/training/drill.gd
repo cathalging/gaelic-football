@@ -54,6 +54,11 @@ func on_out() -> void:
 	ground.fail("Out of play")
 
 
+## One of ours charged down a shot.
+func on_block() -> void:
+	pass
+
+
 ## The contest for a high ball is over. `contest` says how everyone timed it.
 func on_high_ball(_contest: HighBall, _outcome: HighBall.Outcome, _winner: AIPlayer) -> void:
 	pass
