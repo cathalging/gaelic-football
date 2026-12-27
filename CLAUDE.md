@@ -113,7 +113,9 @@ Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title)
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
 for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
-mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
+mouse, a keyboard and a controller, so give one control the focus in `_ready()`. Add a
+`FocusKeeper` to a screen whose buttons are replaced or hidden, so the focus is never lost. Check with
+`godot --headless --fixed-fps 60 --path . -s tests/screens_test_cli.gd`, and add new screens to it.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For
