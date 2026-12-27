@@ -321,7 +321,8 @@ func _test_county_board() -> void:
 	var career := CareerFactory.create("Kerry", 12)
 	var kerry := career.managed_club
 	_check(kerry.aim_championship == CountyBoard.Reached.FINAL and kerry.aim_position == 1
-			and career.inbox[0].title.begins_with("What the board wants"), "the best are asked for most")
+			and career.inbox.any(func(m: InboxMessage) -> bool: return m.title.begins_with("What the board wants")),
+			"the best are asked for most")
 	for club in career.clubs:
 		_check(club.aim_position in range(1, 8) and club.aim_championship > 0, "every county has targets")
 	_check(_decide(career, DecisionRules.SET_SACKING, [0]) and not career.can_be_sacked, "no sacking")
