@@ -36,6 +36,7 @@ const AI_TACKLE_CHANCE  := 0.05   # per-frame chance an in-range defender commit
 const AI_PERFECT_CHANCE := 0.30   # roll < this               → clean steal
 const AI_SUCCESS_CHANCE := 0.65   # roll < this (and ≥ above) → knock loose; else fail
 const AI_FOUL_FRONT     := 0.06   # chance a failed front/side tackle is a foul
+const FOUL_BITE         := 4.0    # how sharply fouls rise with TacticsData.tackle_bite
 const AI_FOUL_BEHIND    := 0.20   # chance a failed behind tackle is a foul
 # A foul knocks the carrier over and the ball out of their hands, unless they stay on
 # their feet and keep it. Nobody rides a tackle from behind.
@@ -53,6 +54,12 @@ static func tackle_contest(tackler: PlayerData, carrier: PlayerData,
 	var tackling := tackler.tackling * tackler_ability if tackler != null else 50.0
 	var keeping := (carrier.passing + carrier.pace) * 0.5 * carrier_ability if carrier != null else 50.0
 	return maxf(1.0 + (tackling - keeping) / 50.0 * TACKLE_CONTEST_SPREAD, 0.1)
+
+
+## How often a failed tackle is a foul, against the usual, for a team whose TacticsData.tackle_bite
+## is `bite`. Going in harder costs more than it wins.
+static func foul_rate(bite: float) -> float:
+	return pow(bite, FOUL_BITE)
 
 
 ## The opposing team id (0 ↔ 1).

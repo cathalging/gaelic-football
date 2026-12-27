@@ -38,6 +38,8 @@ signal invite_changed
 signal lobby_opened(lobby: SessionLobby)
 signal joining_failed(why: String)
 signal joined
+## Saving stopped working, or works again: see `can_save`.
+signal saving_changed
 
 const SAVE_DIR := "user://careers"
 
@@ -45,6 +47,8 @@ const SAVE_DIR := "user://careers"
 var active_career: Career = null
 ## A live match being arranged with another computer, or null.
 var invite: MatchInvite = null
+## False while the last try at saving failed, because the disk is full or the file is locked.
+var can_save := true
 ## The file the active career is saved to.
 var save_path := ""
 
@@ -98,6 +102,7 @@ func _exit_tree() -> void:
 ## its own. `form` says who the manager is.
 func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY,
 		form: ManagerForm = null) -> void:
+	pause_background()   # the open career goes in its own file
 	save_path = _free_path()
 	_set_career(CareerFactory.create(club_name, career_seed, world))
 	if form != null:
@@ -110,6 +115,7 @@ func new_career(club_name: String, career_seed: int, world: String = Career.COUN
 ## Start a Player Career (see PlayerCareerFactory), in a save file of its own. `player` is the
 ## player as PlayerCareerFactory.new_player() makes them, and `kind` the kind they are.
 func new_player_career(club_name: String, career_seed: int, form: PlayerForm) -> void:
+	pause_background()   # the open career goes in its own file
 	save_path = _free_path()
 	_set_career(PlayerCareerFactory.create(club_name, career_seed, form.first_name, form.surname,
 			form.nationality, PlayerCareerFactory.POSITIONS[form.position], form.kind, form.look(),
@@ -138,6 +144,7 @@ func load_career(path: String) -> bool:
 	var career := CareerStore.read(path)
 	if career == null:
 		return false
+	pause_background()   # the open career goes in its own file
 	save_path = path
 	_set_career(career)
 	career_started.emit()
@@ -148,18 +155,22 @@ func save_career() -> bool:
 	if is_guest():   # the host keeps it
 		return true
 	var ok := active_career != null and CareerStore.write(active_career, save_path)
-	_unsaved = false
+	_unsaved = not ok
+	if ok != can_save:
+		can_save = ok
+		saving_changed.emit()
 	if not ok:
 		push_error("CareerManager: could not save the career to %s" % save_path)
 	return ok
 
 
 func delete_save(path: String) -> void:
-	DirAccess.remove_absolute(path)
 	if path == save_path:
+		_unsaved = false   # or pausing would write it again
 		pause_background()
 		active_career = null
 		_simulator = null
+	DirAccess.remove_absolute(path)
 
 
 ## A file name no saved career has.

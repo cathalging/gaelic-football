@@ -1,7 +1,8 @@
 class_name MatchCeremony
 extends Node2D
-## MatchCeremony — all that is seen while there is no play: the board, players walking off at half
-## time, huddles before extra time, and joy and despair at the end, with a cup after a final.
+## MatchCeremony — all that is seen while there is no play: the board, the parade before a final,
+## players walking off at half time, huddles before extra time, and joy and despair at the end, with
+## a cup after a final.
 ## PRESENTATION ONLY. The match scene says when each starts and ends.
 ##
 ## The players of the match stay where they are, hidden, and PitchActors who look like them take
@@ -20,6 +21,18 @@ const CHEER_EVERY := 1.2
 const CONFETTI := 420
 const CONFETTI_AREA := Vector2(260.0, 16.0)
 const CONFETTI_HEIGHT := 210.0
+
+# Before a final both teams walk behind a band, side by side, past the main stand.
+const BAND_ROWS := 4
+const BAND_FILES := 3
+const BAND_GAP := 50.0          # between people side by side in the band …
+const TEAM_GAP := 78.0          # … and between the two teams
+const ROW_GAP := 25.0           # from one person to the next behind
+const PARADE_Y := -PitchGeometry.HALF_WIDTH + 84.0
+const PARADE_FROM := -40.0      # where the front of the band sets off
+const PARADE_PACE := 50.0       # in step with the drums (see parade in make_sounds.py)
+const PARADE_ZOOM := 2.3
+const BAND_LEVEL := -9.0        # dB
 
 const VIEW := Vector2(0.0, -110.0)   # what the camera looks at in a break, and how closely
 const VIEW_ZOOM := 1.0
@@ -46,6 +59,7 @@ var _winner := -1
 var _cheer_in := 0.0
 var _cup_in := INF
 var _confetti: CPUParticles2D = null
+var _band: AudioStreamPlayer = null
 
 
 func _ready() -> void:
@@ -60,6 +74,20 @@ func set_up(players: Array, crowd: Node2D, camera: BroadcastCamera, hud: HUD, bo
 	_camera = camera
 	_hud = hud
 	_board = board
+
+
+## Before a final: the teams follow a band around the pitch. `note` goes under their names.
+func show_parade(note: String) -> void:
+	cued.emit(&"show_parade", [note])
+	_start_break(Vector2(0.0, PARADE_Y), PARADE_ZOOM)
+	_board.show_break("The teams parade", ["v", ""], note, [], prompt, true)
+	_parade()
+	_band = AudioStreamPlayer.new()
+	_band.stream = SoundTakes.loop(&"parade")
+	_band.volume_db = BAND_LEVEL
+	_band.bus = CrowdAudio.BUS
+	add_child(_band)
+	_band.play()
 
 
 ## Half time: both teams walk off, and the board has the numbers so far. Arguments are as for
@@ -119,6 +147,32 @@ func _walk_off() -> void:
 			actor.leave_by(door, JOG * _rng.randf_range(0.9, 1.1), _rng.randf_range(0.0, 0.7))
 
 
+## The band in front, then each team in a file of its own behind its captain.
+func _parade() -> void:
+	_take_places()
+	var kit := Appearance.make_kit(KitData.Pattern.PLAIN, Appearance.NAVY, Appearance.GOLD,
+			Appearance.ORANGE, Appearance.NAVY)
+	for row in BAND_ROWS:
+		for file in BAND_FILES:
+			var player := PitchActor.new(Appearance.make_look(_rng), kit, 0, Vector2.ZERO, Vector2.RIGHT, 0.0)
+			player.held = MatchSprites.drum() if row % 2 == 0 else MatchSprites.horn()
+			add_child(player)
+			_actors[0].append(player)
+			_march(player, row, (file - (BAND_FILES - 1) * 0.5) * BAND_GAP, &"march")
+	for team in 2:
+		var line: Array = _actors[team].slice(0, _players.size() / 2)
+		line.push_front(line.pop_at(CAPTAIN))
+		for i in line.size():
+			_march(line[i], BAND_ROWS + 1 + i, (team - 0.5) * TEAM_GAP, &"walk")
+
+
+## Set off along the main stand in a place of the parade, `across` px from its middle.
+func _march(actor: PitchActor, row: int, across: float, gait: StringName) -> void:
+	actor.gait = gait
+	actor.position = Vector2(PARADE_FROM - row * ROW_GAP, PARADE_Y + across)
+	actor.go_to(actor.position + Vector2(10000.0, 0.0), PARADE_PACE)
+
+
 ## Each team comes together to talk before play goes on.
 func _huddle() -> void:
 	_take_places()
@@ -164,6 +218,9 @@ func _finish(winner: int, has_cup: bool) -> Vector2:
 
 func _clear() -> void:
 	set_process(false)
+	if _band != null:
+		_band.queue_free()
+		_band = null
 	for team in 2:
 		for actor: PitchActor in _actors[team]:
 			actor.queue_free()

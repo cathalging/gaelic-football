@@ -7,6 +7,7 @@ extends Control
 
 ## Asks again before the main menu cuts guests off.
 const LEAVE_TEXT := "Cut friends off?"
+const NOT_SAVED := "Couldn't save! Is the disk full?"
 
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
@@ -46,6 +47,7 @@ func _ready() -> void:
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
 	CareerManager.team_changed.connect(_on_team_changed)
+	CareerManager.saving_changed.connect(func() -> void: _show_heading(CareerManager.active_career))
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
 	CareerManager.invite_changed.connect(_show_invite)
@@ -160,6 +162,8 @@ func _show_heading(career: Career) -> void:
 	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day),
 			Calendar.year_of(career, career.current_day),
 			LeagueRules.competition_name(career, career.managed_club)]
+	if not CareerManager.can_save:
+		%Season.text = NOT_SAVED
 
 
 func _on_team_changed() -> void:
@@ -237,6 +241,18 @@ func _on_sharing_wanted(on: bool) -> void:
 		%ManagersPanel.show_problem("Could not open port %d. Is the game already sharing a career on this computer?" % CareerLink.PORT)
 
 
+## Who the team plays next, for the practice match. What another person has planned is theirs.
+func _show_opponent(career: Career) -> void:
+	var f := CareerManager.managed_fixture()
+	var opponent: ClubData = null
+	if f != null:
+		opponent = f.away if f.home == career.managed_club else f.home
+	if opponent == null or opponent.tactics == null or Managers.is_run_by_a_person(career, opponent):
+		%TacticsPanel.show_opponent("", null)
+	else:
+		%TacticsPanel.show_opponent(opponent.club_name, opponent.tactics)
+
+
 ## The panels that change with a decision.
 func _show_team(career: Career) -> void:
 	%SquadPanel.show_club(career.managed_club, career.season)
@@ -244,6 +260,7 @@ func _show_team(career: Career) -> void:
 	var home_kit := Appearance.home_kit_of(club)
 	%TacticsPanel.show_team(club.tactics, club.squad.slice(0, SquadRules.STARTERS),
 			[home_kit, KitRules.keeper_kit(home_kit)] as Array[KitData], club.saved_tactics)
+	_show_opponent(career)
 	%PlayersPanel.show_career(career)
 	%TrainingPanel.show_career(career)
 	%TeamTalkPanel.show_career(career)

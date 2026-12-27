@@ -188,8 +188,11 @@ static func _season_rng(career: Career) -> RandomNumberGenerator:
 
 ## Give an AI club its own way of playing.
 static func give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
+	# The choices added later have numbers of their own, so that a seed still makes the same career.
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([rng.state, "style"])
 	for choice in TacticsChoices.CHOICES.size():
-		TacticsChoices.apply(club.tactics, choice, rng.randi_range(0, 2))
+		TacticsChoices.apply(club.tactics, choice, (rng if choice < 4 else own).randi_range(0, 2))
 
 
 ## Half of the AI clubs line out in something other than the traditional formation.

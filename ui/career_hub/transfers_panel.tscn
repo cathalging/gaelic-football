@@ -56,6 +56,7 @@ tooltip_text = "Only players who would join you, and whose fee and wages fit you
 unique_name_in_owner = true
 layout_mode = 2
 shown = PackedStringArray("name", "position", "age", "rating", "club", "price", "wage", "contract", "status")
+focus_neighbor_bottom = NodePath("../Deal/Actions/BidRow/FeeDown")
 
 [node name="Note" type="Label" parent="."]
 unique_name_in_owner = true

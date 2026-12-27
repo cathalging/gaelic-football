@@ -24,6 +24,7 @@ layout_mode = 2
 size_flags_horizontal = 0
 theme_type_variation = &"SmallButton"
 text = "Talk to this player, or set their training"
+focus_neighbor_bottom = NodePath("../Deal/Actions/BidRow/FeeDown")
 
 [node name="Deal" parent="List" instance=ExtResource("3")]
 unique_name_in_owner = true

@@ -11,10 +11,13 @@ signal edited(kind: String, numbers: Array[int], words: Array[String])
 const RUN_START_STEP := 2   # tenths of a second between the choices of when a run starts
 ## The kickout spot, and an example free. Runs are placed from the ball.
 const BALL_AT: Array[Vector2] = [Vector2(-820.0, 0.0), Vector2(-60.0, -160.0)]
+## Where the ball is when the board shows where players go with it, and without it.
+const BALL_WITH := Vector2(150.0, 0.0)
+const BALL_WITHOUT := Vector2(-250.0, 0.0)
 const NEW_RUN: Array[int] = [0, 250, 0, 350, 120, 5]   # as TacticsEdits.SET_RUN has it
 const HINTS: Array[String] = [
-	"Drag players to where they should line out. With a controller, accept picks a player up and puts them down.",
-	"",
+	"Drag players to where they line out, or press accept to pick one up. Arrows: gold with the ball, blue without it.",
+	"Your changes count in the practice match at once. Look at an instruction to see what it does.",
 	"Drag a player to where they wait, and the arrow to where they run. Runs repeat until the ball is kicked.",
 	"An example free. The runs follow the ball, and flip over when it is on the other side of the pitch.",
 	"",
@@ -27,6 +30,7 @@ var _saved: Array[TacticsData] = []
 var _can_save := true
 var _tab := 0
 var _picked := [5, -1, 0, 0]      # the selected spot of each tab with a board
+var _briefs: Array[PlayerBrief] = []
 var _who: Array[int] = []         # the jerseys offered for the selected run
 
 @onready var _tabs: Array[Button] = [%FormationTab, %StyleTab, %KickoutsTab, %FreesTab, %SavedTab]
@@ -43,6 +47,10 @@ func _ready() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_send.bind(TacticsEdits.SET_FORMATION, [i]))
 		%Presets.add_child(button)
+	# Straight down from the formations is the role, though the pitch beside them is nearer.
+	for i in range(maxi(%Presets.get_child_count() - %Presets.columns, 0), %Presets.get_child_count()):
+		%Presets.get_child(i).focus_neighbor_bottom = %Presets.get_child(i).get_path_to(%Duty)
+	%Duty.focus_neighbor_top = %Duty.get_path_to(%Presets.get_child(-1))
 	var starts: PackedStringArray = []
 	for tenths in range(0, TacticsEdits.LATEST_START + 1, RUN_START_STEP):
 		starts.append("%.1f s" % (tenths / 10.0))
@@ -64,6 +72,11 @@ func show_team(tactics: TacticsData, players: Array, kits: Array[KitData],
 	%SavedTab.visible = can_save or not saved.is_empty()
 	%SaveLine.visible = can_save
 	_refresh()
+
+
+## Say who the team plays next, or plays now, to practise against. Null for nobody.
+func show_opponent(opponent_name: String, tactics: TacticsData) -> void:
+	%Style.show_opponent(opponent_name, tactics)
 
 
 ## True while a player or a run is being moved.
@@ -89,7 +102,7 @@ func _refresh() -> void:
 	%Hint.text = HINTS[_tab]
 	match _tab:
 		0: _refresh_formation()
-		1: %Style.show_tactics(_tactics)
+		1: %Style.show_tactics(_tactics, _kits[0].primary)
 		4: _refresh_saved()
 		_: _refresh_runs()
 
@@ -113,17 +126,36 @@ func _refresh_formation() -> void:
 		spot.is_fixed = i == 0
 		spots.append(spot)
 	%Board.ball = Vector2.INF
+	_guide_board()
 	%Board.show_spots(spots, _picked[0])
 	var name := Formation.name_of(_tactics)
 	var shape := Formation.shape_of(places)
 	%Shape.text = shape if name == shape else "%s  %s" % [name, shape]
 	%ShapeHelp.text = "Your own formation."
+	%ShapeEffects.show_effects(TacticsEffects.of_formation(-1))
 	for i in Formation.PRESETS.size():
 		var is_this: bool = Formation.PRESETS[i]["name"] == name
 		%Presets.get_child(i).set_pressed_no_signal(is_this)
 		if is_this:
+			%ShapeEffects.show_effects(TacticsEffects.of_formation(i))
 			%ShapeHelp.text = Formation.PRESETS[i]["help"]
 	_refresh_player()
+
+
+## Show where players go in play, from the same rules that the match moves them by.
+func _guide_board() -> void:
+	_briefs.assign(Formation.briefs(_tactics, TacticsData.new())[0])
+	%Board.with_ball.clear()
+	%Board.without_ball.clear()
+	%Board.always_guided.clear()
+	for i in Formation.SIZE:
+		var place := _briefs[i].home
+		%Board.with_ball.append(place if i == 0 else TeamPlanner.usual_spot(_briefs[i], _tactics,
+				BALL_WITH, Vector2.RIGHT, true))
+		%Board.without_ball.append(place if i == 0 else TeamPlanner.usual_spot(_briefs[i], _tactics,
+				BALL_WITHOUT, Vector2.RIGHT, false))
+		if _briefs[i].duty != Formation.Duty.BALANCED:
+			%Board.always_guided.append(i)
 
 
 func _refresh_player() -> void:
@@ -136,6 +168,10 @@ func _refresh_player() -> void:
 	%Duty.selected = Formation.duty_of(_tactics, i) + 1
 	%DutyHelp.text = "" if i == 0 else Formation.duty_help(Formation.line_of(i, place),
 			Formation.duty_of(_tactics, i))
+	%DutyEffects.show_effects(TacticsEffects.of_duty(Formation.line_of(i, place),
+			Formation.duty_of(_tactics, i)))
+	%Marks.text = "" if i == 0 or not _briefs[i].marks else "Marks their number %d." % _briefs[i].opponent \
+			if _briefs[i].opponent > 0 else ""
 
 
 func _on_duty_changed(index: int) -> void:
@@ -158,6 +194,8 @@ func _refresh_runs() -> void:
 		spots.append(BoardSpot.run_end(BALL_AT[restart] + run.run_to, spots.size() - 1))
 	_picked[_tab] = clampi(_picked[_tab], 0, spots.size() - 1)
 	%Board.ball = BALL_AT[restart]
+	%Board.with_ball.clear()
+	%Board.always_guided.clear()
 	%Board.show_spots(spots, _picked[_tab])
 	%RunsHeading.text = "Kickouts" if restart == TacticsEdits.Restart.KICKOUT else "Frees"
 	%RunsHelp.text = "%s, %d runs" % ["Your own" if TacticsEdits.has_own_runs(_tactics, restart)

@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/tactics_editor/tactics_editor.gd" id="1"]
-[ext_resource type="Script" path="res://ui/tactics_editor/style_page.gd" id="style"]
+[ext_resource type="PackedScene" path="res://ui/tactics_editor/style_page.tscn" id="style"]
+[ext_resource type="Script" path="res://ui/tactics_editor/effect_list.gd" id="effects"]
 [ext_resource type="PackedScene" path="res://ui/tactics_editor/pitch_board.tscn" id="board"]
 [ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="row"]
 
@@ -89,7 +90,13 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
-custom_minimum_size = Vector2(0, 64)
+
+[node name="ShapeEffects" type="GridContainer" parent="BoardPage/Side/FormationSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 20
+columns = 2
+script = ExtResource("effects")
 
 [node name="Player" type="Label" parent="BoardPage/Side/FormationSide"]
 unique_name_in_owner = true
@@ -111,6 +118,18 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
+
+[node name="DutyEffects" type="GridContainer" parent="BoardPage/Side/FormationSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 20
+columns = 2
+script = ExtResource("effects")
+
+[node name="Marks" type="Label" parent="BoardPage/Side/FormationSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
 
 [node name="RunsSide" type="VBoxContainer" parent="BoardPage/Side"]
 unique_name_in_owner = true
@@ -146,6 +165,7 @@ layout_mode = 2
 title = "Starts at"
 
 [node name="RemoveRun" type="Button" parent="BoardPage/Side/RunsSide"]
+focus_neighbor_bottom = NodePath("../AddRun")
 unique_name_in_owner = true
 layout_mode = 2
 text = "Remove this run"
@@ -155,6 +175,8 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 20)
 
 [node name="AddRun" type="Button" parent="BoardPage/Side/RunsSide"]
+focus_neighbor_top = NodePath("../RemoveRun")
+focus_neighbor_bottom = NodePath("../StandardRuns")
 unique_name_in_owner = true
 layout_mode = 2
 text = "Add a run"
@@ -164,12 +186,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Standard runs"
 
-[node name="Style" type="VBoxContainer" parent="."]
+[node name="Style" parent="." instance=ExtResource("style")]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 visible = false
-script = ExtResource("style")
-theme_override_constants/separation = 20
 
 [node name="SavedPage" type="VBoxContainer" parent="."]
 unique_name_in_owner = true

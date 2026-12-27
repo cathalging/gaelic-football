@@ -38,10 +38,34 @@ const _CUP: Array[String] = [
 const _CUP_COLOURS := {"#": OUTLINE, "o": Color8(196, 204, 220), "+": Color8(248, 250, 255),
 		"-": Color8(136, 146, 172), "b": Color8(96, 62, 40)}
 
+# What a band plays: a drum with white cords, and a brass horn.
+const _DRUM: Array[String] = [
+	" ####### ",
+	"#wwwwwww#",
+	"#yyyyyyy#",
+	"#rwrrrwr#",
+	"#rrwrwrr#",
+	"#rrrwrrr#",
+	"#yyyyyyy#",
+	" ####### ",
+]
+const _HORN: Array[String] = [
+	"   ### ",
+	"  #yyy#",
+	"###yhy#",
+	"#yyyyy#",
+	"#y#yhy#",
+	"#yyyyy#",
+	" ##### ",
+]
+const _BAND_COLOURS := {"#": OUTLINE, "w": Color8(240, 240, 236), "r": Color8(196, 44, 48),
+		"y": Color8(236, 184, 64), "h": Color8(255, 236, 160)}
+
 const _CARD_SIZE := Vector2i(7, 9)   # outline included
 
 static var _cards: Dictionary = {}   # Color → ImageTexture
 static var _cup: ImageTexture = null
+static var _instruments: Array[ImageTexture] = []
 static var _balls: Dictionary = {}   # size in px → ImageTexture
 static var _material: ShaderMaterial = null
 
@@ -69,13 +93,32 @@ static func card(color: Color) -> ImageTexture:
 ## The cup, for a captain to lift.
 static func cup() -> ImageTexture:
 	if _cup == null:
-		var img := Image.create_empty(_CUP[0].length(), _CUP.size(), false, Image.FORMAT_RGBA8)
-		for y in _CUP.size():
-			for x in _CUP[y].length():
-				if _CUP[y][x] != " ":
-					img.set_pixel(x, y, _CUP_COLOURS[_CUP[y][x]])
-		_cup = ImageTexture.create_from_image(img)
+		_cup = _picture(_CUP, _CUP_COLOURS)
 	return _cup
+
+
+static func drum() -> ImageTexture:
+	return _instrument(0)
+
+
+static func horn() -> ImageTexture:
+	return _instrument(1)
+
+
+static func _instrument(which: int) -> ImageTexture:
+	if _instruments.is_empty():
+		_instruments = [_picture(_DRUM, _BAND_COLOURS), _picture(_HORN, _BAND_COLOURS)]
+	return _instruments[which]
+
+
+## A picture from rows of characters, with a colour for each.
+static func _picture(rows: Array[String], colours: Dictionary) -> ImageTexture:
+	var img := Image.create_empty(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] != " ":
+				img.set_pixel(x, y, colours[rows[y][x]])
+	return ImageTexture.create_from_image(img)
 
 
 ## Shared material that keeps pixel art crisp when it is scaled or turned.

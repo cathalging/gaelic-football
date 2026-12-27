@@ -53,8 +53,8 @@ const SHIFT_Y_MAX := 110.0   # …and (y)
 # an opponent on top of them a carrier favours a hand pass.
 const CROWDED_RANGE     := 90.0    # an opponent this close starts to put them off a kick
 const CROWDED_KICK_COST := 260.0   # …by this much score, once right on top of them
+const KICK_BIAS         := 320.0   # what TacticsData.kick_bias is worth to a kick, by score, at its most
 const KICKOUT_OPEN         := 110.0      # …and one this close rules out a kickout to them
-const LONG_KICKOUT_CHANCE  := 0.5        # share of kickouts driven long whoever is free, for midfield to contest
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
 
@@ -232,12 +232,15 @@ static func press_target(carrier_pos: Vector2, own_goal: Vector2, held_for: floa
 
 
 ## Where the second defender covers: goalside of the carrier and to one side (`side` ±1),
-## shutting the way through. In front of goal they step in and stand in the way.
-static func cover_position(carrier_pos: Vector2, own_goal: Vector2, side: float) -> Vector2:
+## shutting the way through. In front of goal they step in and stand in the way. `double_up` is
+## how much of the way to the ball they go instead (see TacticsData).
+static func cover_position(carrier_pos: Vector2, own_goal: Vector2, side: float,
+		double_up: float = 0.0) -> Vector2:
 	var goalside := (own_goal - carrier_pos).normalized()
 	var near := danger(carrier_pos, own_goal)
-	return carrier_pos + goalside * lerpf(COVER_DEPTH, COVER_DEPTH_NEAR_GOAL, near) \
-			+ Vector2(-goalside.y, goalside.x) * side * lerpf(COVER_WIDTH, 0.0, near)
+	var stay := 1.0 - double_up
+	return carrier_pos + goalside * lerpf(COVER_DEPTH, COVER_DEPTH_NEAR_GOAL, near) * stay \
+			+ Vector2(-goalside.y, goalside.x) * side * lerpf(COVER_WIDTH, 0.0, near) * stay
 
 
 ## The zonal slot for a player whose formation home is `home_position`, with the whole
@@ -257,7 +260,7 @@ static func tactical_position(home_position: Vector2, ball_pos: Vector2, width: 
 ## opponent would cut out, a too-tightly-marked receiver, or a kick so long it would be
 ## wild — so the caller skips it.
 static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Vector2,
-		attack_dir: Vector2, enemy_positions: Array) -> float:
+		attack_dir: Vector2, enemy_positions: Array, kick_bias: float = 0.0) -> float:
 	var advance := (candidate - from).dot(attack_dir)
 	if advance < -60.0:
 		return -INF   # don't pass deep backwards into our own danger zone
@@ -271,7 +274,8 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	if dist > AIPlayer.HAND_PASS_RANGE:
 		if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM):
 			return -INF   # needs a charge into the red
-		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - nearest_distance(from, enemy_positions) / CROWDED_RANGE)
+		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - nearest_distance(from, enemy_positions) / CROWDED_RANGE) \
+				- kick_bias * KICK_BIAS
 	# Reward forwards who have run closer to goal than the carrier — the through ball to
 	# a runner in behind, not the safe square pass.
 	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
@@ -284,6 +288,17 @@ static func is_kickout_option(candidate: Vector2, from: Vector2, enemy_positions
 	return from.distance_to(candidate) <= BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
 			and nearest_distance(candidate, enemy_positions) >= KICKOUT_OPEN \
 			and not pass_lane_blocked(from, candidate, enemy_positions)
+
+
+## How far from goal a carrier taps over a simple point, unless the way to goal is open.
+static func easy_point_range(tactics: TacticsData) -> float:
+	return AIPlayer.EASY_POINT_RANGE * tactics.shot_range
+
+
+## How far from goal a carrier under pressure with no pass on takes a point. A team told to
+## work the ball closer won't shoot from right out here.
+static func hurried_point_range(tactics: TacticsData) -> float:
+	return AIPlayer.POINT_RANGE * minf(tactics.shot_range, 1.0)
 
 
 ## Power for an AI's point attempt from `dist_goal`: more from further out, never past the green.

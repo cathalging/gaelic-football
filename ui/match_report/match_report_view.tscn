@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/match_report/match_report_view.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/match_report/tactics_view.tscn" id="2"]
+[ext_resource type="Script" path="res://ui/choice_row/choice_row.gd" id="3"]
 
 [node name="MatchReportView" type="VBoxContainer"]
 theme_override_constants/separation = 12
@@ -12,7 +14,19 @@ layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 horizontal_alignment = 1
 
+[node name="Page" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("3")
+
+[node name="Tactics" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
 [node name="Columns" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 20

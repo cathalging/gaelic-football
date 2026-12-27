@@ -28,7 +28,9 @@ func show_break(title: String, scores: Array, note: String, details: Array, prom
 		is_low: bool) -> void:
 	%Title.text = title
 	for team in 2:
-		([%HomeScore, %AwayScore][team] as Label).text = scores[team]
+		var score: Label = [%HomeScore, %AwayScore][team]
+		score.text = scores[team]
+		score.visible = score.text != ""
 	%Note.text = note
 	%Note.visible = note != ""
 	%Prompt.text = prompt

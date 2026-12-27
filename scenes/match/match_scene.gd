@@ -142,7 +142,8 @@ var _half         := 1    # 3 and 4 are extra time (see MatchEnding)
 var _ending := MatchEnding.Rule.DRAW
 var _penalties: Array[int] = []
 var _clock_frozen := false
-var _is_final := false   # for show: the winners get a cup
+var _is_final := false   # for show: there is a parade, and the winners get a cup
+var _parade_note := ""   # set until the parade has started
 var _halftime_pause := false  # true during the half-time interval — play is suspended
 
 # Where each team's human seats start: outfield slots handed out in this order
@@ -285,7 +286,8 @@ func _ready() -> void:
 	if cfg.occasion != null:
 		_crowd_audio.fill(cfg.occasion)
 		_pitch.add_sibling(MatchWeather.new(cfg.occasion, _pitch, _crowd))
-		_hud.show_occasion(cfg.occasion)
+		if not _is_final:   # the board of the parade says it all
+			_hud.show_occasion(cfg.occasion)
 
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
@@ -307,11 +309,15 @@ func _ready() -> void:
 		_place_guides.append(PlaceGuide.new())
 		add_child(_place_guides[-1])
 	_ball.released.connect(_on_ball_struck)
-	_ball.gathered.connect(func(by: Node2D) -> void: _recorder.gathered((by as AIPlayer).stats))
+	_ball.gathered.connect(func(by: Node2D) -> void:
+		var player := by as AIPlayer
+		_recorder.gathered(player.stats, player.global_position.x * player._attack_dir.x))
 
 	_setup_wind()
-	if not _own_player_seats().is_empty():
-		_hud.show_event(_own_player_intro(), 4.0)
+	if _is_final:
+		_wait_for_parade(cfg.occasion)
+	else:
+		_say_first_words()
 
 	if _watched:
 		%WatchBar.visible = true
@@ -342,8 +348,14 @@ func _setup_wind() -> void:
 	var angle := _rng.randf_range(0.0, TAU)
 	var strength := _rng.randf_range(0.4, 1.0) * WIND_MAX
 	_ball.wind = Vector2.RIGHT.rotated(angle) * strength
-	var dir_label := "→" if _ball.wind.x >= 0.0 else "←"
-	_hud.show_event("Wind %s" % dir_label, 2.0)
+
+
+## What everyone should know as play starts.
+func _say_first_words() -> void:
+	if _own_player_seats().is_empty():
+		_hud.show_event("Wind %s" % ("→" if _ball.wind.x >= 0.0 else "←"), 2.0)
+	else:
+		_hud.show_event(_own_player_intro(), 4.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -392,7 +404,8 @@ func _open_menu() -> void:
 	if _live != null:
 		_live.hold(MatchLine.HOST, true)
 		warning = "This ends the match for everybody. Press again to leave."
-	%MatchMenu.open(_score_line(), warning, _report(), _team_colors)
+	%MatchMenu.open(_score_line(), warning, _report(), _team_colors,
+			-1 if _both_managed else _managed_team)
 	_show_managed_team()
 
 
@@ -402,6 +415,9 @@ func _show_managed_team() -> void:
 		kits.assign(_kits[_managed_team])
 		%MatchMenu.show_team(_squads[_managed_team], _recorder.minute, kits,
 				_club_of(_managed_team).club_name if _both_managed else "")
+		if not _both_managed:
+			%MatchMenu.show_opponent(_club_of(1 - _managed_team).club_name,
+					_squads[1 - _managed_team].tactics)
 
 
 ## The other manager has a turn at the menu.
@@ -472,6 +488,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _halftime_pause:
 		# The whole match is suspended during the interval (see _on_half_over).
+		if _parade_note != "":
+			_hold_parade()
 		_tick_break(delta)
 		_update_hud_indicators()
 		return
@@ -1273,7 +1291,8 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
 	# A tackler who is better than the carrier widens both success bands; evenly matched
 	# players roll with the constants as they are.
-	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability)
+	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability) \
+			* defender._tactics().tackle_bite
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
@@ -1298,7 +1317,10 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 ## Roll for whether a failed tackle is a foul.
 func _is_foul(defender: AIPlayer, victim: AIPlayer) -> bool:
 	var from_front := defender.is_legal_tackle_angle(victim)
-	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND)
+	# A person goes into tackles their own way, whatever the team is told.
+	var bite := 1.0 if defender.is_human_controlled else defender._tactics().tackle_bite
+	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND) \
+			* Referee.foul_rate(bite)
 
 
 # ── High balls ────────────────────────────────────────────────────────────────
@@ -1479,13 +1501,14 @@ func _end_high_ball() -> void:
 
 
 ## Any strike starts a new flight.
-func _on_ball_struck(by: Node2D, _kind: StringName, _direction: Vector2) -> void:
+func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 	if _play_state == Play.SHOOTOUT:
 		return   # not part of anyone's match
+	var player := by as AIPlayer
 	if by == _ball.shooter:
-		_recorder.shot((by as AIPlayer).stats)
+		_recorder.shot(player.stats, player.global_position.distance_to(player._goal_centre))
 	else:
-		_recorder.passed((by as AIPlayer).stats)
+		_recorder.passed(player.stats, kind != Ball.HAND_PASS)
 	_end_high_ball()
 	_flight_judged = false
 
@@ -1666,7 +1689,8 @@ func _check_keeper_save() -> void:
 	if gap == INF:
 		return
 	_save_rolled = true
-	if _rng.randf() >= Goalkeeping.save_chance(gap):
+	if _rng.randf() >= Goalkeeping.save_chance(gap,
+			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0):
 		return   # beaten — the ball runs on to _check_scoring for the goal
 	if _play_state != Play.SHOOTOUT:
 		keeper.stats.saves += 1
@@ -1950,6 +1974,7 @@ func _take_penalties() -> void:
 # MatchCeremony is all that is seen of one. Only the clock below is part of the match, so a break
 # ends at the same step however it looks.
 
+const PARADE_LENGTH    := 10.0  # before a final
 const HALF_TIME_LENGTH := 9.0   # seconds; a press of pass ends any break early
 const SHORT_BREAK      := 6.0   # before and during extra time, and before penalties
 const FULL_TIME_LENGTH := 4.0   # celebrating before the report …
@@ -1969,6 +1994,25 @@ func _hold_break(seconds: float) -> void:
 	await _break_over
 	if not _full_time:
 		_ceremony.go_on()
+
+
+## Nobody moves until there has been a parade. It starts with the first step, when every computer
+## is ready.
+func _wait_for_parade(occasion: MatchOccasion) -> void:
+	_parade_note = "%s. Attendance %s" % [WeatherRules.name_of(occasion), Occasions.with_commas(occasion.attendance)]
+	_halftime_pause = true
+	_clock_frozen = true
+	_freeze_all(true)
+
+
+func _hold_parade() -> void:
+	_ceremony.show_parade(_parade_note)
+	_parade_note = ""
+	await _hold_break(PARADE_LENGTH)
+	_freeze_all(false)
+	_halftime_pause = false
+	_clock_frozen = false
+	_say_first_words()
 
 
 func _tick_break(delta: float) -> void:
@@ -2197,7 +2241,8 @@ func _finish() -> void:
 	_show_ending(winner, has_cup)
 	await _hold_break(celebration)
 	%BreakBoard.hide()
-	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), report, _team_colors)
+	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), report, _team_colors,
+			-1 if _both_managed else _managed_team)
 
 
 # ── HUD updates ────────────────────────────────────────────────────────────────
@@ -2454,6 +2499,7 @@ func _award_kickout(team: int) -> void:
 	# set-piece call, which clears any previous pending mark.
 	_kickout_pending = true
 	_kickout_team    = team
+	_recorder.kickout(team)
 
 
 func _award_square_ball(defending_team: int) -> void:
@@ -2494,7 +2540,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 			else AI_SET_PIECE_DELAY + _rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_taker     = taker
 	_sp_label     = label
-	_sp_goes_long = _rng.randf() < AIBrain.LONG_KICKOUT_CHANCE
+	_sp_goes_long = _rng.randf() < (_tactics_a if taker.team == 0 else _tactics_b).long_kickouts
 
 	# Everyone but the taker is released so both teams can set up and make runs
 	# during the dead ball instead of standing frozen. Nobody may win the ball,
@@ -2889,7 +2935,8 @@ func _build_result() -> Dictionary:
 
 ## The report up to now.
 func _report() -> MatchReport:
-	return _recorder.up_to_date(_home_goals * 3 + _home_points, _away_goals * 3 + _away_points)
+	return _recorder.up_to_date(_home_goals * 3 + _home_points, _away_goals * 3 + _away_points,
+			_squads)
 
 
 ## "Kerry 1-12 : 0-14 Galway"

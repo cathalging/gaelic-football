@@ -201,8 +201,8 @@ func _show_match(career: Career, f: FixtureData) -> void:
 				PlayerWords.ROLE_NAMES[p.position].to_lower(), PlayerLife.bar_to_clear(career, club),
 				SquadRules.natural_rating(p)] if short_by > 0 \
 				else " You are good enough. Show the manager that you are ready."
-	detail += "\nTeam ratings: %s %d, %s %d." % [club.club_name, SquadRules.team_rating(club),
-			opponent.club_name, SquadRules.team_rating(opponent)]
+	detail += "\nTeam ratings: %s %d, %s %d.\n%s" % [club.club_name, SquadRules.team_rating(club),
+			opponent.club_name, SquadRules.team_rating(opponent), Occasions.forecast(career, f)]
 	%Detail.text = detail
 
 

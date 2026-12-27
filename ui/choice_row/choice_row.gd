@@ -9,7 +9,8 @@ signal chosen(index: int)
 var selected := 0:
 	set(value):
 		selected = value
-		(get_child(value) as Button).set_pressed_no_signal(true)
+		for i in get_child_count():
+			(get_child(i) as Button).set_pressed_no_signal(i == value)
 
 
 ## `small` is for crowded screens.
