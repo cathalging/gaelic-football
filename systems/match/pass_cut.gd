@@ -15,7 +15,7 @@ const DEFLECT_PACE := 0.35
 const DEFLECT_SKID := 0.15
 
 ## Seconds an AI needs to read a pass before going for it. Difficulty scales it.
-const READ_TIME := 0.25
+const READ_TIME := 0.5
 ## How soon an AI passer thinks opponents will read a pass it is weighing up. Difficulty
 ## scales it, so that better passers see more of the danger.
 const EXPECTED_READ := 0.10

@@ -1106,11 +1106,10 @@ func _run_with_ball(delta: float) -> void:
 		return
 
 	# Settle on the ball briefly before deciding anything.
-	if _carry_timer < DECISION_DELAY * difficulty.settle:
+	var dist_goal := global_position.distance_to(_goal_centre)
+	if _carry_timer < AIBrain.settle_time(dist_goal) * difficulty.settle:
 		_move_dir(_carry_steer_dir(), _carry_speed(), delta)
 		return
-
-	var dist_goal := global_position.distance_to(_goal_centre)
 
 	var caller := _caller()
 	if caller != null and _pass_cd <= 0.0 and dist_goal > SHOOT_RANGE:
@@ -1142,7 +1141,7 @@ func _run_with_ball(delta: float) -> void:
 
 	# Only offload when actually pressured (or grinding to a halt). Otherwise back
 	# yourself to carry — this is what leaves a defender a carrier to engage.
-	if (_pressured_for >= _tactics().composure or stuck) and _pass_cd <= 0.0:
+	if (_pressured_for >= AIBrain.composure_at(dist_goal, _tactics().composure) or stuck) and _pass_cd <= 0.0:
 		var target := _best_pass_target()
 		if target and not AIBrain.should_wait_to_pass(global_position, _pass_spot(target), _enemy_positions(),
 				_tactics().kick_bias, PassCut.EXPECTED_READ * difficulty.pass_reading):

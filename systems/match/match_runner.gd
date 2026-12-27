@@ -520,11 +520,11 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		return
 	if _give_it_back(p):
 		return
-	if p.carry_timer < AIPlayer.DECISION_DELAY:
+	var dist_goal := p.pos.distance_to(p.goal_centre)
+	if p.carry_timer < AIBrain.settle_time(dist_goal):
 		_move_dir(p, _carry_steer_dir(p), _carry_speed(p), dt)
 		return
 
-	var dist_goal := p.pos.distance_to(p.goal_centre)
 	if dist_goal < AIPlayer.SHOOT_RANGE:
 		p.shoots_through = AIBrain.shoots_through(_st.rng.randf())
 		_begin_shot(p, p.shoots_through or _goal_lane_clear(p))
@@ -543,7 +543,7 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	var stuck := _carry_is_stuck(p, dt)
 	if _play_long_to_runner(p):
 		return
-	if (p.pressured_for >= _tactics(p).composure or stuck) and p.pass_cd <= 0.0:
+	if (p.pressured_for >= AIBrain.composure_at(dist_goal, _tactics(p).composure) or stuck) and p.pass_cd <= 0.0:
 		var target := _best_pass_target(p)
 		if target != null and not AIBrain.should_wait_to_pass(p.pos, _pass_spot(p, target), _st.enemy_positions(p),
 				_tactics(p).kick_bias):
