@@ -214,6 +214,8 @@ static func first_day(career: Career) -> void:
 			+ "\nTraining: harder work improves players faster, but tires and injures them."
 	if not club.is_county:
 		text += "\nTransfers: buy, borrow and scout players. Contracts are on the Squad screen."
+	else:
+		text += "\nClubs: where your players come from, and where to find more of them."
 	text += "\n\nWhen you are ready, play your match, watch it from the sideline or simulate it. The game is saved after every week."
 	Mail.brief(career)   # so that the welcome is on top
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, text, People.CHAIR)
