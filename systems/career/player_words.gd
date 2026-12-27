@@ -55,6 +55,35 @@ static func summary(p: PlayerData, season: int) -> String:
 	return "\n".join(lines)
 
 
+## What counts in a role, most important first, with what it does in a match.
+const COUNTS := {
+	"GK": [&"tackling", &"passing", &"pace"],
+	"DEF": [&"tackling", &"pace", &"stamina"],
+	"MID": [&"passing", &"stamina", &"pace", &"tackling", &"shooting"],
+	"FWD": [&"shooting", &"pace", &"passing"],
+}
+const WHAT_FOR := {
+	&"tackling": "wins the ball", &"pace": "runs faster", &"stamina": "dashes more, tires less",
+	&"passing": "straighter kicks, keeps the ball", &"shooting": "straighter shots",
+}
+const _PLACE_NAMES := {"GK": "In goal", "DEF": "In defence", "MID": "In midfield", "FWD": "In attack"}
+
+
+## How a player would do in a role: what counts there, how they are at it, and where else they fit.
+static func in_role(p: PlayerData, role: String) -> String:
+	var parts: Array[String] = []
+	for attribute: StringName in COUNTS[role]:
+		var use: String = "stops shots" if role == "GK" and attribute == &"tackling" else WHAT_FOR[attribute]
+		parts.append("%s %d (%s)" % [str(attribute).capitalize(), p.get(attribute), use] if parts.size() < 3 \
+				else "%s %d" % [str(attribute).capitalize(), p.get(attribute)])
+	var elsewhere: Array[String] = []
+	for other: String in SquadRules.ROLES:
+		if other != role and (other != "GK" or p.position == "GK"):
+			elsewhere.append("%s %d" % [_PLACE_NAMES[other].to_lower(), SquadRules.rating(p, other)])
+	return "%s they rate %d: %s.\nElsewhere: %s." % [_PLACE_NAMES[role],
+			SquadRules.rating(p, role), ", ".join(parts), ", ".join(elsewhere)]
+
+
 ## The same about a player elsewhere, with only what the manager knows.
 static func scouted_summary(career: Career, p: PlayerData, home: ClubData) -> String:
 	var known := Scouting.knowledge(career, p, home)

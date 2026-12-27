@@ -17,6 +17,9 @@ const POOR := Color8(240, 130, 110)
 
 
 func _ready() -> void:
+	%Page.set_options(["Players and scores", "How tactics worked"] as Array[String], true)
+	%Page.selected = 0
+	%Page.chosen.connect(_open_page)
 	for tree: Tree in [%Home, %Away]:
 		tree.columns = TITLES.size()
 		tree.column_titles_visible = true
@@ -30,8 +33,15 @@ func _ready() -> void:
 
 
 ## `heading` is the score line, or "" to leave it out. `colors` are the teams' own, or empty.
-func show_report(heading: String, report: MatchReport, colors: Array[Color] = [],
-		is_over: bool = true) -> void:
+## `team` is the side of whoever reads it, 0 for home, or -1.
+func show_report(heading: String, report: MatchReport, colors: Array[Color] = [], is_over: bool = true,
+		team: int = -1) -> void:
+	%Page.visible = TacticsReview.has_numbers(report)
+	if %Page.visible:
+		%Tactics.show_report(report, team)
+	else:
+		%Page.selected = 0
+	_open_page(%Page.selected)
 	%Heading.text = heading
 	%Heading.visible = heading != ""
 	_show_players(%Home, report, 0)
@@ -42,6 +52,11 @@ func show_report(heading: String, report: MatchReport, colors: Array[Color] = []
 	%Best.text = "%s: %s, %.1f" % ["Player of the match" if is_over else "Best so far",
 			best.player_name, best.rating] \
 			if best != null and best.minutes > 0 else ""
+
+
+func _open_page(page: int) -> void:
+	%Columns.visible = page == 0
+	%Tactics.visible = page == 1
 
 
 func _show_players(tree: Tree, report: MatchReport, team: int) -> void:

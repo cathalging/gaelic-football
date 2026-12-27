@@ -104,7 +104,8 @@ func _show_match() -> void:
 	var f := _played[_shown]
 	%MatchName.text = "%s %s %s%s" % [f.home.club_name, LeagueRules.score_text(f), f.away.club_name,
 			MatchEnding.text(f.result)]
-	%Report.show_report("", f.report)
+	%Report.show_report("", f.report, [] as Array[Color], true,
+			[f.home, f.away].find(_career.managed_club))
 
 
 func _step(by: int) -> void:

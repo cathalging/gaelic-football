@@ -1,0 +1,61 @@
+class_name TacticsEffects
+extends RefCounted
+## TacticsEffects — what each tactical choice did in test matches, to show beside it. Measured, not
+## promised: a team using it played a team balanced in everything, with equal players, and these
+## are the differences from two balanced teams. In a real match the players and the other team's
+## tactics count as well.
+##
+## After changing how tactics or the match play, measure again: see tools/tactics/measure.gd.
+
+## One line to show: a change in one number. `good` is 1 for a gain, -1 for a cost, 0 for neither.
+class Effect:
+	var text := ""
+	var good := 0
+
+
+const MOST_SHOWN := 4
+## What is measured, in the order of the numbers in MEASURED: how to say it, whether more is good
+## (1), bad (-1) or neither (0), and the smallest change worth showing.
+const NUMBERS: Array[Array] = [
+	["scored", 1, 0.9], ["conceded", -1, 0.9], ["goals scored", 1, 0.5], ["goals conceded", -1, 0.5],
+	["shots", 1, 1.0], ["shots against you", -1, 1.0], ["hand passes", 0, 2.0], ["kick passes", 0, 3.0],
+	["balls won", 1, 0.8], ["balls won in their half", 1, 0.6], ["balls lost", -1, 0.8],
+	["frees given away", -1, 0.3], ["% of kickouts kept", 1, 4.0], ["% possession", 1, 1.5],
+	["scored soon after winning the ball", 1, 0.8], ["metres further out for a shot", 0, 1.0],
+	["% energy by full time", 1, 1.0],
+]
+
+## [kind, which, option] joined by a space → a change for each of NUMBERS.
+const MEASURED: Dictionary[String, Array] = {}
+
+
+static func of_choice(choice: int, option: int) -> Array[Effect]:
+	return _of("choice %d %d" % [choice, option])
+
+
+static func of_formation(preset: int) -> Array[Effect]:
+	return _of("formation %d" % preset)
+
+
+## What it did when everybody in the line had this duty.
+static func of_duty(line: Formation.Line, duty: Formation.Duty) -> Array[Effect]:
+	return _of("duty %d %d" % [line, duty])
+
+
+static func _of(key: String) -> Array[Effect]:
+	var found: Array[Effect] = []
+	var weights := {}
+	var numbers: Array = MEASURED.get(key, [])
+	for i in numbers.size():
+		var change := float(numbers[i])
+		var least: float = NUMBERS[i][2]
+		if absf(change) < least:
+			continue
+		var effect := Effect.new()
+		var words: String = NUMBERS[i][0]
+		effect.text = "%s%s" % ["%+d" % roundi(change) if words.begins_with("%") else "%+.1f " % change, words]
+		effect.good = int(NUMBERS[i][1]) * int(signf(change))
+		weights[effect] = absf(change) / least
+		found.append(effect)
+	found.sort_custom(func(a: Effect, b: Effect) -> bool: return weights[a] > weights[b])
+	return found.slice(0, MOST_SHOWN)
