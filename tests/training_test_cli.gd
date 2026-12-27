@@ -12,6 +12,8 @@ var _failures := 0
 var _finished := 0
 var _down: Dictionary = {}   # buttons held by the scripted player
 var _frame := 0
+var _target: AIPlayer = null   # who the kickout is for, and when it began
+var _kick_from := -1
 
 
 func _initialize() -> void:
@@ -79,6 +81,7 @@ func _check_drills() -> void:
 				_play(d)
 			else:
 				_let_go()
+				_kick_from = -1
 				if was_trying:
 					tries += 1
 					verdicts.append(_ground.get_node("%Verdict").get_parsed_text())
@@ -94,6 +97,7 @@ func _check_drills() -> void:
 func _check_mistakes() -> void:
 	_check("standing still loses the tackle", await _attempt(&"tackle", func(_d: RefCounted) -> void: pass) == 0)
 	_check("standing still loses the catch", await _attempt(&"catch", func(_d: RefCounted) -> void: pass) == 0)
+	_check("standing still blocks nothing", await _attempt(&"block", func(_d: RefCounted) -> void: pass) == 0)
 	_check("mashing doesn't win a tackle", await _attempt(&"tackle", func(_d: RefCounted) -> void:
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, _frame % 8 < 4)) == 0)
 	_check("running with no solo gives too many steps", await _attempt(&"carry", func(_d: RefCounted) -> void:
@@ -173,6 +177,15 @@ func _play(d: RefCounted) -> void:
 		&"carry":
 			_steer(me.global_position.direction_to(d._ring))
 			_hold(JOY_BUTTON_X if me.has_bounced else JOY_BUTTON_Y, me.steps_taken > 3.0)
+		&"free":
+			var far := me.global_position.distance_to(Vector2(900.0, 0.0))
+			_steer(me.global_position.direction_to(Vector2(900.0, 0.0)) if t < 12 else Vector2.ZERO)
+			_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(48 * AIBrain.point_power(far)))
+		&"kickout":
+			_play_kickout(me, ball)
+		&"block":
+			var gap: Vector2 = d._foe.global_position + d._foe.facing * 38.0 - me.global_position
+			_steer(gap if gap.length() > 6.0 else Vector2.ZERO)
 		&"dash":
 			_steer(Vector2.RIGHT)
 			_trigger(JOY_AXIS_TRIGGER_RIGHT, _ground._windup_defender != null)
@@ -206,6 +219,26 @@ func _play(d: RefCounted) -> void:
 			_steer(ahead - on.global_position)
 			_hold(JOY_BUTTON_LEFT_SHOULDER, on.global_position.distance_to(foe.global_position) > 160.0 and t % 20 < 3)
 			_hold(JOY_BUTTON_RIGHT_SHOULDER, on.tackle_phase(foe) == TackleRules.Phase.WHITE)
+
+
+## Look for a free runner, face where they will be and kick it to them. Then go for the ball.
+func _play_kickout(keeper: AIPlayer, ball: Ball) -> void:
+	if not keeper.is_carrying:
+		var contest: HighBall = _ground._high_ball
+		var on: AIPlayer = _ground._slots[0].controlled
+		var to: Vector2 = contest.spot if contest != null else ball.predicted_landing_point()
+		_steer(to - on.global_position if to.distance_to(on.global_position) > 8.0 else Vector2.ZERO)
+		_hold(JOY_BUTTON_RIGHT_SHOULDER, contest != null and contest.time_left <= HighBall.IDEAL)
+		return
+	if _kick_from < 0 or _frame > _kick_from + 100:
+		_target = keeper._free_kickout_target()
+		_kick_from = _frame if _target != null else -1
+	if _target == null:
+		return
+	var spot := keeper._pass_spot(_target)
+	_steer(keeper.global_position.direction_to(spot))
+	_double_hold(JOY_BUTTON_A, BallPhysics.kick_pass_power_for_distance(keeper.global_position.distance_to(spot)),
+			_frame - _kick_from + 18)
 
 
 ## Tap `button`, then press it again and hold it for `power`.
