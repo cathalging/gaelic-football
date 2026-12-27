@@ -83,6 +83,7 @@ res://
 │   ├── audio/             #   Python script that makes the sounds, and one that measures them
 │   ├── sprites/           #   Blender script for the players, Pillow script for the crowd
 │   ├── tactics/           #   measures what each tactical choice does
+│   ├── package/           #   makes the Windows version, as a zip to hand to a friend
 │   └── ui/                #   draws the menu controls and builds the theme
 └── icon.svg
 ```
@@ -817,6 +818,12 @@ The menu routes to Quick Play / Manager Career / Player Career / Settings.
 
 The project opens in a resizable 1280×720 window (`display/window/size/*_override` in
 `project.godot`); the canvas is still laid out at 1920×1080 and scaled.
+
+**Packaging for Windows.** `python tools/package/package_windows.py [folder]` makes a zip that runs without Godot, from
+the last commit, on any system with Godot and its export templates. Computers only play together when `config/version`
+in `project.godot` is the same (`GameVersion`), so raise it before giving out a new package. It is on the main menu with the commit it
+was built from. A packaged game has no source files or `tests/`: find resources with `ResourceLoader`, never `DirAccess`,
+and add a plain data file the game reads to `include_filter` in `tools/package/windows_preset.cfg`.
 
 **Checking the match simulator.** Press **F9** on the main menu, or run
 `godot --headless --path . -s tests/sim_smoke_test_cli.gd`. A simulated match takes

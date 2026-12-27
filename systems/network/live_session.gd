@@ -125,12 +125,11 @@ func _on_heard_from_guest(peer: int, message: Dictionary, text: String) -> void:
 
 
 func _welcome(peer: int, message: Dictionary) -> void:
-	var why := ""
-	if message.get("protocol") != float(PROTOCOL) or message.get("version") != float(CareerStore.VERSION):
-		why = "You and the host have different versions of the game."
-	elif str(message.get("code", "")).to_upper().strip_edges() != code:
+	var why := GameVersion.refusal(message, message.get("protocol") == float(PROTOCOL)
+			and message.get("version") == float(CareerStore.VERSION))
+	if why == "" and str(message.get("code", "")).to_upper().strip_edges() != code:
 		why = "That is not the host's code."
-	elif people.size() >= MatchConfig.MAX_SEATS:
+	elif why == "" and people.size() >= MatchConfig.MAX_SEATS:
 		why = "The match is full."
 	if why != "":
 		_link.send(peer, {"is": "no", "why": why})
@@ -182,8 +181,8 @@ func join(address: String, with_code: String, my_name: String) -> Error:
 	_my_name = my_name
 	_my_code = with_code
 	_link.peer_joined.connect(func(_peer: int) -> void:
-		_link.send(CareerLink.HOST, {"is": "hello", "protocol": PROTOCOL, "version": CareerStore.VERSION,
-				"code": _my_code, "name": _my_name}))
+		_link.send(CareerLink.HOST, GameVersion.introduce({"is": "hello", "protocol": PROTOCOL,
+				"version": CareerStore.VERSION, "code": _my_code, "name": _my_name})))
 	_link.received.connect(_on_heard_from_host)
 	_link.fast_received.connect(_on_fast)
 	_link.lost.connect(func() -> void:

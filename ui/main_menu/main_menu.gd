@@ -13,6 +13,7 @@ var _smoke_label: Label = null
 
 
 func _ready() -> void:
+	%Version.text = "Version %s" % GameVersion.label()
 	%ManagerCareerButton.grab_focus()
 
 
