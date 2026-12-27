@@ -37,6 +37,28 @@ is a kick. Power reaches full after a **1.1 s** hold, for kick passes and shots.
 Going for goal and tackling are the same button on a controller. For the first 0.4 s after you get
 the ball it does nothing, so a late tackle press never kicks the ball away.
 
+### Lining up a shot
+Hold `shoot` or `goal` within 50 m of the end line and:
+
+- Your player keeps running the way they were going, at three quarters of their speed.
+- **Stick or D-pad:** up and down now slide your aim along the goal line. It starts from where you were
+  facing. A mouse aims at the cursor, as ever.
+- The camera pulls back, and play slows to 0.7 of its speed for up to 1.2 seconds. That is for everybody, and
+  it happens too when a computer player lines one up close to you.
+- Defenders get their tackle ready 2.1 times as fast. **Dash** to pull out of the shot (or out of a kick pass).
+
+How far a shot can stray, shown by the dots either side of the ring, depends on:
+
+| | |
+|---|---|
+| Distance | Farther is harder |
+| Pressure | An opponent within 10 m makes it harder, the nearer the worse |
+| Hurry | A kick let go at once is wild. It is steady from 40% power |
+| Angle | From out wide there is less to aim at, and a straight shot strays more |
+| Your run | At the goal is **straight**. Across it is a **curler** |
+| Foot | A curler to your player's right takes the right foot, to their left the left. The strong foot is steadier than a straight shot, and loses nothing out wide. The weak foot is a gamble |
+| Shooting | A better shooter strays less |
+
 ### Kick or hand pass?
 The power bar has three stages, for shots and kick passes:
 
@@ -46,7 +68,7 @@ The power bar has three stages, for shots and kick passes:
 | Amber | 70 to 88% | Starts to stray |
 | Red   | over 88%  | Can go well wide |
 
-While you charge a kick, defenders get their tackle ready 1.75 times as fast. The same is true
+While you charge a kick pass, defenders get their tackle ready 1.75 times as fast. The same is true
 of AI players, who have to charge their kicks too, so close them down when the leg goes back.
 
 A **hand pass** is short, but it is quick, always accurate and never speeds up a tackle. It
@@ -221,7 +243,7 @@ Between two houses, see "Playing over the internet" in `docs/career-design.md`.
 
 ## Training Ground
 
-On the main menu. Seventeen drills teach the controls one at a time, from hand passing to a three on
+On the main menu. Eighteen drills teach the controls one at a time, from hand passing to a three on
 three. Do one five times (three for the small games) to finish it. Pick up a controller or the keyboard
 at any time and the words change to match. **Esc / Start** goes back to the list of drills.
 

@@ -92,7 +92,13 @@ func _check_team_numbers() -> void:
 	var report: MatchReport = MatchRunner.simulate(short, long, 4)["report"]
 	var a := report.teams[0]
 	var b := report.teams[1]
-	_check("a team told to kick long does", b.long_kickouts > a.long_kickouts)
+	# There are few enough kickouts in one match for it to be down to luck.
+	var kicked_long := [a.long_kickouts, b.long_kickouts]
+	for match_seed in [5, 6]:
+		var teams: Array = MatchRunner.simulate(short, long, match_seed)["report"].teams
+		for i in 2:
+			kicked_long[i] += teams[i].long_kickouts
+	_check("a team told to kick long does", kicked_long[1] > kicked_long[0])
 	_check("a team told to kick passes does", float(b.kick_passes) / (b.kick_passes + b.hand_passes)
 			> float(a.kick_passes) / (a.kick_passes + a.hand_passes))
 	_check("pressing hard is tiring", b.energy < a.energy)

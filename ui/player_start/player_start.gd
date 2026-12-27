@@ -6,6 +6,7 @@ extends Control
 const POSITION_NAMES: Array[String] = ["Back", "Midfielder", "Forward"]   # as PlayerCareerFactory.POSITIONS
 const BUILD_NAMES: Array[String] = ["Lean", "Average", "Stocky"]
 const HAIR_NAMES: Array[String] = ["None", "Cropped", "Short", "Curly", "Long", "Quiff", "Bun"]
+const FOOT_NAMES: Array[String] = ["Right", "Left", "Either"]   # as PlayerData.Foot
 const BEARD_NAMES: Array[String] = ["No", "Yes"]
 
 ## The career at another computer that the player is to join, or null.
@@ -28,6 +29,7 @@ func _ready() -> void:
 	%Hair.options = HAIR_NAMES
 	%HairColor.options = _numbers(_hair_colors.size())
 	%Beard.options = BEARD_NAMES
+	%Foot.options = FOOT_NAMES
 	CareerManager.joined.connect(_on_joined)
 	CareerManager.joining_failed.connect(_on_joining_failed)
 	%JoinView.new_player_wanted.connect(_on_new_player_wanted)
@@ -74,6 +76,7 @@ func _on_new_player_pressed() -> void:
 	%Hair.selected = look.hair
 	%HairColor.selected = maxi(_hair_colors.find(look.hair_color), 0)
 	%Beard.selected = int(look.has_beard)
+	%Foot.selected = 0
 	_make_name()
 	_on_position_changed(%Position.selected)
 	_show_create()
@@ -133,6 +136,7 @@ func _form() -> PlayerForm:
 	form.hair = %Hair.selected
 	form.hair_color = %HairColor.selected
 	form.has_beard = %Beard.selected == 1
+	form.foot = %Foot.selected
 	return form
 
 

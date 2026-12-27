@@ -143,10 +143,15 @@ const TAP_THRESHOLD := 0.18  # seconds pass is held before it is a kick and not 
 # getting the ball: somebody still trying to win it must not kick it away.
 const GOAL_WAIT     := 0.4
 
-# Shooting skill (Group B). A shot drifts more the harder it is — long range and
-# tight marking spray it wide — so picking the right moment to shoot is the skill.
-const MAX_SHOT_SPREAD  := 0.13   # radians of aim error on the hardest shot
-# Charging past the green adds more, to kick passes too: see KickPower.
+# Lining up a shot. While a person holds a shot button near enough to goal, they run on the way they
+# were going, a little slower, and the stick slides their aim along the goal line.
+const LINE_UP_RANGE := 650.0   # px from the end line, 50 m
+const LINE_UP_SPEED := 0.75    # times their usual speed with the ball
+const AIM_SPEED     := 170.0   # px/s along the goal line
+const AIM_REACH     := PitchGeometry.GOAL_HW + 24.0   # … and this far from the middle of it
+const AIM_WAIT      := 0.15    # seconds before the stick stops meaning the way they were running
+
+# How far a shot can stray is in ShotRules, and what charging past the green adds in KickPower.
 const AI_GOAL_POWER    := KickPower.RISKY_FROM   # an AI's goal attempt: all the green allows
 const AI_SETTLE_RANGE  := 200.0  # an AI this close to goal stands still to charge its shot
 # Power a human kick is given at the least, however short the hold. Read both when the kick
@@ -173,7 +178,7 @@ const C_MARKER := Color(1.0, 0.88, 0.1)   # yellow selection triangle
 # modest so player quality is felt without making weak players unplayable.
 const PACE_SPREAD          := 0.18   # ±18% running/chase/carry speed at the extremes
 const PASS_ACCURACY_SPREAD  := 0.30  # better passers stray less when they overcharge
-const SHOOT_ACCURACY_SPREAD := 0.70  # better shooters spray less; worse ones more
+const SHOOT_ACCURACY_SPREAD := 0.5  # better shooters spray less; worse ones more
 const TACKLE_SKILL_SPREAD  := 0.30   # widens/narrows tackle success odds (read in match_scene)
 const STAMINA_SPREAD       := 0.30   # higher = the stamina bar refills faster
 
@@ -379,6 +384,8 @@ var _shoot_held_t := 0.0
 
 var _pass_held    := false   # pass was pressed with the ball, and is still down
 var _shot: StringName = &""  # the action being held to charge a shot, empty for none
+var _run_line     := Vector2.INF   # the way they run while lining up a shot, INF when they aren't
+var _aim_y        := 0.0     # where on the goal line a stick aims that shot
 var _had_ball_t   := 0.0     # seconds a person has had the ball (see GOAL_WAIT)
 
 # The kick an AI carrier is charging: its kind (see KickForecast), empty for none, who a pass
@@ -616,16 +623,16 @@ func _update_tackle_engagement(delta: float) -> void:
 		var distance := global_position.distance_to(carrier.global_position)
 		if is_human_controlled:
 			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill(),
-					carrier.is_charging_kick())
+					carrier.tackle_rate())
 		else:
 			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance,
 					tackle_degrees(carrier), difficulty.tackle_time,
-					carrier.is_charging_kick())
+					carrier.tackle_rate())
 	else:
 		_tackle_ring = 0.0
 	if carrier != null \
 			and global_position.distance_to(carrier.global_position) <= TACKLE_ENGAGE_RADIUS:
-		_engage_time += delta * TackleRules.charging_rate(carrier.is_charging_kick()) \
+		_engage_time += delta * carrier.tackle_rate() \
 				* AIBrain.swarm_rate(_tactics().double_up)
 	else:
 		_engage_time = 0.0
@@ -712,7 +719,7 @@ func is_legal_tackle_angle(victim: AIPlayer) -> bool:
 func apply_stun(t: float) -> void:
 	_stun_timer = maxf(_stun_timer, t)
 	_pass_held   = false
-	_shot        = &""
+	_end_shot()
 	_ai_kick     = &""
 
 
@@ -857,7 +864,7 @@ func _drop_carry() -> void:
 	_carry_timer = 0.0
 	steps_taken  = 0.0
 	_pass_held   = false
-	_shot        = &""
+	_end_shot()
 	_ai_kick     = &""
 
 
@@ -908,7 +915,7 @@ func _go_for_shot(delta: float) -> bool:
 	var shooter := ball.shooter as AIPlayer
 	if shooter == null or shooter.team == team or ball.ball_state != Ball.State.FLYING \
 			or not Goalkeeping.is_on_target(ball.global_position, ball.velocity, ball.height,
-					ball.vertical_speed, ball.wind, -_goal_centre.x, true):
+					ball.vertical_speed, ball.drift(), -_goal_centre.x, true):
 		_shot_seen = 0.0
 		return false
 	_shot_seen += delta
@@ -949,7 +956,7 @@ func strike(spot: Vector2) -> void:
 	_ai_kick     = &""
 	is_carrying  = false
 	_carry_timer = 0.0
-	_shoot_ball(global_position.direction_to(spot), _ai_shot_power(true), true)
+	_shoot_ball(global_position.direction_to(spot), _ai_shot_power(true), true, 0.0)
 
 
 ## Pursuit speed: a full sprint for a loose ball (a 50/50 race), but only a gentle
@@ -1366,35 +1373,43 @@ func _ai_shoot(go_for_goal: bool) -> void:
 	var dir := (aim - global_position).normalized()
 	is_carrying  = false
 	_carry_timer = 0.0
-	_shoot_ball(dir, _ai_shot_power(go_for_goal), go_for_goal)
+	_shoot_ball(dir, _ai_shot_power(go_for_goal), go_for_goal, _bend(dir))
 
 
 func _ai_shot_power(go_for_goal: bool) -> float:
 	return AI_GOAL_POWER if go_for_goal else ShotRules.point_power(global_position, _goal_centre)
 
 
-## Release a shot in `dir`, applying an accuracy spread that grows with shot
-## difficulty (range + pressure). Shared by AI and human shots and first-time
-## strikes so accuracy is modelled in exactly one place.
-func _shoot_ball(dir: Vector2, power: float, is_goal: bool) -> void:
+## Release a shot in `dir`, straying by its aim error and curled by `bend` (see ShotRules). Shared by AI
+## and human shots and first-time strikes. `effort` is what it was charged to, if not its power.
+func _shoot_ball(dir: Vector2, power: float, is_goal: bool, bend: float, effort := 1.0) -> void:
 	ball.shooter         = self
 	ball.last_touch_team = team
-	var spread := _shot_spread(power)
+	var spread := _shot_spread(dir, power, bend, effort)
 	var aimed := dir.rotated(_shot_rng.randf_range(-spread, spread))
-	ball.release_kick(aimed.normalized(), power, is_goal)
+	ball.release_kick(aimed.normalized(), power, is_goal, bend)
 
 
-## Aim error (radians) for the current shot: farther from goal and tighter marking
-## both spray it wider, so a good shot is a well-chosen one. Charging past the
-## green on the power bar adds more on top (see KickPower).
-func _shot_spread(power: float) -> float:
-	return ShotRules.spread(global_position.distance_to(_goal_centre), _nearest_enemy_distance(), power,
-			_shot_accuracy(), is_set_piece_taker)
+## How much a shot along `dir` curls, for the way this player is running.
+func _bend(dir: Vector2) -> float:
+	return ShotRules.curl(velocity, dir) if _is_in_shooting_range() and dir.dot(_attack_dir) > 0.1 else 0.0
+
+
+## The aim error in radians of a shot along `dir`.
+func _shot_spread(dir: Vector2, power: float, bend: float, effort := 1.0) -> float:
+	var error := ShotRules.error(_goal_centre - global_position, dir, _nearest_enemy_distance(), bend,
+			data.foot if data != null else PlayerData.Foot.RIGHT, effort, is_set_piece_taker)
+	return (error + KickPower.spread(power)) * _shot_accuracy()
 
 
 ## Multiplier on this player's aim error: a better shooter sprays less.
 func _shot_accuracy() -> float:
 	return _attr_mult(data.shooting * ability if data != null else 50.0, -SHOOT_ACCURACY_SPREAD)
+
+
+## Near enough to the end line for a shot to be lined up, and not only launched.
+func _is_in_shooting_range() -> bool:
+	return absf(_goal_centre.x - global_position.x) < LINE_UP_RANGE
 
 
 ## Aim error (radians) for a kick pass: none unless it is charged past the green.
@@ -1599,7 +1614,11 @@ func _nearest_enemy_to(pos: Vector2) -> float:
 # ── Human-controlled input ────────────────────────────────────────────────────
 
 func _update_aim() -> void:
-	# Joypad seat: the ball goes the way the player is facing (per the design doc).
+	# Joypad seat: the ball goes the way the player is facing (per the design doc), or to the spot
+	# on the goal line that a shot is being lined up with.
+	if input != null and not input.is_keyboard and is_lining_up():
+		aim_dir = global_position.direction_to(Vector2(_goal_centre.x, _aim_y))
+		return
 	if input == null or not input.is_keyboard:
 		aim_dir = facing
 		return
@@ -1616,7 +1635,7 @@ func _update_aim() -> void:
 ## facing); the keyboard seat aims with the mouse, so this does nothing — the
 ## cursor already steers the kick.
 func _aim_in_place() -> void:
-	if input == null or input.is_keyboard:
+	if input == null or input.is_keyboard or is_lining_up():
 		return
 	var dir := input.move_vector()
 	if dir != Vector2.ZERO:
@@ -1690,6 +1709,8 @@ func _process_human_movement(delta: float) -> void:
 	if _dash_time > 0.0:
 		facing   = _dash_dir
 		velocity = velocity.lerp(_dash_dir * _dash_speed, DashRules.ACCEL * delta)
+	elif is_lining_up():
+		velocity = velocity.lerp(_run_line * _carry_speed() * LINE_UP_SPEED, ACCEL * delta)
 	elif dir != Vector2.ZERO:
 		var spd := _run_speed()
 		if is_carrying:
@@ -1797,7 +1818,7 @@ func _human_hand_pass() -> void:
 		return
 	is_carrying = false
 	if _is_fisted_finish():
-		_shoot_ball(aim_dir, FISTED_POWER, true)
+		_shoot_ball(aim_dir, FISTED_POWER, true, 0.0)
 		return
 	var power := _hand_pass_power()
 	var launch := BallPhysics.hand_pass(aim_dir, power)
@@ -1864,13 +1885,13 @@ func _likely_receiver(launch: Dictionary) -> AIPlayer:
 	return best
 
 
-func _human_shoot(power: float, is_goal: bool) -> void:
+func _human_shoot(power: float, is_goal: bool, effort: float) -> void:
 	if is_taking_kickout():
 		is_carrying = false
 		ball.release_kick(KickoutRules.aim(team, aim_dir), power, false)   # long, and nobody's shot
 		return
 	is_carrying = false
-	_shoot_ball(aim_dir, power, is_goal)
+	_shoot_ball(aim_dir, power, is_goal, _bend(aim_dir), effort)
 
 
 ## First-time strike: press shoot without the ball while a loose or incoming ball
@@ -1886,11 +1907,11 @@ func _try_first_time_shot() -> void:
 	var to_goal := _goal_centre - global_position
 	var dir := aim_dir if aim_dir.length() > 0.01 else to_goal.normalized()
 	ball.carrier = null
-	_shoot_ball(dir, 0.85, false)
+	_shoot_ball(dir, 0.85, false, 0.0, 0.0)
 
 
 ## The pass button. Let go of within TAP_THRESHOLD it is a hand pass, which goes at once. Held any
-## longer it is a kick pass, with power from how long it is held.
+## longer it is a kick pass, with power from how long it is held. Dashing pulls out of a kick.
 func _process_pass(delta: float) -> void:
 	if not is_carrying or input == null or goals_only:
 		_pass_held = false
@@ -1899,6 +1920,9 @@ func _process_pass(delta: float) -> void:
 		if input.just_pressed("pass"):
 			_pass_held   = true
 			_pass_held_t = 0.0
+		return
+	if input.just_pressed("sprint") and _is_charging_pass():
+		_pass_held = false
 		return
 	_pass_held_t += delta
 	if not input.pressed("pass"):
@@ -1918,10 +1942,10 @@ func _is_charging_pass() -> bool:
 
 
 ## The two shot buttons: "shoot" for a point and "goal" for a goal, with power from how long it is
-## held. In a shoot-out both go for goal.
+## held. In a shoot-out both go for goal. Dashing pulls out of it.
 func _process_shoot(delta: float) -> void:
 	if not is_carrying or input == null:
-		_shot = &""
+		_end_shot()
 		_had_ball_t = 0.0
 		return
 	_had_ball_t += delta
@@ -1931,14 +1955,44 @@ func _process_shoot(delta: float) -> void:
 		elif input.just_pressed("goal") and _had_ball_t > GOAL_WAIT:
 			_shot = &"goal"
 		_shoot_held_t = 0.0
+		if _shot != &"" and _is_in_shooting_range():
+			_line_up()
+		return
+	if input.just_pressed("sprint") and not frozen:
+		_end_shot()
 		return
 	_shoot_held_t += delta
+	if is_lining_up() and not input.is_keyboard and _shoot_held_t > AIM_WAIT:
+		_aim_y = clampf(_aim_y + input.move_vector().y * AIM_SPEED * delta, -AIM_REACH, AIM_REACH)
+		_update_aim()
 	if not input.pressed(_shot):
 		var power := _shot_power()
 		var is_goal := _is_going_for_goal()
-		_shot = &""
+		var effort := _held_power(_shoot_held_t, 0.0)
+		_end_shot()
 		if not is_puppet:
-			_human_shoot(power, is_goal)
+			_human_shoot(power, is_goal, effort)
+
+
+## Start lining up a shot: keep to this line, and aim from where they are facing.
+func _line_up() -> void:
+	_run_line = velocity.normalized() if velocity.length() > ShotRules.RUNNING_SPEED else Vector2.ZERO
+	var line := _goal_centre.x - global_position.x
+	if facing.dot(_attack_dir) > 0.1:
+		_aim_y = global_position.y + facing.y / facing.x * line
+	else:   # side on or facing away, so all they can see is the near side
+		_aim_y = signf(facing.y) * AIM_REACH
+	_aim_y = clampf(_aim_y, -AIM_REACH, AIM_REACH)
+
+
+## Lining up a shot, with the run decided and only the aim to choose.
+func is_lining_up() -> bool:
+	return _run_line.is_finite()
+
+
+func _end_shot() -> void:
+	_shot = &""
+	_run_line = Vector2.INF
 
 
 func _is_going_for_goal() -> bool:
@@ -1983,6 +2037,18 @@ func is_charging_kick() -> bool:
 	return _is_charging_pass() or _shot != &"" or _ai_kick != &""
 
 
+## How much faster than usual a tackle on this carrier gets ready.
+func tackle_rate() -> float:
+	if _shot != &"":
+		return TackleRules.SHOOTING_RATE
+	return TackleRules.charging_rate(KickForecast.KICK_PASS if _is_charging_pass() else _ai_kick)
+
+
+## True while they are charging a shot, person or AI.
+func is_shooting() -> bool:
+	return _shot != &"" or _ai_kick == KickForecast.POINT or _ai_kick == KickForecast.GOAL
+
+
 ## True while a person holds any button that will send the ball away.
 func is_winding_up() -> bool:
 	return _pass_held or _shot != &""
@@ -1990,8 +2056,9 @@ func is_winding_up() -> bool:
 
 ## The kick this carrier would make if the button were let go now (or, with no button down,
 ## if pass were tapped), so match_scene can show where it goes. Returns
-## {kind: StringName (see KickForecast), dir: Vector2, power: float, spread: float,
-## committed: bool}. `spread` is the kick's aim error in radians either way; `committed` is
+## {kind: StringName (see KickForecast), dir: Vector2, power: float, spread: float, bend: float,
+## committed: bool}. `spread` is the kick's aim error in radians either way, `bend` how much a shot
+## curls (see ShotRules); `committed` is
 ## false while no button is down.
 func next_kick() -> Dictionary:
 	if is_taking_kickout() and _shot == &"":
@@ -2009,14 +2076,22 @@ func next_kick() -> Dictionary:
 
 func _kick(kind: StringName, power: float) -> Dictionary:
 	var spread := 0.0
+	var bend := 0.0
 	match kind:
 		KickForecast.KICK_PASS: spread = _pass_spread(power)
-		KickForecast.POINT, KickForecast.GOAL: spread = _shot_spread(power)
+		KickForecast.POINT, KickForecast.GOAL:
+			bend = 0.0 if _shot == &"" and not goals_only else _bend(aim_dir)
+			spread = _shot_spread(aim_dir, power, bend,
+					_held_power(_shoot_held_t, 0.0) if _shot != &"" else 1.0)
+	if is_taking_kickout() and kind != KickForecast.KICK_PASS:
+		spread = 0.0   # not a shot, so it doesn't stray like one
+		bend = 0.0
 	return {
 		"kind":      kind,
 		"dir":       KickoutRules.aim(team, aim_dir) if is_taking_kickout() else aim_dir.normalized(),
 		"power":     power,
 		"spread":    spread,
+		"bend":      bend,
 		"committed": is_winding_up(),
 	}
 
@@ -2026,7 +2101,7 @@ func cancel_windup() -> void:
 	_ai_kick      = &""
 	_pass_held    = false
 	_pass_held_t  = 0.0
-	_shot         = &""
+	_end_shot()
 	_shoot_held_t = 0.0
 	_had_ball_t   = 0.0
 	_jockeying    = false
@@ -2174,7 +2249,7 @@ func _force_drop() -> void:
 	steps_taken  = 0.0
 	has_bounced  = false
 	_pass_held   = false
-	_shot        = &""
+	_end_shot()
 	if ball:
 		ball.carrier    = null
 		ball.ball_state = Ball.State.FREE

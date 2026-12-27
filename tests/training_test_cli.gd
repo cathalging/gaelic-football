@@ -107,6 +107,8 @@ func _check_mistakes() -> void:
 		_steer(Vector2.RIGHT)) == 0)
 	_check("a kick isn't a hand pass", await _attempt(&"hand_pass", func(_d: RefCounted) -> void:
 		_hold_for(JOY_BUTTON_A, 0.5)) == 0)
+	_check("a shot at a standstill isn't a curler", await _attempt(&"curler", func(_d: RefCounted) -> void:
+		_hold_for(JOY_BUTTON_B, 0.6)) == 0)
 	_check("a hand pass isn't a kick", await _attempt(&"kick_pass", func(_d: RefCounted) -> void:
 		_hold(JOY_BUTTON_A, _frame > 5 and _frame < 9)) == 0)
 	_check("the match goes on as usual", Engine.time_scale == 1.0 and _ground._play_state == 0)
@@ -179,6 +181,12 @@ func _play(d: RefCounted) -> void:
 			else:
 				var power := BallPhysics.kick_pass_power_for_distance(far) if d.id == &"kick_pass" else 0.68
 				_hold_for(JOY_BUTTON_A if d.id == &"kick_pass" else JOY_BUTTON_RIGHT_SHOULDER, power, t)
+		&"curler":   # up to speed, then shoot and bring the aim in between the posts
+			if t < 25:
+				_steer(Vector2(0.0, d._way))
+			else:
+				_steer(Vector2(0.0, -signf(me._aim_y)) if absf(me._aim_y) > 6.0 else Vector2.ZERO)
+			_hold(JOY_BUTTON_B, t >= 25 and t < 25 + 60)
 		&"carry":
 			_steer(me.global_position.direction_to(d._ring))
 			_hold(JOY_BUTTON_X, me.steps_taken > 3.0)

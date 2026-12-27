@@ -449,7 +449,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
 - **Player quality.** 50 is neutral everywhere, and evenly matched teams play as the constants
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
-  `PACE_SPREAD`: twelve rating points are worth about five points a match.
+  `PACE_SPREAD`: twelve rating points are worth about nine points a match.
 
 Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
@@ -661,7 +661,7 @@ tunables, with their home file:
   a report or a season include both: `two_pointers` says how many there were. So count scores with `scores()`,
   never `goals + points`. `ShotRules` (`systems/match/shot_rules.gd`) holds how much every shot strays, and when the
   AI goes for two. It should stay worth about as much as working the ball in, for an average shooter: raise
-  `TWO_EAGERNESS` for more of them, `LONG_SPREAD_PER_PX` to make them harder. The rules follow the GAA's Official
+  `TWO_EAGERNESS` for more of them, `FAR_ERROR` to make them harder. The rules follow the GAA's Official
   Guide for 2026.
 - **Goals are solid to players.** `PitchGeometry.outside_goals()` keeps everyone out of the
   goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
@@ -671,12 +671,20 @@ tunables, with their home file:
   difficulty settings for goals. A square ball is only given from a set piece.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
-  passes, the HUD bar and the preview alike. `MAX_SHOT_SPREAD` is a shot's own difficulty. While
+  passes, the HUD bar and the preview alike. `ShotRules` has a shot's own difficulty. While
   a carrier charges (`AIPlayer.is_charging_kick()`), tackles come `TackleRules.CHARGING_RATE`
   times quicker, for both sides; a hand pass never triggers it. The AI charges its kicks for as
   long as a person would, and with an opponent close it favours a hand pass
   (`AIBrain.CROWDED_KICK_COST`). A person's hand pass is weighted to a team-mate in line. Check
   with `godot --headless --fixed-fps 60 --path . -s tests/kick_test_cli.gd`.
+- **Shots.** `ShotRules` (`systems/match/shot_rules.gd`) holds how far a shot strays and how it curls, for the played
+  match, the preview and `MatchRunner`. Running across the aim curls it: to the kicker's right is the right foot,
+  judged against `PlayerData.foot`. `Ball.curl` is the push that bends it, so use `Ball.drift()` and not `wind` to say
+  where a ball in the air is going. Out wide a strong-foot curler must stay the best shot, and a weak-foot one the
+  worst. While a person holds a shot in range (`AIPlayer.is_lining_up()`) their run is kept and the stick moves
+  `_aim_y`; both follow from the input alone, so that a guest's computer can foretell them. `ShotPace` slows the
+  match a little for everybody by making each step shorter, never by running fewer of them: so anything that is a
+  chance per step has to be multiplied by `pace`.
 - **Off-ball attack.** `TeamPlanner` (`systems/match/team_planner.gd`) holds forwards
   wide and outside `INSIDE_HOLD_DEPTH` / `HALF_HOLD_DEPTH`, which keeps their markers
   out of the goalmouth. They take turns to run (`PlayerBrief.run_slot`, `RUN_TIME`), timed from the

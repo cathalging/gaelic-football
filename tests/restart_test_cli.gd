@@ -134,7 +134,7 @@ func _check_arc() -> void:
 	_match._award_kickout(HUMAN_TEAM)
 	taker = _match._sp_taker
 	taker.aim_dir = Vector2.RIGHT
-	taker._human_shoot(AIPlayer.POINT_MIN_POWER, false)
+	taker._human_shoot(AIPlayer.POINT_MIN_POWER, false, 1.0)
 	_check("the shoot button is a long one, not a shot", ball.shooter == null
 			and KickoutRules.is_out(HUMAN_TEAM, ball.predicted_landing_point()))
 	_check("a mark is caught on or past the 45", KickoutRules.is_mark(HUMAN_TEAM, Vector2(-315.0, 100.0))

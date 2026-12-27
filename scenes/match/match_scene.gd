@@ -135,6 +135,7 @@ var _windup_victim: AIPlayer = null
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
 const CLOCK_SPEED   := 8.0
+const SHOT_DEFENDER_NEAR := 130.0   # px within which a person could stop a shot (see _update_pace)
 const PHYSICS_RATE  := 60   # physics steps per second of match, as in project.godot
 
 var _home_goals  := 0
@@ -216,6 +217,7 @@ const RS_FLICK_OFF := 0.3       # must fall below this before another flick fire
 
 
 var _usual_zoom := 2.0
+var _shot_pace := ShotPace.new()
 
 var _full_time := false
 var _team_colors: Array[Color] = []
@@ -463,9 +465,31 @@ func _leave() -> void:
 	GameManager.leave_match()
 
 
+## Slow down a little while a shot is lined up that a person takes, or is near enough to stop. Each
+## step is shorter rather than there being fewer of them, so it stays smooth, and at other computers too.
+func _update_pace(delta: float) -> void:
+	if _watched or Engine.time_scale > 1.0:
+		return
+	_shot_pace.advance(delta / Engine.time_scale, _is_shot_on())
+	Engine.time_scale = _shot_pace.pace
+
+
+func _is_shot_on() -> bool:
+	var shooter := _current_carrier()
+	if shooter == null or _play_state != Play.LIVE or _halftime_pause or not shooter.is_shooting():
+		return false
+	if shooter.is_human_controlled:
+		return shooter.is_lining_up()
+	return _slots.any(func(s: PlayerInput) -> bool:
+		var them := s.controlled as AIPlayer
+		return them != null and them.team != shooter.team \
+				and them.global_position.distance_to(shooter.global_position) < SHOT_DEFENDER_NEAR)
+
+
 ## Run the match `speed` times as fast. The physics runs that many more times a second, so
 ## each step is as long as ever and the match plays out the same.
 func _set_speed(speed: int) -> void:
+	_shot_pace = ShotPace.new()
 	Engine.time_scale = speed
 	Engine.physics_ticks_per_second = PHYSICS_RATE * speed
 	Engine.max_physics_steps_per_frame = 8 * speed
@@ -484,6 +508,7 @@ func show_speed(speed: int) -> void:
 func _physics_process(delta: float) -> void:
 	# Per-seat switch / tackle / flick (the handlers gate themselves by play state).
 	_poll_seat_actions()
+	_update_pace(delta)
 	_tick_clock(delta)
 	_contest_grace = maxf(0.0, _contest_grace - delta)
 	if _play_state == Play.REPLAY:
@@ -647,6 +672,7 @@ func _resolve_squad(club: ClubData, team_id: int) -> Array:
 		else:
 			var pd := PlayerData.new()
 			pd.position     = _placeholder_position(i)
+			pd.foot         = PlayerFactory.foot_of(i + 1)
 			pd.display_name = "%s %d" % ["Home" if team_id == 0 else "Away", i + 1]
 			out.append(pd)
 	return out
@@ -814,7 +840,7 @@ func _show_own_view() -> void:
 	if _watched == is_anybody_on:
 		_set_watching(not is_anybody_on)
 	if not _camera.is_close_up():
-		_camera.zoom = Vector2.ONE * _play_zoom()
+		_camera.show_play_at(_play_zoom())
 
 
 ## How close the camera is in play.
@@ -1298,7 +1324,7 @@ func _ai_tackles(delta: float) -> void:
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
-		if _rng.randf() > Referee.AI_TACKLE_CHANCE:
+		if _rng.randf() > Referee.AI_TACKLE_CHANCE * _shot_pace.pace:   # which is for a whole step
 			continue
 		if victim.is_human_controlled:
 			_windup_defender = d
@@ -1414,7 +1440,7 @@ func _begin_high_ball() -> void:
 	var teams := PackedInt32Array()
 	for t in _all_players():
 		teams.append((t as AIPlayer).team)
-	_high_ball = HighBall.begin(_ball.global_position, _ball.velocity, _ball.wind, _ball.height,
+	_high_ball = HighBall.begin(_ball.global_position, _ball.velocity, _ball.drift(), _ball.height,
 			_ball.vertical_speed, teams, _rng, _difficulty.catch_timing)
 	_contest_pressed.clear()
 	if _high_ball == null:
@@ -1731,7 +1757,7 @@ func _check_keeper_save() -> void:
 		keeper = _penalty_keeper()
 	if keeper.team == (_ball.shooter as AIPlayer).team \
 			or not Goalkeeping.is_on_target(_prev_ball_pos, _ball.velocity, _ball.height,
-					_ball.vertical_speed, _ball.wind, goal_x, false):
+					_ball.vertical_speed, _ball.drift(), goal_x, false):
 		return
 	var gap := Goalkeeping.passing_gap(keeper.global_position, _prev_ball_pos, _ball.global_position)
 	if gap == INF:
@@ -2304,9 +2330,17 @@ func _update_power_bar() -> void:
 			continue
 		var p := c.windup_power()
 		if p >= 0.0:
-			_hud.set_power(p)
+			_hud.set_power(p, _foot_words(c))
 			return
 	_hud.hide_power()
+
+
+## What to say of the shot somebody is lining up, if it is going to curl.
+func _foot_words(shooter: AIPlayer) -> String:
+	var bend: float = shooter.next_kick()["bend"] if shooter.is_lining_up() else 0.0
+	if absf(bend) < 0.25:
+		return ""
+	return "Curling, strong foot" if ShotRules.is_strong_foot(bend, shooter.data.foot) else "Curling, weak foot"
 
 
 ## Show everybody here who plays as one player where they are needed.
@@ -2335,6 +2369,7 @@ func _place_wanted(own: AIPlayer) -> Vector2:
 ## launch it, so only its random aim error is left out, and that is drawn as a spread.
 func _update_kick_preview() -> void:
 	_camera.look_at_spot = Vector2.INF
+	_camera.also_show = Vector2.INF
 	var on := _own_players_here().filter(func(s: PlayerInput) -> bool: return s.controlled != null)
 	if not on.is_empty():   # between them, if there are several
 		_camera.look_at_spot = Vector2.ZERO
@@ -2348,7 +2383,7 @@ func _update_kick_preview() -> void:
 		if Referee.is_out(_ball.global_position):
 			return   # over the line but not judged until the next tick: keep the last marks
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
-				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
+				_ball.vertical_speed, _ball.drift(), tick, _ball.shooter != null)
 		_kick_preview.show_flight(fall, _high_ball, _ball.is_two)
 		if on.is_empty():
 			_camera.look_at_spot = fall.landing
@@ -2359,10 +2394,13 @@ func _update_kick_preview() -> void:
 		return
 	var kick := kicker.next_kick()
 	var kind: StringName = kick["kind"]
-	var launch := KickForecast.launch(kind, kick["dir"], kick["power"])
 	var is_pass := kind == KickForecast.HAND_PASS or kind == KickForecast.KICK_PASS or kicker.is_taking_kickout()
+	var launch := KickForecast.launch(kind, kick["dir"], kick["power"]) if is_pass \
+			else ShotRules.launch(_ball.global_position, kick["dir"], kick["power"],
+					kind == KickForecast.GOAL, kick["bend"])
+	var drift: Vector2 = _ball.wind + launch.get("curl", Vector2.ZERO)
 	var forecast := KickForecast.run(_ball.global_position, launch["velocity"], launch["height"],
-			launch["vertical_speed"], _ball.wind, tick, not is_pass)
+			launch["vertical_speed"], drift, tick, not is_pass)
 	var receiver: AIPlayer = null
 	var lost := false
 	if is_pass:
@@ -2379,6 +2417,9 @@ func _update_kick_preview() -> void:
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
 	if kicker.windup_power() >= 0.0:
 		_camera.look_at_spot = forecast.landing
+	if kicker.is_lining_up():
+		_camera.look_at_spot = kicker._goal_centre
+		_camera.also_show    = kicker._goal_centre
 
 
 ## The player of either team likely to gather a pass from `kicker`, or null.
@@ -3033,6 +3074,8 @@ func snapshot() -> MatchSnapshot:
 	out.ball_height   = _ball.height
 	out.ball_velocity = _ball.velocity
 	out.ball_climb    = _ball.vertical_speed
+	out.ball_curl     = _ball.curl
+	out.pace          = _shot_pace.pace
 	out.ball_state    = _ball.ball_state
 	out.ball_held     = _ball.replay_held if _ball.replay_frozen else _ball.ball_state == Ball.State.CARRIED
 	out.is_shot       = _ball.shooter != null
