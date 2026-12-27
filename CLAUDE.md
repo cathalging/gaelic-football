@@ -17,6 +17,7 @@ sit on top of one shared simulation core.
    context. Career mode is `NONE`; no `CareerManager` data is used.
    Press **Esc** for the match menu. Remove or hide this button once
    career modes are implemented.
+   **Training Ground** — drills for each control, on the match itself. See "Training ground".
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
    tactics, squad, fixtures, transfers. Play matches yourself or simulate them.
 2. **Player Career** — control one player across their whole career in the Pro World:
@@ -41,7 +42,8 @@ res://
 │   ├── match_engine.gd    #   match results: simulate() or play()
 │   └── ui_audio.gd        #   menu sounds, for every button by itself
 ├── scenes/                # Gameplay scenes (visual, interactive)
-│   └── match/             #   the playable 2D match (presentation only)
+│   ├── match/             #   the playable 2D match (presentation only)
+│   └── training/          #   the training ground: the match with drills in place of the game
 ├── ui/                    # Menus & HUD
 │   ├── theme/             #   menu_theme.tres, the look of every menu
 │   ├── menu_backdrop/     #   the stadium behind each menu
@@ -59,6 +61,7 @@ res://
 │   ├── match_menu/        #   the menu over a paused match
 │   ├── tactics_editor/    #   formation, instructions, restart runs, saved tactics
 │   ├── match_report/      #   scorers, ratings and team totals of a match
+│   ├── training_menu/     #   the list of drills
 │   └── watch_bar/         #   speed controls under a watched match
 ├── systems/               # Career/data systems — NON-visual logic & data
 │   ├── appearance/        #   invents looks and kits, picks kits for a match
@@ -66,6 +69,7 @@ res://
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
 │   ├── audio/             #   SoundTakes: loads sounds with several takes
+│   ├── training/          #   which drills are done, and what to call each control
 │   └── network/           #   careers shared between computers
 ├── assets/                # Art, audio, fonts
 │   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
@@ -110,7 +114,9 @@ Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title)
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
 for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
-mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
+mouse, a keyboard and a controller, so give one control the focus in `_ready()`. Add a
+`FocusKeeper` to a screen whose buttons are replaced or hidden, so the focus is never lost. Check with
+`godot --headless --fixed-fps 60 --path . -s tests/screens_test_cli.gd`, and add new screens to it.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For
@@ -333,7 +339,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   a draw, and `Shootout` the penalties, for the played match, `MatchRunner` and `MatchSimulator`. A new caller must
   pass on `ChampionshipRules.ending_of(fixture)`. A level provincial or All-Ireland final is replayed in a week of its
   own, which moves the rounds after it: so ask `ChampionshipRules.week_of()`, `round_at()` and `Calendar.day_of()`,
-  never count weeks. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
+  never count weeks. A played shoot-out is the `SHOOTOUT` play state of the match scene. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/level_match_test_cli.gd`.
 - **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
@@ -487,6 +493,26 @@ manager in charge; with no human seats as well, `is_watched()` is true and the A
   the managed club's matches. `MatchReportView` shows one.
 
 Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.gd`.
+
+---
+
+## Training ground
+
+`GameManager.open_training()` opens `scenes/training/training_ground.tscn`, which is `MatchScene.tscn` with
+a script that extends `match_scene.gd`. So everything in it is the real match, at the chosen difficulty.
+
+- **What it replaces.** Only what comes next in a match: scores, the ball going out, whistles and the clock. It
+  overrides `_score_for_*`, `_check_out_of_bounds`, `_check_shot_block`, `_begin_restart_runs`, `_settle_high_ball` and `_blow_whistle`. If you rename one of
+  those in `match_scene.gd`, or give it other arguments, change it there too.
+- **Drills** are `Drill`s, one script for each kind in `scenes/training/drills/`. A drill places players and judges the
+  attempt with `ground.succeed()`, `fail()` or `try_again()`. It must never move the ball or decide a contest, so
+  that drills stay right when the match is tuned. The one exception is `BlockDrill`, whose shooter is told to go
+  for goal, because an AI taps over a point when its way is blocked. Add a new one to `TrainingGround.drills`, and play it in the test.
+- **Words** name controls as `{tackle}`, which `ControlNames` fills in for the keyboard or controller in use. When a
+  mechanic changes, check its drill's `how`, as well as `tutorial.gd` and `CONTROLS.md`.
+- **Progress** is `TrainingProgress`, in `user://training.cfg`, by drill `id`. It is never part of a career.
+
+Check with `godot --headless --fixed-fps 60 --path . -s tests/training_test_cli.gd`, which does every drill.
 
 ---
 

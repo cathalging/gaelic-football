@@ -167,6 +167,14 @@ one player: with a mouse, click a team to join it or to move there. In the match
 
 ---
 
+## Training Ground
+
+On the main menu. Fifteen drills teach the controls one at a time, from hand passing to a three on
+three. Do one five times (three for the small games) to finish it. Pick up a controller or the keyboard
+at any time and the words change to match. **Esc / Start** goes back to the list of drills.
+
+---
+
 ## Menus
 
 | Action       | Keyboard          | Controller        |

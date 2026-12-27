@@ -60,6 +60,13 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Quick Play"
 
+[node name="TrainingButton" type="Button" parent="Margin/Menu"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Training Ground"
+
 [node name="TutorialButton" type="Button" parent="Margin/Menu" unique_id=1948358690]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(440, 0)
@@ -84,6 +91,7 @@ text = "Quit"
 [connection signal="pressed" from="Margin/Menu/ManagerCareerButton" to="." method="_on_manager_career_pressed"]
 [connection signal="pressed" from="Margin/Menu/PlayerCareerButton" to="." method="_on_player_career_pressed"]
 [connection signal="pressed" from="Margin/Menu/QuickPlayButton" to="." method="_on_quick_play_pressed"]
+[connection signal="pressed" from="Margin/Menu/TrainingButton" to="." method="_on_training_pressed"]
 [connection signal="pressed" from="Margin/Menu/TutorialButton" to="." method="_on_tutorial_pressed"]
 [connection signal="pressed" from="Margin/Menu/SettingsButton" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="Margin/Menu/QuitButton" to="." method="_on_quit_pressed"]
