@@ -10,7 +10,7 @@ signal edited(kind: String, numbers: Array[int], words: Array[String])
 
 const RUN_START_STEP := 2   # tenths of a second between the choices of when a run starts
 ## The kickout spot, and an example free. Runs are placed from the ball.
-const BALL_AT: Array[Vector2] = [Vector2(-820.0, 0.0), Vector2(-60.0, -160.0)]
+const BALL_AT: Array[Vector2] = [Vector2(-KickoutRules.SPOT_X, 0.0), Vector2(-60.0, -160.0)]
 ## Where the ball is when the board shows where players go with it, and without it.
 const BALL_WITH := Vector2(150.0, 0.0)
 const BALL_WITHOUT := Vector2(-250.0, 0.0)

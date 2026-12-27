@@ -759,6 +759,10 @@ tunables, with their home file:
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
   are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.
+- **Kickouts** follow `KickoutRules` (`systems/match/kickout_rules.gd`): from the 20 m line, and out of the arc before
+  the kicker's team plays it. `Ball.kickout_team` is whose it is until then, and `AIPlayer.can_pick_up()` keeps them off
+  it. A person can't break the rule by mistake: `least_power()` is the shortest they can kick, a tap included.
+  `RestartRuns` ends every kickout run outside the arc, whatever a team's own runs say.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
   must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8
   frames, 8 directions, three builds, separate kit and hair layers), so new art that keeps
