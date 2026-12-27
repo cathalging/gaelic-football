@@ -80,6 +80,10 @@ func _test_old_saves() -> void:
 	_check(career != null and career.managed_club.tactics.mark_goalside_far == stand_off.mark_goalside_far
 			and career.managed_club.saved_tactics[0].mark_goalside_far == stand_off.mark_goalside_far,
 			"a version 6 team standing off does so as it is now")
+	var usual := TacticsData.new()
+	var up_to_date := career.clubs.all(func(c: ClubData) -> bool:
+		return c.tactics.press_trigger_distance == usual.press_trigger_distance and c.tactics.composure == usual.composure)
+	_check(up_to_date, "teams in an old save see a tackler coming as soon as new ones")
 
 
 func _test_decisions(career: Career) -> void:

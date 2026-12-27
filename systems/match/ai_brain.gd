@@ -58,6 +58,8 @@ const CROWDED_RANGE     := 90.0    # an opponent this close starts to put them o
 const CROWDED_KICK_COST := 260.0   # …by this much score, once right on top of them
 const KICK_BIAS         := 320.0   # what TacticsData.kick_bias is worth to a kick, by score, at its most
 const KICKOUT_OPEN         := 110.0      # …and one this close rules out a kickout to them
+const LAST_RESORT_RANGE    := 45.0       # px to a tackler before a pass that could be cut out is worth a try
+const RISKY_PASS_COST      := 400.0      # score lost by a pass that could be cut out
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
 
@@ -274,9 +276,11 @@ static func tactical_position(home_position: Vector2, ball_pos: Vector2, width: 
 ## forward progress (along `attack_dir`), an open receiver, and a through ball nearer
 ## goal. Returns -INF for an ineligible option — a pass too far backwards, a lane an
 ## opponent would cut out, a too-tightly-marked receiver, or a kick so long it would be
-## wild — so the caller skips it.
+## wild — so the caller skips it. One an opponent could step into, if they read it in
+## `expected_read` seconds, scores badly (see should_wait_to_pass).
 static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Vector2,
-		attack_dir: Vector2, enemy_positions: Array, kick_bias: float = 0.0) -> float:
+		attack_dir: Vector2, enemy_positions: Array, kick_bias: float = 0.0,
+		expected_read: float = PassCut.EXPECTED_READ) -> float:
 	var advance := (candidate - from).dot(attack_dir)
 	if advance < -60.0:
 		return -INF   # don't pass deep backwards into our own danger zone
@@ -295,7 +299,16 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	# Reward forwards who have run closer to goal than the carrier — the through ball to
 	# a runner in behind, not the safe square pass.
 	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
-	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5 - kick_cost
+	var risk := RISKY_PASS_COST if PassCut.is_risky(from, candidate, enemy_positions, expected_read) else 0.0
+	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5 - kick_cost - risk
+
+
+## True if a carrier at `from` had better keep the ball than pass to `spot`: an opponent could
+## cut it out, and there is no tackler right there to force it.
+static func should_wait_to_pass(from: Vector2, spot: Vector2, enemy_positions: Array,
+		expected_read: float = PassCut.EXPECTED_READ) -> bool:
+	return nearest_distance(from, enemy_positions) > LAST_RESORT_RANGE \
+			and PassCut.is_risky(from, spot, enemy_positions, expected_read)
 
 
 ## True if a kickout can go to a team-mate the ball would meet at `candidate`. They must be

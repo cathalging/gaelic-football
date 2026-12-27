@@ -42,10 +42,10 @@ const FILL_RANGE_BEHIND := REACH * 1.2
 const FILL_TIME_AHEAD  := 0.20
 const FILL_TIME_BEHIND := 0.70
 ## Seconds the white lasts, scaled by the tackling attribute.
-const WHITE_TIME_AHEAD  := 0.33
-const WHITE_TIME_BEHIND := 0.16
+const WHITE_TIME_AHEAD  := 0.28
+const WHITE_TIME_BEHIND := 0.15
 ## How long after the white a late press can still knock the ball loose.
-const FADE_TIME := 0.30
+const FADE_TIME := 0.12
 ## How much faster a defender gets their tackle ready while the carrier is charging a kick
 ## (AIPlayer.tackle_rate). A hand pass never brings this on, which is its advantage.
 const CHARGING_RATE := 1.75
@@ -65,6 +65,13 @@ const MISTIME_COOLDOWN := 1.0    # the ring stays empty until this is over
 
 ## Warning a person gets before an AI tackle on them lands: time to dash or release the ball.
 const AI_WINDUP_TIME := 0.45
+
+
+## An AI on the ball breaks a person's tackle with a dash, about this long after they flash
+## white, so a press has to beat it. Difficulty scales it. It costs them a full dash, so
+## staying with them pays off.
+const AI_BREAK_TIME   := 0.18
+const AI_BREAK_SPREAD := 0.3    # share of that it varies by, either way
 
 
 # A ball knocked loose. It skids away from the tackler, too fast to gather at first, while
