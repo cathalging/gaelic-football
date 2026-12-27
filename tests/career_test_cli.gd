@@ -68,6 +68,15 @@ func _test_old_saves() -> void:
 			and career.managed_club.reputation > 0, "a version 4 county gets a board")
 	_play_season(career)
 
+	file = FileAccess.open_compressed("res://tests/saves/county_v6.sav", FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	career = CareerStore.from_text(file.get_as_text())
+	var stand_off := TacticsData.new()
+	TacticsChoices.apply(stand_off, 0, 0)
+	_check(career != null and career.managed_club.tactics.mark_goalside_far == stand_off.mark_goalside_far
+			and career.managed_club.saved_tactics[0].mark_goalside_far == stand_off.mark_goalside_far,
+			"a version 6 team standing off does so as it is now")
+
 
 func _test_decisions(career: Career) -> void:
 	var club := career.managed_club

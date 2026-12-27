@@ -48,6 +48,8 @@ var tackle_cd := 0.0
 var tackle_immunity := 0.0
 var engage_time := 0.0
 var pass_cd := 0.0
+## This shot goes low whoever is in the way (AIBrain.shoots_through).
+var shoots_through := false
 
 var stuck_timer := 0.0
 var stuck_anchor := Vector2.ZERO

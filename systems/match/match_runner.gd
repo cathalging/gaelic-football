@@ -493,7 +493,8 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 
 	var dist_goal := p.pos.distance_to(p.goal_centre)
 	if dist_goal < AIPlayer.SHOOT_RANGE:
-		_begin_shot(p, _goal_lane_clear(p))
+		p.shoots_through = AIBrain.shoots_through(_st.rng.randf())
+		_begin_shot(p, p.shoots_through or _goal_lane_clear(p))
 		return
 	if dist_goal < AIBrain.easy_point_range(_tactics(p)) and not _goal_lane_clear(p):
 		_begin_shot(p, false)
@@ -563,7 +564,7 @@ func _charge_kick(p: SimPlayer, dt: float) -> void:
 	if kind == KickForecast.KICK_PASS:
 		_ai_pass_to(p, target)
 	else:
-		_ai_shoot(p, kind == KickForecast.GOAL and _goal_lane_clear(p))
+		_ai_shoot(p, kind == KickForecast.GOAL and (p.shoots_through or _goal_lane_clear(p)))
 
 
 func _carry_is_stuck(p: SimPlayer, dt: float) -> bool:

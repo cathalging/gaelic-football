@@ -19,6 +19,26 @@ static func upgrade(career: Career, from_version: int) -> void:
 		CountyBoard.set_up(career)   # version 5: counties have boards
 	if from_version < 6 and career.world == Career.COUNTY:
 		_to_6(career)
+	if from_version < 7:
+		_to_7(career)
+
+
+## Version 7: the tactics to pick from were balanced again, so a team that had picked one gets what
+## it is now, and the two half backs of All-out attack moved in. Raise the version and do this again if TacticsChoices' values change.
+static func _to_7(career: Career) -> void:
+	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
+		for tactics: TacticsData in [club.tactics] + club.saved_tactics:
+			if tactics == null:
+				continue
+			for choice in TacticsChoices.CHOICES.size():
+				TacticsChoices.apply(tactics, choice, TacticsChoices.current(tactics, choice))
+			var all_out: Array[Vector2] = []
+			all_out.assign(Formation.PRESETS[4]["places"])
+			var before := all_out.duplicate()
+			before[4] = Vector2(-375, -170)
+			before[5] = Vector2(-375, 170)
+			if tactics.positions == before:
+				tactics.positions = all_out
 
 
 ## Version 6: the clubs of a managed county play when the county season is over.

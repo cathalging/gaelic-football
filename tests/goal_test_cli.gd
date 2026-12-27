@@ -28,6 +28,7 @@ func _run() -> void:
 	await _check_scoring()
 	await _check_other_balls()
 	await _check_keeper()
+	await _check_closed_down()
 	print("Goal checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -174,6 +175,36 @@ func _keeper_stops(spot: Vector2, keeper_spot: Vector2, y: float) -> bool:
 	_ball.vertical_speed = launch["vertical_speed"]
 	_ball.height = launch["height"]
 	return await _outcome(player, [keeper]) == &"saved"
+
+
+## An AI close to goal with somebody standing in front of them takes the point or goes low, and
+## a low one can be charged down.
+func _check_closed_down() -> void:
+	var shooter: AIPlayer = _match._team_b[13]
+	var blocker: AIPlayer = _match._team_a[3]
+	var low := 0
+	var points := 0
+	var blocked := 0
+	for i in 40:
+		_stage(shooter, Vector2(shooter._goal_centre.x * 0.84, 60.0 if i % 2 == 0 else -60.0))
+		var charged_down := blocker.stats.interceptions
+		var is_struck := false
+		for step in 100:
+			_clear(shooter, [blocker])
+			blocker._tackle_cd = 1.0   # they only stand there
+			blocker.global_position = shooter.global_position \
+					+ (shooter._goal_aim_point() - shooter.global_position).normalized() * 34.0
+			await physics_frame
+			if not is_struck and _ball.shooter == shooter:
+				is_struck = true
+				low += int(_ball.is_goal_attempt)
+				points += int(not _ball.is_goal_attempt)
+			if is_struck and (_ball.shooter == null or _ball.global_position.distance_to(shooter.global_position) > 90.0):
+				break
+		blocked += blocker.stats.interceptions - charged_down
+	_check("closed down near goal, some go low (%d) and some take the point (%d)" % [low, points],
+			low >= 8 and points >= 8)
+	_check("and standing there charges some of them down (%d)" % blocked, blocked >= 4)
 
 
 # ── Staging ───────────────────────────────────────────────────────────────────

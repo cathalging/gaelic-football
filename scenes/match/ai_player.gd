@@ -379,6 +379,7 @@ var _shoot_tap_power   := 0.0   # power captured from a single quick tap
 # The kick an AI carrier is charging: its kind (see KickForecast), empty for none, who a pass
 # is for, the power it is charging to and the seconds spent on it so far.
 var _ai_kick: StringName = &""
+var _ai_shoots_through := false   # going low whoever is in the way (AIBrain.shoots_through)
 var _ai_kick_target: AIPlayer = null
 var _ai_kick_power := 0.0
 var _ai_kick_t     := 0.0
@@ -1057,10 +1058,11 @@ func _run_with_ball(delta: float) -> void:
 		_begin_ai_pass(caller)
 		return
 
-	# In close — go for goal if there's a clear lane to the corner, otherwise take
-	# the point on (a lofted point clears the bar and can't be blocked low).
+	# In close — go for goal if there's a clear lane to the corner, otherwise take the point
+	# on (it clears the bar and can't be charged down), or now and then go low all the same.
 	if dist_goal < SHOOT_RANGE:
-		_begin_ai_shot(_goal_lane_clear())
+		_ai_shoots_through = AIBrain.shoots_through(_shot_rng.randf())
+		_begin_ai_shot(_ai_shoots_through or _goal_lane_clear())
 		return
 	# A little further out, tap the point over unless the way to goal is open.
 	if dist_goal < AIBrain.easy_point_range(_tactics()) and not _goal_lane_clear():
@@ -1140,7 +1142,7 @@ func _charge_ai_kick(delta: float) -> void:
 	if kind == KickForecast.KICK_PASS:
 		_ai_pass_to(_ai_kick_target)
 	else:
-		_ai_shoot(kind == KickForecast.GOAL and _goal_lane_clear())   # else tap it over
+		_ai_shoot(kind == KickForecast.GOAL and (_ai_shoots_through or _goal_lane_clear()))   # else tap it over
 
 
 ## Closest opponent distance — used to decide if the carrier is under pressure.
