@@ -803,7 +803,8 @@ tunables, with their home file:
   both are saved on `PlayerData` and `ClubData`. `Appearance.assign(club, rng)` fills them in
   when a career makes a club, and leaves alone what is already set. `KitRules.choose()` says
   who wears what in a match, HUD team colours included, so never hard-code a team as blue or
-  red. Counties keep their traditional colours in invented designs: no real crests, sponsors or
+  red. It compares whole outfits, shorts and socks too; `OUTFIT_CLASH` is how different two teams
+  must look. Counties keep their traditional colours in invented designs: no real crests, sponsors or
   jerseys. Check with
   `godot --headless --path . -s tests/looks_test_cli.gd`.
 - **Pixel-art scenery.** The pitch, goals (`goal_art.gd`) and stands (`crowd.gd`) are
