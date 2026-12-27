@@ -44,6 +44,7 @@ theme_override_constants/separation = 10
 [node name="FeeDown" type="Button" parent="Actions/BidRow"]
 unique_name_in_owner = true
 layout_mode = 2
+focus_neighbor_bottom = NodePath("../../ContractRow/WageDown")
 theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(52, 56)
 text = "-"
@@ -84,6 +85,7 @@ theme_override_constants/separation = 10
 [node name="WageDown" type="Button" parent="Actions/ContractRow"]
 unique_name_in_owner = true
 layout_mode = 2
+focus_neighbor_bottom = NodePath("../../OwnRow/List")
 theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(52, 56)
 text = "-"
@@ -136,6 +138,7 @@ theme_override_constants/separation = 10
 [node name="List" type="Button" parent="Actions/OwnRow"]
 unique_name_in_owner = true
 layout_mode = 2
+focus_neighbor_bottom = NodePath("../../ScoutRow/Scout")
 theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(260, 56)
 text = "Put up for sale"
