@@ -15,6 +15,7 @@ func _run() -> void:
 	var waited := await _check_half_time(false)
 	var skipped := await _check_half_time(true)
 	_check("the second half is the same however long the break was", waited == skipped)
+	await _check_parade()
 	await _check_extra_time()
 	await _check_ending("an ordinary win", 0, false)
 	await _check_ending("a final", 1, true)
@@ -54,10 +55,50 @@ func _check_half_time(is_skipped: bool) -> Array[Vector2]:
 			and scene._all_players().all(func(p: AIPlayer) -> bool: return p.visible))
 	await _steps(300)
 	_check("the board is gone", not board.visible and scene._ceremony.get_child_count() == 0)
+	return _places(scene)
+
+
+## Before a final the teams walk behind a band, and then the match is as it would have been.
+func _check_parade() -> void:
+	var scene := await _open(false, MatchEnding.Rule.DRAW)
+	await _steps(200)
+	var without := _places(scene)
+	scene = await _open(true, MatchEnding.Rule.DRAW, false)
+	await _steps(5)
+	var ceremony: MatchCeremony = scene._ceremony
+	var band := ceremony._actors[0].filter(func(a: PitchActor) -> bool: return a.held != null)
+	_check("a final starts with a parade", band.size() == MatchCeremony.BAND_ROWS * MatchCeremony.BAND_FILES
+			and "Attendance" in scene.get_node("%BreakBoard").get_node("%Note").text and ceremony._band != null)
+	await _steps(200)
+	_check("everybody walks, the band in front", band[0]._drawn == &"march" and ceremony._actors[1][0]._drawn == &"walk"
+			and band[-1].position.x > ceremony._actors[1][MatchCeremony.CAPTAIN].position.x)
+	_check("the clock hasn't started", scene._match_time == 0.0)
+	var steps := 0
+	while scene._halftime_pause and steps < 900:
+		await _steps(1)
+		steps += 1
+	_check("the parade ends (%d steps)" % steps, steps > 300 and steps < 420)
+	await _steps(200)
+	_check("the band has gone", scene._ceremony.get_child_count() == 0 and not scene.get_node("%BreakBoard").visible)
+	var closest := INF   # a step more or less has been played
+	for _i in 5:
+		closest = minf(closest, _furthest_apart(without, _places(scene)))
+		await _steps(1)
+	_check("the match is as it would have been (%.1f px)" % closest, closest < 0.01)
+
+
+func _places(scene: Node) -> Array[Vector2]:
 	var out: Array[Vector2] = [scene._ball.global_position]
 	for p: AIPlayer in scene._all_players():
 		out.append(p.global_position)
 	return out
+
+
+func _furthest_apart(a: Array[Vector2], b: Array[Vector2]) -> float:
+	var most := 0.0
+	for i in a.size():
+		most = maxf(most, a[i].distance_to(b[i]))
+	return most
 
 
 func _check_extra_time() -> void:
@@ -107,7 +148,7 @@ func _check_ending(what: String, winner: int, is_final: bool) -> void:
 			and not scene.get_node("%BreakBoard").visible)
 
 
-func _open(is_final: bool, ending: MatchEnding.Rule) -> Node:
+func _open(is_final: bool, ending: MatchEnding.Rule, past_parade: bool = true) -> Node:
 	var cfg := MatchConfig.single_player()
 	cfg.match_seed = 21
 	cfg.ending = ending
@@ -119,6 +160,9 @@ func _open(is_final: bool, ending: MatchEnding.Rule) -> Node:
 	root.get_node("GameManager").start_match(cfg)
 	for _i in 3:
 		await process_frame
+	if is_final and past_parade:
+		current_scene._break_left = 0.01
+		await _steps(3)
 	return current_scene
 
 

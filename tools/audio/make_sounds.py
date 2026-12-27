@@ -391,6 +391,38 @@ def crowd_buzz(rng):
     return looped(ground(stereo, rng, 1.1, 3800), fade)
 
 
+def parade(rng):
+    """The drums of a marching band in the open: 125 beats a minute, eight bars round and round."""
+    beat, beats, tail = 60 / 125, 16, 1.0
+    total = beat * beats + tail
+    dry = np.zeros(int(total * SR))
+
+    def snare(at, level):
+        t = times(0.16)
+        skin = 0.5 * np.sin(2 * np.pi * 196 * t) * hit(t, 0.001, 0.03)
+        wires = noise(rng, 0.16, 1800, 8000) * hit(t, 0.001, 0.045)
+        dry[:] += later(level * (skin + 0.6 * wires), max(0.0, at + rng.normal(0, 0.003)), total)
+
+    for b in range(beats):
+        at = b * beat
+        if b % 2 == 0 or b % 8 == 7:
+            dry += later((1.5 if b % 4 == 0 else 1.1) * thump(times(0.5), 95, 58, 0.03, 0.14), at, total)
+        last = b % 8
+        if last in (3, 6, 7):   # a roll into the next beat
+            for i in range(8):
+                snare(at + i * beat / 8, (0.8 if i == 0 else 0.25 + 0.03 * i))
+        else:
+            for part, level in ((0, 0.8), (0.5, 0.4), (0.75, 0.5)):
+                snare(at + part * beat, level)
+    dry += 0.35 * echo(dry, rng, 0.5, SR)[:len(dry)]
+    n = int(beat * beats * SR)
+    out = dry[:n].copy()
+    out[:len(dry) - n] += dry[n:]   # what rings on is heard as it starts again
+    x = np.arange(int(beat * beats * CROWD_SR)) / CROWD_SR
+    out = np.interp(x, np.arange(n) / SR, band(out, 40, 9000))
+    return np.array([out, out])
+
+
 # ── Weather ──────────────────────────────────────────────────────────────────────
 
 def weather_rain(rng):
@@ -439,7 +471,7 @@ CROWD = {
     "crowd_murmur": (crowd_murmur, 1), "crowd_buzz": (crowd_buzz, 1),
     "crowd_point": (crowd_point, 3), "crowd_goal": (crowd_goal, 2), "crowd_ooh": (crowd_ooh, 3),
     "crowd_groan": (crowd_groan, 2), "crowd_applause": (crowd_applause, 1),
-    "weather_rain": (weather_rain, 1), "weather_wind": (weather_wind, 1),
+    "parade": (parade, 1), "weather_rain": (weather_rain, 1), "weather_wind": (weather_wind, 1),
 }
 
 

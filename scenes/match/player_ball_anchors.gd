@@ -98,6 +98,16 @@ const ANCHORS: Dictionary = {
 		Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -33, 0), Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -33, 0),
 		Vector3(1, -33, 0), Vector3(1, -34, 0), Vector3(1, -33, 0), Vector3(1, -33, 0), Vector3(1, -33, 0), Vector3(1, -34, 0), Vector3(1, -33, 0), Vector3(1, -33, 0),
 	],
+	&"march": [
+		Vector3(6, -19, 1), Vector3(6, -19, 1), Vector3(6, -19, 1), Vector3(6, -19, 1), Vector3(6, -19, 1), Vector3(6, -19, 1), Vector3(6, -19, 1), Vector3(6, -19, 1),
+		Vector3(4, -17, 1), Vector3(4, -17, 1), Vector3(4, -17, 1), Vector3(4, -17, 1), Vector3(4, -17, 1), Vector3(4, -17, 1), Vector3(4, -17, 1), Vector3(4, -17, 1),
+		Vector3(0, -16, 1), Vector3(0, -16, 1), Vector3(0, -16, 1), Vector3(0, -16, 1), Vector3(0, -16, 1), Vector3(0, -16, 1), Vector3(0, -16, 1), Vector3(0, -16, 1),
+		Vector3(-4, -17, 1), Vector3(-4, -17, 1), Vector3(-4, -17, 1), Vector3(-4, -17, 1), Vector3(-4, -17, 1), Vector3(-4, -17, 1), Vector3(-4, -17, 1), Vector3(-4, -17, 1),
+		Vector3(-6, -19, 1), Vector3(-6, -19, 1), Vector3(-6, -19, 1), Vector3(-6, -19, 1), Vector3(-6, -19, 1), Vector3(-6, -19, 1), Vector3(-6, -19, 1), Vector3(-6, -19, 1),
+		Vector3(-4, -21, 0), Vector3(-4, -21, 0), Vector3(-4, -21, 0), Vector3(-4, -21, 0), Vector3(-4, -21, 0), Vector3(-4, -21, 0), Vector3(-4, -21, 0), Vector3(-4, -21, 0),
+		Vector3(0, -21, 0), Vector3(0, -21, 0), Vector3(0, -21, 0), Vector3(0, -21, 0), Vector3(0, -21, 0), Vector3(0, -21, 0), Vector3(0, -21, 0), Vector3(0, -21, 0),
+		Vector3(4, -21, 0), Vector3(4, -21, 0), Vector3(4, -21, 0), Vector3(4, -21, 0), Vector3(4, -21, 0), Vector3(4, -21, 0), Vector3(4, -21, 0), Vector3(4, -21, 0),
+	],
 	&"ref_card": [
 		Vector3(3, -20, 1), Vector3(3, -20, 1), Vector3(3, -23, 1), Vector3(4, -27, 1), Vector3(4, -30, 1), Vector3(4, -30, 1), Vector3(4, -30, 1), Vector3(4, -30, 1),
 		Vector3(1, -19, 1), Vector3(1, -20, 1), Vector3(1, -22, 1), Vector3(0, -27, 1), Vector3(0, -29, 1), Vector3(0, -29, 1), Vector3(0, -29, 1), Vector3(0, -29, 1),

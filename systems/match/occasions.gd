@@ -86,6 +86,12 @@ static func exhibition(home: ClubData, seed_value: int) -> MatchOccasion:
 	return o
 
 
+## Where a match will be played and in what weather: "St Enda's Park. Rain, under lights."
+static func forecast(career: Career, f: FixtureData) -> String:
+	var o := for_fixture(career, f)
+	return "%s. %s." % [o.place, WeatherRules.name_of(o)]
+
+
 ## The ground a team plays its home matches in.
 static func ground_of(club: ClubData) -> MatchOccasion.Ground:
 	var size := maxi(club.reputation, club.strength)
