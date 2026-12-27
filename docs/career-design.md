@@ -111,7 +111,7 @@ week as the step.
 
 ### Money (step 4)
 
-*As built, there are no staff or scouts to pay yet. The sack can be turned off on the Club screen.*
+*As built, scouts are free, and more of them and other helpers are paid by the week (`Backroom`). The sack can be turned off on the Club screen.*
 
 Income: gate receipts each home match (grows with strength, league position and the opponent),
 sponsorship and prize money at the season's end, cup money and player sales. Costs: wages each
@@ -211,8 +211,9 @@ Friends manage different clubs in one world, a host keeps the save.
 - [x] Sharing it between computers: one hosts from the Managers screen, the others use Join a friend with
   the host's address and a code. Everyone does their week at the same time. The host keeps the only save.
   A manager whose computer isn't connected is played at the host's until they join again.
-- [ ] Head-to-head matches played live between computers. A separate, larger job; until then they are
-  simulated. What it would take is under "Live matches between computers" below. Matches against the computer's clubs are played or watched as usual.
+- [x] Head-to-head matches between managers at different computers, played live. The second to finish their week asks,
+  and the other plays, manages from the sideline, or would rather have it simulated.
+- [ ] The same in Player Careers, where the computer still plays for people who are at another computer.
 - [x] Several people with a player each (Player Career), at one computer or several.
 
 **Playing over the internet.** The game connects straight to an address, over UDP port 24642. On one home
@@ -230,7 +231,7 @@ Recommended: a private network app now, and Steam if the game is ever released t
 not encrypted by the game, which is one more reason to prefer the first over an open port.
 
 **Live matches between computers.** A match on its own is built (Quick Play, *Friend's Computer*), with the delay
-hidden. How it works is in CLAUDE.md. Next are the meetings in shared careers. It has been tried with two copies of
+hidden, and so are managers' meetings in shared careers. How it works is in CLAUDE.md. It has been tried with two copies of
 the game on one computer over a connection made slow, never between two real ones. The plan it was built from:
 
 *How it would work.* The host's computer runs the match as it does now. Guests send what they press, and get

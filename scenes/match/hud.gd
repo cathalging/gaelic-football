@@ -45,6 +45,8 @@ const C_POWER_STAGES: Array[Color] = [
 	Color(0.36, 0.80, 0.36), Color(1.0, 0.72, 0.10), Color(0.92, 0.25, 0.20),
 ]
 
+const OCCASION_TIME := 6.0   # seconds the ground and the attendance are shown
+
 var _is_pause_shown := false
 var _status_before := ""
 
@@ -173,6 +175,13 @@ func hide_match_info() -> void:
 	setup_player_hud([])
 
 
+## Clear everything but the speed controls and the banner off the screen during a break, or bring it back.
+func set_break(is_break: bool) -> void:
+	for child in $UIRoot.get_children():
+		if child != %WatchBar and child != _status_label:
+			(child as CanvasItem).modulate.a = 0.0 if is_break else 1.0
+
+
 ## Name the teams wherever the HUD mentions them. Call it before setup_player_hud().
 func set_team_names(home: String, away: String) -> void:
 	_team_names = [home, away]
@@ -243,6 +252,30 @@ func show_event(text: String, duration: float = 2.0) -> void:
 	await get_tree().create_timer(duration, false).timeout
 	if shown == _event_count:   # a later message keeps its own time
 		_event_label.visible = false
+
+
+## Say where the match is, what it is and how many came, for a few seconds.
+func show_occasion(occasion: MatchOccasion) -> void:
+	if occasion.title.is_empty():
+		return
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18.0, 62.0)
+	panel.add_theme_stylebox_override("panel", _backing())
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 0)
+	panel.add_child(lines)
+	for text: String in [occasion.title, occasion.place, WeatherRules.name_of(occasion),
+			"Attendance %s" % Occasions.with_commas(occasion.attendance)]:
+		var label := Label.new()
+		label.text = text
+		label.add_theme_font_size_override("font_size", 26 if text == occasion.title else 20)
+		lines.add_child(label)
+	$UIRoot.add_child(panel)
+	var fade := panel.create_tween()
+	fade.tween_interval(OCCASION_TIME)
+	fade.tween_property(panel, "modulate:a", 0.0, 0.6)
+	fade.tween_callback(panel.queue_free)
 
 
 # ── Possession indicator ─────────────────────────────────────────────────────--

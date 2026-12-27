@@ -1,0 +1,72 @@
+class_name InvitePanel
+extends ColorRect
+## Over a career's home screen, asks whether to play a match live with somebody at another computer,
+## and says how it goes with one that was proposed. The hub hands it CareerManager.invite.
+
+## One of the things in Meetings: how they will take part, or NO.
+signal answered(how: String)
+
+const HOW_TEXT: Dictionary[String, String] = {
+	Meetings.PLAY: "%s will be on the pitch.",
+	Meetings.WATCH: "%s will manage from the sideline.",
+}
+
+@onready var _buttons: Array[Button] = [%Play, %Watch, %Close]
+
+
+func show_invite(invite: MatchInvite) -> void:
+	visible = invite != null
+	if invite == null:
+		return
+	var is_question := invite.kind == MatchInvite.Kind.ASKED
+	%Play.visible = is_question
+	%Watch.visible = is_question
+	match invite.kind:
+		MatchInvite.Kind.ASKED:
+			%Heading.text = "%s wants to play your match live" % invite.by
+			%Detail.text = "%s, how will you take part?\n%s" % [invite.whom.manager_name,
+					HOW_TEXT.get(invite.how, "%s will take part.") % invite.by]
+			%Close.text = "Not live"
+		MatchInvite.Kind.WAITING:
+			%Heading.text = "Waiting for an answer"
+			%Detail.text = "The match starts as soon as they accept."
+			%Close.text = "Never mind"
+		MatchInvite.Kind.OFF:
+			%Heading.text = "No live match"
+			%Detail.text = "%s\nFinish your week to have it simulated, or ask again." % invite.why
+			%Close.text = "OK"
+	_keep_focus_inside()
+
+
+## The arrows must not reach the screen behind.
+func _keep_focus_inside() -> void:
+	var shown := _buttons.filter(func(b: Button) -> bool: return b.visible)
+	for i in shown.size():
+		var button := shown[i] as Button
+		var left := button.get_path_to(shown[maxi(i - 1, 0)])
+		var right := button.get_path_to(shown[mini(i + 1, shown.size() - 1)])
+		button.focus_neighbor_left = left
+		button.focus_neighbor_right = right
+		button.focus_neighbor_top = NodePath(".")
+		button.focus_neighbor_bottom = NodePath(".")
+		button.focus_previous = left
+		button.focus_next = right
+	(shown[0] as Button).grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		get_viewport().set_input_as_handled()
+		answered.emit(Meetings.NO)
+
+
+func _on_play_pressed() -> void:
+	answered.emit(Meetings.PLAY)
+
+
+func _on_watch_pressed() -> void:
+	answered.emit(Meetings.WATCH)
+
+
+func _on_close_pressed() -> void:
+	answered.emit(Meetings.NO)

@@ -35,10 +35,17 @@ const MAX_SEATS := 4
 ## one shown first.
 @export var both_managed: bool = false
 
+## In a match between computers where teams have managers, which computer the manager of each team is
+## at (home, away): MatchPlayerSlot.peer, or -1 for a team without one. Each changes their own team there.
+@export var manager_peers: Array[int] = []
+
 ## Seed for this match's deterministic simulation rolls (tackle/save outcomes, wind,
 ## per-player shot spread). The same seed reproduces the same match on every peer —
 ## see CLAUDE.md "Deterministic simulation". 0 is the default Quick Play seed.
 @export var match_seed: int = 0
+
+## Where it is played and who came to see it, for show only. null = an ordinary county ground.
+@export var occasion: MatchOccasion = null
 
 ## What happens if it is level at full time.
 @export var ending: MatchEnding.Rule = MatchEnding.Rule.DRAW

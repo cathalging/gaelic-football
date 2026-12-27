@@ -12,7 +12,7 @@ script = ExtResource("1")
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.4
-theme_override_constants/separation = 18
+theme_override_constants/separation = 12
 
 [node name="Heading" type="Label" parent="Next"]
 unique_name_in_owner = true
@@ -72,11 +72,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(360, 68)
 text = "Find a new job"
 
-[node name="Waiting" type="Label" parent="Next"]
+[node name="Waiting" type="HFlowContainer" parent="Next"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_type_variation = &"SmallLabel"
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
 
 [node name="ResultsHeading" type="Label" parent="Next"]
 autowrap_mode = 2

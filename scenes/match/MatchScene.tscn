@@ -12,6 +12,9 @@
 [ext_resource type="PackedScene" path="res://ui/match_menu/match_menu.tscn" id="10_menu"]
 [ext_resource type="PackedScene" path="res://ui/watch_bar/watch_bar.tscn" id="11_watch"]
 
+[ext_resource type="PackedScene" path="res://ui/break_board/break_board.tscn" id="12_break"]
+[ext_resource type="Script" path="res://scenes/match/match_ceremony.gd"  id="13_ceremony"]
+
 [sub_resource type="CircleShape2D" id="CircleShape2D_ball"]
 radius = 7.0
 
@@ -168,13 +171,24 @@ visible = false
 unique_name_in_owner = true
 visible = false
 
+; ── Break board ───────────────────────────────────────────────────────────────
+; The scoreboard at half time and full time.
+[node name="BreakBoard" parent="." instance=ExtResource("12_break")]
+unique_name_in_owner = true
+
+; ── Breaks ────────────────────────────────────────────────────────────────────
+; What the players do while there is no play. They y-sort with everything else on the pitch.
+[node name="Ceremony" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("13_ceremony")
+
 ; ── Match menu ────────────────────────────────────────────────────────────────
 ; Over everything, and still working while the game is paused.
 [node name="MatchMenu" parent="." instance=ExtResource("10_menu")]
 unique_name_in_owner = true
 
 [connection signal="menu_requested" from="HUD/UIRoot/WatchBar" to="." method="_open_menu"]
-[connection signal="speed_chosen" from="HUD/UIRoot/WatchBar" to="." method="_set_speed"]
+[connection signal="speed_chosen" from="HUD/UIRoot/WatchBar" to="." method="_on_speed_chosen"]
 [connection signal="resumed" from="MatchMenu" to="." method="_on_menu_closed"]
 [connection signal="leave_requested" from="MatchMenu" to="." method="_leave"]
 [connection signal="ordered" from="MatchMenu" to="." method="_on_order_given"]

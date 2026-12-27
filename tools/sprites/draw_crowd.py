@@ -14,6 +14,7 @@ from PIL import Image
 
 OUT = Path(__file__).resolve().parents[2] / "assets/sprites/stadium"
 CELL = (13, 18)
+POSES = 5   # resting, clapping, arms up, waving a flag, under an umbrella
 
 SKINS = {"a": ((214, 152, 112), (172, 112, 80)), "b": ((236, 180, 140), (196, 136, 100)),
          "c": ((134, 86, 58), (100, 62, 42))}
@@ -30,6 +31,9 @@ BLANK = "............."
 REST = ["..okkkkkjjo..", ".okkkkkkjjjo.", ".okokkkkjojo.", ".okokkkkjojo.", ".osokkkkjoso.", "..ookkkkjoo..", "...okkkkjo..."]
 CLAP = ["..okkkkkjjo..", ".okkkkkkjjjo.", ".okokssdkojo.", ".okkksssjjjo.", "..ookkkkjoo..", "...okkkkjo...", "...okkkkjo..."]
 BODY_UP = ["..okkkkkjjo..", "..okkkkkjjo..", "...okkkkjo...", "...okkkkjo...", "...okkkkjo...", "...okkkkjo...", "...okkkkjo..."]
+
+
+UMBRELLA = ["....ooooo....", "..ookkkjkoo..", ".okkjkkjkkjo.", "okkkjkkjkkkjo", "ooooooooooooo"]
 
 
 def arms_up(head):
@@ -54,6 +58,8 @@ def pose_rows(pose, back):
     head = HEAD_BACK if back else HEAD_FRONT
     if pose == 0:
         rows = head + REST
+    elif pose == 4:
+        rows = UMBRELLA + head + REST
     elif pose == 1:
         rows = head + (REST if back else CLAP)
     else:
@@ -67,12 +73,12 @@ def pose_rows(pose, back):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    size = (CELL[0] * 4, CELL[1] * len(LOOKS) * 2)
+    size = (CELL[0] * POSES, CELL[1] * len(LOOKS) * 2)
     body, kit = Image.new("RGBA", size), Image.new("RGBA", size)
     for row in range(len(LOOKS) * 2):
         skin, hair = LOOKS[row % len(LOOKS)]
         colours = {"o": OUTLINE, "h": hair, "s": SKINS[skin][0], "d": SKINS[skin][1]}
-        for pose in range(4):
+        for pose in range(POSES):
             for y, line in enumerate(pose_rows(pose, row >= len(LOOKS))):
                 for x, c in enumerate(line):
                     at = (pose * CELL[0] + x, row * CELL[1] + y)

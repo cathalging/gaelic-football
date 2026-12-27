@@ -11,6 +11,9 @@ signal best_requested
 const PITCH_WIDTH := 830.0
 const HINT := "Press a player, then another to swap them. The percentage is energy."
 
+## The person's own player in a Player Career, who stands out, or null.
+var own_player: PlayerData = null
+
 var _club: ClubData = null
 var _season := 0
 var _buttons: Array[Button] = []   # by place in the squad
@@ -35,7 +38,11 @@ func show_club(club: ClubData, season: int) -> void:
 		_build(club.squad.size())
 	for i in _buttons.size():
 		_buttons[i].text = _label(i)
-	_show_details(0)
+		if club.squad[i] == own_player:
+			_buttons[i].add_theme_color_override("font_color", MatchReportView.GOOD)
+		else:
+			_buttons[i].remove_theme_color_override("font_color")
+	_show_details(maxi(club.squad.find(own_player), 0))
 	_refresh_picked()
 
 
@@ -60,6 +67,8 @@ func _add_button(place: int, parent: Control) -> void:
 	var button := Button.new()
 	button.toggle_mode = true
 	button.clip_text = true
+	if is_read_only or _rows.size() > 6:   # or a formation with many lines would not fit
+		button.theme_type_variation = &"SmallButton"
 	button.custom_minimum_size = Vector2(270, 0)
 	button.size_flags_horizontal = Control.SIZE_FILL if place < SquadRules.STARTERS \
 			else Control.SIZE_EXPAND_FILL

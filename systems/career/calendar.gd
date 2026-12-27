@@ -63,6 +63,12 @@ static func date_text(career: Career, day: int, season: int = 0) -> String:
 			date["day"], _MONTHS[date["month"] - 1]]
 
 
+## The month (1 to 12) of a day of this season.
+static func month_of(career: Career, day: int) -> int:
+	return Time.get_date_dict_from_unix_time(
+			_first_match_day(career.world, career.season) + day * _DAY_SECONDS)["month"]
+
+
 static func _first_match_day(world: String, season: int) -> int:
 	var start: Array = _SEASON_START[world]
 	var unix := Time.get_unix_time_from_datetime_dict(

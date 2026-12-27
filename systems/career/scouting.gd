@@ -83,7 +83,7 @@ static func is_watched(club: ClubData, player_id: int) -> bool:
 
 
 static func free_scouts(club: ClubData) -> int:
-	return SCOUTS - club.scouting.filter(func(r: ScoutReport) -> bool: return r.is_watched).size()
+	return Backroom.scouts(club) - club.scouting.filter(func(r: ScoutReport) -> bool: return r.is_watched).size()
 
 
 ## Weeks of watching until everything is known.
@@ -203,7 +203,7 @@ static func _post_report(career: Career, title: String, opening: String, p: Play
 	if not ContractRules.is_interested(p, career.managed_club, home):
 		text += "\n\nThey would not join a club like yours, though."
 	Inbox.post(career, Inbox.NEWS, title,
-			text + "\n\nYou can find them under Scouted on the Transfers screen.")
+			text + "\n\nYou can find them under Scouted on the Transfers screen.", People.SCOUT)
 
 
 ## Average rating of the club's starters in a role.

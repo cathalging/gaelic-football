@@ -5,12 +5,16 @@ extends HBoxContainer
 signal play_requested
 signal simulate_requested
 signal next_season_requested
+## Go through the weeks that have no match for them.
+signal skip_requested
 ## The player's contract is up, and they want to see who will have them.
 signal offers_requested
 ## Someone who has finished wants to go back to their week.
 signal reopen_requested
 
-const LONGEST_TITLE := 26
+## Longer names than these take a smaller size, to stay on one line.
+const LONGEST_TITLE := 18
+const LONGEST_SUBTITLE := 30
 
 var _is_waiting := false
 
@@ -59,18 +63,14 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 		_show_waiting(career, fixture)
 	# Long club names would push everything else off the panel at the size of a title.
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
-			else &"HeadingLabel"
+			else &"SubtitleLabel" if %Match.text.length() <= LONGEST_SUBTITLE else &"HeadingLabel"
 
 	var news := career.player_life.last_week
 	%NewsHeading.visible = not news.is_empty() and not is_over
 	%News.visible = %NewsHeading.visible
 	%News.text = "\n".join(news)
-	var last_round := career.current_round - 1
-	%ResultsHeading.visible = last_round >= 1 and not is_over
-	%ResultList.visible = %ResultsHeading.visible
-	if last_round >= 1:
-		%ResultsHeading.text = "%s results" % LeagueRules.round_name(career, last_round)
-		%ResultList.show_fixtures(LeagueRules.followed_fixtures(career, last_round, club), club)
+	%Skip.visible = can_go_on and not between_seasons and fixture == null and not is_shared
+	_show_standing(career)
 	if SeriesRules.week(career) > 0:
 		var team := SeriesRules.team_named(career,
 				SeriesRules.name_of_team(career, career.controlled_player))
@@ -82,6 +82,30 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 		%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
 
 
+## How they are, in a line. The You screen has all of it.
+func _show_standing(career: Career) -> void:
+	for child in %Facts.get_children():
+		%Facts.remove_child(child)
+		child.queue_free()
+	%Standing.visible = not PlayerLife.is_over(career)
+	var p := career.controlled_player
+	for fact: Array in [["Rated", str(SquadRules.natural_rating(p))], ["Energy", "%d%%" % p.condition],
+			["Form", PlayerWords.form(p)], ["Spirits", PlayerWords.morale(p)],
+			["Manager", PlayerLife.trust_text(p.trust)]]:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.size_flags_stretch_ratio = 1.0 if fact[1].length() < 8 else 1.6
+		var title := Label.new()
+		title.theme_type_variation = &"SmallLabel"
+		title.text = fact[0]
+		column.add_child(title)
+		var value := Label.new()
+		value.text = fact[1]
+		value.clip_text = true
+		column.add_child(value)
+		%Facts.add_child(column)
+
+
 ## This one has finished, and somebody at another computer hasn't.
 func _show_waiting(career: Career, fixture: FixtureData) -> void:
 	var is_retired := career.player_life.has_retired
@@ -90,7 +114,7 @@ func _show_waiting(career: Career, fixture: FixtureData) -> void:
 		%Match.text = "Waiting for %s" % Managers.waiting_for(career)
 		%Detail.text = "" if fixture == null or not fixture.played else "%s %s %s" % [
 				fixture.home.club_name, LeagueRules.score_text(fixture), fixture.away.club_name]
-	for button: Button in [%Play, %NextSeason, %Choose]:
+	for button: Button in [%Play, %NextSeason, %Choose, %Skip]:
 		button.visible = false
 	%Simulate.visible = not is_retired
 	%Simulate.text = "Go back to my week"
@@ -118,7 +142,7 @@ func _add_friends(career: Career, f: FixtureData, can_kick_off: bool) -> void:
 
 ## The button a controller should start on.
 func focus_first() -> void:
-	for button: Button in [%Play, %NextSeason, %Choose, %Simulate]:
+	for button: Button in [%Play, %NextSeason, %Choose, %Skip, %Simulate]:
 		if button.visible:
 			button.grab_focus()
 			return
@@ -209,6 +233,10 @@ func _on_simulate_pressed() -> void:
 		reopen_requested.emit()
 	else:
 		simulate_requested.emit()
+
+
+func _on_skip_pressed() -> void:
+	skip_requested.emit()
 
 
 func _on_next_season_pressed() -> void:

@@ -16,7 +16,7 @@ signal ended(why: String)
 signal match_started(config: MatchConfig, with: MatchLine)
 
 ## Raise this when a message, MatchSnapshot or InputFrame changes.
-const PROTOCOL := 2
+const PROTOCOL := 3
 const NAME_LENGTH := 16
 
 
@@ -96,6 +96,7 @@ func make_match() -> MatchConfig:
 		seat.any_device = true
 		config.slots.append(seat)
 	line = _make_line(MatchLine.HOST)
+	line.my_name = people[me].called
 	for p in people:
 		if p.peer != MatchLine.HOST:
 			line.others[p.peer] = p.called

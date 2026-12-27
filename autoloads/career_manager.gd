@@ -31,15 +31,24 @@ signal team_changed
 signal turn_changed
 ## A manager at another computer did something, or came or went.
 signal others_changed
+## There is something new to say about playing a match live with somebody at another computer, or
+## nothing any more: see `invite`.
+signal invite_changed
 ## For someone joining: what the host has to offer, why the host said no, and that they are in.
 signal lobby_opened(lobby: SessionLobby)
 signal joining_failed(why: String)
 signal joined
+## Saving stopped working, or works again: see `can_save`.
+signal saving_changed
 
 const SAVE_DIR := "user://careers"
 
 ## The loaded save. null when at the main menu / no career active.
 var active_career: Career = null
+## A live match being arranged with another computer, or null.
+var invite: MatchInvite = null
+## False while the last try at saving failed, because the disk is full or the file is locked.
+var can_save := true
 ## The file the active career is saved to.
 var save_path := ""
 
@@ -52,6 +61,10 @@ var _unsaved := false
 ## The other computers playing this career, or null if there are none.
 var _session: CareerSession = null
 var _next_progress := 0
+## Live matches between computers, for the host.
+var _meetings: Meetings = null
+## What the match being played here is sent over, if it is live with other computers.
+var _line: MatchLine = null
 ## For a guest while the host plays the round.
 var _host_progress := 0.0
 ## Why a shared career ended, for the next screen to show once.
@@ -89,6 +102,7 @@ func _exit_tree() -> void:
 ## its own. `form` says who the manager is.
 func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY,
 		form: ManagerForm = null) -> void:
+	pause_background()   # the open career goes in its own file
 	save_path = _free_path()
 	_set_career(CareerFactory.create(club_name, career_seed, world))
 	if form != null:
@@ -101,6 +115,7 @@ func new_career(club_name: String, career_seed: int, world: String = Career.COUN
 ## Start a Player Career (see PlayerCareerFactory), in a save file of its own. `player` is the
 ## player as PlayerCareerFactory.new_player() makes them, and `kind` the kind they are.
 func new_player_career(club_name: String, career_seed: int, form: PlayerForm) -> void:
+	pause_background()   # the open career goes in its own file
 	save_path = _free_path()
 	_set_career(PlayerCareerFactory.create(club_name, career_seed, form.first_name, form.surname,
 			form.nationality, PlayerCareerFactory.POSITIONS[form.position], form.kind, form.look(),
@@ -129,6 +144,7 @@ func load_career(path: String) -> bool:
 	var career := CareerStore.read(path)
 	if career == null:
 		return false
+	pause_background()   # the open career goes in its own file
 	save_path = path
 	_set_career(career)
 	career_started.emit()
@@ -139,18 +155,22 @@ func save_career() -> bool:
 	if is_guest():   # the host keeps it
 		return true
 	var ok := active_career != null and CareerStore.write(active_career, save_path)
-	_unsaved = false
+	_unsaved = not ok
+	if ok != can_save:
+		can_save = ok
+		saving_changed.emit()
 	if not ok:
 		push_error("CareerManager: could not save the career to %s" % save_path)
 	return ok
 
 
 func delete_save(path: String) -> void:
-	DirAccess.remove_absolute(path)
 	if path == save_path:
+		_unsaved = false   # or pausing would write it again
 		pause_background()
 		active_career = null
 		_simulator = null
+	DirAccess.remove_absolute(path)
 
 
 ## A file name no saved career has.
@@ -181,7 +201,8 @@ func _fixture_of(person: ManagerData) -> FixtureData:
 
 
 ## Whether the managed match can be played or watched now. Two managers who meet can choose to
-## once both have finished everything else, so it is the second of them who gets the choice.
+## once both have finished everything else, so it is the second of them who gets the choice. If they
+## are at different computers, the other is asked first.
 func can_kick_off() -> bool:
 	var fixture := managed_fixture()
 	if fixture == null or fixture.played or _closing or _must_choose_club():
@@ -191,23 +212,23 @@ func can_kick_off() -> bool:
 		return Managers.playing_in(active_career, fixture).all(func(seat: int) -> bool:
 			return seat == active_career.seat or active_career.managers[seat].is_ready)
 	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
-	return opponent == null or (opponent.is_ready and is_here(opponent))
+	return opponent == null or opponent.is_ready
 
 
 ## Play the managed match by hand from `seat`. Its team is filled in here, and in a Player Career
 ## the one player it controls. Two managers who meet go to the lobby instead, to say who plays
 ## with what.
 func play_match(seat: MatchPlayerSlot) -> void:
-	if not _kick_off():
+	if _propose(Meetings.PLAY) or not _kick_off():
 		return
 	if _is_between_managers(_playing):
 		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed,
-				ChampionshipRules.ending_of(_playing))
+				ChampionshipRules.ending_of(_playing), _occasion())
 		return
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
 	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat,
-			ChampionshipRules.ending_of(_playing))
+			ChampionshipRules.ending_of(_playing), _occasion())
 
 
 ## Play the match with several people's own players in it. Each slot has its player_id, and its team
@@ -217,14 +238,14 @@ func play_match_together(slots: Array[MatchPlayerSlot]) -> void:
 		return
 	for slot in slots:
 		slot.team = int(_playing.away.squad.any(func(p: PlayerData) -> bool: return p.id == slot.player_id))
-	MatchEngine.play_as_players(_playing.home, _playing.away, _playing.match_seed, slots)
+	MatchEngine.play_as_players(_playing.home, _playing.away, _playing.match_seed, slots, _occasion())
 
 
 ## Watch the managed match from the sideline, with the AI playing for both teams.
 func watch_match() -> void:
-	if _kick_off():
+	if not _propose(Meetings.WATCH) and _kick_off():
 		MatchEngine.watch(_playing.home, _playing.away, _playing.match_seed, _managed_side(),
-				_is_between_managers(_playing), ChampionshipRules.ending_of(_playing))
+				_is_between_managers(_playing), ChampionshipRules.ending_of(_playing), _occasion())
 
 
 ## Get the managed match ready for the match scene. False if there isn't one to play.
@@ -234,6 +255,11 @@ func _kick_off() -> bool:
 	pause_background()
 	_playing = managed_fixture()
 	return true
+
+
+## What sort of day it is for the match about to be played.
+func _occasion() -> MatchOccasion:
+	return Occasions.for_fixture(active_career, _playing)
 
 
 func _is_between_managers(f: FixtureData) -> bool:
@@ -248,6 +274,21 @@ func _must_choose_club() -> bool:
 
 func _managed_side() -> int:
 	return 0 if _playing.home == SeriesRules.team_of(active_career) else 1
+
+
+## In a Player Career with one person, go through weeks without a match for them, until there is
+## one, they are asked something, or the season is over.
+func skip_to_match() -> void:
+	if _closing or is_shared() or not active_career.is_player_career():
+		return
+	while managed_fixture() == null and not LeagueRules.is_season_over(active_career) \
+			and not _must_choose_club():
+		var asked := active_career.inbox.filter(Inbox.can_answer).size()
+		WeekRules.finish_week(active_career)
+		if active_career.inbox.filter(Inbox.can_answer).size() > asked:
+			break
+	_prepare_round()
+	_start_week()
 
 
 ## Finish the round without playing: simulate the managed match, if there is one.
@@ -289,6 +330,7 @@ func round_progress() -> float:
 ## Let the background simulation run. Call from menus only: it slows down a played match.
 func resume_background() -> void:
 	_playing = null   # back in the menus, so a match that was left early does not count
+	_leave_meeting()
 	if _simulator != null:
 		_simulator.resume()
 
@@ -311,7 +353,9 @@ func reopen_turn() -> void:
 
 
 func _after_turn() -> void:
-	if not Managers.everyone_is_ready(active_career):
+	if _meetings != null and _meetings.is_any_on():
+		save_career()   # the week waits for the match
+	elif not Managers.everyone_is_ready(active_career):
 		_pass_turn()
 	elif LeagueRules.is_season_over(active_career):
 		start_next_season()
@@ -557,6 +601,36 @@ func learn_skill(skill: int) -> void:
 	decide(ManagerDecision.make(DecisionRules.LEARN, active_career.managed_club, [skill]))
 
 
+## Answer the question a reporter is asking.
+func answer_press(choice: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.PRESS_ANSWER, active_career.managed_club, [choice]))
+
+
+## Send the assistant to the interview.
+func skip_press() -> void:
+	decide(ManagerDecision.make(DecisionRules.SKIP_PRESS, active_career.managed_club))
+
+
+## Have a word with a player: a ManManagement.Talk.
+func talk_to_player(player_id: int, talk: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.TALK, active_career.managed_club, [player_id, talk]))
+
+
+## Talk to the team before the match: a place in ManManagement.TEAM_TALKS.
+func talk_to_team(talk: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.TEAM_TALK, active_career.managed_club, [talk]))
+
+
+## Have a player work on one thing by themselves, or 0 to train with everyone else.
+func set_own_training(player_id: int, attribute: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.OWN_TRAINING, active_career.managed_club, [player_id, attribute]))
+
+
+## Change the level of a job in the backroom team.
+func hire(job: int, level: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.HIRE, active_career.managed_club, [job, level]))
+
+
 ## Not a decision, as it changes nothing about the game.
 func mark_read(message_id: int) -> void:
 	var m := Inbox.by_id(active_career, message_id)
@@ -632,7 +706,11 @@ func _on_match_finished(result: Dictionary) -> void:
 	if is_guest():
 		_session.send_result(_playing.home.id, _playing.away.id, result)
 		return
-	_file_result(_playing, result, active_career.managers[active_career.seat])
+	var played_by := active_career.managers[active_career.seat]
+	for m in _meetings_on(_playing):
+		played_by = m.by
+		_meetings.end(m)
+	_file_result(_playing, result, played_by)
 	if is_shared():
 		_after_turn()
 		return
@@ -723,6 +801,12 @@ func start_sharing(port: int = CareerLink.PORT) -> bool:
 	_session.career_wanted.connect(func(peer: int) -> void:
 		_session.send_career(active_career, false, peer))
 	_session.guest_left.connect(_on_guest_left)
+	_session.meeting_said.connect(_on_meeting_said)
+	_session.match_left.connect(_on_match_left)
+	_meetings = Meetings.new()
+	_meetings.asked.connect(_on_asked)
+	_meetings.called_off.connect(_on_called_off)
+	_meetings.agreed.connect(_start_meeting)
 	others_changed.emit()
 	return true
 
@@ -734,6 +818,8 @@ func stop_sharing() -> void:
 	var was_guest := is_guest()
 	_session.close()
 	_session = null
+	_meetings = null
+	_invite(null)
 	if was_guest:
 		active_career = null
 		_closing = false
@@ -754,6 +840,11 @@ func join_career(address: String, code: String) -> void:
 	_session.match_played.connect(_on_match_played)
 	_session.round_closing.connect(_on_host_closing)
 	_session.progress_made.connect(func(progress: float) -> void: _host_progress = progress)
+	_session.asked_to_meet.connect(func(by: String, how: String) -> void:
+		_invite(MatchInvite.question(active_career.managers[active_career.seat], by, how)))
+	_session.meeting_off.connect(func(why: String) -> void:
+		_invite(MatchInvite.off(active_career.managers[active_career.seat], why)))
+	_session.match_started.connect(_on_match_started)
 	_session.ended.connect(_on_session_ended)
 	if _session.join(address, code) != OK:
 		_on_session_ended("That is not an address.")
@@ -778,6 +869,182 @@ func parting_words() -> String:
 	var words := _parting_words
 	_parting_words = ""
 	return words
+
+
+# ── Live matches with somebody at another computer ─────────────────────────────
+
+## Ask everybody else in the managed match to play it live, with this person playing or watching.
+## Returns false if they are all at this computer.
+func _propose(how: String) -> bool:
+	var fixture := managed_fixture()
+	if _session == null or active_career.is_player_career() or fixture == null or not can_kick_off() \
+			or _others_in(fixture, active_career.seat).all(is_here):
+		return false
+	_invite(MatchInvite.waiting(active_career.managers[active_career.seat]))
+	if is_guest():
+		_session.say_to_meet(how)
+	else:
+		_on_meeting_said(active_career.managers[active_career.seat], how)
+	return true
+
+
+## Say how the person who was asked will take part: one of the things in Meetings. NO also
+## takes back a proposal.
+func answer_invite(how: String) -> void:
+	if invite == null:
+		return   # it was called off as they pressed
+	var whom := invite.whom
+	var was_open := invite.kind != MatchInvite.Kind.OFF
+	_invite(null)
+	if not was_open:
+		return
+	if is_guest():
+		_session.say_to_meet(how)
+	elif _meetings != null:
+		_meetings.answer(whom, how)
+
+
+## A match at another computer is over before its time, and why.
+func match_ended_early(why: String) -> void:
+	_invite(MatchInvite.off(active_career.managers[active_career.seat], why))
+
+
+func _invite(to: MatchInvite) -> void:
+	if invite != to:
+		invite = to
+		invite_changed.emit()
+
+
+## The other people in a match, whichever computer they are at.
+func _others_in(fixture: FixtureData, seat: int) -> Array[ManagerData]:
+	var out: Array[ManagerData] = []
+	for person in active_career.managers:
+		if person != active_career.managers[seat] and not person.is_sacked \
+				and person.club in [fixture.home, fixture.away]:
+			out.append(person)
+	return out
+
+
+func _meetings_on(fixture: FixtureData) -> Array[Meetings.Meeting]:
+	var out: Array[Meetings.Meeting] = []
+	if _meetings != null:
+		for person in active_career.managers:
+			var m := _meetings.of(person)
+			if m != null and m.is_on and m.fixture == fixture and m not in out:
+				out.append(m)
+	return out
+
+
+func _on_match_started(config: MatchConfig, line: MatchLine) -> void:
+	_invite(null)
+	if line.is_host():
+		_playing = managed_fixture()
+	GameManager.start_shared_match(config, line)
+
+
+# Arranging them, as the host.
+
+func _on_meeting_said(person: ManagerData, how: String) -> void:
+	if _meetings.of(person) != null:
+		if _meetings.of(person).is_on and how != Meetings.NO:
+			_on_called_off(person, Meetings.WAIT_FOR_THEM)
+		else:
+			_meetings.answer(person, how)
+		return
+	if how == Meetings.NO:
+		return
+	var fixture := _fixture_of(person)
+	var others := _others_in(fixture, active_career.managers.find(person)) if fixture != null else []
+	if fixture == null or fixture.played or _closing or others.is_empty() \
+			or not others.all(func(m: ManagerData) -> bool: return m.is_ready):
+		_on_called_off(person, "That match can't be played live now.")
+	elif _playing != null and others.any(is_here):
+		_on_called_off(person, "%s is in another match. Try again when it is over." % others[0].manager_name)
+	else:
+		_meetings.propose(person, how, fixture, others)
+
+
+func _on_asked(whom: ManagerData, by: ManagerData, how: String) -> void:
+	if is_here(whom):
+		_invite(MatchInvite.question(whom, by.manager_name, how))
+	else:
+		_session.ask_to_meet(whom, by.manager_name, how)
+
+
+func _on_called_off(whom: ManagerData, why: String) -> void:
+	if is_here(whom):
+		_invite(MatchInvite.off(whom, why))
+	else:
+		_session.tell_off(whom, why)
+
+
+## Everybody has agreed. The match runs at this computer if anybody in it is here, or else at that of
+## whoever proposed it.
+func _start_meeting(m: Meetings.Meeting) -> void:
+	var peers: Array[int] = []
+	var names: Array[String] = []
+	var people: Array[ManagerData] = m.hows.keys().filter(is_here)
+	people.append_array(m.hows.keys().filter(func(p: ManagerData) -> bool: return not is_here(p)))
+	for person in people:
+		peers.append(_session.peer_of(person))
+		names.append(person.manager_name)
+	var config := MatchConfig.new()
+	config.mode = MatchConfig.Mode.MULTI
+	config.home_club = m.fixture.home
+	config.away_club = m.fixture.away
+	config.match_seed = m.fixture.match_seed
+	config.ending = ChampionshipRules.ending_of(m.fixture)
+	config.occasion = Occasions.for_fixture(active_career, m.fixture)
+	config.managed_team = 0
+	config.manager_peers = [-1, -1]
+	for number in people.size():
+		var team := int(people[number].club == m.fixture.away)
+		config.manager_peers[team] = number
+		if m.hows[people[number]] == Meetings.PLAY:
+			var seat := MatchPlayerSlot.new()
+			seat.peer = number
+			seat.person = names[number]
+			seat.team = team
+			seat.is_keyboard = true
+			seat.any_device = true
+			config.slots.append(seat)
+	_invite(null)
+	var line := _session.start_match(config, peers, names)
+	if line != null:
+		pause_background()
+		_playing = m.fixture
+		_line = line
+		GameManager.start_shared_match(config, line)
+	_session.tell_start(config, peers, names)
+
+
+## Back in the menus at the computer that ran a live match.
+func _leave_meeting() -> void:
+	if _line == null:
+		return
+	if _session != null:
+		_session.close_match(_line)
+	_line = null
+	for person in active_career.managers:
+		var m := _meetings.of(person) if _meetings != null else null
+		if m != null and m.is_on and m.hows.keys().any(is_here):
+			_meetings.end(m)
+			_after_meeting()
+			return
+
+
+## A guest who ran a match has left it.
+func _on_match_left(runner: ManagerData) -> void:
+	var m := _meetings.of(runner) if runner != null else null
+	if m != null:
+		_meetings.end(m)
+		_after_meeting()
+
+
+## A match ended without a result. The week may have been waiting only for it.
+func _after_meeting() -> void:
+	if not _closing and Managers.everyone_is_ready(active_career):
+		_after_turn()
 
 
 # As the host.
@@ -847,9 +1114,13 @@ func _on_decision_sent(manager: ManagerData, decision: ManagerDecision) -> void:
 
 func _on_result_sent(manager: ManagerData, home_id: int, away_id: int, result: Dictionary) -> void:
 	var f := _fixture_of(manager)
-	if _closing or f == null or f.played or f.home.id != home_id or f.away.id != away_id \
-			or _is_between_managers(f):
+	if _closing or f == null or f.played or f.home.id != home_id or f.away.id != away_id:
 		return
+	var m := _meetings.of(manager)
+	if _is_between_managers(f):
+		if m == null or not m.is_on or m.by != manager:
+			return
+		_meetings.end(m)
 	_file_result(f, result, manager)
 	if Managers.everyone_is_ready(active_career):
 		_after_turn()
@@ -866,6 +1137,7 @@ func _on_message_read(manager: ManagerData, message_id: int) -> void:
 
 ## Their manager is played at this computer until they are back.
 func _on_guest_left(manager: ManagerData) -> void:
+	_meetings.lose(manager)
 	if not _closing and active_career.managers[active_career.seat].is_ready and not manager.is_ready \
 			and _playing == null:
 		_pass_turn()

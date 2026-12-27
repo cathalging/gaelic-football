@@ -8,16 +8,18 @@ extends Node
 ## way to show something needs its method in CUES and a `cued` signal where it is done.
 ##
 ## What is said, by the "is" of the message:
-##   guest to host: ready, hold; and packets of InputFrames
-##   host to guest: cue, line_up, held, go, full_time, over; and packets of MatchSnapshots
+##   guest to host: ready, hold, order, speed; and packets of InputFrames
+##   host to guest: cue, line_up, held, team, go, full_time, over; and packets of MatchSnapshots
 
 ## Node in the match scene → what a cue can ask of it.
 const CUES: Dictionary[String, Array] = {
 	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card"],
 	"MatchAudio": [&"play"],
-	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break"],
+	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break",
+			&"react_win"],
 	"Crowd": [&"cheer"],
 	"BroadcastCamera": [&"add_shake", &"move_in", &"pull_back"],
+	"Ceremony": [&"show_half_time", &"show_huddles", &"show_ending", &"fade_out", &"go_on"],
 }
 ## Longest to wait for a computer that is still loading.
 const LOADING_SECONDS := 20.0
@@ -95,7 +97,7 @@ func _stop() -> void:
 	var report := CareerStore.pack(_scene._report())
 	for peer in _line.others:
 		_line.send(peer, {"is": "held", "why": text, "yours": _holds.get(peer, true) == false,
-				"score": _scene._score_line()}, report)
+				"score": _scene._score_line(), "team": _team_data_for(peer)}, report)
 
 
 func _why_stopped() -> String:
@@ -112,10 +114,7 @@ func _why_stopped() -> String:
 
 
 func _host_name() -> String:
-	for seat in GameManager.match_config.slots:
-		if seat.peer == MatchLine.HOST and seat.person != "":
-			return seat.person
-	return "the host"
+	return _line.my_name if _line.my_name != "" else "the host"
 
 
 func _give_up_waiting() -> void:
@@ -140,9 +139,22 @@ func tell_line_up() -> void:
 	_line.send_all({"is": "line_up", "step": _step + 1, "teams": teams})
 
 
-func tell_full_time(result: Dictionary) -> void:
+## The team whose manager is at a computer, or -1.
+func _team_of(peer: int) -> int:
+	return GameManager.match_config.manager_peers.find(peer)
+
+
+## Their team as it is now, for them to change, or {}.
+func _team_data_for(peer: int) -> Dictionary:
+	var team := _team_of(peer)
+	return (_scene._squads[team] as MatchSquad).to_data() if team != -1 else {}
+
+
+## `seconds` is how long there is to celebrate before the report.
+func tell_full_time(result: Dictionary, seconds: float) -> void:
 	_is_over = true
-	_line.send_all({"is": "full_time", "score": _scene._score_line() + MatchEnding.text(result)},
+	_line.send_all({"is": "full_time", "score": _scene._score_line() + MatchEnding.text(result),
+			"seconds": seconds},
 			CareerStore.pack(result["report"]))
 
 
@@ -163,6 +175,25 @@ func _on_heard(peer: int, message: Dictionary, _text: String) -> void:
 				hold(peer, false)
 		"hold":
 			hold(peer, message.get("on") == true)
+		"order":
+			_take_order(peer, message)
+		"speed":
+			if _scene._watched and message.get("speed") in WatchBar.SPEEDS.map(func(n: int) -> float: return n):
+				_scene.show_speed(int(message["speed"]))
+
+
+## A manager at another computer changes their team.
+func _take_order(peer: int, message: Dictionary) -> void:
+	var numbers: Array[int] = []
+	if _team_of(peer) == -1 or not message.get("kind") is String or not message.get("numbers") is Array \
+			or message["numbers"].size() > MatchSnapshot.PLAYERS:
+		return
+	for n: Variant in message["numbers"]:
+		if not n is float:
+			return
+		numbers.append(int(n))
+	_scene.give_order(_team_of(peer), message["kind"], numbers)
+	_line.send(peer, {"is": "team", "team": _team_data_for(peer)})
 
 
 func _on_frames(peer: int, data: PackedByteArray) -> void:
@@ -170,15 +201,15 @@ func _on_frames(peer: int, data: PackedByteArray) -> void:
 		slot.take(InputFrame.read_all(data))
 
 
-func _on_dropped(peer: int) -> void:
-	var gone: Array[String] = []
+func _on_dropped(peer: int, called: String) -> void:
 	for slot in _seats_of(peer):
-		gone.append(slot.label)
 		_scene.remove_seat(slot)
+	if _team_of(peer) != -1:
+		_scene._squads[_team_of(peer)].has_assistant = true
 	if _is_over:
 		return
 	hold(peer, false)
-	_scene.get_node("HUD").show_event("%s has gone\nThe computer takes over" % " and ".join(gone), 4.0)
+	_scene.get_node("HUD").show_event("%s has gone\nThe computer takes over" % called, 4.0)
 
 
 func _seats_of(peer: int) -> Array[FrameInput]:

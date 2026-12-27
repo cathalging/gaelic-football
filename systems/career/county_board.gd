@@ -73,7 +73,7 @@ static func start_season(career: Career) -> void:
 		Inbox.tell(career, m.club, "What the board wants in %d" % career.season,
 				"In %s, the board asks you to %s. In the championship, it asks you to %s." % [
 				LeagueRules.league_of(career, m.club).league_name, league_aim_text(m.club),
-				championship_aim_text(m.club)])
+				championship_aim_text(m.club)], People.CHAIR)
 
 
 ## A week's results. Every county's board watches, as the manager may move to any of them.

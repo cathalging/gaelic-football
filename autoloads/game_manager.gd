@@ -182,6 +182,16 @@ func start_live_match() -> void:
 	live_session.tell_start(config)
 
 
+## Start or show a match in a shared career, whichever this computer has to do.
+func start_shared_match(config: MatchConfig, line: MatchLine) -> void:
+	get_tree().paused = false
+	if not line.is_host():
+		join_live_match(config, line)
+		return
+	match_line = line
+	_open_match(config)
+
+
 ## Show a match that runs at another computer.
 func join_live_match(config: MatchConfig, line: MatchLine) -> void:
 	get_tree().paused = false
@@ -193,11 +203,12 @@ func join_live_match(config: MatchConfig, line: MatchLine) -> void:
 
 ## A match at another computer is over before its time, and why.
 func end_live_match(why: String) -> void:
-	parting_words = why
 	if career_mode == CareerMode.NONE:
+		parting_words = why
 		match_line = null
 		open_live_setup()
 	else:
+		CareerManager.match_ended_early(why)
 		leave_match()
 
 
@@ -214,6 +225,8 @@ func _open_match(config: MatchConfig) -> void:
 			else settings.difficulty
 	if match_config.home_club == null and match_config.away_club == null:
 		_pick_exhibition_sides()
+		if match_config.occasion == null:
+			match_config.occasion = Occasions.exhibition(match_config.home_club, randi())
 	_set_state(State.MATCH)
 	change_scene(SCENE_MATCH)
 
@@ -244,6 +257,8 @@ func open_training() -> void:
 	match_config = MatchConfig.single_player()
 	match_config.difficulty = settings.difficulty
 	_pick_exhibition_sides()
+	match_config.occasion = MatchOccasion.new()
+	match_config.occasion.ground = MatchOccasion.Ground.PARISH
 	_set_state(State.TRAINING)
 	change_scene(SCENE_TRAINING)
 

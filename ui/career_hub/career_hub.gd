@@ -7,6 +7,7 @@ extends Control
 
 ## Asks again before the main menu cuts guests off.
 const LEAVE_TEXT := "Cut friends off?"
+const NOT_SAVED := "Couldn't save! Is the disk full?"
 
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
@@ -19,6 +20,7 @@ var _shown_career: Career = null
 @onready var _panels: Dictionary[Button, Control] = {
 	%OverviewButton: %OverviewPanel,
 	%InboxButton: %InboxPanel,
+	%PressButton: %PressPanel,
 	%PlayersButton: %PlayersPanel,
 	%SquadButton: %SquadPanel,
 	%TacticsButton: %TacticsPanel,
@@ -27,6 +29,8 @@ var _shown_career: Career = null
 	%TableButton: %TablePanel,
 	%ClubButton: %ClubPanel,
 	%FixturesButton: %FixturesPanel,
+	%TeamTalkButton: %TeamTalkPanel,
+	%BackroomButton: %BackroomPanel,
 	%BainisteoirButton: %BainisteoirPanel,
 	%ManagersButton: %ManagersPanel,
 	%StatsButton: %StatsPanel,
@@ -43,8 +47,11 @@ func _ready() -> void:
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
 	CareerManager.team_changed.connect(_on_team_changed)
+	CareerManager.saving_changed.connect(func() -> void: _show_heading(CareerManager.active_career))
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
+	CareerManager.invite_changed.connect(_show_invite)
+	%InvitePanel.answered.connect(CareerManager.answer_invite)
 	%OverviewPanel.reopen_requested.connect(CareerManager.reopen_turn)
 	%ManagersPanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
@@ -53,10 +60,24 @@ func _ready() -> void:
 	%ManagersPanel.name_changed.connect(CareerManager.rename_manager)
 	%BainisteoirPanel.profile_saved.connect(CareerManager.set_profile)
 	%BainisteoirPanel.skill_chosen.connect(CareerManager.learn_skill)
+	%PressPanel.answered.connect(CareerManager.answer_press)
+	%PressPanel.skipped.connect(CareerManager.skip_press)
+	for panel: Control in [%PressPanel, %TeamTalkPanel]:
+		panel.closed.connect(func() -> void:
+			_open(%OverviewButton)
+			%OverviewPanel.focus_first())
+	%OverviewPanel.job_picked.connect(_on_job_picked)
+	%PressButton.pressed.connect(%PressPanel.focus_first)
 	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
 	%TacticsPanel.edited.connect(CareerManager.change_tactics)
 	%TrainingPanel.training_chosen.connect(CareerManager.set_training)
+	%TeamTalkPanel.talked.connect(CareerManager.talk_to_team)
+	%TeamTalkButton.pressed.connect(%TeamTalkPanel.focus_first)
+	%BackroomPanel.hire_requested.connect(CareerManager.hire)
+	%PlayersPanel.get_node("%Page").talked.connect(CareerManager.talk_to_player)
+	%PlayersPanel.get_node("%Page").training_chosen.connect(CareerManager.set_own_training)
+	%PlayersButton.pressed.connect(%PlayersPanel.show_list)
 	for pane: Control in [%PlayersPanel.get_node("%Deal"), %TransfersPanel.get_node("%Deal")]:
 		pane.bid_made.connect(CareerManager.make_bid)
 		pane.contract_offered.connect(CareerManager.offer_contract)
@@ -85,6 +106,7 @@ func _ready() -> void:
 		_show_working()
 	else:
 		_start_turn()
+	_show_invite()
 
 
 func _process(_delta: float) -> void:
@@ -140,6 +162,8 @@ func _show_heading(career: Career) -> void:
 	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day),
 			Calendar.year_of(career, career.current_day),
 			LeagueRules.competition_name(career, career.managed_club)]
+	if not CareerManager.can_save:
+		%Season.text = NOT_SAVED
 
 
 func _on_team_changed() -> void:
@@ -180,6 +204,14 @@ func _on_turn_taken() -> void:
 	%OverviewPanel.focus_first()
 
 
+## Ask about a live match with somebody at another computer, over whatever is open.
+func _show_invite() -> void:
+	var was_open: bool = %InvitePanel.visible
+	%InvitePanel.show_invite(CareerManager.invite)
+	if was_open and not %InvitePanel.visible and %OverviewPanel.is_visible_in_tree():
+		%OverviewPanel.focus_first()
+
+
 func _on_turn_changed() -> void:
 	_refresh()
 	_start_turn()
@@ -217,13 +249,17 @@ func _show_team(career: Career) -> void:
 	%TacticsPanel.show_team(club.tactics, club.squad.slice(0, SquadRules.STARTERS),
 			[home_kit, KitRules.keeper_kit(home_kit)] as Array[KitData], club.saved_tactics)
 	%PlayersPanel.show_career(career)
-	%TrainingPanel.show_club(career.managed_club)
+	%TrainingPanel.show_career(career)
+	%TeamTalkPanel.show_career(career)
+	%BackroomPanel.show_career(career)
 	%InboxPanel.show_career(career)
 	%TransfersPanel.show_career(career)
 	%ClubsPanel.show_career(career)
 	%ClubPanel.show_career(career)
 	_show_managers(career)
 	%BainisteoirPanel.show_career(career)
+	%PressPanel.show_career(career)
+	%PressButton.text = "Press (1)" if career.managers[career.seat].interview != null else "Press"
 	%BoardPanel.show_career(career)
 	_show_unread()
 
@@ -288,6 +324,11 @@ func _on_jobs_requested() -> void:
 		if m.kind == Inbox.SACKED and Inbox.can_answer(m):
 			%InboxPanel.open_message(m.id)
 			return
+
+
+## Something on the front page's list of things to do, by the name of the button that opens it.
+func _on_job_picked(button_name: String) -> void:
+	(get_node("%" + button_name) as Button).pressed.emit()
 
 
 func _on_menu_pressed() -> void:

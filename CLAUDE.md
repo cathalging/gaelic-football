@@ -52,6 +52,7 @@ res://
 │   ├── manager_creator/   #   create a bainisteoir, or change one
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
+│   ├── invite_panel/      #   asks somebody at another computer to play a match live
 │   ├── live_setup/        #   lobby for a match with friends at their own computers
 │   ├── player_start/      #   create a player, or continue a Player Career
 │   ├── player_hub/        #   a Player Career's home screen and its panels
@@ -61,6 +62,7 @@ res://
 │   ├── settings/          #   difficulty, display, volume
 │   ├── match_menu/        #   the menu over a paused match
 │   ├── tactics_editor/    #   formation, instructions, restart runs, saved tactics
+│   ├── break_board/       #   the scoreboard at half time and full time
 │   ├── match_report/      #   scorers, ratings and team totals of a match
 │   ├── training_menu/     #   the list of drills
 │   └── watch_bar/         #   speed controls under a watched match
@@ -166,7 +168,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
 (`match_player_slot.gd`) also live in `systems/data/`. They describe one match's
-human seats, not career state, and are not part of the save.
+human seats, not career state, and are not part of the save. Nor is a `MatchOccasion` (`match_occasion.gd`), where
+and before whom a match is played.
 
 **How scripts access data:**
 - `CareerManager.active_career` is the single live instance.
@@ -352,6 +355,15 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   somebody who hasn't said who they are. `Bainisteoir` has the rules: skills are asked about through its functions,
   which give the ordinary value for the computer's clubs, so a skill of 0 must change nothing. `ManagerForm` is what
   is filled in, and `ui/manager_creator/` the page, at the start of a career and in the hub.
+- **The press.** `Press` books interviews when a week ends and carries out the answers. The questions are data: add a
+  row to `PressQuestions.ALL`. `People` makes up everyone around a club or a paper who doesn't play, from the career's seed, and
+  `PlayerLook` with `close_up` set draws their portrait.
+- **Mail.** `Inbox.post()` and the rest take the job of whoever writes, from `People`; the secretary signs what nobody
+  else does. `Mail` writes the assistant's briefing before each match, notes, and now and then a decision from
+  `MailEvents.ALL`, which is data: add a row there.
+- **Talking and helpers.** `ManManagement` has words with players and the team talk; `Backroom` the people a manager hires
+  (`ClubData.staff`). Both change nothing where nobody uses them, which is every computer's club. A screen explains
+  how somebody will play with `SquadLife.match_reasons()`, which must add up to `match_factor()`.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
@@ -421,7 +433,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   new fields need no work. Renaming a field or class loses it from existing saves. If old saves need
   changing, raise `CareerStore.VERSION` and add a step to `CareerUpgrade`; `tests/saves/` keeps a save
   from each version to test with. Careers are saved after every round and every change, each in its own
-  file in `user://careers/`.
+  file in `user://careers/`. The hubs say so when `CareerManager.can_save` is false. Call `pause_background()` before changing
+  `save_path`, so that a change waiting to be saved goes to the career it was made in. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/saving_test_cli.gd`.
 - **A round.** A simulated managed match uses `MatchRunner`, on one background thread, in menus only:
   GDScript on two threads runs at well under half speed. Every other match uses the instant
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
@@ -429,7 +443,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
   `PACE_SPREAD`: twelve rating points are worth about five points a match.
 
-Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/pro_world_test_cli.gd` and
+Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
 
 ---
@@ -590,11 +604,17 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
   and what a snapshot's `Seat` holds. `FrameInput.tackle_seen()` and `HighBall.press()` judge a guest's press by what
   was on their screen.
 - **Stopping.** Anybody can hold the match (`MatchBroadcast.hold()`), and it runs when nobody does.
+- **In a shared career** the people in a match agree to it first. `Meetings` is where that stands, at the host's;
+  `CareerManager.invite` is what the hub's `InvitePanel` shows. `play_match()` and `watch_match()` ask instead of starting when
+  somebody in the match is at another computer. `MatchConfig.manager_peers` says whose computer changes which team:
+  a guest's orders go to the host's `MatchSquad`, and come back with `take_data()`. The match runs at the host's if anybody
+  there is in it, and otherwise at a guest's, with `CareerSession` passing on what is said. The week waits for it.
 - **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
-  network; `LiveSession` makes one for a match on its own. `systems/network/` must not name an autoload.
+  network; `LiveSession` makes one for a match on its own, and `CareerSession` for one in a career. `systems/network/` must not name an autoload.
 
 Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
-the game in real time, over a connection made slow and lossy.
+the game in real time, over a connection made slow and lossy. `tests/live_career_test_cli.gd` does the same for careers,
+with three. Run them on their own, as a busy computer upsets their timing.
 
 ---
 
@@ -731,6 +751,20 @@ tunables, with their home file:
   `PixelLayer`, which gives them the same pixel size as the players. So changing the pitch
   size, the projection or `SPRITE_HEIGHT` needs no new art. Spectators are one MultiMesh
   animated on the GPU; `cheer(team, is_goal)` makes one side's support jump.
+- **Grounds and occasions.** `Occasions` (`systems/match/occasions.gd`) works out a `MatchOccasion` for a
+  match: the ground, how full it is, whether it is a final. It reaches the match in `MatchConfig.occasion` and is
+  for show only: nothing in a match may be decided by it, and its rolls have a generator of their own. `GroundPlan`
+  lays out each size of ground as data, `crowd.gd` builds it and `GroundOutside` paints what lies beyond. The
+  stands are empty until `crowd.dress()` is called. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
+- **Breaks.** `MatchCeremony` is all that is seen while there is no play: `BreakBoard`, both teams walking off, huddles
+  and celebrations, with a cup after a final. The players of the match stay put, hidden, while `PitchActor`s stand in, so
+  nothing there can change the match. How long a break lasts is `match_scene._hold_break()`, in steps. Everything it
+  shows is a cue for guests. Check with `godot --headless --fixed-fps 60 --path . -s tests/break_test_cli.gd`.
+- **Weather.** `WeatherRules` picks it by country and month, and `MatchWeather` shows it: the light on the grass and
+  stands, shadows (`CastShadow`), rain, fog, frost, floodlights and their sounds. It changes only how a match looks and
+  sounds. Never tint the players, ball or goals, and keep whatever is drawn over them thin. The wind that moves the
+  ball is the match's own (`_setup_wind()`).
 - **Kick preview.** `KickForecast` (`systems/match/kick_forecast.gd`) steps the ball ahead
   with `BallPhysics`, and `KickPreview` (`scenes/match/kick_preview.gd`) draws it. The kick
   comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.

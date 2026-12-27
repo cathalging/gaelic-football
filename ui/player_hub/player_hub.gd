@@ -5,6 +5,7 @@ extends Control
 
 ## Asks again before the main menu cuts guests off.
 const LEAVE_TEXT := "Cut friends off?"
+const NOT_SAVED := "Couldn't save! Is the disk full?"
 
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
@@ -33,9 +34,11 @@ func _ready() -> void:
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
 	CareerManager.team_changed.connect(_on_team_changed)
+	CareerManager.saving_changed.connect(_refresh)
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
 	%HomePanel.reopen_requested.connect(CareerManager.reopen_turn)
+	%HomePanel.skip_requested.connect(CareerManager.skip_to_match)
 	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
 	%PeoplePanel.join_requested.connect(GameManager.open_player_join)
@@ -91,9 +94,12 @@ func _refresh() -> void:
 	%PlayerName.text = career.controlled_player.display_name
 	%Season.text = "%s   %s %d" % [career.managed_club.club_name,
 			Calendar.date_text(career, career.current_day), career.season]
+	if not CareerManager.can_save:
+		%Season.text = NOT_SAVED
 	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
 			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
 				return not m.is_ready and m != career.managers[career.seat]))
+	%TeamPanel.own_player = career.controlled_player
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
 	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %HistoryPanel, %TablePanel,
 			%FixturesPanel, %StatsPanel]:
