@@ -46,7 +46,8 @@ func show_career(career: Career) -> void:
 	%FreeTimeHelp.text = PlayerLife.FREE_TIME_HELP[life.free_time]
 	%Money.text = "You have %s. Each week you earn %s and pay out %s." % [
 			PlayerMarket.money_text(life.savings),
-			PlayerMarket.money_text(career.controlled_player.wage + PlayerLife.sponsorship(life)),
+			PlayerMarket.money_text(career.controlled_player.wage + PlayerLife.sponsorship(life)
+			+ PlayerBelongings.income(life)),
 			PlayerMarket.money_text(PlayerLife.helpers_cost(life))]
 	for helper in _helper_rows.size():
 		_helper_rows[helper].selected = life.helpers[helper]

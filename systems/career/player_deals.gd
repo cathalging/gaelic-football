@@ -83,6 +83,7 @@ static func start_season(career: Career) -> void:
 		Inbox.post(career, Inbox.NEWS, "Back at %s" % home.club_name,
 				"Your loan is over. The manager has had reports of how you got on.")
 	career.player_life.talk_wait = 0
+	PlayerCircle.start_season(career)
 	if p.contract_until < career.season:
 		_out_of_contract(career)
 	else:

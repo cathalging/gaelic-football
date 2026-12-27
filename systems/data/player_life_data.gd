@@ -15,6 +15,15 @@ class_name PlayerLifeData
 @export var fame: int = 5
 ## Euro in the bank.
 @export var savings: int = 0
+## What they have bought: PlayerBelongings.Things.
+@export var owned: Array[int] = []
+## PlayerData.id of a friend and a rival at the club, 0 = nobody (see PlayerCircle).
+@export var friend_id: int = 0
+@export var rival_id: int = 0
+@export var friendship: int = 0                ## 0-100
+## Matches this season in which each of the two did better.
+@export var rival_won: int = 0
+@export var rival_lost: int = 0
 ## The level of each helper they pay for, in the order of PlayerLife.HELPER_NAMES. 0 = none.
 @export var helpers: Array[int] = [0, 0, 0]
 ## They have asked their club to let them go.

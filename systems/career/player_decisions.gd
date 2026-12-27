@@ -10,6 +10,8 @@ const PLAN_WEEK := "plan_week"
 const SET_HELPER := "set_helper"
 ## A MatchTargets.Level.
 const SET_AIM := "set_aim"
+## A PlayerBelongings.Thing.
+const BUY := "buy"
 ## Nothing with these.
 const ASK_FOR_GAMES := "ask_for_games"
 const ASK_FOR_LOAN := "ask_for_loan"
@@ -39,6 +41,8 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 				return false
 			life.aim = d.numbers[0]
 			return true
+		BUY:
+			return d.numbers.size() == 1 and PlayerBelongings.buy(life, d.numbers[0])
 		SET_HELPER:
 			return d.numbers.size() == 2 and _set_helper(life, d.numbers[0], d.numbers[1])
 		ASK_FOR_GAMES:

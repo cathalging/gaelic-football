@@ -17,6 +17,7 @@ var _is_asking := false
 	%InboxButton: %InboxPanel,
 	%WeekButton: %WeekPanel,
 	%MeButton: %MePanel,
+	%LifeButton: %LifePanel,
 	%HistoryButton: %HistoryPanel,
 	%TeamButton: %TeamPanel,
 	%TableButton: %TablePanel,
@@ -52,6 +53,8 @@ func _ready() -> void:
 		CareerManager.decide_as_player(PlayerDecisions.PLAN_WEEK, [focus, effort, free_time]))
 	%WeekPanel.helper_chosen.connect(func(helper: int, level: int) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.SET_HELPER, [helper, level]))
+	%LifePanel.wanted.connect(func(thing: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.BUY, [thing]))
 	%MePanel.games_requested.connect(_ask.bind(PlayerDecisions.ASK_FOR_GAMES))
 	%MePanel.loan_requested.connect(_ask.bind(PlayerDecisions.ASK_FOR_LOAN))
 	%MePanel.leave_requested.connect(func(wants_to: bool) -> void:
@@ -99,7 +102,7 @@ func _refresh() -> void:
 				return not m.is_ready and m != career.managers[career.seat]))
 	%TeamPanel.own_player = career.controlled_player
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
-	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %HistoryPanel, %TablePanel,
+	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %LifePanel, %HistoryPanel, %TablePanel,
 			%FixturesPanel, %StatsPanel]:
 		panel.show_career(career)
 	_show_people(career)

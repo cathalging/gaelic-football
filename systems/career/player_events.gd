@@ -11,15 +11,15 @@ const _CHANCE := 0.4
 const _NOT_AGAIN := 7
 
 ## What an answer can change. MONEY is in weeks of the player's wages, INJURY in weeks out.
-enum Change { MORALE, TRUST, FAME, FORM, ENERGY, MONEY, INJURY, POTENTIAL }
+enum Change { MORALE, TRUST, FAME, FORM, ENERGY, MONEY, INJURY, POTENTIAL, FRIENDSHIP }
 
 ## Name, when it can happen (see _can_happen), title, text, and the answers: what it says, what
-## it changes, and what came of it. "%s" in a text is a team-mate.
+## it changes, and what came of it. "%s" in a text is the friend at the club, unless WHO says otherwise.
 const EVENTS: Array[Array] = [
 	["night_out", "any", "%s's birthday", "%s is out for a birthday on Thursday, two days before the match, and wants you there.", [
-		["Go along", {Change.MORALE: 8, Change.ENERGY: -14, Change.TRUST: -3}, "A great night. Your legs felt it on Saturday, and the manager heard."],
-		["Drop in for an hour", {Change.MORALE: 3, Change.ENERGY: -4}, "You were home by ten, and nobody minded."],
-		["Stay in", {Change.MORALE: -3, Change.TRUST: 2}, "A quiet night. The manager noticed who was fresh."]]],
+		["Go along", {Change.MORALE: 8, Change.ENERGY: -14, Change.TRUST: -3, Change.FRIENDSHIP: 12}, "A great night. Your legs felt it on Saturday, and the manager heard."],
+		["Drop in for an hour", {Change.MORALE: 3, Change.ENERGY: -4, Change.FRIENDSHIP: 4}, "You were home by ten, and nobody minded."],
+		["Stay in", {Change.MORALE: -3, Change.TRUST: 2, Change.FRIENDSHIP: -8}, "A quiet night. The manager noticed who was fresh."]]],
 	["boots", "known", "A boot sponsor calls", "A boot company wants you in its pairs this season. The money is good, but they pinch.", [
 		["Take the deal", {Change.MONEY: 8, Change.FAME: 2, Change.FORM: -6}, "The money is in the bank, and the blisters are on your heels."],
 		["Keep your own boots", {Change.FORM: 4}, "You know where you are with the old pair."]]],
@@ -35,7 +35,7 @@ const EVENTS: Array[Array] = [
 		["Do the photo shoot", {Change.FAME: 6, Change.MONEY: 1, Change.TRUST: -3, Change.ENERGY: -5}, "You look well on the cover."],
 		["Credit your team-mates", {Change.TRUST: 3, Change.MORALE: 3}, "The team liked that a lot."]]],
 	["shooting", "attacker", "Staying behind", "%s is staying behind after training to practise shooting, and asks if you will too.", [
-		["Stay every evening", {Change.FORM: 8, Change.ENERGY: -10}, "You are striking the ball beautifully, and your legs are heavy."],
+		["Stay every evening", {Change.FORM: 8, Change.ENERGY: -10, Change.FRIENDSHIP: 6}, "You are striking the ball beautifully, and your legs are heavy."],
 		["Stay once", {Change.FORM: 3, Change.ENERGY: -3}, "A useful hour."],
 		["Go home", {Change.ENERGY: 4}, "Rest is training too."]]],
 	["knock", "played", "A sore knee", "Your knee has been sore since the match. The doctor could rest you, or give you an injection and let you play.", [
@@ -49,8 +49,8 @@ const EVENTS: Array[Array] = [
 		["Make the trip", {Change.MORALE: 10, Change.ENERGY: -10}, "It was good to be home."],
 		["Send your apologies", {Change.MORALE: -5, Change.TRUST: 2}, "They understood. Mostly."]]],
 	["invest", "rich", "A business idea", "%s is opening a café and wants you to put in five weeks' wages.", [
-		["Invest", {Change.MONEY: -5, Change.MORALE: 4, Change.FAME: 2}, "There is a sandwich named after you."],
-		["Politely decline", {Change.MORALE: -1}, "No hard feelings."]]],
+		["Invest", {Change.MONEY: -5, Change.MORALE: 4, Change.FAME: 2, Change.FRIENDSHIP: 15}, "There is a sandwich named after you."],
+		["Politely decline", {Change.MORALE: -1, Change.FRIENDSHIP: -4}, "No hard feelings."]]],
 	["mentor", "young", "An old hand offers help", "%s has seen it all, and offers to spend some evenings on your game.", [
 		["Learn all you can", {Change.POTENTIAL: 1, Change.FORM: 3, Change.ENERGY: -7}, "You see the game a little differently now."],
 		["You know your own game", {Change.MORALE: 2, Change.TRUST: -2}, "Confidence is no bad thing, up to a point."]]],
@@ -78,7 +78,31 @@ const EVENTS: Array[Array] = [
 		["Work harder than anyone", {Change.TRUST: 5, Change.ENERGY: -8}, "The manager watched you all week."],
 		["Complain to the papers", {Change.FAME: 4, Change.TRUST: -9}, "Everybody knows how you feel now."],
 		["Wait your turn", {Change.MORALE: -2, Change.TRUST: 1}, "You keep your head down."]]],
+	["wedding", "close_friend", "%s is getting married", "%s wants you beside them on the day. It is on Friday, and the speeches will go on.", [
+		["Give a speech", {Change.MORALE: 10, Change.ENERGY: -12, Change.FRIENDSHIP: 20}, "They laughed, they cried, and you were in bed by three."],
+		["Leave after the dinner", {Change.MORALE: 5, Change.ENERGY: -4, Change.FRIENDSHIP: 5}, "You saw the important part."]]],
+	["late", "friend", "%s was late again", "%s missed the start of training, and the manager asks you if you know why. You do.", [
+		["Cover for them", {Change.FRIENDSHIP: 14, Change.TRUST: -5}, "The manager didn't believe a word of it. Your friend won't forget it."],
+		["Tell the truth", {Change.FRIENDSHIP: -16, Change.TRUST: 5}, "They got a fine, and you got a look."],
+		["Say you don't know", {Change.TRUST: -1}, "Nobody was fooled, and nobody was hurt."]]],
+	["slump", "friend", "%s is having a bad time", "%s can't do anything right at the moment, and could do with somebody to talk to.", [
+		["Spend the week with them", {Change.FRIENDSHIP: 15, Change.ENERGY: -6, Change.MORALE: 2}, "You mostly listened. It was what they needed."],
+		["Send a message", {Change.FRIENDSHIP: 2}, "They sent a thumb back."]]],
+	["quote", "rival", "%s has been talking", "%s has told a reporter that the place in the team is theirs, and that you know it.", [
+		["Answer on the pitch", {Change.FORM: 5, Change.TRUST: 3}, "You trained like somebody with a point to make."],
+		["Answer in the papers", {Change.FAME: 5, Change.TRUST: -5, Change.MORALE: 3}, "The supporters are enjoying this. The manager isn't."],
+		["Laugh it off", {Change.MORALE: 3}, "You both laughed about it, a little too loudly."]]],
+	["race", "rival", "A race", "%s says they are faster than you, and half the squad has stopped to watch.", [
+		["Race them", {Change.FORM: 4, Change.MORALE: 4, Change.ENERGY: -8}, "You won by a chest, whatever they tell people."],
+		["Save it for the match", {Change.ENERGY: 2, Change.TRUST: 2, Change.MORALE: -2}, "They ran it alone, and won."]]],
+	["advice", "rival", "Help for a rival", "%s has a big chance to impress this week, and asks you, of all people, to help them get ready.", [
+		["Help them", {Change.TRUST: 7, Change.ENERGY: -5, Change.MORALE: 2}, "The manager saw it, and so did everybody else."],
+		["You have your own work to do", {Change.FORM: 3, Change.TRUST: -3}, "It's a team game, somebody muttered."]]],
 ]
+## Events about somebody other than the friend.
+const WHO: Dictionary[String, String] = {
+	"mentor": "older", "row": "rival", "quote": "rival", "race": "rival", "advice": "rival",
+}
 
 
 static func after_week(career: Career, stats: PlayerMatchStats) -> void:
@@ -99,7 +123,7 @@ static func after_week(career: Career, stats: PlayerMatchStats) -> void:
 	if possible.is_empty():
 		return
 	var row: Array = possible[rng.randi_range(0, possible.size() - 1)]
-	var friend := _team_mate(career, row[0] == "mentor", rng)
+	var friend := _who(career, WHO.get(row[0], "friend"), rng)
 	var choices: Array[String] = []
 	for option: Array in row[4]:
 		choices.append(option[0])
@@ -128,7 +152,7 @@ static func effects_text(changes: Dictionary) -> String:
 			continue   # the text says enough
 		var amount: float = changes[change]
 		var is_big := absf(amount) >= 8.0 if change != Change.MONEY else absf(amount) >= 5.0
-		parts.append("%s %s%s" % [["Morale", "Trust", "Fame", "Form", "Energy", "Money"][change],
+		parts.append("%s %s%s" % [["Morale", "Trust", "Fame", "Form", "Energy", "Money", "", "", "Friendship"][change],
 				"well " if is_big else "", "up" if amount > 0.0 else "down"])
 	return ", ".join(parts)
 
@@ -145,6 +169,7 @@ static func _change(career: Career, change: Change, amount: float) -> void:
 		Change.ENERGY:    p.condition = clampi(p.condition + by, 1, 100)
 		Change.MONEY:     life.savings = maxi(life.savings + roundi(p.wage * amount), 0)
 		Change.POTENTIAL: p.potential = mini(p.potential + by, 96)
+		Change.FRIENDSHIP: life.friendship = clampi(life.friendship + by, 0, 100)
 		Change.INJURY:
 			p.injury = "a sore knee"
 			p.injury_weeks = maxi(p.injury_weeks, by)
@@ -158,6 +183,9 @@ static func _can_happen(career: Career, when: String, stats: PlayerMatchStats) -
 	if p.injury_weeks > 0:
 		return false
 	match when:
+		"friend":     return PlayerCircle.friend(career) != null
+		"close_friend": return PlayerCircle.is_close(career)
+		"rival":      return PlayerCircle.rival(career) != null
 		"known":      return life.fame >= 20
 		"liked":      return life.fame >= 30 and p.trust >= 50
 		"rich":       return life.savings >= p.wage * 8
@@ -181,11 +209,14 @@ static func _lost(career: Career) -> bool:
 	return lead < 0 if f.home == team else lead > 0
 
 
-## Somebody else in the squad: an older one if they are to teach the player something.
-static func _team_mate(career: Career, is_older: bool, rng: RandomNumberGenerator) -> String:
+## Who it is about: the friend, the rival, or an older player who can teach them something.
+static func _who(career: Career, which: String, rng: RandomNumberGenerator) -> String:
+	var them := PlayerCircle.friend(career) if which == "friend" else PlayerCircle.rival(career)
+	if which != "older" and them != null:
+		return them.display_name
 	var me := career.controlled_player
 	var others := career.managed_club.squad.filter(func(p: PlayerData) -> bool:
-		return p != me and (not is_older or p.age >= 29))
+		return p != me and (which != "older" or p.age >= 29))
 	if others.is_empty():
 		return "One of the coaches"
 	return others[rng.randi_range(0, others.size() - 1)].display_name

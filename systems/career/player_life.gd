@@ -205,6 +205,7 @@ static func train(career: Career, share: float, rating: float) -> void:
 			closes = step[1]
 			break
 	var rate := _EFFORT_RATE[life.effort] * (1.0 + _COACH_RATE * life.helpers[Helper.COACH]) \
+			* PlayerBelongings.training_rate(life) \
 			* lerpf(0.7, 1.15, share)
 	for attribute in PlayerFactory.ATTRIBUTES:
 		var weight := 1.0
@@ -231,7 +232,9 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	life.last_week.clear()
 	life.talk_wait = maxi(life.talk_wait - 1, 0)
 	_judge(career, stats, rng)
+	PlayerCircle.after_week(career, appearances, _rng(career, "circle"))
 	_spend_week(career, rng)
+	PlayerBelongings.after_week(career)
 	_pay(career, 1)
 	PlayerEvents.after_week(career, stats)
 	PlayerDeals.after_week(career)
@@ -246,7 +249,7 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 	var trust_before := p.trust
 	var target := MatchTargets.judge(career, stats, _rng(career, "target"))
 	var trust := (50 - p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort]
-	var fame := -life.fame * _FAME_FADES
+	var fame := -life.fame * _FAME_FADES * PlayerBelongings.fame_fades(life)
 	if stats != null:
 		var share := clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
 		trust += (stats.rating - _USUAL_RATING) * _TRUST_PER_MARK * maxf(share, 0.4)
@@ -318,7 +321,8 @@ static func _spend_week(career: Career, rng: RandomNumberGenerator) -> void:
 ## Wages and sponsors in, helpers out. Helpers who can't be paid leave.
 static func _pay(career: Career, weeks: int) -> void:
 	var life := career.player_life
-	life.savings += (career.controlled_player.wage + sponsorship(life) - helpers_cost(life)) * weeks
+	life.savings += (career.controlled_player.wage + sponsorship(life) + PlayerBelongings.income(life) \
+			- helpers_cost(life)) * weeks
 	if life.savings < 0:
 		life.savings = 0
 		life.helpers.fill(0)
@@ -331,6 +335,7 @@ static func _pay(career: Career, weeks: int) -> void:
 static func _end_season(career: Career) -> void:
 	var p := career.controlled_player
 	var club := career.managed_club
+	PlayerCircle.end_season(career)
 	var record := PlayerCareerRecord.new()
 	record.season = career.season
 	record.club_name = club.club_name

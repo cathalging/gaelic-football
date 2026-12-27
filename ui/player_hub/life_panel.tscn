@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/player_hub/life_panel.gd" id="1"]
+[ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="2"]
+
+[node name="LifePanel" type="HBoxContainer"]
+theme_override_constants/separation = 36
+script = ExtResource("1")
+
+[node name="People" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="FriendHeading" type="Label" parent="People"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Your friend at the club"
+
+[node name="Friend" type="HBoxContainer" parent="People"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="FriendLook" type="Control" parent="People/Friend"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(130, 150)
+size_flags_vertical = 0
+script = ExtResource("2")
+close_up = true
+
+[node name="FriendWords" type="VBoxContainer" parent="People/Friend"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FriendName" type="Label" parent="People/Friend/FriendWords"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FriendAbout" type="Label" parent="People/Friend/FriendWords"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="RivalHeading" type="Label" parent="People"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Your rival"
+
+[node name="Rival" type="HBoxContainer" parent="People"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="RivalLook" type="Control" parent="People/Rival"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(130, 150)
+size_flags_vertical = 0
+script = ExtResource("2")
+close_up = true
+
+[node name="RivalWords" type="VBoxContainer" parent="People/Rival"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RivalName" type="Label" parent="People/Rival/RivalWords"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RivalAbout" type="Label" parent="People/Rival/RivalWords"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Shop" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.1
+theme_override_constants/separation = 10
+
+[node name="ShopHeading" type="Label" parent="Shop"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "What money can buy"
+
+[node name="Money" type="Label" parent="Shop"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Things" type="GridContainer" parent="Shop"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 8
