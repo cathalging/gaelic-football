@@ -7,7 +7,7 @@ extends RefCounted
 
 const TAKERS := 5
 ## Chance that an average player scores, and what each point of shooting adds.
-const _SCORES := 0.72
+const _SCORES := 0.76
 const _PER_POINT := 0.004
 
 var goals: Array[int] = [0, 0]

@@ -86,10 +86,13 @@ func _exit_tree() -> void:
 # ── Starting, saving and loading ───────────────────────────────────────────────
 
 ## Start a career in charge of the named club (see CareerFactory.clubs_of), in a save file of
-## its own.
-func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY) -> void:
+## its own. `form` says who the manager is.
+func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY,
+		form: ManagerForm = null) -> void:
 	save_path = _free_path()
 	_set_career(CareerFactory.create(club_name, career_seed, world))
+	if form != null:
+		Bainisteoir.set_profile(active_career, form)
 	JobRules.first_day(active_career)
 	save_career()
 	career_started.emit()
@@ -520,6 +523,17 @@ func _deal(kind: String, numbers: Array[int]) -> void:
 ## Something the person decided in a Player Career: one of the kinds in PlayerDecisions.
 func decide_as_player(kind: String, numbers: Array[int] = []) -> void:
 	decide(ManagerDecision.make(kind, active_career.managed_club, numbers))
+
+
+## Say who the manager is, or change it.
+func set_profile(form: ManagerForm) -> void:
+	decide(ManagerDecision.make(DecisionRules.SET_PROFILE, active_career.managed_club, form.numbers(),
+			form.words()))
+
+
+## Spend a point on one of Bainisteoir.SKILLS.
+func learn_skill(skill: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.LEARN, active_career.managed_club, [skill]))
 
 
 ## Not a decision, as it changes nothing about the game.

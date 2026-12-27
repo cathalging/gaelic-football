@@ -113,6 +113,8 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="FirstName" type="LineEdit" parent="Margin/Page/CreateView/Form/Names"]
+focus_neighbor_bottom = NodePath("../../Nationality")
+focus_neighbor_right = NodePath("../Surname")
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -120,6 +122,9 @@ max_length = 14
 placeholder_text = "First name"
 
 [node name="Surname" type="LineEdit" parent="Margin/Page/CreateView/Form/Names"]
+focus_neighbor_bottom = NodePath("../../Nationality")
+focus_neighbor_left = NodePath("../FirstName")
+focus_neighbor_right = NodePath("../AnotherName")
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -127,12 +132,15 @@ max_length = 14
 placeholder_text = "Surname"
 
 [node name="AnotherName" type="Button" parent="Margin/Page/CreateView/Form/Names"]
+focus_neighbor_bottom = NodePath("../../Nationality")
+focus_neighbor_left = NodePath("../Surname")
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 text = "Another name"
 
 [node name="Nationality" parent="Margin/Page/CreateView/Form" instance=ExtResource("5")]
+focus_neighbor_top = NodePath("../Names/FirstName")
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(900, 0)

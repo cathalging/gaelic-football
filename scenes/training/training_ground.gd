@@ -16,9 +16,9 @@ const C_RING := Color(1.0, 0.85, 0.2)
 
 ## Drills in the order they are best learnt.
 var drills: Array[Drill] = [
-	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(),
-	CarryDrill.new(), DashDrill.new(), TackleDrill.new(),
-	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(),
+	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(), SetPieceDrill.free_kick(),
+	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
+	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), SetPieceDrill.kickout(),
 	GameDrill.attack(), GameDrill.defend(),
 ]
 var drill: Drill = null
@@ -132,6 +132,15 @@ func field(ours: Array[int], theirs: Array[int]) -> void:
 	_assign(_slots[0], trainee)
 
 
+## Both whole teams, with the person as their own keeper.
+func whole_teams() -> void:
+	var others: Array[int] = []
+	others.assign(range(2, Formation.SIZE + 1))
+	field(others, others)
+	trainee = home(1)
+	_assign(_slots[0], trainee)
+
+
 func home(jersey: int) -> AIPlayer:
 	return _everyone[0][jersey - 1]
 
@@ -169,6 +178,32 @@ func give_ball(player: AIPlayer) -> void:
 func kick_in(player: AIPlayer, direction: Vector2, distance: float) -> void:
 	player.is_carrying = false
 	_ball.release_kick_pass(direction, BallPhysics.kick_pass_power_for_distance(distance))
+
+
+## A free for the person at `spot`.
+func start_free(spot: Vector2) -> void:
+	_award_set_piece("Free kick", spot, trainee)
+
+
+## A kickout for the person's team, from the usual places.
+func start_kickout() -> void:
+	_award_kickout(trainee.team)
+	_kickout_pending = false   # a mark would be another free, and the drill ends at the catch
+
+
+## Turn `player` towards the corner they would shoot for.
+func face_goal(player: AIPlayer) -> void:
+	player.facing = player.global_position.direction_to(player._goal_aim_point())
+
+
+## Have `player` go for a goal from where they stand, `charged` seconds into charging it. Call it
+## every frame until they shoot. It takes as long as an AI's shot in a match.
+func shoot_low(player: AIPlayer, charged: float) -> void:
+	player._ai_kick = KickForecast.GOAL
+	player._ai_kick_t = charged
+	if charged >= KickPower.charge_time(AIPlayer.AI_GOAL_POWER):
+		player._ai_kick = &""
+		player._ai_shoot(true)
 
 
 ## Ring a spot on the grass.
@@ -227,6 +262,10 @@ func open_drill(chosen: Drill) -> void:
 func _start_attempt() -> void:
 	_cancel_tackles()
 	_close_foul()
+	if _play_state == Play.SET_PIECE:
+		_resume_play()
+	_set_restart_runs(null)
+	_hud.clear_status()
 	_hud.hide_power()
 	_kickout_pending = false
 	_opens_menu = false
@@ -240,6 +279,7 @@ func _start_attempt() -> void:
 	_ball.velocity = Vector2.ZERO
 	drill.elapsed = 0.0
 	drill.set_up()
+	_hud.clear_status()   # the panel says what a set piece is for
 	_prev_ball_pos = _ball.global_position
 	_prev_ball_height = 0.0
 	_is_trying = true
@@ -333,6 +373,20 @@ func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
 	if _is_trying and (landed or outcome != HighBall.Outcome.NONE):
 		var index: int = result["player"]
 		drill.on_high_ball(contest, outcome, players[index] if index != -1 else null)
+
+
+func _check_shot_block(delta: float) -> void:
+	var was_low := _ball.is_goal_attempt
+	super(delta)
+	# Only a block, or a new shot, takes this away here.
+	if _is_trying and was_low and not _ball.is_goal_attempt and _ball.last_touch_team == trainee.team:
+		drill.on_block()
+
+
+## The runs need all fifteen.
+func _begin_restart_runs(is_kickout: bool) -> void:
+	if _team_a.size() == Formation.SIZE:
+		super(is_kickout)
 
 
 ## A free, by either team. There is no advantage to play: the attempt is over.

@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/manager_creator/manager_creator.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="2"]
+[ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="3"]
+
+[node name="ManagerCreator" type="HBoxContainer"]
+theme_override_constants/separation = 32
+script = ExtResource("1")
+
+[node name="Form" type="VBoxContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+theme_override_constants/separation = 6
+
+[node name="Names" type="HBoxContainer" parent="Form"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="LineEdit" parent="Form/Names"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Your name"
+
+[node name="AnotherName" type="Button" parent="Form/Names"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+text = "Another name"
+
+[node name="Home" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "From"
+
+[node name="Age" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "Age"
+
+[node name="Background" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "Before this"
+
+[node name="Outfit" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "On the line"
+
+[node name="Build" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "Build"
+
+[node name="Skin" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "Skin"
+
+[node name="Hair" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "Hair"
+
+[node name="HairColor" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "Hair colour"
+
+[node name="Beard" parent="Form" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(800, 0)
+title = "Beard"
+
+[node name="About" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Look" type="Control" parent="About"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("3")
+
+[node name="BackgroundName" type="Label" parent="About"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+horizontal_alignment = 1
+
+[node name="BackgroundHelp" type="Label" parent="About"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Skills" type="Label" parent="About"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Finish" type="Button" parent="About"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 68)
+
+[connection signal="text_changed" from="Form/Names/Name" to="." method="_on_name_edited"]
+[connection signal="pressed" from="Form/Names/AnotherName" to="." method="_make_name"]
+[connection signal="pressed" from="About/Finish" to="." method="_on_finish_pressed"]
+[connection signal="changed" from="Form/Home" to="." method="_on_home_changed"]
+[connection signal="changed" from="Form/Background" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Form/Outfit" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Form/Build" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Form/Skin" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Form/Hair" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Form/HairColor" to="." method="_on_choice_changed"]
+[connection signal="changed" from="Form/Beard" to="." method="_on_choice_changed"]

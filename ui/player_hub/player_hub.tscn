@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://ui/player_hub/people_panel.tscn" id="people"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/match_seats.tscn" id="seats"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
+[ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
 [node name="PlayerHub" type="Control"]
 layout_mode = 3
@@ -256,6 +257,9 @@ layout_mode = 1
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
+
+[node name="FocusKeeper" type="Node" parent="."]
+script = ExtResource("keeper")
 
 [connection signal="pressed" from="Margin/Page/Body/Nav/MenuButton" to="." method="_on_menu_pressed"]
 [connection signal="play_requested" from="Margin/Page/Body/Content/Inner/HomePanel" to="." method="_on_play_requested"]

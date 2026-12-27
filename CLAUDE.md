@@ -49,6 +49,7 @@ res://
 │   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
+│   ├── manager_creator/   #   create a bainisteoir, or change one
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── player_start/      #   create a player, or continue a Player Career
@@ -114,7 +115,9 @@ Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title)
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
 for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
-mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
+mouse, a keyboard and a controller, so give one control the focus in `_ready()`. Add a
+`FocusKeeper` to a screen whose buttons are replaced or hidden, so the focus is never lost. Check with
+`godot --headless --fixed-fps 60 --path . -s tests/screens_test_cli.gd`, and add new screens to it.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For
@@ -157,6 +160,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `ScoutReport`  | `systems/data/scout_report.gd` | What scouts know about one player      |
 | `ManagerData`  | `systems/data/manager_data.gd`  | One person managing a club, their inbox and dealings |
+| `ManagerProfile` | `systems/data/manager_profile.gd` | Who a manager is, and their skills |
 | `PlayerLifeData` | `systems/data/player_life_data.gd` | A Player Career's own player: plans, fame, money |
 | `PlayerCareerRecord` | `systems/data/player_career_record.gd` | How one season of theirs went |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
@@ -337,13 +341,17 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   a draw, and `Shootout` the penalties, for the played match, `MatchRunner` and `MatchSimulator`. A new caller must
   pass on `ChampionshipRules.ending_of(fixture)`. A level provincial or All-Ireland final is replayed in a week of its
   own, which moves the rounds after it: so ask `ChampionshipRules.week_of()`, `round_at()` and `Calendar.day_of()`,
-  never count weeks. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
+  never count weeks. A played shoot-out is the `SHOOTOUT` play state of the match scene. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/level_match_test_cli.gd`.
 - **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
   `Managers.is_run_by_a_person(career, club)` to know if the computer decides for a club, and tell people things
   with `Inbox.tell()` or `tell_everyone()`. A career with one manager must play exactly as if there were no others.
+- **The bainisteoir.** `ManagerData.profile` is a `ManagerProfile` (look, home, background, skills), or null for
+  somebody who hasn't said who they are. `Bainisteoir` has the rules: skills are asked about through its functions,
+  which give the ordinary value for the computer's clubs, so a skill of 0 must change nothing. `ManagerForm` is what
+  is filled in, and `ui/manager_creator/` the page, at the start of a career and in the hub.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
@@ -500,11 +508,12 @@ Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.
 a script that extends `match_scene.gd`. So everything in it is the real match, at the chosen difficulty.
 
 - **What it replaces.** Only what comes next in a match: scores, the ball going out, whistles and the clock. It
-  overrides `_score_for_*`, `_check_out_of_bounds`, `_settle_high_ball` and `_blow_whistle`. If you rename one of
+  overrides `_score_for_*`, `_check_out_of_bounds`, `_check_shot_block`, `_begin_restart_runs`, `_settle_high_ball` and `_blow_whistle`. If you rename one of
   those in `match_scene.gd`, or give it other arguments, change it there too.
 - **Drills** are `Drill`s, one script for each kind in `scenes/training/drills/`. A drill places players and judges the
   attempt with `ground.succeed()`, `fail()` or `try_again()`. It must never move the ball or decide a contest, so
-  that drills stay right when the match is tuned. Add a new one to `TrainingGround.drills`, and play it in the test.
+  that drills stay right when the match is tuned. The one exception is `BlockDrill`, whose shooter is told to go
+  for goal, because an AI taps over a point when its way is blocked. Add a new one to `TrainingGround.drills`, and play it in the test.
 - **Words** name controls as `{tackle}`, which `ControlNames` fills in for the keyboard or controller in use. When a
   mechanic changes, check its drill's `how`, as well as `tutorial.gd` and `CONTROLS.md`.
 - **Progress** is `TrainingProgress`, in `user://training.cfg`, by drill `id`. It is never part of a career.
