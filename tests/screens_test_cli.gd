@@ -37,8 +37,8 @@ func _run() -> void:
 		_game.start_manager_career()
 		await _check_screen("career start")
 		current_scene._create_manager(world)
-		await _check_screen("bainisteoir")
-		current_scene._show_clubs()
+		await _check_screen("create a manager")
+		current_scene._on_manager_made()
 		await _check_screen("clubs")
 		_careers.new_career(CareerFactory.clubs_of(world)[3].club_name, 5, world)
 		saves.append(_careers.save_path)
@@ -82,7 +82,8 @@ func _check_hub(label: String) -> void:
 		nav.pressed.emit()
 		await _check_screen("%s, %s" % [label, nav.text])
 		for button: Button in panel.find_children("*", "Button", true, false):
-			if button.text in ["Instructions", "Kickouts", "Frees", "Saved", "Best in the league", "Match reports", "Relations", "Championship"]:
+			if button.text in ["Instructions", "Kickouts", "Frees", "Saved", "Best in the league", "Match reports",
+					"Talk to this player, or set their training", "Change name or look", "Relations", "Championship"]:
 				button.pressed.emit()
 				await _check_screen("%s, %s" % [label, button.text])
 	await _press(KEY_ESCAPE)

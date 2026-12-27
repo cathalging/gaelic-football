@@ -26,6 +26,8 @@ const FOCUS_ATTRIBUTES: Array[Array] = [
 ]
 const _FOCUSED := 1.5
 const _UNFOCUSED := 0.7
+## The attribute somebody works on by themselves.
+const _OWN := 2.3
 
 # ── Condition ──────────────────────────────────────────────────────────────────
 ## Condition a match takes out of a player with 0 stamina, and with 100.
@@ -67,13 +69,50 @@ const _USUAL_RATING := 6.7
 ## How well a player will play compared with their ability: 1 when fresh, in ordinary form and
 ## in ordinary spirits. The match multiplies ability by it.
 static func match_factor(p: PlayerData) -> float:
-	return 1.0 + (p.form - _NEUTRAL) * 0.0006 + (p.morale - _NEUTRAL) * 0.0006 \
-			- maxi(FRESH - p.condition, 0) * 0.002
+	return 1.0 + _from_form(p) + _from_morale(p) + _from_energy(p) + p.lift * 0.01
+
+
+static func _from_energy(p: PlayerData) -> float:
+	return -maxi(FRESH - p.condition, 0) * 0.002
+
+
+static func _from_form(p: PlayerData) -> float:
+	return (p.form - _NEUTRAL) * 0.0008
+
+
+static func _from_morale(p: PlayerData) -> float:
+	return (p.morale - _NEUTRAL) * 0.0012
+
+
+## The parts of match_factor(), to explain it: energy, form, morale and the team talk.
+static func match_reasons(p: PlayerData) -> Array[float]:
+	return [_from_energy(p), _from_form(p), _from_morale(p), p.lift * 0.01]
 
 
 ## Condition a whole match takes out of a player.
 static func match_drain(p: PlayerData) -> float:
 	return lerpf(_MATCH_DRAIN.x, _MATCH_DRAIN.y, p.stamina / 100.0)
+
+
+## The energy a fresh player would be back to a week after a whole match, for an intensity.
+static func energy_after_week(club: ClubData, manager: ManagerData, p: PlayerData, intensity: int) -> int:
+	return roundi(100.0 - match_drain(p) * (1.0 - _recovery(club, manager, p, intensity)))
+
+
+## Share of lost condition a player wins back in a week.
+static func _recovery(club: ClubData, manager: ManagerData, p: PlayerData, intensity: int) -> float:
+	return _RECOVERY[intensity] - maxi(p.age - 30, 0) * 0.02 \
+			+ Bainisteoir.extra_recovery(manager) + Backroom.extra_recovery(club)
+
+
+## How much faster or slower than usual players improve and get hurt, in percent, everything counted.
+static func training_effects(club: ClubData, manager: ManagerData, intensity: int) -> Vector2i:
+	var usual := PlayerData.new()
+	usual.age = 25
+	return Vector2i(roundi(100.0 * (_IMPROVEMENT[intensity] * Bainisteoir.training_rate(manager, usual) \
+			* Backroom.training_rate(club, usual) - 1.0)),
+			roundi(100.0 * (_INJURY_RATE[intensity] * Bainisteoir.injury_rate(manager) \
+			* Backroom.injury_rate(club) - 1.0)))
 
 
 static func is_available(p: PlayerData) -> bool:
@@ -117,7 +156,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			else:
 				_train(club, manager, p, minf(share, 1.0), season_weeks, rng)
 			_tire_and_recover(club, manager, p, share, rng)
-			_mood(p, lift, started, played, rating if share > 0.0 else 0.0, margin, standard)
+			_mood(p, _NEUTRAL + Backroom.extra_morale(club), lift, started, played, rating if share > 0.0 else 0.0, margin, standard)
 			_health(career, club, manager, p, share, rng)
 	if not career.is_player_career():
 		Managers.each_in_turn(career, _hear_from_players.bind(career, counties_rng))
@@ -140,6 +179,8 @@ static func new_season(p: PlayerData) -> void:
 	p.weeks_out = 0
 	p.promised_starts = 0
 	p.promise_weeks = 0
+	p.talk_rest = 0
+	p.lift = 0
 	if not p.seasons.is_empty():
 		var oldest := p.seasons[-1].season - SEASONS_KEPT
 		p.seasons = p.seasons.filter(func(s: PlayerSeasonStats) -> bool: return s.season > oldest)
@@ -174,11 +215,13 @@ static func _train(club: ClubData, manager: ManagerData, p: PlayerData, share: f
 	if p.injury_weeks > 0:
 		return
 	var rate := _IMPROVEMENT[club.training_intensity] * lerpf(0.88, 1.12, share) \
-			* Bainisteoir.training_rate(manager, p)
+			* Bainisteoir.training_rate(manager, p) * Backroom.training_rate(club, p)
 	var focus: Array = FOCUS_ATTRIBUTES[club.training_focus]
 	for attribute in PlayerFactory.ATTRIBUTES:
 		var weight := 1.0
-		if not focus.is_empty():
+		if p.own_training > 0:
+			weight = _OWN if PlayerFactory.ATTRIBUTES[p.own_training - 1] == attribute else _UNFOCUSED
+		elif not focus.is_empty():
 			weight = _FOCUSED if attribute in focus else _UNFOCUSED
 		PlayerGrowth.a_week_on(p, attribute, season_weeks, rate * weight, rng)
 
@@ -187,20 +230,21 @@ static func _tire_and_recover(club: ClubData, manager: ManagerData, p: PlayerDat
 		share: float, rng: RandomNumberGenerator) -> void:
 	var condition := p.condition - share * rng.randf_range(0.85, 1.15) \
 			* match_drain(p)
-	var recovery := _RECOVERY[club.training_intensity] - maxi(p.age - 30, 0) * 0.02 \
-			+ Bainisteoir.extra_recovery(manager)
+	var recovery := _recovery(club, manager, p, club.training_intensity)
 	p.condition = clampi(roundi(condition + (100.0 - condition) * recovery), 1, 100)
 
 
-## `lift` is what their manager adds, and `rating` is how they played, out of ten, or 0 if they didn't.
-static func _mood(p: PlayerData, lift: int, started: bool, played: bool, rating: float,
+## `settles` is where morale goes if nothing happens, `lift` what their manager adds, and `rating` is how they played, out of ten, or 0 if they didn't.
+static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played: bool, rating: float,
 		margin: int, standard: int) -> void:
 	var target := float(_NEUTRAL)
 	if rating > 0.0:
 		target = clampf(_NEUTRAL + (rating - _USUAL_RATING) * _FORM_PER_MARK, 0.0, 100.0)
 	p.form = clampi(roundi(lerpf(p.form, target, 0.3)), 0, 100)
 
-	var morale := lerpf(p.morale, _NEUTRAL, 0.06) + lift
+	p.lift = 0
+	p.talk_rest = maxi(p.talk_rest - 1, 0)
+	var morale := lerpf(p.morale, settles, 0.06) + lift
 	if played:
 		morale += _WIN_MORALE if margin > 0 else (_LOSS_MORALE if margin < 0 else 0)
 	if started or p.injury_weeks > 0:
@@ -232,7 +276,7 @@ static func _health(career: Career, club: ClubData, manager: ManagerData, p: Pla
 	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
 	var chance := _MATCH_INJURY * share + _TRAINING_INJURY
 	if rng.randf() >= chance * tired * _INJURY_RATE[club.training_intensity] \
-			* Bainisteoir.injury_rate(manager):
+			* Bainisteoir.injury_rate(manager) * Backroom.injury_rate(club):
 		return
 	var injury := _pick_injury(rng)
 	p.injury = injury[0]
@@ -289,5 +333,5 @@ static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> vo
 					"%s has not started for %d weeks and thinks they are good enough to.\n\nIf you promise games, they will expect to start %d of the next %d matches." % [
 					p.display_name, p.weeks_out, PROMISE_STARTS, PROMISE_WEEKS],
 					["Promise games", "Tell them to earn it"], 2)
-			m.player_id = p.id
+			Inbox.sign_as_player(career, m, p)
 			return

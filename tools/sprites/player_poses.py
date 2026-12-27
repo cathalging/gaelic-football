@@ -274,6 +274,49 @@ def knocked_back(i):
     return knocked(i, -1)
 
 
+# -- After the whistle -----------------------------------------------------------
+
+def celebrate(i):
+    """Jumping on the spot with both fists in the air."""
+    up = max(0.0, sin(2 * pi * i / FRAMES))
+    dip = max(0.0, -sin(2 * pi * i / FRAMES))
+    pose = Pose(pelvis=(0, 0, 0.88 + 0.24 * up - 0.12 * dip), lean=0.02 + 0.14 * dip, head=-0.25)
+    pose.foot_l = (-0.10 * up, 0.15, ANKLE + 0.24 * up)
+    pose.foot_r = (-0.22 * up, -0.15, ANKLE + 0.28 * up)
+    pose.toe_l = pose.toe_r = 0.9 * up
+    pose.hand_l = (0.10, 0.34, 1.74 + 0.26 * up - 0.22 * dip)
+    pose.hand_r = (0.10, -0.34, 1.74 + 0.26 * up - 0.22 * dip)
+    return pose
+
+
+def dejected(i):
+    """Standing with both hands on the head, looking at the ground."""
+    s = sin(2 * pi * i / FRAMES)
+    return Pose(pelvis=(-0.02, 0.02 * s, 0.87), lean=0.20 + 0.02 * s, twist=0.05 * s, head=0.45,
+                foot_l=(0.06, 0.16, ANKLE), foot_r=(-0.05, -0.16, ANKLE),
+                hand_l=(0.16, 0.13, 1.63), hand_r=(0.16, -0.13, 1.63))
+
+
+def applaud(i):
+    """Clapping above the head, to the crowd."""
+    apart = 0.05 + 0.17 * (0.5 + 0.5 * cos(4 * pi * i / FRAMES))
+    return Pose(pelvis=(0, 0, 0.88), lean=0.02, head=-0.1,
+                foot_l=(0.05, 0.15, ANKLE), foot_r=(-0.05, -0.15, ANKLE),
+                hand_l=(0.22, apart, 1.86), hand_r=(0.22, -apart, 1.86))
+
+
+def lift(i):
+    """Holding a cup up over the head, and shaking it. `ball` marks the cup."""
+    s = sin(4 * pi * i / FRAMES)
+    high = 1.98 + 0.05 * s
+    pose = Pose(pelvis=(0, 0, 0.88 + 0.02 * s), lean=-0.06, head=-0.35,
+                foot_l=(0.06, 0.18, ANKLE), foot_r=(-0.06, -0.18, ANKLE))
+    pose.hand_l = (0.08, 0.17, high - 0.06)
+    pose.hand_r = (0.08, -0.17, high - 0.06)
+    pose.ball = (0.08, 0.0, high + 0.08)
+    return pose
+
+
 # -- The referee ----------------------------------------------------------------
 # Animations named ref_* are drawn in the referee's strip (see render_player.py).
 
@@ -318,4 +361,4 @@ def ref_card(i):
 # Row order here is the order the sheets are written in; one sheet per animation.
 ANIMATIONS = {f.__name__: f for f in (
     idle, run, carry, carry_run, solo, bounce, kick, hand_pass, catch, pickup, tackle, jockey, stunned,
-    knocked_forward, knocked_back, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}
+    knocked_forward, knocked_back, celebrate, dejected, applaud, lift, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}

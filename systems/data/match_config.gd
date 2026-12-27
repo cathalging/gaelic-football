@@ -44,6 +44,9 @@ const MAX_SEATS := 4
 ## see CLAUDE.md "Deterministic simulation". 0 is the default Quick Play seed.
 @export var match_seed: int = 0
 
+## Where it is played and who came to see it, for show only. null = an ordinary county ground.
+@export var occasion: MatchOccasion = null
+
 ## What happens if it is level at full time.
 @export var ending: MatchEnding.Rule = MatchEnding.Rule.DRAW
 

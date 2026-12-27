@@ -22,6 +22,13 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 
+[node name="Effects" type="GridContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 44
+theme_override_constants/v_separation = 2
+
 [node name="FocusHeading" type="Label" parent="."]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
@@ -36,6 +43,12 @@ script = ExtResource("2")
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
+
+[node name="Own" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
 
 [node name="Movers" type="HBoxContainer" parent="."]
 layout_mode = 2

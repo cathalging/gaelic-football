@@ -27,6 +27,13 @@ const FALL := 0.35          # … and lost: a crowd takes longer to settle
 const REST_BETWEEN := 1.2   # seconds before another small reaction, so they don't pile up
 const NEAR_MISS := 2.5      # a wide within this many goal half-widths of the centre is close
 
+## How loud each size of ground is, in dB, when full.
+const GROUND_LEVELS := {
+	MatchOccasion.Ground.PARISH: -10.0, MatchOccasion.Ground.TOWN: -5.0,
+	MatchOccasion.Ground.COUNTY: 0.0, MatchOccasion.Ground.NATIONAL: 1.5,
+}
+const USUAL_FILL := 0.88      # share of the places filled that the levels are set for
+
 ## This was shown or heard, so that a computer that only shows the match can do the same (see
 ## MatchBroadcast.CUES).
 signal cued(what: StringName, args: Array)
@@ -39,6 +46,8 @@ var _murmur: AudioStreamPlayer = null
 var _buzz: AudioStreamPlayer = null
 var _reactions: Dictionary = {}   # sound → AudioStreamPlayer
 var _rest := 0.0
+var _size := 0.0      # dB for how many are there
+var _away := AWAY_LEVEL
 
 
 func _ready() -> void:
@@ -55,6 +64,13 @@ func follow(ball: Ball) -> void:
 	_ball = ball
 
 
+## Sound like the crowd at `occasion`: a few hundred at a rail, or eighty thousand.
+func fill(occasion: MatchOccasion) -> void:
+	_size = GROUND_LEVELS[occasion.ground] + linear_to_db(occasion.filled / USUAL_FILL)
+	# On neutral ground neither side is louder.
+	_away = lerpf(AWAY_LEVEL * 2.0, 0.0, clampf(occasion.away_share / 0.5, 0.0, 1.0))
+
+
 ## Nobody has come, so there is nothing to hear.
 func silence() -> void:
 	set_process(false)
@@ -67,7 +83,7 @@ func silence() -> void:
 ## `team` scored: a goal, or else a point.
 func react_score(team: int, is_goal: bool) -> void:
 	cued.emit(&"react_score", [team, is_goal])
-	var support := 0.0 if team == 0 else AWAY_LEVEL
+	var support := 0.0 if team == 0 else _away
 	_react(&"crowd_goal" if is_goal else &"crowd_point", support, true)
 	tension = 1.0 if is_goal else maxf(tension, 0.6)
 
@@ -99,13 +115,19 @@ func react_break() -> void:
 	_react(&"crowd_applause", 0.0, true)
 
 
+## `team` has won a competition.
+func react_win(team: int) -> void:
+	cued.emit(&"react_win", [team])
+	_react(&"crowd_goal", 0.0 if team == 0 else _away, true)
+
+
 func _process(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	var target := _target_tension()
 	tension = move_toward(tension, target, (RISE if target > tension else FALL) * delta)
-	_murmur.volume_db = lerpf(MURMUR_CALM, MURMUR_TENSE, tension)
+	_murmur.volume_db = _size + lerpf(MURMUR_CALM, MURMUR_TENSE, tension)
 	# In loudness, not dB, so that it fades up evenly from nothing.
-	_buzz.volume_db = maxf(SILENT, BUZZ_TENSE + linear_to_db(tension))
+	_buzz.volume_db = maxf(SILENT, _size + BUZZ_TENSE + linear_to_db(tension))
 
 
 ## How worked up the crowd should be: by how near goal the team on the ball has got, and more
@@ -126,7 +148,7 @@ func _react(sound: StringName, offset: float = 0.0, certain: bool = false) -> vo
 		return
 	_rest = REST_BETWEEN
 	var player: AudioStreamPlayer = _reactions[sound]
-	player.volume_db = LEVELS[sound] + offset
+	player.volume_db = LEVELS[sound] + _size + offset
 	player.play()
 
 

@@ -57,6 +57,11 @@ static func finish_week(career: Career) -> void:
 	Managers.new_week(career)
 	career.current_round += 1
 	career.current_day = Calendar.day_of(career, career.current_round)
+	if is_managed:
+		Managers.each_in_turn(career, func() -> void:
+			ManManagement.new_week(career)
+			Press.new_week(career)
+			Mail.new_week(career))
 
 
 ## Add a finished match to the players' seasons, once. Only the matches of the clubs that
