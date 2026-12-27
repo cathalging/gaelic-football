@@ -14,6 +14,7 @@ layout_mode = 2
 
 [node name="PlayersTab" type="Button" parent="Tabs"]
 unique_name_in_owner = true
+focus_neighbor_right = NodePath("../TermsTab")
 layout_mode = 2
 custom_minimum_size = Vector2(200, 0)
 theme_type_variation = &"SmallButton"
@@ -22,6 +23,8 @@ text = "Players"
 
 [node name="TermsTab" type="Button" parent="Tabs"]
 unique_name_in_owner = true
+focus_neighbor_left = NodePath("../PlayersTab")
+focus_neighbor_right = NodePath("../ChampionshipTab")
 layout_mode = 2
 custom_minimum_size = Vector2(200, 0)
 theme_type_variation = &"SmallButton"
@@ -30,6 +33,7 @@ text = "Relations"
 
 [node name="ChampionshipTab" type="Button" parent="Tabs"]
 unique_name_in_owner = true
+focus_neighbor_left = NodePath("../TermsTab")
 layout_mode = 2
 custom_minimum_size = Vector2(200, 0)
 theme_type_variation = &"SmallButton"
