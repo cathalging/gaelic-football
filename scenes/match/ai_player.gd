@@ -1521,6 +1521,11 @@ func take_set_piece(must_kick: bool, goes_long: bool) -> void:
 	ball.release_kick(_attack_dir, 0.7, false)
 
 
+## Put an advanced mark over the bar.
+func take_mark() -> void:
+	_ai_shoot(false)
+
+
 ## Keeper kickout strategy: find a runner who has got free (keeps possession), otherwise
 ## drive it long into the midfield contest.
 func _take_kickout(must_kick: bool, goes_long: bool) -> void:

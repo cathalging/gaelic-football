@@ -51,6 +51,9 @@ var _recorder: MatchRecorder = null
 var _play := Play.LIVE
 var _sp_timer := 0.0
 var _sp_goes_long := false     # a kickout that will be driven to midfield
+var _advanced_mark := AdvancedMark.new()
+var _throwing_in := false       # mirrors match_scene._throwing_in
+var _sp_is_mark := false        # mirrors match_scene._sp_is_mark
 var _sp_goes := false           # a free that will be taken as a solo and go
 var _sp_is_45 := false          # mirrors Ball.is_45
 var _sp_time := 0.0            # seconds since the set piece was given
@@ -125,6 +128,7 @@ func begin(home: ClubData, away: ClubData, seed: int = 0,
 	_acting_reverse.assign(_st.players)
 	_acting_reverse.reverse()
 	_setup_wind()
+	_throw_in()
 
 
 ## Advance up to `max_ticks` ticks. Returns true once the match is over.
@@ -221,7 +225,8 @@ func _tick_live(dt: float) -> void:
 	if _play != Play.LIVE:
 		return   # a foul during the tackle pass awarded a set piece — don't also run a live frame
 	for p in _acting:
-		_player_tick(p, dt)
+		if not _throwing_in:
+			_player_tick(p, dt)
 	_resolve_player_collisions()
 	var prev := _st.ball.pos
 	var prev_h := _st.ball.height
@@ -229,6 +234,7 @@ func _tick_live(dt: float) -> void:
 	if _st.ball.kickout_team != -1 and KickoutRules.is_out(_st.ball.kickout_team, _st.ball.pos):
 		_st.ball.kickout_team = -1
 	_update_high_ball()
+	_throwing_in = _throwing_in and _high_ball != null
 	_resolve_pickups()
 	_check_shot_block(dt)
 	_check_keeper_save(prev)
@@ -726,6 +732,7 @@ func _free_kickout_target(p: SimPlayer) -> SimPlayer:
 
 func _launch_hand_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -> void:
 	var b := _st.ball
+	_advanced_mark.cancel()
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = false
@@ -740,6 +747,8 @@ func _launch_hand_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 
 func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -> void:
 	var b := _st.ball
+	if _play == Play.LIVE:
+		_advanced_mark.kicked(b.last_touch_team, b.pos)
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = false
@@ -757,6 +766,7 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 ## null from the last pick-up) cannot.
 func _launch_shot(dir: Vector2, power: float, is_goal: bool, bend := 0.0) -> void:
 	var b := _st.ball
+	_advanced_mark.cancel()
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = is_goal
@@ -1326,6 +1336,13 @@ func _check_shot_block(dt: float) -> void:
 ## Returns true if one was awarded.
 func _check_mark() -> bool:
 	var catcher := _st.ball.carrier
+	if catcher == null:
+		_advanced_mark.advance(FIXED_DT, _st.ball.state == SimBall.State.FREE)
+	elif _advanced_mark.gathered(catcher.team, catcher.pos) and not catcher.is_keeper:
+		_award_free(catcher.team, catcher.pos)
+		_sp_goes = false
+		_sp_is_mark = true
+		return true
 	if _kickout_team == -1 or catcher == null:
 		return false
 	var team := _kickout_team
@@ -1526,6 +1543,8 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_sp_time  = 0.0
 	_sp_is_45 = false
 	_sp_goes  = false
+	_sp_is_mark = false
+	_advanced_mark.cancel()
 	_sp_goes_long = _st.rng.randf() < _st.tactics_for(taker.team).long_kickouts
 	_sp_taker = taker
 	_kickout_team = -1
@@ -1593,7 +1612,9 @@ func _tick_set_piece(dt: float) -> void:
 			_sp_taker = null
 			_play = Play.LIVE
 			return
-		if _sp_taker.is_carrying:
+		if _sp_is_mark:
+			_ai_shoot(_sp_taker, false)
+		elif _sp_taker.is_carrying:
 			_take_set_piece(_sp_taker, _sp_time >= AI_SET_PIECE_LIMIT)
 		if _sp_taker.is_carrying:
 			return   # nobody is free yet
@@ -1658,6 +1679,25 @@ func _reset_to_centre() -> void:
 	_restart_runs = null
 	_play = Play.LIVE
 	_sp_taker = null
+	_throw_in()
+
+
+## Start a half (mirrors match_scene._throw_in).
+func _throw_in() -> void:
+	for team in 2:
+		var roster := _st.roster(team)
+		var homes := PackedVector2Array()
+		for p: SimPlayer in roster:
+			homes.append(p.home_position)
+		var picked := ThrowIn.pick(homes)
+		(roster[picked.x] as SimPlayer).pos = ThrowIn.contest_spot(team)
+		(roster[picked.y] as SimPlayer).pos = ThrowIn.wait_spot(team)
+	_st.ball.state          = SimBall.State.FLYING
+	_st.ball.vel            = ThrowIn.velocity(_st.ball.wind)
+	_st.ball.height         = ThrowIn.HEIGHT
+	_st.ball.vertical_speed = ThrowIn.SPEED
+	_flight_judged          = false
+	_throwing_in            = true
 
 
 ## Send a player back to its formation spot with every transient timer cleared (mirrors

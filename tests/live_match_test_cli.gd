@@ -77,7 +77,9 @@ func _be_host() -> void:
 	_check("with a seat for each", scene._slots.size() == 2 and ben.is_away and ben.label == "Ben"
 			and scene._slots[0].label == "Ann" and ben.controlled.team == 1)
 
-	# Ben runs one way for a while, on open grass.
+	# Once the throw-in is won, Ben runs one way for a while, on open grass.
+	await _until(func() -> bool: return not scene._throwing_in)
+	await _frames(20)
 	var from: Vector2 = ben.controlled.global_position
 	_leave_note("run", "")
 	_check("what they press moves their player", await _until(func() -> bool:

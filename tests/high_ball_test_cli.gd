@@ -24,6 +24,9 @@ func _run() -> void:
 	await _check_timing()
 	await _check_spam()
 	await _check_handover()
+	_check_mark_rule()
+	await _check_mark()
+	await _check_throw_in()
 	print("High ball checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -166,6 +169,71 @@ func _check_handover() -> void:
 			func() -> void: _match._team_a[4].global_position = Vector2(-60.0, 40.0))
 	await _frames(2)
 	_check("a defender is handed over too", _seat.controlled == _match._team_a[4])
+
+
+## A pass from outside the 45, caught without a bounce on or inside the 20 m line.
+func _check_mark_rule() -> void:
+	var cases := [["a long pass caught inside the 20", 300.0, 650.0, 0, 0.0, true],
+			["not from inside the 45", 330.0, 650.0, 0, 0.0, false],
+			["not outside the 20", 300.0, 630.0, 0, 0.0, false],
+			["not for the other team", 300.0, 650.0, 1, 0.0, false],
+			["not after a bounce", 300.0, 650.0, 0, 0.3, false]]
+	for case: Array in cases:
+		var mark := AdvancedMark.new()
+		mark.kicked(0, Vector2(case[1], 0.0))
+		mark.advance(1.0, false)
+		mark.advance(case[4], true)
+		_check("a mark: " + case[0], mark.gathered(case[3], Vector2(case[2], 0.0)) == case[5])
+		_check("…and only once", not mark.gathered(0, Vector2(650.0, 0.0)))
+
+
+## The same in a match: play stops for a free to whoever caught it.
+func _check_mark() -> void:
+	var mate: AIPlayer = _match._team_a[12]
+	await _kick(Vector2(250.0, 0.0), _match._team_a[7])
+	_match._team_a[7].pick_up_ball()   # _kick() sent it the other way
+	_match._team_a[7].is_carrying = false
+	_match._ball.release_kick_pass(Vector2.RIGHT, BallPhysics.kick_pass_power_for_distance(430.0), mate)
+	for i in 120:
+		mate.global_position = _match._ball.predicted_landing_point()
+		await physics_frame
+		if _match._sp_is_mark:
+			break
+	_check("a mark stops play for a free to the catcher", _match._sp_is_mark and _match._sp_taker == mate)
+	_match._resume_play()
+
+
+## Each half starts with one from each team under the ball, and neither side favoured.
+func _check_throw_in() -> void:
+	var won := [0, 0]
+	for i in 40:
+		var runner := MatchRunner.new()
+		runner.begin(null, null, 100 + i)
+		for step in 90:
+			runner.step(1)
+			if runner._st.ball.carrier != null:
+				won[runner._st.ball.carrier.team] += 1
+				break
+	_check("computers win the throw-in about equally (%d and %d)" % won, absi(won[0] - won[1]) < 16 and won[0] + won[1] > 30)
+
+	_match._reset_to_centre()
+	_match._throw_in()
+	var places: Array = _match._all_players().map(func(p: AIPlayer) -> Vector2: return p.global_position)
+	var near := places.filter(func(at: Vector2) -> bool: return at.length() < 60.0).size()
+	var wide := places.filter(func(at: Vector2) -> bool: return absf(at.x) < 20.0 and absf(at.y) > 500.0).size()
+	_check("two contest the throw-in and two wait at the sidelines", near == 2 and wide == 2)
+	await _frames(3)
+	var contest: HighBall = _match._high_ball
+	_check("it comes down in the middle", contest != null and contest.spot.length() < 3.0)
+	_check("the person is given the player under it", _seat.controlled.global_position.length() < 30.0)
+	contest._ai_offsets.fill(-9.0)   # the opponent never presses
+	while _match._high_ball != null:
+		_seat._pressed["tackle"] = contest.time_left <= HighBall.IDEAL + 1.0 / 60.0
+		await physics_frame
+	_seat._pressed["tackle"] = false
+	_check("a well-timed press wins it", _seat.controlled.is_carrying)
+	await _frames(2)
+	_check("then everyone is free to go", not _match._team_b[8].ordered_to.is_finite())
 
 
 ## Put everyone out of the way and have `kicker` kick a high pass from `from`. `setup` places

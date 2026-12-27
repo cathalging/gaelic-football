@@ -102,6 +102,9 @@ var _whistle_spot  := Vector2.ZERO
 
 # ── The mark (Group C) ──────────────────────────────────────────────────────────
 # A clean catch from a kickout that travels beyond the 45 m line wins a free (mark).
+var _advanced_mark := AdvancedMark.new()
+var _throwing_in := false       # the ball is up at the start of a half
+var _sp_is_mark := false        # an advanced mark, which an AI always takes a point from
 var _sp_is_free := false        # a free, which can be taken as a solo and go
 var _sp_ai_goes := false        # …and an AI is about to
 var _sp_goes_long := false      # an AI kickout that will be driven to midfield
@@ -326,6 +329,7 @@ func _ready() -> void:
 	if _is_final:
 		_wait_for_parade(cfg.occasion)
 	else:
+		_throw_in()
 		_say_first_words()
 
 	if _watched:
@@ -535,6 +539,8 @@ func _physics_process(delta: float) -> void:
 	_record_frame()
 	_check_kickout_out()
 	_update_high_ball()
+	if _throwing_in and _high_ball == null:
+		_end_throw_in()
 	_resolve_pickups()
 	_update_restart_runs(delta)
 	_update_team_phases(delta)
@@ -1578,6 +1584,10 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 		_recorder.shot(player.stats, player.global_position.distance_to(player._goal_centre))
 	else:
 		_recorder.passed(player.stats, kind != Ball.HAND_PASS)
+	if kind == Ball.KICK and by != _ball.shooter and not player.is_set_piece_taker:
+		_advanced_mark.kicked(player.team, player.global_position)
+	else:
+		_advanced_mark.cancel()
 	_end_high_ball()
 	_flight_judged = false
 
@@ -1970,6 +1980,33 @@ func _reset_to_centre() -> void:
 	_prev_ball_height     = 0.0
 
 
+## Start a half: the ball goes up between one player from each team (see ThrowIn). Everyone keeps their
+## place until it is won.
+func _throw_in() -> void:
+	for roster: Array in [_team_a, _team_b]:
+		var homes := PackedVector2Array()
+		for ai: AIPlayer in roster:
+			homes.append(ai.home_position)
+		var picked := ThrowIn.pick(homes)
+		(roster[picked.x] as AIPlayer).global_position = ThrowIn.contest_spot(roster[0].team)
+		(roster[picked.y] as AIPlayer).global_position = ThrowIn.wait_spot(roster[0].team)
+	_ball.ball_state     = Ball.State.FLYING
+	_ball.velocity       = ThrowIn.velocity(_ball.wind)
+	_ball.height         = ThrowIn.HEIGHT
+	_ball.vertical_speed = ThrowIn.SPEED
+	_flight_judged       = false
+	_throwing_in         = true
+	for ai: AIPlayer in _all_players():
+		ai.ordered_to = ai.global_position
+	_audio.play(&"whistle_short")
+
+
+func _end_throw_in() -> void:
+	_throwing_in = false
+	for ai: AIPlayer in _all_players():
+		ai.ordered_to = Vector2.INF
+
+
 # ── Match clock ────────────────────────────────────────────────────────────────
 
 func _update_clock_display() -> void:
@@ -2033,6 +2070,7 @@ func _take_break(next: int) -> void:
 	_freeze_all(false)
 	_halftime_pause = false
 	_clock_frozen = false
+	_throw_in()
 
 
 ## Still level after extra time, and it must finish today.
@@ -2086,6 +2124,7 @@ func _hold_parade() -> void:
 	_freeze_all(false)
 	_halftime_pause = false
 	_clock_frozen = false
+	_throw_in()
 	_say_first_words()
 
 
@@ -2553,9 +2592,22 @@ func _check_kickout_out() -> void:
 		_ball.kickout_team = -1
 
 
+## Look for a mark of either kind once somebody has the ball.
+func _check_mark() -> void:
+	var catcher := _ball.carrier as AIPlayer if _ball.ball_state == Ball.State.CARRIED else null
+	if catcher == null:
+		_advanced_mark.advance(get_physics_process_delta_time(), _ball.ball_state == Ball.State.FREE)
+	elif _advanced_mark.gathered(catcher.team, catcher.global_position) and not catcher.is_keeper:
+		_hud.show_event("Mark!", 1.5)
+		_award_free(catcher.team, catcher.global_position)
+		_sp_is_mark = true
+	else:
+		_check_kickout_mark()
+
+
 ## Resolve a mark: the first player to gather a kickout. If it's the kicking team
 ## catching beyond the 45 m line, award them a free (mark); otherwise just play on.
-func _check_mark() -> void:
+func _check_kickout_mark() -> void:
 	if not _kickout_pending:
 		return
 	if _ball.ball_state != Ball.State.CARRIED or _ball.carrier == null:
@@ -2634,6 +2686,9 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	_close_foul()
 	_camera.ball     = _ball
 	_kickout_pending = false
+	_sp_is_mark = false
+	_throwing_in = false
+	_advanced_mark.cancel()
 	_play_state   = Play.SET_PIECE
 	_sp_timer     = 0.0
 	# No countdown for a human taker; the AI waits a beat before kicking.
@@ -2729,6 +2784,8 @@ func _tick_set_piece(delta: float) -> void:
 			_sp_taker.solo_and_go()
 			_hud.show_event("Solo and go!", 1.0)
 			_resume_play()
+		elif not _sp_taker.is_human_controlled and _sp_is_mark:
+			_sp_taker.take_mark()
 		elif not _sp_taker.is_human_controlled:
 			_sp_taker.take_set_piece(_sp_timer >= AI_SET_PIECE_LIMIT, _sp_goes_long)
 		else:
