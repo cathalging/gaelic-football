@@ -79,7 +79,7 @@ class_name TacticsData
 ## How hard they go into tackles: multiplies the odds of winning the ball and raises
 ## the odds of a foul by more (Referee.foul_rate).
 @export_range(0.5, 1.5, 0.05) var tackle_bite: float = 1.0
-## How far forwards come back up the pitch without the ball (px). Below 0 they stay further up.
+## How far half forwards come back without the ball (px). Below 0 all the forwards stay further up.
 @export_range(-250.0, 300.0, 10.0) var track_back: float = 0.0
 
 # ── Runs at restarts ──────────────────────────────────────────────────────────

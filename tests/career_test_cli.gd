@@ -83,6 +83,13 @@ func _test_old_saves() -> void:
 	_check(career.managed_club.squad.any(func(p: PlayerData) -> bool: return p.jump >= 60)
 			and career.managed_club.squad.any(func(p: PlayerData) -> bool: return p.jump <= 40),
 			"players in an old save jump higher or lower than each other")
+	var pressing := career.managed_club.tactics
+	pressing.press_patience = 0.4   # Press hard, as version 10 had it
+	pressing.tackle_bite = 1.4
+	CareerUpgrade.upgrade(career, 10)
+	_check(TacticsChoices.current(pressing, 0) == 2 and pressing.press_patience > 0.4
+			and TacticsChoices.current(pressing, 6) == 2 and pressing.tackle_bite < 1.4,
+			"a version 10 team pressing hard still does, as it is now")
 	var usual := TacticsData.new()
 	var up_to_date := career.clubs.all(func(c: ClubData) -> bool:
 		return c.tactics.press_trigger_distance == usual.press_trigger_distance and c.tactics.composure == usual.composure)

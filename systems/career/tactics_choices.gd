@@ -19,13 +19,13 @@ const CHOICES: Array[Dictionary] = [
 		"does": [
 			"Your nearest defender holds off and keeps goalside, and the rest stay close to their players. The player on the ball gets time, but no easy way through.",
 			"Your nearest defender holds off for a second, then goes in.",
-			"Your nearest defender goes straight to the player on the ball, all over the pitch, and a second one joins in.",
+			"Your nearest defender stays tight to the player on the ball and goes in sooner, all over the pitch, and a second one joins in.",
 		],
 		"values": {
-			"press_patience": [1.9, 1.1, 0.4],
+			"press_patience": [1.9, 1.1, 0.9],
 			"contain_distance": [115.0, 90.0, 65.0],
 			"double_up": [0.0, 0.0, 0.7],
-			"mark_goalside_far": [100.0, 125.0, 95.0],
+			"mark_goalside_far": [100.0, 125.0, 125.0],
 		},
 	},
 	{
@@ -104,7 +104,7 @@ const CHOICES: Array[Dictionary] = [
 			"Players go in hard. They win more balls, and risk more frees.",
 		],
 		"values": {
-			"tackle_bite": [0.75, 1.0, 1.4],
+			"tackle_bite": [0.75, 1.0, 1.25],
 		},
 	},
 	{
@@ -114,10 +114,10 @@ const CHOICES: Array[Dictionary] = [
 		"does": [
 			"Forwards stay up the pitch, ready for a quick ball when you win it.",
 			"Forwards come back as far as you drew them.",
-			"Forwards come back to crowd the middle, and have further to go when you win it.",
+			"Half forwards come back to crowd the middle, and have further to go when you win it. The full forwards stay up.",
 		],
 		"values": {
-			"track_back": [-150.0, 0.0, 250.0],
+			"track_back": [-150.0, 0.0, 200.0],
 		},
 	},
 	{
