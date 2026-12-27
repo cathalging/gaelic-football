@@ -19,6 +19,9 @@ const PORT := 24642
 const HOST := 1   ## the host's peer number, for a guest
 const FAST_LIMIT := 1200   ## bytes that go in one piece over any network
 const _CONNECT_SECONDS := 10.0
+## How long a silent computer is waited for, at least and at most. Windows stops a game while its
+## window is dragged, and that alone shouldn't cut anybody off.
+const _PATIENCE: Array[int] = [20_000, 40_000]   # ms
 ## Most bytes a message can unpack to. A guest has little to say; the host sends whole careers.
 const _MOST_FROM_GUEST := 4 << 20
 const _MOST_FROM_HOST := 64 << 20
@@ -37,6 +40,7 @@ func host(most_guests: int, port: int = PORT) -> Error:
 	if err == OK:
 		_peer.peer_connected.connect(func(peer: int) -> void:
 			_there[peer] = true
+			_be_patient_with(peer)
 			peer_joined.emit(peer))
 		_peer.peer_disconnected.connect(func(peer: int) -> void:
 			_there.erase(peer)
@@ -70,6 +74,7 @@ func poll() -> void:
 	if not _is_host:
 		if status == MultiplayerPeer.CONNECTION_CONNECTED and not _is_connected:
 			_is_connected = true
+			_be_patient_with(HOST)
 			peer_joined.emit(HOST)
 	while _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED \
 			and _peer.get_available_packet_count() > 0:
@@ -86,6 +91,10 @@ func poll() -> void:
 				or (not _is_connected and Time.get_ticks_msec() > _give_up_at):
 			_peer.close()
 			lost.emit()
+
+
+func _be_patient_with(peer: int) -> void:
+	_peer.get_peer(peer).set_timeout(0, _PATIENCE[0], _PATIENCE[1])
 
 
 ## Send a message to one peer.
