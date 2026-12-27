@@ -1,0 +1,124 @@
+extends SceneTree
+## Checks how a match copes with the things that happen to real controls: very quick taps, switching
+## to another window, and a controller that comes out.
+## Run: godot --headless --fixed-fps 60 --path . -s tests/controls_test_cli.gd
+## Exits with code 1 if any check fails.
+
+var _failures := 0
+var _finished := 0   # parts that ran to the end; a script error stops one without a word
+var _match: Node = null
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _start_match()
+	await _check_taps()
+	await _check_window()
+	await _check_unplugging()
+	await _check_boards()
+	_check("every part ran to the end", _finished == 4)
+	print("Control checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
+	quit(1 if _failures > 0 else 0)
+
+
+## The keyboard against a controller.
+func _start_match() -> void:
+	var cfg := MatchConfig.single_player()
+	var pad := MatchPlayerSlot.new()
+	pad.is_keyboard = false
+	pad.device_id = 3
+	pad.team = 1
+	cfg.slots.append(pad)
+	root.get_node("GameManager").start_match(cfg)
+	await _frames(4)
+	_match = current_scene
+
+
+func _check_taps() -> void:
+	var seat: PlayerInput = _match._slots[0]
+	_send_key(KEY_F, true)
+	_send_key(KEY_F, false)
+	Input.flush_buffered_events()
+	_check("a tap shorter than a frame counts", seat.just_pressed("tackle") and seat.pressed("tackle"))
+	await _frames(2)
+	_check("and only once", not seat.just_pressed("tackle") and not seat.pressed("tackle"))
+
+	var trigger: PlayerInput = _match._slots[1]
+	var presses := 0
+	for amount: float in [0.3, 0.6, 0.7, 0.8, 1.0, 0.9, 0.0]:
+		var e := InputEventJoypadMotion.new()
+		e.device = 3
+		e.axis = JOY_AXIS_TRIGGER_RIGHT
+		e.axis_value = amount
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		presses += int(trigger.just_pressed("sprint"))
+		await _frames(2)
+	_check("a trigger pulled slowly is one press", presses == 1)
+	_check("and it is let go", not trigger.pressed("sprint"))
+	_finished += 1
+
+
+func _check_window() -> void:
+	var seat: PlayerInput = _match._slots[0]
+	_send_key(KEY_E, true)
+	await _frames(2)
+	_check("a held key is held", seat.pressed("jockey"))
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("switching to another window stops the match", paused and _match.get_node("%MatchMenu").visible)
+	_check("and lets go of every button", not seat.pressed("jockey"))
+	_match.get_node("%MatchMenu").close()
+	await _frames(2)
+	_check("the match goes on afterwards", not paused and not seat.pressed("jockey"))
+	_send_key(KEY_E, false)
+	_finished += 1
+
+
+func _check_unplugging() -> void:
+	Input.joy_connection_changed.emit(5, false)
+	_check("a controller nobody plays with doesn't matter", not paused)
+	Input.joy_connection_changed.emit(3, false)
+	_check("losing a player's controller stops the match", paused)
+	_check("and says whose it is", "P2" in _match.get_node("%MatchMenu").get_node("%Note").text)
+	_match.get_node("%MatchMenu").close()
+	await _frames(2)
+	_finished += 1
+
+
+## Nobody runs through the advertising boards.
+func _check_boards() -> void:
+	var seat: PlayerInput = _match._slots[0]
+	var runner: AIPlayer = seat.controlled
+	runner.global_position = Vector2(300.0, PitchGeometry.HALF_WIDTH - 20.0)
+	var furthest := 0.0
+	_send_key(KEY_S, true)
+	for i in 90:
+		await _frames(1)
+		if seat.controlled == runner:
+			furthest = maxf(furthest, runner.global_position.y)
+	_send_key(KEY_S, false)
+	_check("a player can step over the line", furthest > PitchGeometry.HALF_WIDTH)
+	_check("but not into the crowd (%.0f)" % furthest,
+			furthest <= PitchGeometry.HALF_WIDTH + PitchGeometry.RUN_OFF)
+	_finished += 1
+
+
+func _send_key(keycode: Key, pressed: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = keycode
+	e.keycode = keycode
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _check(what: String, passed: bool) -> void:
+	print("%s %s" % ["ok   " if passed else "FAIL ", what])
+	_failures += int(not passed)

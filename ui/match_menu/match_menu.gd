@@ -42,10 +42,15 @@ func open(score: String, leave_warning: String, report: MatchReport, colors: Arr
 	%Score.text = score
 	_warning = leave_warning
 	%Note.text = ""
-	%Report.show_report("", report, colors)
+	%Report.show_report("", report, colors, _is_over)
 	visible = true
 	_open(%StatsButton)
 	%ResumeButton.grab_focus()
+
+
+## Say something under the score, such as why the match has stopped.
+func tell(words: String) -> void:
+	%Note.text = words
 
 
 ## Show the manager their own team, to change. Without this the menu has only the report. Where
