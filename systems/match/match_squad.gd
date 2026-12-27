@@ -23,6 +23,10 @@ const BENCH_SIZE := 11
 ## starting it tired. A whole match costs an average player about twelve points in a hundred.
 const TIRING := 0.004
 const FULL_MATCH := 60.0
+# What each second of patience given up, each extra runner and each px of tracking back adds to effort().
+const PRESS_EFFORT := 0.15
+const RUN_EFFORT := 0.08
+const TRACK_EFFORT := 0.0006
 
 ## The minutes from which an assistant will have made this many changes, and the same for extra time.
 const ASSISTANT_SUBS_FROM: Array[int] = [38, 43, 47, 51, 55]
@@ -49,6 +53,8 @@ var _subs_made := 0
 var _made_by_full_time := -1   # -1 until extra time starts
 var _since: Array[float] = []           # the minute each place's player came on
 var _shirts: Dictionary[PlayerData, int] = {}
+## [minute, effort()] from each minute that the way they play changed.
+var _efforts: Array[Vector2] = []
 var _tires := false                     # only in a career: exhibition players never tire
 
 
@@ -65,6 +71,7 @@ static func of(club: ClubData, for_team: int, starters: Array) -> MatchSquad:
 		return out
 	if club.tactics != null:
 		out.tactics = TacticsEdits.copy(club.tactics)
+	out._efforts = [Vector2(0.0, effort(out.tactics))]
 	out.saved_tactics = club.saved_tactics
 	out._tires = club.id > 0
 	out.bench = bench_of(club)
@@ -108,6 +115,7 @@ func order(d: ManagerDecision, minute: int) -> bool:
 		return false
 	d.minute = minute
 	orders.append(d)
+	_efforts.append(Vector2(minute, effort(tactics)))
 	return true
 
 
@@ -274,6 +282,14 @@ func energy(place: int, minute: int) -> int:
 	return clampi(roundi(players[place].condition - _spent(place, minute)), 0, 100)
 
 
+## Energy left, on average, of everybody on the field.
+func team_energy(minute: int) -> int:
+	var total := 0
+	for place in players.size():
+		total += energy(place, minute)
+	return roundi(float(total) / players.size())
+
+
 ## What their attributes are multiplied by now. 1 is their usual self.
 func ability(place: int, minute: int) -> float:
 	if not _tires:
@@ -284,7 +300,38 @@ func ability(place: int, minute: int) -> float:
 func _spent(place: int, minute: int) -> float:
 	if not _tires:
 		return 0.0
-	return SquadLife.match_drain(players[place]) * maxf(minute - _since[place], 0.0) / FULL_MATCH
+	var from := _since[place]
+	var worked := 0.0
+	for i in _efforts.size():
+		var until := _efforts[i + 1].x if i + 1 < _efforts.size() else float(minute)
+		worked += _efforts[i].y * maxf(minf(until, minute) - maxf(_efforts[i].x, from), 0.0)
+	return SquadLife.match_drain(players[place]) * worked / FULL_MATCH
+
+
+## How quickly the way a team plays tires it, where 1 is balanced: pressing sooner, sending more
+## runners and bringing the forwards back all take their toll.
+static func effort(t: TacticsData) -> float:
+	var usual := TacticsData.new()
+	return clampf(1.0 + (usual.press_patience - t.press_patience) * PRESS_EFFORT
+			+ (t.runner_count - usual.runner_count) * RUN_EFFORT
+			+ maxf(t.track_back, 0.0) * TRACK_EFFORT, 0.5, 2.0)
+
+
+## How many rating points a change would gain, or lose, by now: a substitute for somebody on the
+## field, or two who are on switching places.
+func change_worth(id: int, other_id: int, minute: int) -> int:
+	var roles := Formation.roles_of(tactics)
+	var change := 0.0
+	for swap: Vector2i in [Vector2i(id, other_id), Vector2i(other_id, id)]:
+		var place := _place_of(swap.x)
+		if place == -1:
+			continue
+		var comes_from := _place_of(swap.y)
+		var fresh := ability(comes_from, minute) if comes_from != -1 \
+				else SquadLife.match_factor(player_by_id(swap.y)) if _tires else 1.0
+		change += SquadRules.rating(player_by_id(swap.y), roles[place]) * fresh \
+				- SquadRules.rating(players[place], roles[place]) * ability(place, minute)
+	return roundi(change)
 
 
 # ── The assistant ─────────────────────────────────────────────────────────────

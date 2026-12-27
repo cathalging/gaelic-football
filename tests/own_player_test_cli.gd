@@ -384,6 +384,8 @@ func _open_match(place: int) -> Node:
 		squad.append(me)
 	else:
 		squad.insert(place, me)
+	for club in career.clubs:   # what is checked shouldn't hang on the tactics the seed gives them
+		club.tactics = TacticsData.new()
 	_careers.save_path = SAVE
 	_careers._set_career(career)
 	_game.career_mode = _game.CareerMode.PLAYER
