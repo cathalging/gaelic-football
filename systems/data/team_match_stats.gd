@@ -15,6 +15,9 @@ class_name TeamMatchStats
 @export var shot_metres: int = 0       ## how far out its shots were taken from, added up
 @export var energy: int = 100       ## what the team on the field had left, 0 to 100
 
+@export var formation: String = ""     ## what it was using at the end
+@export var instructions: Array[int] = []   ## the option of each of TacticsChoices.CHOICES, too
+
 
 ## The share of a team's kickouts that it kept, 0 to 100.
 func kickouts_kept() -> int:

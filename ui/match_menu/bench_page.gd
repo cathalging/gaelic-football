@@ -12,6 +12,7 @@ const HINT := "Press a player, then a substitute to bring on or another player t
 var _squad: MatchSquad = null
 var _minute := 0
 var _buttons: Dictionary[int, Button] = {}   # by player id
+var _texts: Dictionary[int, String] = {}     # what each button says while nobody is picked
 var _picked := 0   # a player id, or 0
 
 
@@ -20,6 +21,7 @@ func show_squad(squad: MatchSquad, minute: int) -> void:
 	_minute = minute
 	_picked = 0
 	_buttons.clear()
+	_texts.clear()
 	for list: Node in [%Pitch, %Bench, %Waiting]:
 		for child in list.get_children():
 			child.queue_free()
@@ -60,6 +62,7 @@ func _add_button(p: PlayerData, text: String, parent: Control) -> Button:
 	button.pressed.connect(_on_player_pressed.bind(p.id))
 	parent.add_child(button)
 	_buttons[p.id] = button
+	_texts[p.id] = text
 	return button
 
 
@@ -97,12 +100,30 @@ func _on_player_pressed(id: int) -> void:
 func _refresh_picked() -> void:
 	for id in _buttons:
 		_buttons[id].set_pressed_no_signal(id == _picked)
+		_show_worth(id)
 	if _picked == 0:
 		%Hint.text = HINT + " Changes are made when the ball is next dead."
 	else:
 		%Hint.text = "%s for whom?" % _squad.player_by_id(_picked).display_name \
 				if not _is_on(_picked) else "%s off, or to switch with whom?" \
 				% _squad.player_by_id(_picked).display_name
+		%Hint.text += " The numbers are rating points the team would gain or lose, tiredness included."
+
+
+## While somebody is picked, say on everyone they could be changed with what it would do.
+func _show_worth(id: int) -> void:
+	var button := _buttons[id]
+	var color := Color.TRANSPARENT
+	button.text = _texts[id]
+	if _picked != 0 and id != _picked and (_is_on(id) or _is_on(_picked)):
+		var worth := _squad.change_worth(_picked, id, _minute)
+		button.text = "%s\n%+d" % [_texts[id].get_slice("\n", 0), worth]
+		color = PlayerTable.GOOD if worth > 0 else PlayerTable.BAD if worth < 0 else color
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_focus_color"]:
+		if color == Color.TRANSPARENT:
+			button.remove_theme_color_override(state)
+		else:
+			button.add_theme_color_override(state, color)
 
 
 func _is_on(id: int) -> bool:

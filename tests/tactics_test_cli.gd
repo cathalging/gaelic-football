@@ -23,6 +23,7 @@ func _run() -> void:
 	_check_edits()
 	_check_choices()
 	_check_team_numbers()
+	_check_swaps()
 	_check_refusals()
 	_check_named_tactics()
 	await _check_editor()
@@ -87,6 +88,31 @@ func _check_team_numbers() -> void:
 	_check("a team told to kick passes does", float(b.kick_passes) / (b.kick_passes + b.hand_passes)
 			> float(a.kick_passes) / (a.kick_passes + a.hand_passes))
 	_check("pressing hard is tiring", b.energy < a.energy)
+	_check("the report says what each team was told to do",
+			TacticsReview.option_of(report, 0, 8) == "Short" and TacticsReview.option_of(report, 1, 8) == "Long")
+	_check("a team's own numbers and the other's are told apart",
+			TacticsReview.notes(report, 0).size() > 0 and TacticsReview.rows(report)[0].values[0]
+			== "%d of %d" % [a.kickouts_won, a.kickouts])
+
+
+func _check_swaps() -> void:
+	var club := _career.managed_club
+	SquadRules.pick_best(club)
+	_check("the best team can't be bettered", SquadRules.best_change(club) == 0)
+	var before := SquadRules.strength_today(club)
+	var told := SquadRules.swap_change(club, 3, 13)
+	_decide(DecisionRules.SWAP_PLAYERS, [club.squad[3].id, club.squad[13].id])
+	_check("a swap does what it said it would", told < 0
+			and roundi(SquadRules.strength_today(club) - before) == told)
+	_check("and picking the best team again is worth that", SquadRules.best_change(club) >= -told - 1)
+	SquadRules.pick_best(club)
+	var squad := MatchSquad.of(club, 0, club.squad.slice(0, 15))
+	var on := club.squad[13]
+	var off := club.squad[3]
+	_check("the same during a match", squad.change_worth(off.id, on.id, 0) == SquadRules.swap_change(club, 3, 13))
+	_check("a tired player is worth changing sooner",
+			squad.change_worth(club.squad[8].id, squad.bench[0].id, 55)
+			> squad.change_worth(club.squad[8].id, squad.bench[0].id, 0))
 
 
 func _check_refusals() -> void:

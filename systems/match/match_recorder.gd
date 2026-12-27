@@ -175,7 +175,11 @@ func scored(by: PlayerMatchStats, is_goal: bool) -> void:
 ## points. Can be called during a match too. `squads` are the two teams, where there are any.
 func up_to_date(home_score: int, away_score: int, squads: Array[MatchSquad] = []) -> MatchReport:
 	for squad in squads:
-		_team(squad.team).energy = squad.team_energy(minute)
+		var t := _team(squad.team)
+		t.energy = squad.team_energy(minute)
+		t.formation = Formation.name_of(squad.tactics)
+		t.instructions.assign(range(TacticsChoices.CHOICES.size()).map(
+				func(i: int) -> int: return TacticsChoices.current(squad.tactics, i)))
 	for s in report.players:
 		s.minutes = (s.went_off if s.went_off > 0 else minute) - s.came_on
 	var held := _time_on_ball[0] + _time_on_ball[1]

@@ -37,12 +37,14 @@ func _ready() -> void:
 
 
 ## Show the menu for a match in progress. `leave_warning` is shown on the first press of Leave;
-## empty leaves at once. `colors` are the two teams' own.
-func open(score: String, leave_warning: String, report: MatchReport, colors: Array[Color]) -> void:
+## empty leaves at once. `colors` are the two teams' own, and `team` the side of whoever reads it,
+## or -1.
+func open(score: String, leave_warning: String, report: MatchReport, colors: Array[Color],
+		team: int = -1) -> void:
 	%Score.text = score
 	_warning = leave_warning
 	%Note.text = ""
-	%Report.show_report("", report, colors)
+	%Report.show_report("", report, colors, team)
 	visible = true
 	_open(%StatsButton)
 	%ResumeButton.grab_focus()
@@ -61,9 +63,9 @@ func show_team(squad: MatchSquad, minute: int, kits: Array[KitData], club_name: 
 
 
 ## Show the final report, with nothing to do but leave.
-func show_full_time(score: String, report: MatchReport, colors: Array[Color]) -> void:
+func show_full_time(score: String, report: MatchReport, colors: Array[Color], team: int = -1) -> void:
 	_is_over = true
-	open(score, "", report, colors)
+	open(score, "", report, colors, team)
 	%Title.text = "Full time"
 	%ResumeButton.visible = false
 	%StatsButton.visible = false

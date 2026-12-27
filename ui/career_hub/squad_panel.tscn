@@ -10,6 +10,20 @@ script = ExtResource("1")
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="Strength" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Lines" type="Label" parent="Strength"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallLabel"
+
+[node name="Key" type="Label" parent="Strength"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Rating, then energy. Gold: out of position. Red: tired or injured."
+
 [node name="Lists" type="HBoxContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3
@@ -53,7 +67,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 88)
 autowrap_mode = 2
 
 [connection signal="pressed" from="Lists/BenchSide/Best" to="." method="_on_best_pressed"]

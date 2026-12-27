@@ -1298,7 +1298,8 @@ func _check_keeper_save(prev: Vector2) -> void:
 	if gap == INF:
 		return
 	_save_rolled = true
-	if _st.rng.randf() >= Goalkeeping.save_chance(gap):
+	if _st.rng.randf() >= Goalkeeping.save_chance(gap,
+			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0):
 		return   # beaten — runs on to scoring
 	keeper.stats.saves += 1
 	b.is_goal_attempt = false

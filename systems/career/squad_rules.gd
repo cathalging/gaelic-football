@@ -49,6 +49,51 @@ static func rating_today(p: PlayerData, role: String) -> float:
 	return rating(p, role) * SquadLife.match_factor(p)
 
 
+## The rating of the team as it can be expected to play this week, in goal, defence, midfield and
+## attack, in the order of ROLES. 0 for a line with nobody in it.
+static func line_ratings(club: ClubData) -> Array[int]:
+	var sums: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var counts: Array[int] = [0, 0, 0, 0]
+	var roles := line_up(club)
+	for i in STARTERS:
+		var line := ROLES.find(roles[i])
+		sums[line] += rating_today(club.squad[i], roles[i])
+		counts[line] += 1
+	var out: Array[int] = []
+	for i in ROLES.size():
+		out.append(roundi(sums[i] / counts[i]) if counts[i] > 0 else 0)
+	return out
+
+
+## What the ratings of the starting fifteen add up to, this week.
+static func strength_today(club: ClubData) -> float:
+	var sum := 0.0
+	var roles := line_up(club)
+	for i in STARTERS:
+		sum += rating_today(club.squad[i], roles[i])
+	return sum
+
+
+## How many rating points the team would gain, or lose, if two places in the squad were swapped.
+static func swap_change(club: ClubData, a: int, b: int) -> int:
+	var roles := line_up(club)
+	var change := 0.0
+	for swap: Vector2i in [Vector2i(a, b), Vector2i(b, a)]:
+		if swap.x < STARTERS:
+			change += rating_today(club.squad[swap.y], roles[swap.x]) \
+					- rating_today(club.squad[swap.x], roles[swap.x])
+	return roundi(change)
+
+
+## How many rating points the best team for this week would gain.
+static func best_change(club: ClubData) -> int:
+	var other := ClubData.new()
+	other.tactics = club.tactics
+	other.squad = club.squad.duplicate()
+	pick_best(other)
+	return roundi(strength_today(other) - strength_today(club))
+
+
 ## Reorder the squad so that the best fifteen for the next match start. Goalkeepers are only
 ## picked in goal and nobody else is, and injured players are left out, unless there are too
 ## few others.

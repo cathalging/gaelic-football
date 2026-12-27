@@ -262,6 +262,23 @@ static func effort(t: TacticsData) -> float:
 			+ maxf(t.track_back, 0.0) * TRACK_EFFORT, 0.5, 2.0)
 
 
+## How many rating points a change would gain, or lose, by now: a substitute for somebody on the
+## field, or two who are on switching places.
+func change_worth(id: int, other_id: int, minute: int) -> int:
+	var roles := Formation.roles_of(tactics)
+	var change := 0.0
+	for swap: Vector2i in [Vector2i(id, other_id), Vector2i(other_id, id)]:
+		var place := _place_of(swap.x)
+		if place == -1:
+			continue
+		var comes_from := _place_of(swap.y)
+		var fresh := ability(comes_from, minute) if comes_from != -1 \
+				else SquadLife.match_factor(player_by_id(swap.y)) if _tires else 1.0
+		change += SquadRules.rating(player_by_id(swap.y), roles[place]) * fresh \
+				- SquadRules.rating(players[place], roles[place]) * ability(place, minute)
+	return roundi(change)
+
+
 # ── The assistant ─────────────────────────────────────────────────────────────
 
 ## Once the match is far enough on, bring on whoever improves the team most by now.

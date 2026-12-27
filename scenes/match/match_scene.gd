@@ -342,7 +342,8 @@ func _open_menu() -> void:
 	get_tree().paused = true
 	var warning := "" if GameManager.career_mode == GameManager.CareerMode.NONE \
 			else "This match won't count. Press again to leave."
-	%MatchMenu.open(_score_line(), warning, _report(), _team_colors)
+	%MatchMenu.open(_score_line(), warning, _report(), _team_colors,
+			-1 if _both_managed else _managed_team)
 	_show_managed_team()
 
 
@@ -1543,7 +1544,8 @@ func _check_keeper_save() -> void:
 	if gap == INF:
 		return
 	_save_rolled = true
-	if _rng.randf() >= Goalkeeping.save_chance(gap):
+	if _rng.randf() >= Goalkeeping.save_chance(gap,
+			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0):
 		return   # beaten — the ball runs on to _check_scoring for the goal
 	if _play_state != Play.SHOOTOUT:
 		keeper.stats.saves += 1
@@ -1967,7 +1969,8 @@ func _finish() -> void:
 	_freeze_all(true)
 	%WatchBar.visible = false
 	await get_tree().create_timer(FULL_TIME_WAIT, false).timeout
-	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), report, _team_colors)
+	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), report, _team_colors,
+			-1 if _both_managed else _managed_team)
 
 
 # ── HUD updates ────────────────────────────────────────────────────────────────

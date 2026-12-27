@@ -398,7 +398,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `Inbox.answer()` carries out. Injuries and recoveries go through `Inbox.team_news()`, which keeps a week's in one message. For a new kind of question, add a constant and a case there.
 - **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.
 - **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
-  are substitutes.
+  are substitutes. The screens say what a change is worth with `SquadRules.swap_change()`, and `MatchSquad.change_worth()`
+  during a match. What an attribute does is in `PlayerWords.WHAT_FOR`, which must stay true of the match.
 - **Tactics.** `TacticsData` holds a formation, duties, instructions and restart runs. Every way
   to change one is a `TacticsEdits` kind, which are `ManagerDecision` kinds too. `TacticsChoices`
   has the three-way instructions; the middle option must match the `TacticsData` defaults. Only add one that
@@ -496,7 +497,9 @@ manager in charge; with no human seats as well, `is_watched()` is true and the A
   timeline. It never affects the match. `MatchRatings` turns them into a rating out of ten; if
   the match balance changes, keep each role averaging about 6.7. `WeekRules.file_report()`
   adds a report to `PlayerData.seasons` through `SeasonStats`, and keeps the whole of it only for
-  the managed club's matches. `MatchReportView` shows one.
+  the managed club's matches. `MatchReportView` shows one. `MatchReport.teams` counts what each team did
+  (`TeamMatchStats`), and `TacticsReview` puts that beside its instructions. A new instruction needs a number there
+  that shows whether it worked.
 
 Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.gd`.
 
@@ -584,7 +587,7 @@ tunables, with their home file:
   goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
 - **The keeper has to get there.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their
   position, reaction, dive, reach and save odds, for the played match and `MatchRunner`. No
-  ball out of reach is ever saved. `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
+  ball out of reach is ever saved. A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
   difficulty settings for goals. A square ball is only given from a set piece.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
