@@ -12,6 +12,7 @@ const ANGLES: Array[float] = [AHEAD, BESIDE, BEHIND]
 
 var _match: Node = null
 var _failures := 0
+var _carrier_stamina := 0.0   # with none, an AI can't break a tackle
 
 
 func _initialize() -> void:
@@ -34,7 +35,9 @@ func _run() -> void:
 		_check("%s: the ring starts by filling" % side, ai_carrier.ring_phase == TackleRules.Phase.FILLING)
 		await _tap_key(KEY_F)
 		await _frames(12)
-		_check("%s: an early press is mistimed" % side, ai_carrier.is_carrying and defender._tackle_cd > 0.0)
+		# Or, rarely, a foul: the odds are seeded.
+		_check("%s: an early press is mistimed" % side,
+				(ai_carrier.is_carrying or ai_carrier.is_down()) and defender._tackle_cd > 0.0)
 		_check("%s: an early press empties the ring" % side, defender._tackle_ring == 0.0)
 		await _stage(keyboard, false, full - 4, angle)
 		_check("%s: not white too soon" % side, ai_carrier.ring_phase == TackleRules.Phase.FILLING)
@@ -47,7 +50,7 @@ func _run() -> void:
 			_check("180 degrees: only knocks the ball loose", not defender.is_carrying and not ai_carrier.is_carrying)
 		else:
 			_check("%s: wins the ball" % side, defender.is_carrying)
-		defender = await _stage(keyboard, false, full + white + 8, angle)
+		defender = await _stage(keyboard, false, full + white + 4, angle)
 		_check("%s: gold when late" % side, ai_carrier.ring_phase == TackleRules.Phase.FADING)
 		await _tap_key(KEY_F)
 		await _frames(7)
@@ -64,6 +67,7 @@ func _run() -> void:
 	_check("front: a press before they arrive is mistimed", approaching._tackle_cd > 0.0)
 
 	await _check_loose_ball(keyboard, ai_carrier)
+	await _check_ai_breaks(keyboard, ai_carrier)
 
 	for gap: int in [4, 8, 10]:
 		_check("spamming every %d frames never wins the ball" % gap, await _spam(keyboard, gap) == 0)
@@ -157,6 +161,22 @@ func _check_loose_ball(seat: PlayerInput, carrier: AIPlayer) -> void:
 	_check("then the nearest player can", ball.carrier == bystander)
 
 
+## An AI with a dash in hand breaks a tackle that is left too long; a quick press still wins.
+func _check_ai_breaks(seat: PlayerInput, carrier: AIPlayer) -> void:
+	var white := ceili(TackleRules.fill_time(AHEAD) * 60.0) + 2
+	var slowest := ceili(TackleRules.AI_BREAK_TIME * (1.0 + TackleRules.AI_BREAK_SPREAD) * 60.0)
+	_carrier_stamina = 1.0
+	await _stage(seat, false, white, AHEAD)
+	_check("an AI doesn't break a tackle at once", not carrier.is_shielded())
+	await _tap_key(KEY_F)
+	await _frames(10)
+	_check("a quick press beats the break", not carrier.is_carrying)
+	await _stage(seat, false, white + slowest + 2, AHEAD)
+	_carrier_stamina = 0.0
+	_check("an AI breaks a tackle left too long", carrier.is_shielded() and carrier.is_carrying)
+	_check("and it costs them a dash", carrier.stamina < 0.9)
+
+
 func _start_match() -> void:
 	var config := MatchConfig.new()
 	for seat in 2:
@@ -187,6 +207,7 @@ func _stage(seat: PlayerInput, person_carries: bool, frames: int = 15,
 	carrier.global_position = SPOT
 	carrier.pick_up_ball()
 	carrier._tackle_immunity = 0.0
+	carrier.stamina = _carrier_stamina
 	if not person_carries:
 		# The match hands a team's carrier to its person, so take that seat out of play.
 		other.team = seat.team

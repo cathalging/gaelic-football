@@ -114,7 +114,7 @@ const SIDESTEP_RANGE    := 42.0
 # AI decision timing
 const SHOOT_RANGE    := 200.0   # px from goal centre — comfortable goal range
 const EASY_POINT_RANGE := 360.0 # a straightforward point; run on from here only with a clear goal lane
-const DECISION_DELAY := 0.4     # seconds after pickup before pass/shoot decision
+const DECISION_DELAY := 0.25    # seconds after pickup before pass/shoot decision
 
 # Carrier decision-making — the AI backs itself to carry and commits to a run;
 # it only looks for a pass when it is actually pressured (or grinding to a halt),
@@ -401,6 +401,7 @@ var _dash_time := 0.0   # >0 while the dash burst is active
 var _dash_cd   := 0.0   # >0 for DashRules.GAP after a dash starts: no refill, no tired dash
 var _dash_speed := 0.0  # speed of the current dash
 var _tired_sidestep := false   # the current shield is from a tired dash (DashRules.SHAKE_OFF_STRENGTH)
+var _broke_tackle := false      # …or got clear of a tackle with a dash, as an AI
 var _dash_dir  := Vector2.RIGHT   # locked direction for the current dash
 
 # Team-derived values — computed in _ready.
@@ -515,6 +516,7 @@ func _physics_process(delta: float) -> void:
 	_tackle_immunity = maxf(0.0, _tackle_immunity - delta)
 	if _tackle_immunity <= 0.0:
 		_tired_sidestep = false
+		_broke_tackle = false
 	_tackle_cd       = maxf(0.0, _tackle_cd - delta)
 	_stun_timer      = maxf(0.0, _stun_timer - delta)
 	_dash_cd         = maxf(0.0, _dash_cd - delta)
@@ -682,10 +684,26 @@ func is_ready_to_tackle() -> bool:
 			and _tackle_cd <= 0.0 and _lunge_time <= 0.0
 
 
-## True while a person's carrier can't be tackled: just after winning the ball or
-## sidestepping. AI carriers get no such protection from people, who need time to react.
+## True while this carrier can't be tackled: just after breaking a tackle with a dash or, for
+## a person, just after winning the ball too. People need time to react, so an AI gets no
+## protection for only winning it.
 func is_shielded() -> bool:
-	return is_human_controlled and _tackle_immunity > 0.0
+	return _tackle_immunity > 0.0 and (is_human_controlled or _broke_tackle)
+
+
+## An AI carrier's answer to a person's tackle: drop what they were doing and dash clear, just
+## as a person would. Returns false if they can't, for want of a full dash or because they are
+## committed to a shot.
+func break_tackle() -> bool:
+	if not is_carrying or frozen or ordered_to.is_finite() or _stun_timer > 0.0 or _solo_slow > 0.0 \
+			or _ai_kick == KickForecast.POINT or _ai_kick == KickForecast.GOAL \
+			or _dash_time > 0.0 or _dash_cd > 0.0 or stamina < DashRules.COST:
+		return false
+	_ai_kick = &""
+	_start_dash(_carry_steer_dir())
+	_apply_sidestep()
+	_broke_tackle = true
+	return true
 
 
 ## Whether tackle rings on this player are emptied: shielded, and not just by a tired dash.
@@ -887,6 +905,11 @@ func _update_state() -> void:
 # ── AI state execution ────────────────────────────────────────────────────────
 
 func _run_state(delta: float) -> void:
+	var cut := _cut_out_spot()
+	if cut.is_finite():
+		_maybe_dash(cut - global_position)
+		_move_toward(cut, CHASE_SPEED * _pace_mult(), delta)
+		return
 	match state:
 		State.IDLE:
 			_move_toward(_off_ball_target(), _run_speed(), delta)
@@ -997,6 +1020,15 @@ func _ball_recovery_target() -> Vector2:
 	return ball.global_position if ball != null else global_position
 
 
+## Where this player can get to an opponent's pass before it comes down, or Vector2.INF.
+func _cut_out_spot() -> Vector2:
+	if ball == null or not ball.is_flat_pass() or ball.last_touch_team == team or not can_pick_up():
+		return Vector2.INF
+	return PassCut.meeting_point(global_position, CHASE_SPEED * _pace_mult(), ball.global_position, ball.velocity,
+			BallPhysics.time_of_flight(ball.height, ball.vertical_speed),
+			PassCut.READ_TIME * difficulty.pass_reading - ball.air_time)
+
+
 ## True when the ball is on its way to an opponent who will get there first.
 func _is_beaten_to_pass(landing: Vector2) -> bool:
 	var receiver := ball.intended_receiver as AIPlayer
@@ -1094,7 +1126,8 @@ func _run_with_ball(delta: float) -> void:
 	# yourself to carry — this is what leaves a defender a carrier to engage.
 	if (_pressured_for >= _tactics().composure or stuck) and _pass_cd <= 0.0:
 		var target := _best_pass_target()
-		if target:
+		if target and not AIBrain.should_wait_to_pass(global_position, _pass_spot(target), _enemy_positions(),
+				PassCut.EXPECTED_READ * difficulty.pass_reading):
 			_begin_ai_pass(target)
 			return
 		# No pass on, but in range — take the point on rather than running into the
@@ -1109,8 +1142,8 @@ func _run_with_ball(delta: float) -> void:
 	# Burst away from a close presser, bursting along the open lane (not blindly
 	# downfield) so the dash carries the carrier around the defender, not into them.
 	var steer := _carry_steer_dir()
-	if pressured:
-		_maybe_dash(steer)
+	if pressured and not _nearest_enemy_node().is_human_controlled:
+		_maybe_dash(steer)   # against a person they keep it to break the tackle
 	_move_dir(steer, _carry_speed(), delta)
 
 
@@ -1574,7 +1607,8 @@ func _best_pass_target() -> AIPlayer:
 		if tm == self or tm.is_carrying or (tm.is_human_controlled and not tm.is_own_player):
 			continue   # node-state eligibility stays here; the geometry is in AIBrain
 		var score := AIBrain.pass_target_score(_pass_spot(tm), global_position,
-				_goal_centre, _attack_dir, enemy_pos, _tactics().kick_bias)
+				_goal_centre, _attack_dir, enemy_pos, _tactics().kick_bias,
+				PassCut.EXPECTED_READ * difficulty.pass_reading)
 		if tm.is_own_player:
 			score += CALLED_FOR if tm.calling > 0.0 else OWN_PLAYER_BONUS
 		if score > best_score:
@@ -2222,6 +2256,7 @@ func pick_up_ball() -> void:
 	has_bounced      = false
 	_carry_timer     = 0.0
 	_tackle_immunity = TACKLE_IMMUNITY
+	_broke_tackle    = false
 	_stuck_timer     = 0.0
 	_stuck_anchor    = global_position
 	ball.pick_up(self)

@@ -23,6 +23,19 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_7(career)
 	if from_version < 8:
 		_to_8(career)
+	if from_version < 9:
+		_to_9(career)
+
+
+## Version 9: AI players see a tackler coming sooner and settle on the ball faster. No screen changes
+## either, so every team gets what a new one has.
+static func _to_9(career: Career) -> void:
+	var usual := TacticsData.new()
+	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
+		for tactics: TacticsData in [club.tactics] + club.saved_tactics:
+			if tactics != null:
+				tactics.press_trigger_distance = usual.press_trigger_distance
+				tactics.composure = usual.composure
 
 
 ## Version 8: the tactics to pick from were balanced again, so a team that had picked one gets what

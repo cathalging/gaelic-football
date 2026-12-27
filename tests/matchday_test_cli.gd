@@ -39,18 +39,14 @@ func _check_watching() -> void:
 	_check("Watch opens the match with nobody playing", match_scene.name == "MatchScene"
 			and match_scene._slots.is_empty() and match_scene.get_node("%WatchBar").visible)
 	match_scene._set_speed(4)
-	var before: float = match_scene._match_time
-	await _frames(60)
-	var fast: float = match_scene._match_time - before
+	var fast: float = await _clock_run(match_scene)
 	match_scene._set_speed(1)
-	before = match_scene._match_time
-	await _frames(60)
-	var ratio: float = fast / (match_scene._match_time - before)
+	var ratio: float = fast / await _clock_run(match_scene)
 	_check("x4 runs four times as fast (%.1f)" % ratio, absf(ratio - 4.0) < 0.3)
 
 	await _press("pause")
 	_check("pause opens the menu", paused and match_scene.get_node("%MatchMenu").visible)
-	before = match_scene._match_time
+	var before: float = match_scene._match_time
 	await _frames(20)
 	_check("the match stands still", match_scene._match_time == before)
 	await _press("pause")
@@ -224,6 +220,20 @@ func _press(action: StringName) -> void:
 		e.pressed = pressed
 		Input.parse_input_event(e)
 		await _frames(2)
+
+
+## How far the clock runs in 60 frames of open play. It stands still for frees and kickouts.
+func _clock_run(match_scene: Node) -> float:
+	var total := 0.0
+	var counted := 0
+	while counted < 60:
+		var before: float = match_scene._match_time
+		var was_live: bool = match_scene._play_state == 0
+		await _frames(1)
+		if was_live and match_scene._play_state == 0:
+			total += match_scene._match_time - before
+			counted += 1
+	return total
 
 
 func _frames(count: int) -> void:

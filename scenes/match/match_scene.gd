@@ -134,6 +134,8 @@ var _lunge_phase := TackleRules.Phase.NONE
 # The AI now winding up a tackle on a person.
 var _windup_defender: AIPlayer = null
 var _windup_victim: AIPlayer = null
+var _break_in := INF      # seconds until the AI on the ball tries to break a person's tackle
+var _break_hints := 3     # times left this match to tell people how to break one
 
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
@@ -541,6 +543,7 @@ func _physics_process(delta: float) -> void:
 	_update_high_ball()
 	if _throwing_in and _high_ball == null:
 		_end_throw_in()
+	_check_pass_cut(delta)
 	_resolve_pickups()
 	_update_restart_runs(delta)
 	_update_team_phases(delta)
@@ -548,6 +551,7 @@ func _physics_process(delta: float) -> void:
 	_update_human_assignment()
 	_tick_lunge()
 	_ai_tackles(delta)
+	_ai_breaks(delta)
 	_update_tackle_ring()
 	_check_shot_block(delta)
 	_check_keeper_save()
@@ -1336,6 +1340,9 @@ func _ai_tackles(delta: float) -> void:
 			_windup_defender = d
 			_windup_victim   = victim
 			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * _difficulty.tackle_warning + victim.input.lag
+			if _break_hints > 0:
+				_break_hints -= 1
+				_hud.show_event("Dash to break the tackle!", d.tackle_windup)
 		else:
 			_ai_attempt_tackle(d, victim)
 		return
@@ -1356,9 +1363,34 @@ func _tick_windup(delta: float) -> void:
 	if victim._tackle_immunity > 0.0 \
 			or defender.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 		defender.miss_tackle()
-		_hud.show_event("Beat the tackle!", 0.8)
+		_hud.show_event("Tackle broken!", 0.8)
 	else:
 		_ai_attempt_tackle(defender, victim)
+
+
+## An AI on the ball breaks a person's tackle with a dash, a moment after it is on. The person
+## who presses first has them.
+func _ai_breaks(delta: float) -> void:
+	var carrier := _current_carrier()
+	if carrier == null or carrier.is_human_controlled or carrier == _lunge_victim:
+		_break_in = INF
+		return
+	var tackler: AIPlayer = null
+	for s in _humans_on(_other_team(carrier.team)):
+		var player := (s as PlayerInput).controlled as AIPlayer
+		if player != null and player.tackle_chance(carrier) != TackleRules.Chance.NONE:
+			tackler = player
+			break
+	if tackler == null:
+		_break_in = INF
+		return
+	if _break_in == INF:
+		_break_in = TackleRules.AI_BREAK_TIME * _difficulty.break_time * _rng.randf_range(
+				1.0 - TackleRules.AI_BREAK_SPREAD, 1.0 + TackleRules.AI_BREAK_SPREAD) + tackler.input.lag
+	_break_in -= delta
+	if _break_in <= 0.0 and carrier.break_tackle():
+		_break_in = INF
+		_hud.show_event("They broke the tackle!", 0.8)
 
 
 func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
@@ -1598,6 +1630,39 @@ func _is_two_from(kicker: AIPlayer) -> bool:
 
 
 # ── Pickups ───────────────────────────────────────────────────────────────────
+
+## Let an opponent in the way of a flat pass cut it out (see PassCut).
+func _check_pass_cut(delta: float) -> void:
+	if not _ball.is_flat_pass() or _ball.last_touch_team == -1:
+		return
+	var passing := _ball.last_touch_team
+	var opponents: Array[AIPlayer] = []
+	var places := PackedVector2Array()
+	var mates := PackedVector2Array()
+	for t in _all_players():
+		var ai := t as AIPlayer
+		if not ai.can_pick_up():
+			continue
+		if ai.team == passing:
+			mates.append(ai.global_position)
+		else:
+			opponents.append(ai)
+			places.append(ai.global_position)
+	var to := _ball.global_position
+	var from := to - _ball.velocity * delta
+	var by := PassCut.cut_by(places, mates, _ball.struck_from, from, to)
+	if by == -1:
+		return
+	var cutter := opponents[by]
+	if PassCut.is_caught(places[by], from, to):
+		cutter.pick_up_ball()
+	else:
+		_ball.deflect(cutter.team)
+		_advanced_mark.cancel()
+		_audio.play(&"block", 0.6)
+	if not _slots.is_empty():
+		_hud.show_event("Intercepted!" if cutter.is_carrying else "Pass knocked down!", 0.9)
+
 
 ## Give a loose ball to the nearest eligible player in reach. This is decided here for
 ## both teams at once: when each player grabbed the ball in its own update, whichever

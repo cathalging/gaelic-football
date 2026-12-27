@@ -732,8 +732,16 @@ tunables, with their home file:
   `OFF_BALANCE_TIME` (the tackler) apply to every tackle, simulator included. The ring starts at
   `fill_range()`, out of reach, so that it is full as a carrier running at you arrives. `match_scene.gd` resolves them. AI-on-AI tackles use
   the odds in `Referee`, shared with `MatchRunner`. An AI tackling a person must always show
-  its wind-up first. Check with
+  its wind-up first. Either side breaks a tackle with a full dash: an AI does it `AI_BREAK_TIME`
+  after a person's ring turns white (`_ai_breaks()`), so a press has to beat it, and never once it is
+  committed to a shot. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
+- **Cutting out passes.** `PassCut` (`systems/match/pass_cut.gd`) is how a flat pass, one too low to be
+  a `HighBall`, is intercepted in the air, for the played match and `MatchRunner`. It is all position,
+  with no press and no odds. AI defenders step into passes they can reach (`READ_TIME`), and AI
+  passers avoid ones that could be cut out unless a tackler forces them (`EXPECTED_READ`,
+  `AIBrain.should_wait_to_pass()`). `Difficulty.pass_reading` scales both. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/pass_cut_test_cli.gd`.
 - **High balls.** `HighBall` (`systems/match/high_ball.gd`) is the contest for a ball kicked above
   `MIN_PEAK`, for the played match and `MatchRunner`: the press windows, what position is worth, and
   when an AI jumps. One press each, and no odds: the only randomness is the AI's timing error

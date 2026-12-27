@@ -235,6 +235,7 @@ func _tick_live(dt: float) -> void:
 		_st.ball.kickout_team = -1
 	_update_high_ball()
 	_throwing_in = _throwing_in and _high_ball != null
+	_check_pass_cut(prev)
 	_resolve_pickups()
 	_check_shot_block(dt)
 	_check_keeper_save(prev)
@@ -377,8 +378,12 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 
 
 func _run_state(p: SimPlayer, dt: float) -> void:
+	var cut := _cut_out_spot(p)
 	if p.is_carrying:
 		_run_with_ball(p, dt)
+	elif cut.is_finite():
+		_maybe_dash(p, cut - p.pos)
+		_move_toward(p, cut, AIPlayer.CHASE_SPEED * _pace_mult(p), dt)
 	elif p.is_ball_chaser:
 		_maybe_ai_dash(p)
 		_move_toward(p, _chase_target(p), _chase_speed(p), dt)
@@ -410,6 +415,16 @@ func _chase_target(p: SimPlayer) -> Vector2:
 	if _is_beaten_to_pass(p, target):
 		return AIBrain.marking_position(target, own_goal, _tactics(p).contain_distance)
 	return target
+
+
+## Where this player can get to an opponent's pass before it comes down, or Vector2.INF.
+func _cut_out_spot(p: SimPlayer) -> Vector2:
+	var b := _st.ball
+	if b.state != SimBall.State.FLYING or not b.is_flat_pass or b.last_touch_team == p.team \
+			or not _can_pick_up(p):
+		return Vector2.INF
+	return PassCut.meeting_point(p.pos, AIPlayer.CHASE_SPEED * _pace_mult(p), b.pos, b.vel,
+			BallPhysics.time_of_flight(b.height, b.vertical_speed), PassCut.READ_TIME - b.air_time)
 
 
 ## True when the ball is on its way to an opponent who will get there first.
@@ -521,7 +536,7 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	var stuck := _carry_is_stuck(p, dt)
 	if (p.pressured_for >= _tactics(p).composure or stuck) and p.pass_cd <= 0.0:
 		var target := _best_pass_target(p)
-		if target != null:
+		if target != null and not AIBrain.should_wait_to_pass(p.pos, _pass_spot(p, target), _st.enemy_positions(p)):
 			_begin_pass(p, target)
 			return
 		if dist_goal < AIBrain.hurried_point_range(_tactics(p)):
@@ -744,6 +759,14 @@ func _launch_hand_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 	b.vel = launch["velocity"]
 	b.height = launch["height"]
 	b.vertical_speed = launch["vertical_speed"]
+	_begin_pass_flight()
+
+
+func _begin_pass_flight() -> void:
+	var b := _st.ball
+	b.struck_from = b.pos
+	b.air_time = 0.0
+	b.is_flat_pass = HighBall.peak(b.height, b.vertical_speed) < HighBall.MIN_PEAK
 
 
 func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -> void:
@@ -760,6 +783,7 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 	b.vel = launch["velocity"]
 	b.vertical_speed = launch["vertical_speed"]
 	b.height = launch["height"]
+	_begin_pass_flight()
 
 
 ## Charged kick. Mirrors Ball.release_kick — note it does NOT clear `shooter`, so a shot
@@ -771,6 +795,7 @@ func _launch_shot(dir: Vector2, power: float, is_goal: bool, bend := 0.0) -> voi
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = is_goal
+	b.is_flat_pass = false
 	b.from_set_piece = _play == Play.SET_PIECE
 	b.intended_receiver = null
 	var launch := ShotRules.launch(b.pos, dir, power, is_goal, bend)
@@ -1080,6 +1105,7 @@ func _integrate_ball(dt: float) -> void:
 			b.vel = BallPhysics.ground_friction_step(b.vel, dt)
 			b.pos += b.vel * dt
 		SimBall.State.FLYING:
+			b.air_time += dt
 			b.vel += b.drift() * dt
 			b.pos += b.vel * dt
 			b.vertical_speed -= BallPhysics.GRAVITY * dt
@@ -1165,6 +1191,38 @@ func _settle_high_ball(landed: bool, result: Dictionary, positions: PackedVector
 	b.shooter = null
 	b.intended_receiver = null
 	b.skid_time = HighBall.BREAK_SKID
+
+
+## An opponent in the way of a flat pass cuts it out (mirrors match_scene._check_pass_cut).
+func _check_pass_cut(from: Vector2) -> void:
+	var b := _st.ball
+	if b.state != SimBall.State.FLYING or not b.is_flat_pass or b.kickout_team != -1:
+		return
+	var opponents: Array[SimPlayer] = []
+	var places := PackedVector2Array()
+	var mates := PackedVector2Array()
+	for p in _st.players:
+		if not _can_pick_up(p):
+			continue
+		if p.team == b.last_touch_team:
+			mates.append(p.pos)
+		else:
+			opponents.append(p)
+			places.append(p.pos)
+	var by := PassCut.cut_by(places, mates, b.struck_from, from, b.pos)
+	if by == -1:
+		return
+	if PassCut.is_caught(places[by], from, b.pos):
+		_pick_up(opponents[by])
+		return
+	b.state = SimBall.State.FREE
+	b.vel *= PassCut.DEFLECT_PACE
+	b.height = 0.0
+	b.vertical_speed = 0.0
+	b.skid_time = PassCut.DEFLECT_SKID
+	b.last_touch_team = opponents[by].team
+	b.intended_receiver = null
+	_advanced_mark.cancel()
 
 
 ## A loose ball is gathered by the nearest eligible player within pick-up range.
@@ -1697,6 +1755,7 @@ func _throw_in() -> void:
 	_st.ball.vel            = ThrowIn.velocity(_st.ball.wind)
 	_st.ball.height         = ThrowIn.HEIGHT
 	_st.ball.vertical_speed = ThrowIn.SPEED
+	_st.ball.is_flat_pass   = false
 	_flight_judged          = false
 	_throwing_in            = true
 
