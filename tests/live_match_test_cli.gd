@@ -110,7 +110,14 @@ func _be_host() -> void:
 	_leave_note("host-closed", "")
 	_check("until both are done", await _until(func() -> bool: return not paused))
 
-	scene._half = 2
+	scene._half = 1
+	scene._play_state = scene.Play.LIVE   # the only time a half can end
+	scene._on_half_over()
+	_check("the guest can cut half time short", await _until(func() -> bool:
+		return scene._half == 2 and not scene._halftime_pause))
+	_check("by a press (after %.1f s)" % scene._break_age, scene._break_age < scene.HALF_TIME_LENGTH - 2.0)
+	await _until(func() -> bool: return _has_note("second-half"))
+	scene._play_state = scene.Play.LIVE
 	scene._on_half_over()
 	_check("they both get to full time", await _until(func() -> bool: return _has_note("full-time")))
 	await _until(func() -> bool: return scene.get_node("%MatchMenu").visible)
@@ -250,6 +257,20 @@ func _play_as_guest() -> void:
 	_leave_note("both-paused", "")
 	await _until(func() -> bool: return _has_note("host-closed"))
 	scene.get_node("%MatchMenu").close()
+	var board: CanvasLayer = scene.get_node("%BreakBoard")
+	_check("half time is seen, with everyone walking off", await _until(func() -> bool:
+		return board.visible and board.get_node("%Title").text == "Half time")
+			and board.get_node("%HomeScore").text == "0-01" and board.get_node("%Details").visible
+			and scene._ceremony.get_child_count() == 30 and not own.visible)
+	await create_timer(1.5).timeout
+	await _picture("live-guest-half-time")
+	_mouse(MOUSE_BUTTON_LEFT, true)
+	await create_timer(0.1).timeout
+	_mouse(MOUSE_BUTTON_LEFT, false)
+	_check("then the second half", await _until(func() -> bool: return not board.visible) and own.visible)
+	_leave_note("second-half", "")
+	_check("the winners are seen celebrating", await _until(func() -> bool:
+		return board.visible and board.get_node("%Title").text == "Full time") and scene._ceremony._winner == 0)
 	_check("full time comes with the report", await _until(func() -> bool:
 		return scene.get_node("%MatchMenu").visible and scene._full_time and not scene._end_report.players.is_empty()))
 	await _picture("live-guest-full-time")

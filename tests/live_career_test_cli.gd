@@ -179,6 +179,8 @@ func _be_ben() -> void:
 	var scene := current_scene
 	_check("Ben sees the match", scene._managed_team != -1 and scene._seat_number == -1
 			and scene._club_of(scene._managed_team).id == _career().managed_club.id)
+	_check("at the ground it is played at", _game.match_config.occasion != null
+			and _game.match_config.occasion.attendance > 0)
 	await _until(func() -> bool: return _has_note("started"))
 	scene._open_menu()
 	await _until(func() -> bool: return scene.get_node("%MatchMenu").visible)

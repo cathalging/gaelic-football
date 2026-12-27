@@ -19,6 +19,7 @@ var _shown_career: Career = null
 @onready var _panels: Dictionary[Button, Control] = {
 	%OverviewButton: %OverviewPanel,
 	%InboxButton: %InboxPanel,
+	%PressButton: %PressPanel,
 	%PlayersButton: %PlayersPanel,
 	%SquadButton: %SquadPanel,
 	%TacticsButton: %TacticsPanel,
@@ -27,6 +28,8 @@ var _shown_career: Career = null
 	%TableButton: %TablePanel,
 	%ClubButton: %ClubPanel,
 	%FixturesButton: %FixturesPanel,
+	%TeamTalkButton: %TeamTalkPanel,
+	%BackroomButton: %BackroomPanel,
 	%BainisteoirButton: %BainisteoirPanel,
 	%ManagersButton: %ManagersPanel,
 	%StatsButton: %StatsPanel,
@@ -55,10 +58,24 @@ func _ready() -> void:
 	%ManagersPanel.name_changed.connect(CareerManager.rename_manager)
 	%BainisteoirPanel.profile_saved.connect(CareerManager.set_profile)
 	%BainisteoirPanel.skill_chosen.connect(CareerManager.learn_skill)
+	%PressPanel.answered.connect(CareerManager.answer_press)
+	%PressPanel.skipped.connect(CareerManager.skip_press)
+	for panel: Control in [%PressPanel, %TeamTalkPanel]:
+		panel.closed.connect(func() -> void:
+			_open(%OverviewButton)
+			%OverviewPanel.focus_first())
+	%OverviewPanel.job_picked.connect(_on_job_picked)
+	%PressButton.pressed.connect(%PressPanel.focus_first)
 	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
 	%TacticsPanel.edited.connect(CareerManager.change_tactics)
 	%TrainingPanel.training_chosen.connect(CareerManager.set_training)
+	%TeamTalkPanel.talked.connect(CareerManager.talk_to_team)
+	%TeamTalkButton.pressed.connect(%TeamTalkPanel.focus_first)
+	%BackroomPanel.hire_requested.connect(CareerManager.hire)
+	%PlayersPanel.get_node("%Page").talked.connect(CareerManager.talk_to_player)
+	%PlayersPanel.get_node("%Page").training_chosen.connect(CareerManager.set_own_training)
+	%PlayersButton.pressed.connect(%PlayersPanel.show_list)
 	for pane: Control in [%PlayersPanel.get_node("%Deal"), %TransfersPanel.get_node("%Deal")]:
 		pane.bid_made.connect(CareerManager.make_bid)
 		pane.contract_offered.connect(CareerManager.offer_contract)
@@ -241,13 +258,17 @@ func _show_team(career: Career) -> void:
 			[home_kit, KitRules.keeper_kit(home_kit)] as Array[KitData], club.saved_tactics)
 	_show_opponent(career)
 	%PlayersPanel.show_career(career)
-	%TrainingPanel.show_club(career.managed_club)
+	%TrainingPanel.show_career(career)
+	%TeamTalkPanel.show_career(career)
+	%BackroomPanel.show_career(career)
 	%InboxPanel.show_career(career)
 	%TransfersPanel.show_career(career)
 	%ClubsPanel.show_career(career)
 	%ClubPanel.show_career(career)
 	_show_managers(career)
 	%BainisteoirPanel.show_career(career)
+	%PressPanel.show_career(career)
+	%PressButton.text = "Press (1)" if career.managers[career.seat].interview != null else "Press"
 	%BoardPanel.show_career(career)
 	_show_unread()
 
@@ -312,6 +333,11 @@ func _on_jobs_requested() -> void:
 		if m.kind == Inbox.SACKED and Inbox.can_answer(m):
 			%InboxPanel.open_message(m.id)
 			return
+
+
+## Something on the front page's list of things to do, by the name of the button that opens it.
+func _on_job_picked(button_name: String) -> void:
+	(get_node("%" + button_name) as Button).pressed.emit()
 
 
 func _on_menu_pressed() -> void:

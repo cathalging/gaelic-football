@@ -13,7 +13,8 @@ const COUNTY_ROUNDS := 5
 const ROUND_NAMES: Array[String] = ["Club championship round 1", "Club championship round 2",
 		"Club championship round 3", "Club semi-finals", "Club finals"]
 const SHORT_NAMES: Array[String] = ["Round 1", "Round 2", "Round 3", "Semi-finals", "Final"]
-const _SUFFIX := " Club Championship"
+## What FixtureData.cup of every match between clubs ends with.
+const SUFFIX := " Club Championship"
 const _SEMI_FINALS := 4
 const _FINAL := 5
 ## Who meets in each round of a group of four, by place in it. The first is at home.
@@ -48,11 +49,11 @@ static func short_name(number: int) -> String:
 
 ## The name of a county's championship, which is FixtureData.cup of its matches.
 static func name_in(county: ClubData) -> String:
-	return county.club_name + _SUFFIX
+	return county.club_name + SUFFIX
 
 
 static func is_club_match(f: FixtureData) -> bool:
-	return f.cup.ends_with(_SUFFIX)
+	return f.cup.ends_with(SUFFIX)
 
 
 ## A county's matches this season, or in one round.

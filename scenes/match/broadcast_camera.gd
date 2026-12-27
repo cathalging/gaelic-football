@@ -16,6 +16,7 @@ const CAM_VERT_BIAS := 0.55   # only drift this fraction toward the ball's scree
 const CAM_MAX_ROT   := 0.06   # rad of pan/turn at the extremes of the pitch
 const CAM_ROT_LERP  := 2.5    # how quickly the pan eases toward its target angle
 const LOOK_AHEAD_LIMIT := 0.7  # share of the half-screen the view may shift for a long kick
+const REST_LERP   := 1.8    # how quickly it settles on a spot during a break
 const SHAKE_DECAY   := 34.0   # px/sec the shake magnitude bleeds off
 
 ## This was shown or heard, so that a computer that only shows the match can do the same (see
@@ -29,6 +30,11 @@ var ball: Node2D = null
 ## A spot on the flat pitch to keep in view as well as the ball, such as where a charged
 ## kick will land. Vector2.INF for none. match_scene sets it every frame.
 var look_at_spot := Vector2.INF
+
+# While there is no play: a spot on the flat pitch to rest on, and the zoom for it.
+var _rest_spot := Vector2.INF
+var _rest_zoom := 1.0
+var _play_zoom := Vector2.ONE
 
 ## Set by move_in(): shown in place of look_at_spot until pull_back().
 var _close_up := Vector2.INF
@@ -47,6 +53,24 @@ func _ready() -> void:
 func add_shake(mag: float) -> void:
 	cued.emit(&"add_shake", [mag])
 	_shake_mag = maxf(_shake_mag, mag)
+
+
+## Leave the ball and settle on a spot of the flat pitch, until follow_play().
+func rest_on(spot: Vector2, zoomed: float) -> void:
+	if not _rest_spot.is_finite():
+		_play_zoom = zoom
+	_rest_spot = spot
+	_rest_zoom = zoomed
+
+
+## Go straight back to the ball, as close as before.
+func follow_play() -> void:
+	if not _rest_spot.is_finite():
+		return
+	_rest_spot = Vector2.INF
+	zoom = _play_zoom
+	rotation = 0.0
+	global_position = PitchProjection.ground(ball.global_position) * Vector2(1.0, CAM_VERT_BIAS)
 
 
 ## Go close, for a penalty, and lean towards (x, y) on the flat pitch. Numbers, because a cue can
@@ -69,8 +93,18 @@ func is_close_up() -> bool:
 
 
 func _process(delta: float) -> void:
-	_follow(delta)
+	if _rest_spot.is_finite():
+		_settle(delta)
+	else:
+		_follow(delta)
 	_update_shake(delta)
+
+
+func _settle(delta: float) -> void:
+	var step := clampf(REST_LERP * delta, 0.0, 1.0)
+	global_position = global_position.lerp(PitchProjection.ground(_rest_spot), step)
+	zoom = zoom.lerp(Vector2.ONE * _rest_zoom, step)
+	rotation = lerpf(rotation, 0.0, step)
 
 
 ## Drive the camera over the projected scene like a TV broadcast: a loose, smoothed

@@ -35,10 +35,19 @@ const LIFE := "life"
 ## Who has been injured and who is fit again, all of a week's in one message.
 const TEAM_NEWS := "team_news"
 
+## Things that turn up in a manager's week and need an answer (see MailEvents).
+const OFFICE := "office"
+## The assistant's look at the next match. The answer lets them pick the team.
+const BRIEFING := "briefing"
+
+## The job of a player who writes.
+const PLAYER := "Player"
+
 const KEPT := 60   ## older messages are thrown away
 
 
-static func post(career: Career, kind: String, title: String, text: String) -> InboxMessage:
+## `job` is who writes: one of the jobs in People. A manager hears from the secretary if nobody else is named.
+static func post(career: Career, kind: String, title: String, text: String, job: String = "") -> InboxMessage:
 	var m := InboxMessage.new()
 	m.id = career.next_message_id
 	career.next_message_id += 1
@@ -48,18 +57,36 @@ static func post(career: Career, kind: String, title: String, text: String) -> I
 	m.day = career.current_day
 	m.title = title
 	m.text = text
+	if job != "" or not career.is_player_career():
+		_sign(career, m, job if job != "" else People.SECRETARY)
 	career.inbox.push_front(m)
 	if career.inbox.size() > KEPT:
 		career.inbox.resize(KEPT)
 	return m
 
 
+static func _sign(career: Career, m: InboxMessage, job: String) -> void:
+	var club: ClubData = null if job == People.GAMES else career.managed_club
+	m.sender = People.name_of(career, job, club)
+	m.sender_job = job
+	m.sender_club = club.id if club != null else 0
+
+
+## Have a player write a message themselves.
+static func sign_as_player(career: Career, m: InboxMessage, p: PlayerData) -> void:
+	m.sender = p.display_name
+	m.sender_job = PLAYER
+	m.sender_club = career.managed_club.id
+	m.sender_player = p.id
+	m.player_id = p.id
+
+
 ## Tell the manager of a club something. Returns null, telling nobody, if no person runs it.
-static func tell(career: Career, club: ClubData, title: String, text: String) -> InboxMessage:
+static func tell(career: Career, club: ClubData, title: String, text: String, job: String = "") -> InboxMessage:
 	if not Managers.is_run_by_a_person(career, club):
 		return null
 	return Managers.as_manager_of(career, club, func() -> InboxMessage:
-		return post(career, NEWS, title, text))
+		return post(career, NEWS, title, text, job))
 
 
 ## Add to the week's team news of a club. Tells nobody if no person runs it.
@@ -72,19 +99,19 @@ static func team_news(career: Career, club: ClubData, title: String, text: Strin
 			m.title = "Team news: %s" % ", ".join([m.title.trim_prefix("Team news: "), title])
 			m.text += "\n\n" + text
 			return
-	var m := tell(career, club, title, text)
+	var m := tell(career, club, title, text, People.PHYSIO)
 	m.kind = TEAM_NEWS
 
 
 ## Tell every manager the same.
-static func tell_everyone(career: Career, title: String, text: String) -> void:
-	Managers.each_in_turn(career, func() -> void: post(career, NEWS, title, text))
+static func tell_everyone(career: Career, title: String, text: String, job: String = "") -> void:
+	Managers.each_in_turn(career, func() -> void: post(career, NEWS, title, text, job))
 
 
 ## A message that asks for an answer within some weeks. Fill in who it is about.
 static func ask(career: Career, kind: String, title: String, text: String,
-		choices: Array[String], weeks: int) -> InboxMessage:
-	var m := post(career, kind, title, text)
+		choices: Array[String], weeks: int, job: String = "") -> InboxMessage:
+	var m := post(career, kind, title, text, job)
 	m.choices = choices
 	m.weeks_left = weeks
 	return m
@@ -134,6 +161,12 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 		LIFE:
 			if not PlayerEvents.answer(career, m, choice):
 				return false
+		OFFICE:
+			if not Mail.answer(career, m, choice):
+				return false
+		BRIEFING:
+			if choice == 0:
+				SquadRules.pick_best(career.managed_club)
 		BID:
 			if not ClubAI.answer_bid(career, m, choice):
 				return false

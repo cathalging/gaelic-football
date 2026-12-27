@@ -161,4 +161,4 @@ static func judge_season(career: Career, honours_won: int) -> void:
 	manager.profile.age += 1
 	Inbox.post(career, Inbox.NEWS, "What %d taught you" % career.season,
 			"You are a better manager for the season you have had. You have %s to spend on your skills. Go to Bainisteoir to choose what to work on." \
-			% ("a point" if manager.profile.points == 1 else "%d points" % manager.profile.points))
+			% ("a point" if manager.profile.points == 1 else "%d points" % manager.profile.points), People.ASSISTANT)

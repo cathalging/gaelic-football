@@ -391,6 +391,37 @@ def crowd_buzz(rng):
     return looped(ground(stereo, rng, 1.1, 3800), fade)
 
 
+# ── Weather ──────────────────────────────────────────────────────────────────────
+
+def weather_rain(rng):
+    """Steady rain on grass and jackets: a soft hiss, with drops near the listener."""
+    seconds, fade = 12.0, 1.0
+    n = int((seconds + fade) * CROWD_SR)
+    stereo = np.array([0.8 * noise(rng, n / CROWD_SR, 900, 7000, CROWD_SR)[:n]
+                       + 0.5 * noise(rng, n / CROWD_SR, 250, 1100, CROWD_SR)[:n] for _ in range(2)])
+    for _ in range(1500):
+        t = times(0.03, CROWD_SR)
+        drop = np.sin(2 * np.pi * rng.uniform(900, 3400) * t) * np.exp(-t / rng.uniform(0.002, 0.007))
+        at, pan = rng.integers(0, n - len(t)), rng.uniform(0, 1)
+        level = rng.uniform(0.5, 2.6)
+        stereo[0, at:at + len(t)] += level * (1 - pan) * drop
+        stereo[1, at:at + len(t)] += level * pan * drop
+    return looped(stereo, fade)
+
+
+def weather_wind(rng):
+    """Gusts across an open field."""
+    seconds, fade = 16.0, 2.0
+    n = int((seconds + fade) * CROWD_SR)
+    t = np.arange(n) / CROWD_SR
+    stereo = np.zeros((2, n))
+    for low, high, level in [(80, 260, 1.0), (260, 600, 0.55), (600, 1300, 0.22)]:
+        for side in stereo:
+            gust = sum(np.sin(2 * np.pi * rng.uniform(0.05, 0.3) * t + rng.uniform(0, 6.3)) for _ in range(4)) / 4
+            side += level * (0.35 + 0.65 * np.clip(0.5 + gust, 0, 1) ** 1.6) * noise(rng, n / CROWD_SR, low, high, CROWD_SR)[:n]
+    return looped(stereo, fade)
+
+
 # ── Files ────────────────────────────────────────────────────────────────────────
 
 # name: (maker, takes)
@@ -408,6 +439,7 @@ CROWD = {
     "crowd_murmur": (crowd_murmur, 1), "crowd_buzz": (crowd_buzz, 1),
     "crowd_point": (crowd_point, 3), "crowd_goal": (crowd_goal, 2), "crowd_ooh": (crowd_ooh, 3),
     "crowd_groan": (crowd_groan, 2), "crowd_applause": (crowd_applause, 1),
+    "weather_rain": (weather_rain, 1), "weather_wind": (weather_wind, 1),
 }
 
 

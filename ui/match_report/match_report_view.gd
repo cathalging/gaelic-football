@@ -65,7 +65,7 @@ func _show_players(tree: Tree, report: MatchReport, team: int) -> void:
 	for s in report.of_team(team):
 		var item := tree.create_item()
 		item.set_text(0, str(s.shirt))
-		item.set_text(1, s.player_name if s.came_on == 0 else "%s (%d')" % [_short(s.player_name), s.came_on])
+		item.set_text(1, s.player_name if s.came_on == 0 else "%s (%d')" % [short_name(s.player_name), s.came_on])
 		if s.goals + s.points > 0:
 			item.set_text(2, "%d-%02d" % [s.goals, s.points])
 		item.set_text(3, "%.1f" % s.rating)
@@ -115,9 +115,11 @@ func _describe(event: MatchEvent) -> String:
 	match event.kind:
 		MatchEvent.Kind.GOAL: return "GOAL  %s" % event.player_name
 		MatchEvent.Kind.POINT: return "Point  %s" % event.player_name
-	return "On %s, off %s" % [_short(event.player_name), _short(event.other_name)]
+	return "On %s, off %s" % [short_name(event.player_name), short_name(event.other_name)]
 
 
 ## "S. Murphy", for where a full name doesn't fit.
-func _short(full_name: String) -> String:
+static func short_name(full_name: String) -> String:
+	if full_name.begins_with("No. "):
+		return full_name   # nobody made up a name for them
 	return "%s. %s" % [full_name.left(1), full_name.get_slice(" ", 1)] if " " in full_name else full_name
