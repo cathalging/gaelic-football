@@ -12,6 +12,7 @@ const GUARD_RADIUS := 44.0    # how far off the goal's centre the keeper stands,
 const GUARD_MIN_X  := 14.0    # … but never nearer their own line than this
 const GUARD_MAX_Y  := 46.0    # … nor further across than this, just inside the post
 const SPEED        := 171.0   # across the goal, and running for a shot
+const LINE_SPEED   := 60.0    # a person edging along their line before a penalty
 const REACTION     := 0.15    # seconds after the kick before they move for it
 const DIVE_LEAD    := 0.20    # they leave their feet this long before the ball arrives
 const DIVE_SPEED   := 190.0

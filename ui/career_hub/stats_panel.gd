@@ -31,7 +31,7 @@ func show_career(career: Career) -> void:
 			func(f: FixtureData) -> bool: return f.report != null))
 	_shown = _played.size() - 1
 	_show_squad()
-	var clubs := LeagueRules.clubs_in(career, career.managed_club.division)
+	var clubs := LeagueRules.rivals_of(career, career.managed_club)
 	_show_ranks(%Scorers, SeasonStats.top_scorers(clubs, career.season, RANKED),
 			func(t: PlayerSeasonStats) -> String: return "%d-%02d" % [t.goals, t.points])
 	_show_ranks(%Rated, SeasonStats.top_rated(clubs, career.season, RANKED),

@@ -10,6 +10,8 @@ enum Who { OUTSIDE, PANEL, EVERYONE }
 const WHO_NAMES: Array[String] = ["Outside your panel", "In your panel", "Everyone"]
 const POSITION_NAMES: Array[String] = ["Any position", "Goalkeepers", "Backs", "Midfielders", "Forwards"]
 
+const TERMS_TITLES: Array[String] = ["Club", "Rating", "In panel", "    Terms with you"]
+
 var _career: Career = null
 var _is_stale := true
 var _clubs: Dictionary[int, ClubData] = {}   # by player id
@@ -17,7 +19,7 @@ var _shown: PlayerData = null
 
 ## Tab button → the page it opens.
 @onready var _pages: Dictionary[Button, Control] = {
-	%PlayersTab: %PlayersPage, %ChampionshipTab: %ChampionshipPage,
+	%PlayersTab: %PlayersPage, %TermsTab: %TermsPage, %ChampionshipTab: %ChampionshipPage,
 }
 
 
@@ -28,6 +30,7 @@ func _ready() -> void:
 	for button in _pages:
 		button.pressed.connect(_open.bind(button))
 	visibility_changed.connect(_refill_if_shown)
+	_set_up_terms()
 	_open(%PlayersTab)
 
 
@@ -51,6 +54,7 @@ func _refill_if_shown() -> void:
 	_fill_clubs()
 	_fill_players()
 	_fill_championship()
+	_fill_terms()
 
 
 func _fill_clubs() -> void:
@@ -63,11 +67,16 @@ func _fill_clubs() -> void:
 
 
 func _own_clubs() -> Array[ClubData]:
-	return CountyClubs.of_county(_career, _career.managed_club)
+	return CountyClubs.of_county(_career, _county())
+
+
+## The manager's county, also while they are at one of its clubs.
+func _county() -> ClubData:
+	return CountyClubs.own_county(_career)
 
 
 func _fill_players() -> void:
-	var county := _career.managed_club
+	var county := _county()
 	_clubs.clear()
 	var found: Array[PlayerData] = []
 	var clubs := _own_clubs()
@@ -101,7 +110,7 @@ func _on_player_selected(player_id: int) -> void:
 	%Why.text = ""
 	if _shown == null:
 		return
-	var county := _career.managed_club
+	var county := _county()
 	var is_in := _shown in county.squad
 	%Change.text = "Let go" if is_in else "Call up"
 	%Why.text = CountyClubs.drop_problem(_career, county, _shown) if is_in \
@@ -110,7 +119,7 @@ func _on_player_selected(player_id: int) -> void:
 
 
 func _fill_championship() -> void:
-	var county := _career.managed_club
+	var county := _county()
 	var fixtures := ClubChampionship.fixtures(_career, county)
 	%Groups.visible = not fixtures.is_empty()
 	var champion := ClubChampionship.winner(_career, county)
@@ -124,9 +133,34 @@ func _fill_championship() -> void:
 				county.club_name, "\nLast year's champions: %s." % last if last != "" else ""]
 	if fixtures.is_empty():
 		return
-	%FirstGroup.show_rows(ClubChampionship.table(_career, county, 0), null)
-	%SecondGroup.show_rows(ClubChampionship.table(_career, county, 1), null)
-	%Matches.show_club_rounds(_career, fixtures, null)
+	%FirstGroup.show_rows(ClubChampionship.table(_career, county, 0), _career.managed_club)
+	%SecondGroup.show_rows(ClubChampionship.table(_career, county, 1), _career.managed_club)
+	fixtures.append_array(ProvincialClubs.fixtures(_career))
+	%Matches.show_club_rounds(_career, fixtures, _career.managed_club)
+
+
+func _set_up_terms() -> void:
+	for i in TERMS_TITLES.size():
+		%Terms.set_column_title(i, TERMS_TITLES[i])
+		%Terms.set_column_title_alignment(i, HORIZONTAL_ALIGNMENT_LEFT if i in [0, 3] else HORIZONTAL_ALIGNMENT_RIGHT)
+		%Terms.set_column_expand(i, i in [0, 3])
+		%Terms.set_column_custom_minimum_width(i, 190)
+
+
+## How each club gets on with the manager.
+func _fill_terms() -> void:
+	%Terms.clear()
+	%Terms.create_item()
+	for club in _own_clubs():
+		var item: TreeItem = %Terms.create_item()
+		var from_panel := club.squad.filter(func(p: PlayerData) -> bool: return p in _county().squad).size()
+		var cells := [club.club_name, SquadRules.team_rating(club), from_panel, "    " + ClubTerms.words(club)]
+		for i in cells.size():
+			item.set_text(i, str(cells[i]))
+			if i in [1, 2]:
+				item.set_text_alignment(i, HORIZONTAL_ALIGNMENT_RIGHT)
+		if club.goodwill < ClubTerms.BAD or club.goodwill >= ClubTerms.GOOD:
+			item.set_custom_color(3, PlayerTable.BAD if club.goodwill < ClubTerms.BAD else PlayerTable.GOOD)
 
 
 func _on_filter_changed(_value: int) -> void:
@@ -134,4 +168,4 @@ func _on_filter_changed(_value: int) -> void:
 
 
 func _on_change_pressed() -> void:
-	(dropped if _shown in _career.managed_club.squad else called_up).emit(_shown.id)
+	(dropped if _shown in _county().squad else called_up).emit(_shown.id)

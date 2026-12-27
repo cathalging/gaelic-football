@@ -15,11 +15,15 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_clubs()
 	_check_panel()
+	_check_terms()
 	_check_seasons()
 	_check_managers()
 	_check_old_save()
+	_check_autumn()
+	_check_winning_everything()
 	await _check_screens()
-	_check("every part ran to the end", _finished == 6)
+	await _check_autumn_screens()
+	_check("every part ran to the end", _finished == 10)
 	print("Club championship checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -75,6 +79,37 @@ func _check_panel() -> void:
 		pass
 	_check("a panel can't get too small", county.squad.size() == CountyClubs.SMALLEST_PANEL
 			or county.squad[-1].position == "GK")
+	_finished += 1
+
+
+## Clubs that want their county players back.
+func _check_terms() -> void:
+	var career := CareerFactory.create("Derry", 23)
+	var county := career.managed_club
+	var asked := 0
+	var tired := 0
+	while career.current_round < LeagueRules.main_season_end(career):
+		WeekRules.finish_week(career)
+		for m in career.inbox.filter(func(m: InboxMessage) -> bool:
+				return m.kind == Inbox.CLUB_REQUEST and Inbox.can_answer(m)):
+			asked += 1
+			var club := DecisionRules.club_by_id(career, m.club_id)
+			var p := county.squad[DecisionRules.place_of(county, m.player_id)]
+			var before := [club.goodwill, p.condition]
+			var lets_go := asked % 2 == 0
+			if not DecisionRules.apply(career, ManagerDecision.make(DecisionRules.ANSWER, county, [m.id, int(not lets_go)])) \
+					or (club.goodwill > before[0]) != lets_go or (p.condition < before[1]) != lets_go:
+				_check("an answer to a club counts", false)
+			tired += int(lets_go)
+	_check("clubs ask now and then (%d times)" % asked, asked >= 3 and asked <= 10 and tired > 0)
+	var club := career.county_clubs[0]
+	club.goodwill = ClubTerms.BAD - 1
+	var outside := club.squad.filter(func(p: PlayerData) -> bool: return p not in county.squad)
+	_check("a sore club gives nobody else", not _decide(career, DecisionRules.CALL_UP, outside[0].id))
+	club.goodwill = ClubTerms.GOOD
+	_check("a friendly one says more", Scouting.knowledge(career, outside[0], club)
+			> Scouting.knowledge(career, outside[0], career.county_clubs[1]) - 1
+			and _decide(career, DecisionRules.CALL_UP, outside[0].id))
 	_finished += 1
 
 
@@ -169,6 +204,135 @@ func _check_old_save() -> void:
 	_finished += 1
 
 
+## Two managers, one of whom takes a club for the autumn.
+func _check_autumn() -> void:
+	var career := CareerFactory.create("Tyrone", 13)
+	Managers.join(career, "Ben", career.clubs.filter(func(c: ClubData) -> bool: return c.club_name == "Down")[0])
+	career.seat = 0
+	var county := career.managed_club
+	DecisionRules.apply(career, ManagerDecision.make(DecisionRules.SAVE_TACTICS, county, [], ["Mine"]))
+	_play_to_autumn(career)
+	var line_up := county.squad.duplicate()
+	var m := _offer(career)
+	_check("clubs want the manager for the autumn", m != null and Inbox.can_answer(m) and m.club_ids.size() == 3)
+	_check("and can be turned down", _answer_as(career, 1, 3) and career.managers[1].county == null)
+	_check("one is taken", _answer_as(career, 0, 1) and career.managed_club.id == m.club_ids[1]
+			and Managers.county_of(career.managers[0]) == county)
+	var club := career.managed_club
+	_check("with the manager's tactics", club.saved_tactics.size() == 1 and county.saved_tactics.is_empty())
+	_check("nobody else can have the county", Managers.problem(career, county) != "")
+	_check("the club can be managed", DecisionRules.apply(career, ManagerDecision.make(DecisionRules.SWAP_PLAYERS,
+			club, [club.squad[3].id, club.squad[18].id])))
+	var copy := CareerStore.from_text(CareerStore.to_text(career))
+	_check("it can be saved", copy != null and copy.managed_club.id == club.id and copy.managers[0].county.id == county.id)
+	_check("a save says where they are", "Tyrone Club Championship" in SaveSummary.of(career).progress)
+	var picked := club.squad.slice(0, 15)
+	var had_match := 0
+	while not LeagueRules.is_season_over(career):
+		var f := LeagueRules.club_fixture(career, career.managed_club, career.current_round)
+		had_match += int(f != null)
+		WeekRules.finish_week(career)
+		if ClubChampionship.round_at(career, career.current_round) == 2:
+			_check("the line-up is left alone", club.squad.slice(0, 15).filter(func(p: PlayerData) -> bool:
+				return p in picked).size() >= 12)
+			_check("the match is kept with its report", f.report != null)
+	_check("they had their matches (%d)" % had_match, had_match >= 3)
+	_check("the year ends back with the county", career.managed_club == county and career.managers[0].county == null
+			and county.saved_tactics.size() == 1)
+	_check("whose line-up is as it was", county.squad == line_up)
+	CareerFactory.start_next_season(career)
+	_play_to_autumn(career)
+	_check("the same club asks first the year after", _offer(career).club_ids[0] == club.id)
+	_finished += 1
+
+
+## A manager whose club wins every match, and one whose club loses in the province.
+func _check_winning_everything() -> void:
+	var career := CareerFactory.create("Offaly", 17)
+	for year in 2:
+		_play_to_autumn(career)
+		_answer_as(career, 0, 0)
+		var club := career.managed_club
+		var weeks := 0
+		while career.managed_club == club:
+			weeks += 1
+			var f := LeagueRules.club_fixture(career, club, career.current_round)
+			_check("week %d has a match" % weeks, f != null)
+			var wins := year == 0 or weeks <= ClubChampionship.COUNTY_ROUNDS
+			f.result = {"home_score": {"goals": 1, "points": 20 if (f.home == club) == wins else 5},
+					"away_score": {"goals": 1, "points": 20 if (f.away == club) == wins else 5}}
+			f.played = true
+			if weeks == 8:
+				_check("the All-Ireland semi-finals have four provinces' champions", _provinces(career).size() == 4)
+				var copy := CareerStore.from_text(CareerStore.to_text(career))
+				_check("clubs from elsewhere are saved", LeagueRules.club_fixture(copy, copy.managed_club,
+						copy.current_round).away.squad.size() == 24)
+			WeekRules.finish_week(career)
+		_check("it lasts %d weeks" % weeks, weeks == [9, 6][year] and LeagueRules.is_season_over(career)
+				and _days_rise(career))
+		_check("the titles are kept %s" % [career.managers[0].honours.slice(-3)], career.managers[0].honours.filter(
+				func(h: String) -> bool: return h.ends_with("with %s" % club.club_name)).size() == [3, 4][year])
+		_check("no other clubs stay in the career", career.county_clubs.size() == 8)
+		CareerFactory.start_next_season(career)
+	_finished += 1
+
+
+func _provinces(career: Career) -> Dictionary:
+	var out := {}
+	for f in ProvincialClubs.fixtures(career, 3):
+		for club: ClubData in [f.home, f.away]:
+			out[CountyWorld.province_of(CountyClubs.county_of(career, club))] = true
+	return out
+
+
+func _play_to_autumn(career: Career) -> void:
+	while ClubChampionship.round_at(career, career.current_round) != 1:
+		WeekRules.finish_week(career)
+
+
+## The offer of a club this week, or null.
+func _offer(career: Career) -> InboxMessage:
+	for m in career.inbox:
+		if m.kind == Inbox.AUTUMN_CLUB and m.season == career.season:
+			return m
+	return null
+
+
+func _answer_as(career: Career, seat: int, choice: int) -> bool:
+	career.seat = seat
+	var done := DecisionRules.apply(career, ManagerDecision.make(DecisionRules.ANSWER, career.managed_club,
+			[_offer(career).id, choice]))
+	career.seat = 0
+	return done
+
+
+func _check_autumn_screens() -> void:
+	var game := root.get_node("GameManager")
+	var careers := root.get_node("CareerManager")
+	careers.new_career("Antrim", 4)
+	var career: Career = careers.active_career
+	_play_to_autumn(career)
+	careers._prepare_round()
+	game.open_career_hub()
+	await _frames(4)
+	careers.answer_message(_offer(career).id, 0)
+	await _frames(4)
+	var club := career.managed_club
+	_check("the hub is the club's", current_scene.get_node("%ClubName").text == club.club_name)
+	_check("the match can be played", current_scene.get_node("%OverviewPanel/%Play").visible
+			and club.club_name in current_scene.get_node("%OverviewPanel/%Match").text)
+	for button: Button in current_scene._panels:
+		button.pressed.emit()
+		await _frames(2)
+	careers.simulate_round()
+	while career.current_round == LeagueRules.main_season_end(career) + 1:
+		await process_frame
+	await _frames(4)
+	_check("a week goes by at the club", career.managed_club == club)
+	careers.delete_save(careers.save_path)
+	_finished += 1
+
+
 func _check_screens() -> void:
 	var game := root.get_node("GameManager")
 	var careers := root.get_node("CareerManager")
@@ -200,6 +364,10 @@ func _check_screens() -> void:
 	current_scene.get_node("%ClubsPanel/%ChampionshipTab").pressed.emit()
 	await _frames(2)
 	_check("the groups are shown", current_scene.get_node("%ClubsPanel/%SecondGroup").get_root().get_child_count() == 4)
+	careers.skip_autumn()
+	await _frames(4)
+	_check("the rest of the year can be skipped", LeagueRules.is_season_over(career)
+			and current_scene.get_node("%OverviewPanel/%NextSeason").visible)
 	careers.delete_save(careers.save_path)
 	_finished += 1
 

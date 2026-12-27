@@ -7,14 +7,14 @@ var _shown := 1
 
 func show_career(career: Career) -> void:
 	_career = career
-	_shown = career.managed_club.division
+	_shown = CountyClubs.own_county(career).division
 	_refresh()
 
 
 func _refresh() -> void:
 	var league := LeagueRules.league(_career, _shown)
 	%Division.text = league.league_name
-	%LeagueTable.show_rows(LeagueRules.table(_career, _shown), _career.managed_club)
+	%LeagueTable.show_rows(LeagueRules.table(_career, _shown), CountyClubs.own_county(_career))
 	var notes: Array[String] = ["The top two play the final." if league.has_final \
 			else "The top of the table is champion."]
 	if league.above != 0:

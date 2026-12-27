@@ -37,7 +37,7 @@ func show_club_rounds(career: Career, fixtures: Array[FixtureData], managed: Clu
 	for f in fixtures:
 		if f.round_number != week:
 			week = f.round_number
-			_add_heading(ClubChampionship.SHORT_NAMES[ClubChampionship.round_at(career, week) - 1])
+			_add_heading(ClubChampionship.short_name(ClubChampionship.round_at(career, week)))
 		_add_match(f, managed)
 
 
