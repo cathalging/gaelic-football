@@ -7,6 +7,8 @@ var path := ""
 var club := ""
 ## The person's own player, or "" for a manager's career.
 var player := ""
+## Who manages it, or "" if they never said.
+var manager := ""
 var world := Career.COUNTY
 ## The year, the league and how far the season has got, e.g. "2027, Division 1, round 4".
 var progress := ""
@@ -22,6 +24,9 @@ static func of(career: Career) -> SaveSummary:
 	if career.is_player_career():
 		s.player = Managers.names_text(career.managers.map(func(m: ManagerData) -> String:
 			return m.player.display_name))
+	else:
+		s.manager = Managers.names_text(career.managers.map(func(m: ManagerData) -> String:
+			return m.manager_name))
 	s.world = career.world
 	s.progress = "%d, %s, %s" % [career.season,
 			LeagueRules.league_of(career, career.managed_club).league_name,
@@ -31,13 +36,14 @@ static func of(career: Career) -> SaveSummary:
 
 
 func to_data() -> Dictionary:
-	return {"club": club, "player": player, "world": world, "progress": progress}
+	return {"club": club, "player": player, "manager": manager, "world": world, "progress": progress}
 
 
 static func from_data(data: Dictionary) -> SaveSummary:
 	var s := SaveSummary.new()
 	s.club = str(data.get("club", ""))
 	s.player = str(data.get("player", ""))
+	s.manager = str(data.get("manager", ""))
 	s.world = str(data.get("world", Career.COUNTY))
 	s.progress = str(data.get("progress", ""))
 	return s
