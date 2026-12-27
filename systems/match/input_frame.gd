@@ -6,7 +6,7 @@ extends RefCounted
 
 ## The order is that of the bits in `buttons`, so adding one at the end is all a new action needs.
 const ACTIONS: Array[String] = [
-	"pass", "shoot", "sprint", "solo", "bounce", "tackle", "jockey", "switch_player", "goal",
+	"pass", "shoot", "sprint", "solo", "tackle", "jockey", "switch_player", "goal",
 ]
 const BYTES := 18
 ## Most frames in one packet. Each packet repeats the last few, so that a lost one costs nothing.

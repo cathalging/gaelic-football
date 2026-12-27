@@ -17,9 +17,10 @@ func _run() -> void:
 	await _start_match()
 	await _check_taps()
 	await _check_window()
+	await _check_carrying()
 	await _check_unplugging()
 	await _check_boards()
-	_check("every part ran to the end", _finished == 4)
+	_check("every part ran to the end", _finished == 5)
 	print("Control checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -75,6 +76,42 @@ func _check_window() -> void:
 	_check("the match goes on afterwards", not paused and not seat.pressed("jockey"))
 	_send_key(KEY_E, false)
 	_finished += 1
+
+
+## One button hops and solos in turn, and all four steps are allowed.
+func _check_carrying() -> void:
+	var seat: PlayerInput = _match._slots[0]
+	var me: AIPlayer = _match._team_a[9]
+	me.global_position = Vector2.ZERO
+	me.pick_up_ball()
+	_match._assign(seat, me)
+	var fouls := [0]
+	me.foul_committed.connect(func(_at: Vector2, _team: int) -> void: fouls[0] += 1)
+	var kinds := []
+	for i in 4:
+		me.steps_taken = 3.0
+		await _press_solo()
+		kinds.append("solo" if me._solo_slow > 0.0 else "hop")
+		_check("press %d starts the steps again" % (i + 1), me.steps_taken < 1.0)
+		me._solo_slow = 0.0
+	_check("a hop and a solo in turn %s" % [kinds], kinds == ["hop", "solo", "hop", "solo"])
+	me.steps_taken = 4.6
+	me._process_carry(0.0)
+	_check("the fourth step isn't a foul", fouls[0] == 0 and me.is_carrying)
+	await _press_solo()
+	_check("and it isn't too late to hop", me.steps_taken < 1.0 and me.is_carrying)
+	me.steps_taken = 5.0
+	me._process_carry(0.0)
+	_check("the fifth is", fouls[0] == 1 and not me.is_carrying)
+	await _frames(2)
+	_finished += 1
+
+
+func _press_solo() -> void:
+	_send_key(KEY_C, true)
+	await _frames(2)
+	_send_key(KEY_C, false)
+	await _frames(1)
 
 
 func _check_unplugging() -> void:

@@ -11,8 +11,7 @@
 | Pass (kick)  | Left click (hold) | A (hold)                    | Charged kick pass; longer hold = farther     |
 | Shoot (point)| Right click (tap or hold) | B (tap or hold)     | Over the bar; longer hold = more power       |
 | Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
-| Solo         | C                 | X                           | Toe-tap — resets 4-step counter (unlimited)  |
-| Bounce       | V                 | Y                           | Bounce — resets 4-step counter (once/possession) |
+| Hop / solo   | C                 | X                           | Starts your four steps again; a hop and a solo in turn (see below) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press as the ring closes (see below) |
 | Punch a high ball | Left click   | A                           | Same button as pass: easier to time, but only sends the ball away |
@@ -154,10 +153,11 @@ their mind after that. Dive any sooner and they go the other way. If they don't 
 down the middle, so stay where you are. Harder difficulty levels give you less warning.
 
 ### GAA carry rules (enforced)
-- **4 steps** maximum before a foul is called (about a second and a half of running; a dash uses them up faster).
-- **Solo** resets the step counter with no limit on uses.
-- **Bounce** resets the step counter but may only be used **once per possession**.
-- Violating the 4-step rule gives away a free kick to the opposition at the spot.
+- You are allowed **four steps**, shown by the dots over your player. Once all four are red the dots
+  grow, and the **next** step gives away a free at the spot. That is about 1.6 seconds of running in
+  all; a dash uses them up faster.
+- **Hop / solo** starts the count again, as often as you like. It takes turns: first a **hop**, which
+  costs nothing, then a **solo**, which slows you for a moment. Getting the ball starts with a hop.
 
 ---
 

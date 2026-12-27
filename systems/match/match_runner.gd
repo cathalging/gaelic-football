@@ -412,7 +412,7 @@ func _is_beaten_to_pass(p: SimPlayer, landing: Vector2) -> bool:
 
 func _process_carry(p: SimPlayer, dt: float) -> void:
 	p.steps_taken += p.vel.length() * dt / AIPlayer.STEP_DISTANCE
-	if p.steps_taken < AIPlayer.MAX_STEPS:
+	if not AIPlayer.is_over_carrying(p.steps_taken):
 		return
 	_force_drop(p)   # AI overran the carry (no foul; humans give away a steps free)
 
@@ -535,11 +535,14 @@ func _goes_for_two(p: SimPlayer) -> bool:
 			_shot_accuracy(p), _tactics(p))
 
 
+## A hop and a solo in turn (mirrors AIPlayer._hop_or_solo).
 func _solo(p: SimPlayer) -> bool:
-	if p.steps_taken <= 2.5:
+	if p.steps_taken <= AIPlayer.AI_SOLO_STEPS:
 		return false
 	p.steps_taken = 0.0
-	p.solo_slow   = AIPlayer.SOLO_SLOW_DURATION
+	p.has_bounced = not p.has_bounced
+	if not p.has_bounced:
+		p.solo_slow = AIPlayer.SOLO_SLOW_DURATION
 	return true
 
 

@@ -574,8 +574,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `shoot`     | Right click      | B button                       | Hold = point attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
 | `goal`      | Space            | Right bumper                   | With the ball: hold = goal attempt. Shares its button with `tackle`, so it is ignored for `AIPlayer.GOAL_WAIT` after getting the ball |
 | `sprint`    | Shift            | Right trigger                  | Dash burst, always available to any controlled player. The bar at their feet holds two full dashes; with less than one left the burst is weaker. A player you take control of always has at least one. Numbers are in `DashRules` |
-| `solo`      | C                | X button                       | Resets carry step counter (unlimited)      |
-| `bounce`    | V                | Y button                       | Resets carry step counter (once/possession)|
+| `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. Separate from charging down a shot from the front. Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball |
@@ -747,8 +746,9 @@ tunables, with their home file:
   keep tacklers off for ever. The bar is drawn at the player's feet (`PlayerVisual`), nowhere else.
   Check with `godot --headless --fixed-fps 60 --path . -s tests/dash_test_cli.gd`.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
-  step counter fills (lower = fills faster, forcing a solo/bounce sooner). Four steps are about
-  1.5 s of running.
+  step counter fills (lower = fills faster, forcing a solo/bounce sooner). All four of
+  `MAX_STEPS` are allowed and the next is the foul (`is_over_carrying()`), about 1.6 s of running in
+  all. `_hop_or_solo()` takes turns, for people, the AI and `MatchRunner` alike.
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.

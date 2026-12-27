@@ -29,12 +29,13 @@ const ACCEL         := 14.0
 const DECEL         := 10.0
 const PICK_RADIUS   := 32.0
 const PLAYER_RADIUS := 9.0
-const MAX_STEPS     := 4.0
-const STEP_DISTANCE := 55.0   # px of carry per "step" — lower = counter fills faster
+const MAX_STEPS     := 4.0     # steps allowed; starting to finish one more is the foul
+const STEP_DISTANCE := 46.0   # px of carry per "step" — lower = counter fills faster
 
-# Solo dip — a solo (toe-to-hand) is unlimited but momentarily checks your stride,
-# dropping you to a slow speed for a split second. A bounce/hop has no such cost
-# (but is once per possession), so running and hopping is the way to keep gliding.
+# One button plays the ball back to yourself: first a hop, then a solo, and so on in turn. A hop
+# costs nothing. A solo (toe-to-hand) momentarily checks your stride, dropping you to a slow speed
+# for a split second.
+const AI_SOLO_STEPS      := 3.0   # an AI plays the ball to itself after this many steps
 const SOLO_SLOW_DURATION := 0.20
 const SOLO_SLOW_SPEED    := 72.0
 
@@ -309,7 +310,7 @@ var aim_dir := Vector2.LEFT   # updated in _update_aim when human-controlled
 
 var is_carrying := false
 var steps_taken := 0.0
-var has_bounced := false
+var has_bounced := false   # the last play to themselves was a hop, so a solo is next
 var _carry_timer := 0.0
 var _weighed_two := false   # this AI carrier has made up their mind about going for two points
 var _pressured_for := 0.0   # seconds this AI carrier has been under pressure
@@ -1104,13 +1105,11 @@ func _goes_for_two() -> bool:
 			_shot_accuracy(), _tactics())
 
 
-## Simulate a solo to reset the step counter (with the brief solo stride check) if it is due.
+## Hop or solo if it is due, as a person would.
 func _ai_solo() -> bool:
-	if steps_taken <= 2.5:
+	if steps_taken <= AI_SOLO_STEPS:
 		return false
-	steps_taken = 0.0
-	_solo_slow  = SOLO_SLOW_DURATION
-	ball.heard.emit(&"solo", 0.5)
+	_hop_or_solo(0.5)
 	return true
 
 
@@ -1748,18 +1747,21 @@ func _process_human_actions(delta: float) -> void:
 	if not is_carrying and input != null and input.just_pressed("shoot"):
 		_try_first_time_shot()
 
-	# SOLO — resets step counter (unlimited), but briefly checks your stride.
+	# HOP / SOLO — resets the step counter.
 	if input != null and input.just_pressed("solo") and is_carrying:
-		steps_taken = 0.0
-		_solo_slow  = SOLO_SLOW_DURATION
-		ball.heard.emit(&"solo", 1.0)
+		_hop_or_solo(1.0)
 
-	# BOUNCE / hop — resets step counter (once per possession), no speed cost, so
-	# running and hopping keeps you gliding past a chaser.
-	if input != null and input.just_pressed("bounce") and is_carrying and not has_bounced:
-		has_bounced = true
-		steps_taken = 0.0
-		ball.heard.emit(&"bounce", 0.6)
+
+## Play the ball back to yourself, which starts the steps again: a hop and a solo in turn.
+## `loudness` is 0..1.
+func _hop_or_solo(loudness: float) -> void:
+	steps_taken = 0.0
+	has_bounced = not has_bounced
+	if has_bounced:
+		ball.heard.emit(&"bounce", 0.6 * loudness)
+	else:
+		_solo_slow = SOLO_SLOW_DURATION
+		ball.heard.emit(&"solo", loudness)
 
 
 func _human_hand_pass() -> void:
@@ -2094,9 +2096,14 @@ func pick_up_ball() -> void:
 	ball.pick_up(self)
 
 
+## True once `steps` is a foul. All four are allowed: it is the next one that isn't.
+static func is_over_carrying(steps: float) -> bool:
+	return steps >= MAX_STEPS + 1.0
+
+
 func _process_carry(delta: float) -> void:
 	steps_taken += velocity.length() * delta / STEP_DISTANCE
-	if steps_taken < MAX_STEPS:
+	if not is_over_carrying(steps_taken):
 		return
 	if is_human_controlled:
 		foul_committed.emit(global_position, team)

@@ -16,8 +16,7 @@ const CONTROLS := [
 	["Shoot", "Right click", "B button", "Hold and let go to kick for a point. The longer you hold, the more power."],
 	["Go for goal", "Space", "Right bumper", "With the ball: hold and let go to drive a low shot at the net."],
 	["Sprint", "Shift", "Right trigger", "A dash burst. You can always dash, but it is weaker when the stamina bar at your player's feet has no green block."],
-	["Solo", "C", "X button", "Toe-tap the ball to yourself. Resets your carry-step counter — unlimited uses."],
-	["Bounce", "V", "Y button", "Bounce the ball. Also resets the carry-step counter, but only once per possession."],
+	["Hop / solo", "C", "X button", "Play the ball back to yourself and start your four steps again. It takes turns: a hop, then a solo, which slows you for a moment."],
 	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
 	["Jockey", "E (hold)", "Left trigger (hold)", "Defender only. Shadow the carrier at contain speed, staying square to set up a tackle."],
 	["Switch player", "Q", "Left bumper", "On defence, take control of the player nearest the ball."],
@@ -29,7 +28,7 @@ const CONTROLS := [
 const MECHANICS := [
 	[
 		"Carrying the ball",
-		"You can only take a few steps while holding the ball before you must release it. The carry-step counter fills as you run; [b]solo[/b] (toe-tap) or [b]bounce[/b] resets it so you can keep going. Solo is unlimited, but you only get one bounce per possession — so chain solos to travel and save the bounce. Run out of steps without releasing and you cough up the ball.",
+		"You are allowed four steps with the ball, shown by the dots over your player. With all four red, the next step is a free to the other side. Press [b]hop / solo[/b] to play the ball back to yourself and start the count again, as often as you like. It takes turns: first a hop, which costs nothing, then a solo, which slows you for a moment.",
 	],
 	[
 		"Passing",
