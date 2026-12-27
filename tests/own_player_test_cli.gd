@@ -68,6 +68,11 @@ func _check_screens() -> void:
 			and career.player_life.effort == 1)
 	hub.get_node("%WeekPanel")._helper_rows[1].get_child(1).pressed.emit()
 	_check("and a physio taken on", career.player_life.helpers == ([0, 1, 0] as Array[int]))
+	career.player_life.savings += 20_000
+	hub.get_node("%LifePanel")._buttons[0].pressed.emit()
+	_check("money buys a car", career.player_life.owned == ([0] as Array[int])
+			and hub.get_node("%LifePanel")._buttons[0].disabled)
+	_check("there is a friend at the club", hub.get_node("%LifePanel/%FriendLook").visible)
 	hub.get_node("%MePanel/%Games").pressed.emit()
 	_check("the manager answers a request", hub.get_node("%InboxPanel").visible
 			and hub.get_node("%MePanel/%Games").disabled)
@@ -75,6 +80,15 @@ func _check_screens() -> void:
 	hub.get_node("%TeamPanel")._buttons[3].pressed.emit()
 	hub.get_node("%TeamPanel")._buttons[20].pressed.emit()
 	_check("the team can only be looked at", career.managed_club.squad == line_up)
+	var target: Node = hub.get_node("%HomePanel/%Target")
+	_check("the manager wants something from anyone in the squad", target.visible == PlayerLife.is_in_squad(career))
+	if target.visible:
+		hub.get_node("%HomePanel/%Aim").get_child(2).pressed.emit()
+		_check("and they can aim higher", career.player_life.aim == 2
+				and hub.get_node("%HomePanel/%Asked").text.contains(MatchTargets.text(
+				MatchTargets.kind(career), MatchTargets.amount(career, MatchTargets.Level.BOLD)).to_lower()))
+	await _check_session(career)
+	hub = current_scene
 	hub.get_node("%HomePanel/%Simulate").pressed.emit()
 	_check("a simulated week shows its progress", hub.get_node("%Working").visible)
 	while _careers.is_closing_round():
@@ -139,7 +153,7 @@ func _check_playing() -> void:
 			team_gets[0] += 1)
 	var only_own := true
 	var held := 0.0
-	for i in 60 * 100:
+	for i in 60 * 240:   # any shorter and it is down to luck
 		await physics_frame
 		only_own = only_own and seat.controlled == own and scene._all_players().filter(
 				func(p: AIPlayer) -> bool: return p.is_human_controlled).size() == 1
@@ -373,6 +387,35 @@ func _play_out(scene: Node) -> void:
 
 
 ## The first match of a new Player Career, with the player at `place` in the squad, or injured for -1.
+## The week's training session, from the front page and back.
+func _check_session(career: Career) -> void:
+	current_scene.get_node("%HomePanel/%Practise").pressed.emit()
+	await _frames(4)
+	var ground := current_scene
+	_check("a session opens on its one drill", ground.name == "TrainingGround" and ground.drills.size() == 1)
+	ground.get_node("%TrainingMenu").leave_requested.emit()
+	await _frames(4)
+	_check("leaving before it starts costs nothing", current_scene.name == "PlayerHub"
+			and not PlayerSession.has_trained(career))
+	current_scene.get_node("%HomePanel/%Practise").pressed.emit()
+	await _frames(4)
+	ground = current_scene
+	ground.get_node("%TrainingMenu").chosen.emit(0)
+	_check("they train as themselves", ground.trainee.data == career.controlled_player and not paused)
+	for i in PlayerSession.TRIES:
+		while not ground._is_trying:
+			await physics_frame
+		if i % 2 == 0:
+			ground.succeed("Good")
+		else:
+			ground.fail("Bad")
+	while current_scene == ground:
+		await process_frame
+	await _frames(4)
+	_check("the session counts", current_scene.name == "PlayerHub" and career.player_life.session_score == 5
+			and current_scene.get_node("%HomePanel/%Practise").disabled)
+
+
 func _open_match(place: int) -> Node:
 	var career := PlayerCareerFactory.create("Tobernash", 5, "Test", "Person", PlayerFactory.NAMES.keys()[0],
 			"FWD", 0, LookData.new())
@@ -384,6 +427,8 @@ func _open_match(place: int) -> Node:
 		squad.append(me)
 	else:
 		squad.insert(place, me)
+	for club in career.clubs:   # what is checked shouldn't hang on the tactics the seed gives them
+		club.tactics = TacticsData.new()
 	_careers.save_path = SAVE
 	_careers._set_career(career)
 	_game.career_mode = _game.CareerMode.PLAYER

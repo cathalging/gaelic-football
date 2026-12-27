@@ -9,6 +9,7 @@ extends "res://scenes/match/match_scene.gd"
 
 const SUCCESS_BEAT := 1.4   # seconds between one attempt and the next, to see how it went
 const FAIL_BEAT    := 1.9   # … and to read what to do about it
+const LAST_BEAT    := 3.0   # … and at the end of a session
 const HINT_UNTIL   := 2     # in a row, after which the panel stops saying how
 const C_GOOD := Color8(140, 230, 120)
 const C_BAD  := Color8(255, 150, 120)
@@ -32,6 +33,11 @@ var rng := RandomNumberGenerator.new()
 var done := 0
 var streak := 0
 
+## In a Player Career's session: tries so far that count. They are the player from the career, and this
+## computer's progress is left alone.
+var tries := 0
+
+var _is_session := false
 var _progress := TrainingProgress.load_saved()
 var _is_trying := false    # an attempt is on, so what happens counts
 var _beat := 0.0           # >0 until the next attempt starts
@@ -55,6 +61,10 @@ func _ready() -> void:
 	_ball.gathered.connect(func(by: Node2D) -> void:
 		if _is_trying:
 			drill.on_gathered(by as AIPlayer))
+	var config := GameManager.match_config
+	_is_session = config != null and config.drill != &""
+	if _is_session:
+		drills = drills.filter(func(d: Drill) -> bool: return d.id == config.drill)
 	for d in drills:
 		d.ground = self
 	field([11], [])
@@ -79,7 +89,9 @@ func _physics_process(delta: float) -> void:
 	elif _beat > 0.0:
 		_beat -= delta
 		if _beat <= 0.0:
-			if _opens_menu:
+			if _is_session and tries >= PlayerSession.TRIES:
+				_leave()
+			elif _opens_menu:
 				_open_menu()
 			else:
 				_start_attempt()
@@ -130,6 +142,8 @@ func field(ours: Array[int], theirs: Array[int]) -> void:
 		ai.mark_target = man if ai.brief.marks and man in ai.enemies else null
 	_official.players = _all_players()
 	trainee = home(ours[0])
+	if _is_session and trainee.data != GameManager.match_config.trainee:
+		trainee.become(GameManager.match_config.trainee, trainee.stats, trainee.shirt)
 	_assign(_slots[0], trainee)
 
 
@@ -238,6 +252,9 @@ func succeed(words: String) -> void:
 		return
 	done += 1
 	streak += 1
+	if _is_session:
+		_end_try(words, C_GOOD, SUCCESS_BEAT)
+		return
 	_progress.note_streak(drill.id, streak)
 	UiAudio.play(&"accept")
 	if done == drill.goal and not _progress.is_done(drill.id):
@@ -252,7 +269,19 @@ func fail(words: String) -> void:
 	if not _is_trying:
 		return
 	streak = 0
-	_end_attempt(words, C_BAD, FAIL_BEAT)
+	if _is_session:
+		_end_try(words, C_BAD, FAIL_BEAT)
+	else:
+		_end_attempt(words, C_BAD, FAIL_BEAT)
+
+
+## A try that counts, in a session.
+func _end_try(words: String, colour: Color, beat: float) -> void:
+	tries += 1
+	if tries == PlayerSession.TRIES:
+		words = "That's it for today: %d good out of %d" % [done, tries]
+		beat = LAST_BEAT
+	_end_attempt(words, colour, beat)
 
 
 ## The attempt doesn't count either way.
@@ -332,6 +361,10 @@ func _show_drill() -> void:
 	%Hint.text = _in_words(drill.hint if drill.hint != "" else drill.how[0])
 	%Hint.visible = streak < HINT_UNTIL   # they have it, so give them the view
 	%DrillPanel.reset_size()
+	if _is_session:
+		%Count.text = "Try %d of %d" % [mini(tries + 1, PlayerSession.TRIES), PlayerSession.TRIES]
+		%Streak.text = "Good %d" % done
+		return
 	var best := _progress.best(drill.id)
 	%Count.text = "Done %d of %d" % [done, drill.goal] if done < drill.goal else "Done %d" % done
 	%Streak.text = "In a row %d" % streak + ("   Best %d" % best if best > 0 else "")
@@ -345,6 +378,8 @@ func _open_menu() -> void:
 	get_tree().paused = true
 	%DrillPanel.visible = false
 	%TrainingMenu.open(drills, drill, _progress, (_slots[0] as PlayerInput).is_keyboard, _opens_menu)
+	if _is_session:
+		%TrainingMenu.show_session(PlayerSession.TRIES - tries)
 
 
 func _on_training_menu_resumed() -> void:
@@ -355,7 +390,16 @@ func _on_training_menu_resumed() -> void:
 
 func _on_training_menu_chosen(index: int) -> void:
 	_on_training_menu_resumed()
-	open_drill(drills[index])
+	if not _is_session or drill == null:   # a session can't be started again
+		open_drill(drills[index])
+
+
+func _leave() -> void:
+	if not _is_session:
+		super()
+		return
+	get_tree().paused = false
+	CareerManager.finish_session(done if drill != null else -1)
 
 
 # ── What happens in the match ─────────────────────────────────────────────────

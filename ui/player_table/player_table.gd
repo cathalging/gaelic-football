@@ -196,5 +196,7 @@ func _on_title_clicked(i: int, _button: int) -> void:
 
 
 func _on_item_selected() -> void:
+	if get_selected() == null or get_selected() == get_root():
+		return   # the arrow keys can get to the hidden root of an empty list
 	selected_id = get_selected().get_metadata(0)
 	player_selected.emit(selected_id)

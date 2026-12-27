@@ -10,7 +10,7 @@ extends Control
 signal picked(index: int)
 signal moved(index: int, place: Vector2)
 
-const METRE := 13.0   # px on the match pitch
+const METRE := PitchGeometry.PX_PER_METRE
 const LINES_M: Array[float] = [13.0, 20.0, 45.0, 65.0]   # from each end line
 const STRIPES := 14
 const REACH := 46.0          # px on the board from a spot that still grab it
@@ -21,12 +21,19 @@ const GRASS_LIGHT := Color("478a41")
 const LINE := Color(1.0, 1.0, 1.0, 0.75)
 const ARROW := Color("ffd75e")
 const ARROW_DIM := Color(1.0, 1.0, 1.0, 0.55)
+const WITHOUT := Color("8fc7ff")   # where a player goes without the ball; ARROW is with it
 const SHADE := Color(0.05, 0.07, 0.1, 0.75)
 const FACING_RIGHT := 0
 
 var selected := -1
 ## Where the ball is, for restarts. Not finite = no ball.
 var ball := Vector2.INF
+
+## Where each spot's player goes with the ball and without it, to show when they are selected or
+## in `always_guided`. Empty = nothing to show.
+var with_ball: Array[Vector2] = []
+var without_ball: Array[Vector2] = []
+var always_guided: Array[int] = []
 
 var _spots: Array[BoardSpot] = []
 var _is_carrying := false     # moving the selected spot with keys or a controller
@@ -207,6 +214,12 @@ func _draw() -> void:
 		var spot := _spots[i]
 		if spot.from != -1:
 			_draw_run(_spots[spot.from].place, spot.place, selected in [i, spot.from], selected == i)
+	if not is_busy():
+		for i in always_guided:
+			if i != selected:
+				_draw_guides(i, 0.45)
+		if selected != -1:
+			_draw_guides(selected, 1.0)
 	for i in _spots.size():
 		if _spots[i].figure != null:
 			_draw_under(i)
@@ -239,16 +252,28 @@ func _board_rect(a: Vector2, b: Vector2) -> Rect2:
 	return Rect2(_to_board(a), _to_board(b) - _to_board(a))
 
 
+func _draw_guides(i: int, strength: float) -> void:
+	if i >= with_ball.size() or i >= without_ball.size():
+		return
+	_draw_arrow(_spots[i].place, without_ball[i], Color(WITHOUT, strength))
+	_draw_arrow(_spots[i].place, with_ball[i], Color(ARROW, strength))
+
+
 func _draw_run(from: Vector2, to: Vector2, is_lit: bool, is_picked: bool) -> void:
-	var color := ARROW if is_lit else ARROW_DIM
+	_draw_arrow(from, to, ARROW if is_lit else ARROW_DIM)
+	if is_picked:
+		draw_arc(_to_board(to), 18.0, 0.0, TAU, 24, ARROW, 4.0)
+
+
+func _draw_arrow(from: Vector2, to: Vector2, color: Color) -> void:
 	var a := _to_board(from)
 	var b := _to_board(to)
+	if a.distance_to(b) < 20.0:
+		return
 	var way := (b - a).normalized()
 	draw_line(a, b - way * 12.0, color, 4.0)
 	var side := way.orthogonal() * 9.0
 	draw_colored_polygon(PackedVector2Array([b, b - way * 18.0 + side, b - way * 18.0 - side]), color)
-	if is_picked:
-		draw_arc(b, 18.0, 0.0, TAU, 24, ARROW, 4.0)
 
 
 ## The ring and the name under a player. Drawn before the figure, which is a child.

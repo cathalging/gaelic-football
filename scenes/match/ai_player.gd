@@ -1062,7 +1062,7 @@ func _run_with_ball(delta: float) -> void:
 		_begin_ai_shot(_goal_lane_clear())
 		return
 	# A little further out, tap the point over unless the way to goal is open.
-	if dist_goal < EASY_POINT_RANGE and not _goal_lane_clear():
+	if dist_goal < AIBrain.easy_point_range(_tactics()) and not _goal_lane_clear():
 		_begin_ai_shot(false)
 		return
 
@@ -1080,7 +1080,7 @@ func _run_with_ball(delta: float) -> void:
 			return
 		# No pass on, but in range — take the point on rather than running into the
 		# tackle / grinding into traffic in front of goal.
-		if dist_goal < POINT_RANGE:
+		if dist_goal < AIBrain.hurried_point_range(_tactics()):
 			_begin_ai_shot(false)
 			return
 
@@ -1221,7 +1221,7 @@ func _pressure_cover_target() -> Vector2:
 	var side := signf(global_position.y - carrier.global_position.y)
 	if side == 0.0:
 		side = 1.0 if jersey % 2 == 0 else -1.0
-	return AIBrain.cover_position(carrier.global_position, own_goal, side)
+	return AIBrain.cover_position(carrier.global_position, own_goal, side, _tactics().double_up)
 
 
 ## True while our side has the ball, including while one of our passes is in the air, so
@@ -1523,7 +1523,7 @@ func _best_pass_target() -> AIPlayer:
 		if tm == self or tm.is_carrying or (tm.is_human_controlled and not tm.is_own_player):
 			continue   # node-state eligibility stays here; the geometry is in AIBrain
 		var score := AIBrain.pass_target_score(_pass_spot(tm), global_position,
-				_goal_centre, _attack_dir, enemy_pos)
+				_goal_centre, _attack_dir, enemy_pos, _tactics().kick_bias)
 		if tm.is_own_player:
 			score += CALLED_FOR if tm.calling > 0.0 else OWN_PLAYER_BONUS
 		if score > best_score:

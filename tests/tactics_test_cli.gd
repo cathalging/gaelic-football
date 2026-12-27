@@ -21,6 +21,9 @@ func _run() -> void:
 	_manager = root.get_node("CareerManager")
 	_career = CareerFactory.create("Kerry", 3)
 	_check_edits()
+	_check_choices()
+	_check_team_numbers()
+	_check_swaps()
 	_check_refusals()
 	_check_named_tactics()
 	await _check_editor()
@@ -51,13 +54,74 @@ func _check_edits() -> void:
 			and t.kickout_runs.is_empty())
 
 
+func _check_choices() -> void:
+	var usual := TacticsData.new()
+	for i in TacticsChoices.CHOICES.size():
+		var choice: Dictionary = TacticsChoices.CHOICES[i]
+		var is_usual := true
+		for field: String in choice["values"]:
+			is_usual = is_usual and choice["values"][field][TacticsChoices.MIDDLE] == usual.get(field)
+		_check("the middle of %s is how the game plays by itself" % choice["name"], is_usual)
+		_check("%s says what each option does" % choice["name"], choice["does"].size() == 3
+				and i in TacticsChoices.IN_ORDER)
+
+
+## What a team is told to do has to show in the numbers of a match.
+func _check_team_numbers() -> void:
+	var short := ClubData.new()
+	short.id = 1
+	short.tactics = TacticsData.new()
+	var long := ClubData.new()
+	long.id = 2
+	long.tactics = TacticsData.new()
+	for i in TacticsChoices.CHOICES.size():
+		match TacticsChoices.CHOICES[i]["name"]:
+			"Kickouts", "Passing":
+				TacticsChoices.apply(short.tactics, i, 0)
+				TacticsChoices.apply(long.tactics, i, 2)
+			"Pressing":
+				TacticsChoices.apply(long.tactics, i, 2)
+	var report: MatchReport = MatchRunner.simulate(short, long, 4)["report"]
+	var a := report.teams[0]
+	var b := report.teams[1]
+	_check("a team told to kick long does", b.long_kickouts > a.long_kickouts)
+	_check("a team told to kick passes does", float(b.kick_passes) / (b.kick_passes + b.hand_passes)
+			> float(a.kick_passes) / (a.kick_passes + a.hand_passes))
+	_check("pressing hard is tiring", b.energy < a.energy)
+	_check("the report says what each team was told to do",
+			TacticsReview.option_of(report, 0, 8) == "Short" and TacticsReview.option_of(report, 1, 8) == "Long")
+	_check("a team's own numbers and the other's are told apart",
+			TacticsReview.notes(report, 0).size() > 0 and TacticsReview.rows(report)[0].values[0]
+			== "%d of %d" % [a.kickouts_won, a.kickouts])
+
+
+func _check_swaps() -> void:
+	var club := _career.managed_club
+	SquadRules.pick_best(club)
+	_check("the best team can't be bettered", SquadRules.best_change(club) == 0)
+	var before := SquadRules.strength_today(club)
+	var told := SquadRules.swap_change(club, 3, 13)
+	_decide(DecisionRules.SWAP_PLAYERS, [club.squad[3].id, club.squad[13].id])
+	_check("a swap does what it said it would", told < 0
+			and roundi(SquadRules.strength_today(club) - before) == told)
+	_check("and picking the best team again is worth that", SquadRules.best_change(club) >= -told - 1)
+	SquadRules.pick_best(club)
+	var squad := MatchSquad.of(club, 0, club.squad.slice(0, 15))
+	var on := club.squad[13]
+	var off := club.squad[3]
+	_check("the same during a match", squad.change_worth(off.id, on.id, 0) == SquadRules.swap_change(club, 3, 13))
+	_check("a tired player is worth changing sooner",
+			squad.change_worth(club.squad[8].id, squad.bench[0].id, 55)
+			> squad.change_worth(club.squad[8].id, squad.bench[0].id, 0))
+
+
 func _check_refusals() -> void:
 	var before := CareerStore.to_text(_career)
 	for bad: Array in [
 		[TacticsEdits.SET_FORMATION, [99]], [TacticsEdits.SET_FORMATION, []],
 		[TacticsEdits.MOVE_PLACE, [0, 0, 0]], [TacticsEdits.MOVE_PLACE, [15, 0, 0]],
 		[TacticsEdits.MOVE_PLACE, [2, -590, 215]], [TacticsEdits.SET_DUTY, [4, 7]],
-		[TacticsEdits.SET_DUTY, [0, 1]], [TacticsEdits.SET_CHOICE, [9, 0]],
+		[TacticsEdits.SET_DUTY, [0, 1]], [TacticsEdits.SET_CHOICE, [TacticsChoices.CHOICES.size(), 0]],
 		[TacticsEdits.SET_RUN, [0, 0, 1, 200, 0, 200, 0, 0]],
 		[TacticsEdits.SET_RUN, [0, 0, 3, 200, 0, 200, 0, 0]],
 		[TacticsEdits.SET_RUN, [0, 0, 2, 99999, 0, 200, 0, 0]],
@@ -140,6 +204,18 @@ func _check_editor() -> void:
 	editor.get_node("%AddRun").pressed.emit()
 	await _frames(1)
 	_check("a run can be added", t.kickout_runs.size() == 10)
+	editor.get_node("%StyleTab").pressed.emit()
+	await _frames(30)
+	var practice: Control = editor.get_node("%Style").get_node("%Practice")
+	_check("the practice match is under way", practice.report() != null
+			and practice.report().teams.size() == 2)
+	var against: Control = editor.get_node("%Style").get_node("%Against")
+	_check("the next opponent can be practised against", against.visible and against.get_child_count() == 2)
+	against.get_child(1).button_pressed = true
+	against.get_child(1).pressed.emit()
+	await _frames(2)
+	_check("and their style is described", against.get_child(1).text in practice.score_text()
+			and editor.get_node("%Style").get_node("%Style").text != "")
 	for tab: String in ["%FreesTab", "%SavedTab", "%StyleTab", "%FormationTab"]:
 		editor.get_node(tab).pressed.emit()
 		await _frames(2)

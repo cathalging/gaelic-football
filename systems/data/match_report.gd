@@ -9,6 +9,8 @@ class_name MatchReport
 @export var players: Array[PlayerMatchStats] = []
 ## What the managers ordered during the match, in order.
 @export var orders: Array[ManagerDecision] = []
+## What each team did, [home, away]. Empty for an instantly simulated match.
+@export var teams: Array[TeamMatchStats] = []
 ## Share of the time on the ball that was the home team's, 0 to 100.
 @export var home_possession: int = 50
 

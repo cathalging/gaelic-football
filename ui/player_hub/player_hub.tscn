@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://ui/player_hub/week_panel.tscn" id="week"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/me_panel.tscn" id="me"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/history_panel.tscn" id="history"]
+[ext_resource type="PackedScene" path="res://ui/player_hub/life_panel.tscn" id="life"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/squad_panel.tscn" id="team"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/table_panel.tscn" id="table"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/fixtures_panel.tscn" id="fixtures"]
@@ -39,13 +40,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 36
-theme_override_constants/margin_top = 24
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 36
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_bottom = 20
 
 [node name="Page" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 10
 
 [node name="Header" type="HBoxContainer" parent="Margin/Page"]
 layout_mode = 2
@@ -54,7 +55,7 @@ theme_override_constants/separation = 32
 [node name="PlayerName" type="Label" parent="Margin/Page/Header"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
+theme_type_variation = &"SubtitleLabel"
 
 [node name="Season" type="Label" parent="Margin/Page/Header"]
 unique_name_in_owner = true
@@ -105,6 +106,14 @@ theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "You"
+
+[node name="LifeButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
+toggle_mode = true
+text = "Life"
 
 [node name="HistoryButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
@@ -192,6 +201,11 @@ layout_mode = 2
 visible = false
 
 [node name="MePanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("me")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="LifePanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("life")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

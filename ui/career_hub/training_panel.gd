@@ -4,7 +4,7 @@ extends VBoxContainer
 
 signal training_chosen(intensity: int, focus: int)
 
-const MOVERS := 4
+const MOVERS := 3
 
 var _club: ClubData = null
 

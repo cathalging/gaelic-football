@@ -22,6 +22,8 @@ const HANDS        := 20.0    # a ball passing nearer the body than this can be 
 const HOLD         := 9.0     # … and nearer than this is held, not parried
 const SAVE_CLOSE   := 0.95    # chance of stopping a ball straight at them …
 const SAVE_STRETCH := 0.45    # … and one at the fingertips
+const SAVE_SKILL   := 0.30    # a keeper with 100 for tackling stops this much more, one with 0 less …
+const SAVE_BEST    := 0.98    # … but nobody stops everything
 const PARRY_SPEED  := 340.0
 
 
@@ -81,11 +83,13 @@ static func passing_gap(keeper: Vector2, from: Vector2, to: Vector2) -> float:
 	return (keeper - from - step / length * along).length()
 
 
-## Chance that a keeper stops a ball passing `gap` px from them. None out of reach.
-static func save_chance(gap: float) -> float:
+## Chance that a keeper stops a ball passing `gap` px from them. None out of reach. `skill` is
+## their tackling, which for a keeper is their hands.
+static func save_chance(gap: float, skill: float = 50.0) -> float:
 	if gap > HANDS:
 		return 0.0
-	return lerpf(SAVE_CLOSE, SAVE_STRETCH, gap / HANDS)
+	return minf(lerpf(SAVE_CLOSE, SAVE_STRETCH, gap / HANDS) * (1.0 + (skill - 50.0) / 50.0 * SAVE_SKILL),
+			SAVE_BEST)
 
 
 ## Velocity of a ball the keeper pushes away: towards the side it came, clear of the goalmouth.

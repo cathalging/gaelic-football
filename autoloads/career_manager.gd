@@ -38,6 +38,8 @@ signal invite_changed
 signal lobby_opened(lobby: SessionLobby)
 signal joining_failed(why: String)
 signal joined
+## Saving stopped working, or works again: see `can_save`.
+signal saving_changed
 
 const SAVE_DIR := "user://careers"
 
@@ -45,6 +47,8 @@ const SAVE_DIR := "user://careers"
 var active_career: Career = null
 ## A live match being arranged with another computer, or null.
 var invite: MatchInvite = null
+## False while the last try at saving failed, because the disk is full or the file is locked.
+var can_save := true
 ## The file the active career is saved to.
 var save_path := ""
 
@@ -100,6 +104,7 @@ func _exit_tree() -> void:
 ## its own. `form` says who the manager is.
 func new_career(club_name: String, career_seed: int, world: String = Career.COUNTY,
 		form: ManagerForm = null) -> void:
+	pause_background()   # the open career goes in its own file
 	save_path = _free_path()
 	_set_career(CareerFactory.create(club_name, career_seed, world))
 	if form != null:
@@ -112,6 +117,7 @@ func new_career(club_name: String, career_seed: int, world: String = Career.COUN
 ## Start a Player Career (see PlayerCareerFactory), in a save file of its own. `player` is the
 ## player as PlayerCareerFactory.new_player() makes them, and `kind` the kind they are.
 func new_player_career(club_name: String, career_seed: int, form: PlayerForm) -> void:
+	pause_background()   # the open career goes in its own file
 	save_path = _free_path()
 	_set_career(PlayerCareerFactory.create(club_name, career_seed, form.first_name, form.surname,
 			form.nationality, PlayerCareerFactory.POSITIONS[form.position], form.kind, form.look(),
@@ -140,6 +146,7 @@ func load_career(path: String) -> bool:
 	var career := CareerStore.read(path)
 	if career == null:
 		return false
+	pause_background()   # the open career goes in its own file
 	save_path = path
 	_set_career(career)
 	career_started.emit()
@@ -150,18 +157,22 @@ func save_career() -> bool:
 	if is_guest():   # the host keeps it
 		return true
 	var ok := active_career != null and CareerStore.write(active_career, save_path)
-	_unsaved = false
+	_unsaved = not ok
+	if ok != can_save:
+		can_save = ok
+		saving_changed.emit()
 	if not ok:
 		push_error("CareerManager: could not save the career to %s" % save_path)
 	return ok
 
 
 func delete_save(path: String) -> void:
-	DirAccess.remove_absolute(path)
 	if path == save_path:
+		_unsaved = false   # or pausing would write it again
 		pause_background()
 		active_career = null
 		_simulator = null
+	DirAccess.remove_absolute(path)
 
 
 ## A file name no saved career has.
@@ -227,6 +238,8 @@ func play_match(seat: MatchPlayerSlot) -> void:
 		return
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
+	if seat.player_id != 0:
+		MatchTargets.fill_in(active_career, seat)
 	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat,
 			ChampionshipRules.ending_of(_playing), _occasion())
 
@@ -241,6 +254,7 @@ func play_match_together(slots: Array[MatchPlayerSlot]) -> void:
 		return
 	for slot in slots:
 		slot.team = int(_playing.away.squad.any(func(p: PlayerData) -> bool: return p.id == slot.player_id))
+		MatchTargets.fill_in(active_career, slot)
 	MatchEngine.play_as_players(_playing.home, _playing.away, _playing.match_seed, slots, _occasion())
 
 
@@ -277,6 +291,21 @@ func _must_choose_club() -> bool:
 
 func _managed_side() -> int:
 	return 0 if _playing.home == SeriesRules.team_of(active_career) else 1
+
+
+## Go to the training ground for this week's session in a Player Career.
+func start_session() -> void:
+	if PlayerSession.can_train(active_career):
+		pause_background()
+		GameManager.open_session(PlayerSession.drill(active_career), active_career.controlled_player,
+				active_career.managed_club)
+
+
+## Back from the training ground, with this many good tries, or -1 if they never started.
+func finish_session(score: int) -> void:
+	if score >= 0:
+		decide_as_player(PlayerDecisions.TRAIN, [score])
+	GameManager.open_career_hub()
 
 
 ## In a Player Career with one person, go through weeks without a match for them, until there is

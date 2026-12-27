@@ -136,6 +136,39 @@ func step(max_ticks: int) -> bool:
 	return is_finished()
 
 
+## The match as it stands, to look at and not to change.
+func state() -> MatchState:
+	return _st
+
+
+## The scores and changes so far.
+func events() -> Array[MatchEvent]:
+	return _recorder.report.events
+
+
+## The report so far.
+func report_so_far() -> MatchReport:
+	return _recorder.up_to_date(_st.home_goals * 3 + _st.home_points, _st.away_goals * 3 + _st.away_points,
+			_st.squads)
+
+
+## The run a forward is on in open play, or -1.
+func run_of(p: SimPlayer) -> int:
+	if p.is_carrying or not p.brief.is_forward() or _play != Play.LIVE or not _is_team_attacking(p):
+		return -1
+	return TeamPlanner.run_number(p.brief, _possession_age, _tactics(p).runner_count)
+
+
+## Change how a team plays from here on.
+func change_tactics(team: int, tactics: TacticsData) -> void:
+	_st.squads[team].tactics = tactics
+	if team == 0:
+		_st.tactics_a = tactics
+	else:
+		_st.tactics_b = tactics
+	_st.take_up_tactics()
+
+
 func is_finished() -> bool:
 	return _match_over or _ticks >= MAX_TICKS
 
@@ -462,7 +495,7 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if dist_goal < AIPlayer.SHOOT_RANGE:
 		_begin_shot(p, _goal_lane_clear(p))
 		return
-	if dist_goal < AIPlayer.EASY_POINT_RANGE and not _goal_lane_clear(p):
+	if dist_goal < AIBrain.easy_point_range(_tactics(p)) and not _goal_lane_clear(p):
 		_begin_shot(p, false)
 		return
 
@@ -475,7 +508,7 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		if target != null:
 			_begin_pass(p, target)
 			return
-		if dist_goal < AIPlayer.POINT_RANGE:
+		if dist_goal < AIBrain.hurried_point_range(_tactics(p)):
 			_begin_shot(p, false)
 			return
 
@@ -560,7 +593,7 @@ func _shot_power(p: SimPlayer, go_for_goal: bool) -> float:
 ## Release a shot in `dir`, applying the accuracy spread (range + pressure + power),
 ## crediting `p` as the shooter so a score can be attributed (mirrors AIPlayer._shoot_ball).
 func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> void:
-	_recorder.shot(p.stats)
+	_recorder.shot(p.stats, p.pos.distance_to(p.goal_centre))
 	_st.ball.shooter = p
 	_st.ball.last_touch_team = p.team
 	var spread := _shot_spread(p, power)
@@ -578,8 +611,8 @@ func _shot_spread(p: SimPlayer, power: float) -> float:
 
 
 func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
-	_recorder.passed(p.stats)
 	var spot := _pass_spot(p, target)
+	_recorder.passed(p.stats, p.pos.distance_to(spot) > AIPlayer.HAND_PASS_RANGE)
 	var dir := (spot - p.pos).normalized()
 	p.is_carrying = false
 	p.carry_timer = 0.0
@@ -626,7 +659,7 @@ func _take_set_piece(p: SimPlayer, must_kick: bool) -> void:
 		return
 	p.is_carrying = false
 	p.carry_timer = 0.0
-	_recorder.passed(p.stats)
+	_recorder.passed(p.stats, true)
 	_launch_shot(p.attack_dir, 0.7, false)   # a clearance downfield (shooter stays null)
 
 
@@ -639,7 +672,7 @@ func _take_kickout(p: SimPlayer, must_kick: bool) -> void:
 		return
 	p.is_carrying = false
 	p.carry_timer = 0.0
-	_recorder.passed(p.stats)
+	_recorder.passed(p.stats, true)
 	# Long and contestable. Placement varies, or identical restarts replay the same passage.
 	var dir := p.attack_dir.rotated(_st.rng.randf_range(-AIPlayer.KICKOUT_SPREAD, AIPlayer.KICKOUT_SPREAD))
 	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, 1.0), false)
@@ -728,7 +761,7 @@ func _pressure_cover_target(p: SimPlayer) -> Vector2:
 	var side := signf(p.pos.y - carrier.pos.y)
 	if side == 0.0:
 		side = 1.0 if p.jersey % 2 == 0 else -1.0
-	return AIBrain.cover_position(carrier.pos, own_goal, side)
+	return AIBrain.cover_position(carrier.pos, own_goal, side, _tactics(p).double_up)
 
 
 func _team_in_possession() -> int:
@@ -835,7 +868,8 @@ func _best_pass_target(p: SimPlayer) -> SimPlayer:
 	for t in _st.teammates_of(p):
 		if t == p or t.is_carrying:
 			continue
-		var score := AIBrain.pass_target_score(_pass_spot(p, t), p.pos, p.goal_centre, p.attack_dir, enemy_pos)
+		var score := AIBrain.pass_target_score(_pass_spot(p, t), p.pos, p.goal_centre, p.attack_dir, enemy_pos,
+				_tactics(p).kick_bias)
 		if score > best_score:
 			best_score = score
 			best = t
@@ -1087,7 +1121,7 @@ func _resolve_pickups() -> void:
 
 
 func _pick_up(p: SimPlayer) -> void:
-	_recorder.gathered(p.stats)
+	_recorder.gathered(p.stats, p.pos.x * p.attack_dir.x)
 	p.is_carrying      = true
 	p.steps_taken      = 0.0
 	p.has_bounced      = false
@@ -1135,7 +1169,8 @@ func _can_tackle(p: SimPlayer) -> bool:
 
 func _ai_attempt_tackle(defender: SimPlayer, victim: SimPlayer) -> void:
 	var roll := _st.rng.randf()
-	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability)
+	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability) \
+			* _tactics(defender).tackle_bite
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	if roll < perfect:
@@ -1144,6 +1179,7 @@ func _ai_attempt_tackle(defender: SimPlayer, victim: SimPlayer) -> void:
 		_knock_loose(defender, victim)
 	else:
 		var foul_chance := Referee.AI_FOUL_BEHIND if not _legal_tackle_angle(defender, victim) else Referee.AI_FOUL_FRONT
+		foul_chance *= Referee.foul_rate(_tactics(defender).tackle_bite)
 		if _st.rng.randf() < foul_chance:
 			defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
 			defender.stats.fouls += 1
@@ -1262,7 +1298,8 @@ func _check_keeper_save(prev: Vector2) -> void:
 	if gap == INF:
 		return
 	_save_rolled = true
-	if _st.rng.randf() >= Goalkeeping.save_chance(gap):
+	if _st.rng.randf() >= Goalkeeping.save_chance(gap,
+			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0):
 		return   # beaten — runs on to scoring
 	keeper.stats.saves += 1
 	b.is_goal_attempt = false
@@ -1386,6 +1423,7 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 func _award_kickout(team: int) -> void:
 	var keeper := _st.roster(team)[0]
 	_begin_set_piece(keeper.home_position, keeper, true)
+	_recorder.kickout(team)
 	_kickout_team = team   # after the set-piece call, which clears any pending mark
 
 
@@ -1416,7 +1454,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_play     = Play.SET_PIECE
 	_sp_timer = AI_SET_PIECE_DELAY + _st.rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_time  = 0.0
-	_sp_goes_long = _st.rng.randf() < AIBrain.LONG_KICKOUT_CHANCE
+	_sp_goes_long = _st.rng.randf() < _st.tactics_for(taker.team).long_kickouts
 	_sp_taker = taker
 	_kickout_team = -1
 	_recorder.ball_dead()
@@ -1608,5 +1646,5 @@ func _build_result() -> Dictionary:
 		"home_score": {"goals": _st.home_goals, "points": _st.home_points},
 		"away_score": {"goals": _st.away_goals, "points": _st.away_points},
 		"report": _recorder.up_to_date(_st.home_goals * 3 + _st.home_points,
-				_st.away_goals * 3 + _st.away_points),
+				_st.away_goals * 3 + _st.away_points, _st.squads),
 	}, _st.half, _penalties)

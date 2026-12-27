@@ -43,6 +43,14 @@ func show_player(career: Career, p: PlayerData, home: ClubData) -> void:
 		_refresh()
 
 
+## Go to what can be done about them, from the list of players.
+func focus_first() -> void:
+	for control: Control in [%Bid, %Offer, %FeeDown, %WageDown, %Scout]:
+		if control.is_visible_in_tree() and not control.disabled:
+			control.grab_focus()
+			return
+
+
 func _refresh() -> void:
 	var club := _career.managed_club
 	var talk := TransferRules.talk_with(_career, _player.id)

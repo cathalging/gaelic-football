@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="5"]
 [ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="6"]
 [ext_resource type="PackedScene" path="res://ui/career_start/join_view.tscn" id="join"]
+[ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
 [node name="PlayerStart" type="Control"]
 layout_mode = 3
@@ -254,6 +255,9 @@ layout_mode = 2
 size_flags_horizontal = 4
 custom_minimum_size = Vector2(280, 64)
 text = "Back"
+
+[node name="FocusKeeper" type="Node" parent="."]
+script = ExtResource("keeper")
 
 [connection signal="pressed" from="Margin/Page/SavesView/New/NewPlayer" to="." method="_on_new_player_pressed"]
 [connection signal="opened" from="Margin/Page/SavesView/SaveList" to="." method="_on_save_opened"]

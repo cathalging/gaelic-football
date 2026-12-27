@@ -82,6 +82,7 @@ res://
 ├── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
 │   ├── audio/             #   Python script that makes the sounds, and one that measures them
 │   ├── sprites/           #   Blender script for the players, Pillow script for the crowd
+│   ├── tactics/           #   measures what each tactical choice does
 │   └── ui/                #   draws the menu controls and builds the theme
 └── icon.svg
 ```
@@ -156,6 +157,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `RestartRun`   | `systems/data/restart_run.gd`   | One player's run at a kickout or free  |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
 | `MatchReport`  | `systems/data/match_report.gd`  | Scorers and every player's numbers     |
+| `TeamMatchStats` | `systems/data/team_match_stats.gd` | What a team did in a match, to show how its tactics worked |
 | `PlayerSeasonStats` | `systems/data/player_season_stats.gd` | A player's totals for a season |
 | `LeagueData`   | `systems/data/league_data.gd`   | One league's name and shape            |
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
@@ -420,20 +422,27 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `Inbox.answer()` carries out. Injuries and recoveries go through `Inbox.team_news()`, which keeps a week's in one message. For a new kind of question, add a constant and a case there.
 - **Lists of players** use `ui/player_table/`, and words about players come from `PlayerWords`.
 - **Line-up.** `ClubData.squad[0..14]` is the starting fifteen in formation order; the rest
-  are substitutes.
+  are substitutes. The screens say what a change is worth with `SquadRules.swap_change()`, and `MatchSquad.change_worth()`
+  during a match. What an attribute does is in `PlayerWords.WHAT_FOR`, which must stay true of the match.
 - **Tactics.** `TacticsData` holds a formation, duties, instructions and restart runs. Every way
   to change one is a `TacticsEdits` kind, which are `ManagerDecision` kinds too. `TacticsChoices`
-  has the three-way instructions; the middle option must match the `TacticsData` defaults.
+  has the three-way instructions; the middle option must match the `TacticsData` defaults. Only add one that
+  changes the match in both `MatchRunner` and the match scene, and say what it does in plain words. What each choice,
+  formation and role does is shown beside it from `TacticsEffects`, which is measured: when one changes, run
+  `tools/tactics/measure.gd` and put its numbers there. Never write an effect that wasn't measured.
   `ClubData.saved_tactics` holds named copies. AI clubs get a random style, and half of them a
   formation other than the traditional one, when a career starts.
 - **Tactics editor.** `ui/tactics_editor/` is handed a team and reports edits as a kind and numbers.
-  `PitchBoard` is the pitch, with `BoardSpot`s to pick up. Check with
+  `PitchBoard` is the pitch, with `BoardSpot`s to pick up, and `PracticePitch` a live match by `MatchRunner` with the
+  tactics being edited. Arrows for where players go come from `TeamPlanner.usual_spot()`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tactics_test_cli.gd`.
 - **Saving.** `CareerStore` writes every exported field of every resource it can reach, so
   new fields need no work. Renaming a field or class loses it from existing saves. If old saves need
   changing, raise `CareerStore.VERSION` and add a step to `CareerUpgrade`; `tests/saves/` keeps a save
   from each version to test with. Careers are saved after every round and every change, each in its own
-  file in `user://careers/`.
+  file in `user://careers/`. The hubs say so when `CareerManager.can_save` is false. Call `pause_background()` before changing
+  `save_path`, so that a change waiting to be saved goes to the career it was made in. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/saving_test_cli.gd`.
 - **A round.** A simulated managed match uses `MatchRunner`, on one background thread, in menus only:
   GDScript on two threads runs at well under half speed. Every other match uses the instant
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
@@ -471,6 +480,15 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   `PlayerData`, so never add them to `Career.clubs`. Ask `SeriesRules.team_of(career)` who the player is with this
   week, and use `managed_club` only for their club. Manager Careers have no teams there, and so no series.
 - **Growth.** Good matches raise `PlayerData.potential` and training closes the gap to it.
+- **Targets.** `MatchTargets` is what the manager asks for in the next match. It follows from the week and is never stored; the player
+  picks how much to go for (`PlayerLifeData.aim`). `fill_in()` puts it on the seat, and the HUD counts it. Its amounts come
+  from measured matches, so check them if the match balance changes. Instant results only have scores, so nothing else is judged there.
+- **People.** `PlayerCircle` gives them a friend and a rival at the club, who stay until somebody moves; call `catch_up()` when
+  squads have changed. Things that happen (`PlayerEvents.EVENTS`) are about those two, and `FROM` says who writes. A reporter's
+  question is one of those too: `Press` and its interviews are for managers.
+- **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
+- **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
+  tries and leaves `TrainingProgress` alone. Not offered while a career is shared between computers.
 - **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
   `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
 - **Decisions** are `PlayerDecisions` kinds, sent with `CareerManager.decide_as_player()`. `DecisionRules`
@@ -514,7 +532,9 @@ manager in charge; with no human seats as well, `is_watched()` is true and the A
   timeline. It never affects the match. `MatchRatings` turns them into a rating out of ten; if
   the match balance changes, keep each role averaging about 6.7. `WeekRules.file_report()`
   adds a report to `PlayerData.seasons` through `SeasonStats`, and keeps the whole of it only for
-  the managed club's matches. `MatchReportView` shows one.
+  the managed club's matches. `MatchReportView` shows one. `MatchReport.teams` counts what each team did
+  (`TeamMatchStats`), and `TacticsReview` puts that beside its instructions. A new instruction needs a number there
+  that shows whether it worked.
 
 Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.gd`.
 
@@ -639,7 +659,7 @@ tunables, with their home file:
   goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
 - **The keeper has to get there.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their
   position, reaction, dive, reach and save odds, for the played match and `MatchRunner`. No
-  ball out of reach is ever saved. `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
+  ball out of reach is ever saved. A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
   difficulty settings for goals. A square ball is only given from a set piece.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
@@ -728,7 +748,7 @@ tunables, with their home file:
   `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,
   empty for the standard ones, and edited on the tactics screen. Runs repeat until the kick, and each
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
-  are kept, set by `LONG_KICKOUT_CHANCE` and `KICKOUT_OPEN` in `AIBrain`. Check with
+  are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
   must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8

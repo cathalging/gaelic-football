@@ -18,6 +18,7 @@ size_flags_vertical = 3
 size_flags_stretch_ratio = 1.4
 theme_type_variation = &"SmallTree"
 hide_root = true
+focus_neighbor_bottom = NodePath("../Below/World/Ranking")
 
 [node name="Below" type="HBoxContainer" parent="."]
 layout_mode = 2

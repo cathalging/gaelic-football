@@ -20,7 +20,18 @@ const _HABITS: Array[Array] = [
 			["pour forward", "There will be space behind them when we win it."]],
 	[["play down the middle", "It will be crowded in there, so go around them."],
 			["spread the play wide", "There should be room through the middle."]],
+	[["work it by hand", "Expect them to come up the pitch in numbers."],
+			["kick it long to their forwards", "Our backs will have plenty to do in the air."]],
+	[["work the ball close before they shoot", "Pack the middle and be patient."],
+			["shoot on sight", "Get to them early, even far out."]],
+	[["tackle carefully", "You will get time to turn."], ["go in hard", "There are frees to be won."]],
+	[["leave their forwards up the pitch", "Mind the quick ball when they win it."],
+			["bring everybody back", "It will be crowded near their goal, so take your points."]],
+	[["take short kickouts", "Our forwards should push up on them."],
+			["drive their kickouts long", "Midfield has to win its share in the air."]],
 ]
+## So that a letter stays short.
+const _MOST_HABITS := 4
 const _MILESTONES: Array[int] = [10, 25, 50, 100, 150, 200]
 
 
@@ -104,7 +115,8 @@ static func style_of(tactics: TacticsData) -> String:
 		if option == TacticsChoices.MIDDLE:
 			continue
 		var habit: Array = _HABITS[choice][0 if option == 0 else 1]
-		habits.append(habit[0])
+		if habits.size() < _MOST_HABITS:
+			habits.append(habit[0])
 		if advice == "":
 			advice = " " + habit[1]
 	var shape := Formation.name_of(tactics)

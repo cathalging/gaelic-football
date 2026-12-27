@@ -38,8 +38,8 @@ const _UNFOCUSED := 0.6
 ## Potential gained for each mark above an average rating, over a whole match. Bad matches cost
 ## half as much, and it gets harder nearer the top.
 const _POTENTIAL_PER_MARK := 0.30
-const _TOP := 96
-const _LAST_LEARNS := 30        ## from this age good matches no longer do
+const TOP := 96
+const LAST_LEARNS := 30        ## from this age good matches no longer do
 const _USUAL_RATING := 6.7
 
 # ── Standing ───────────────────────────────────────────────────────────────────
@@ -191,10 +191,10 @@ static func train(career: Career, share: float, rating: float) -> void:
 		var marks := rating - _USUAL_RATING
 		var gain := marks * share * _POTENTIAL_PER_MARK * (1.0 if marks > 0.0 else 0.5)
 		if marks > 0.0:
-			gain *= clampf((_TOP - p.potential) / 25.0, 0.0, 1.0)
-			if p.age >= _LAST_LEARNS:
+			gain *= clampf((TOP - p.potential) / 25.0, 0.0, 1.0)
+			if p.age >= LAST_LEARNS:
 				gain = 0.0
-		p.potential = clampi(p.potential + _roll(gain, rng), 30, _TOP)
+		p.potential = clampi(p.potential + roll(gain, rng), 30, TOP)
 	if p.injury_weeks > 0:
 		return
 	var weeks := float(LeagueRules.last_round(career))
@@ -205,17 +205,18 @@ static func train(career: Career, share: float, rating: float) -> void:
 			closes = step[1]
 			break
 	var rate := _EFFORT_RATE[life.effort] * (1.0 + _COACH_RATE * life.helpers[Helper.COACH]) \
+			* PlayerBelongings.training_rate(life) * PlayerSession.rate(career) \
 			* lerpf(0.7, 1.15, share)
 	for attribute in PlayerFactory.ATTRIBUTES:
 		var weight := 1.0
 		if life.focus > 0:
 			weight = _FOCUSED if attribute == FOCUS_NAMES[life.focus].to_lower() else _UNFOCUSED
 		var change := gap * closes * rate * weight - PlayerGrowth.decline(p.age, attribute)
-		p.set(attribute, clampi(int(p.get(attribute)) + _roll(change / weeks, rng), 1, 99))
+		p.set(attribute, clampi(int(p.get(attribute)) + roll(change / weeks, rng), 1, 99))
 
 
 ## A number that is usually a fraction, as a whole one that is right on average.
-static func _roll(amount: float, rng: RandomNumberGenerator) -> int:
+static func roll(amount: float, rng: RandomNumberGenerator) -> int:
 	return floori(amount) + int(rng.randf() < amount - floorf(amount))
 
 
@@ -231,7 +232,9 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	life.last_week.clear()
 	life.talk_wait = maxi(life.talk_wait - 1, 0)
 	_judge(career, stats, rng)
+	PlayerCircle.after_week(career, appearances, _rng(career, "circle"))
 	_spend_week(career, rng)
+	PlayerBelongings.after_week(career)
 	_pay(career, 1)
 	PlayerEvents.after_week(career, stats)
 	PlayerDeals.after_week(career)
@@ -244,8 +247,9 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 	var p := career.controlled_player
 	var life := career.player_life
 	var trust_before := p.trust
+	var target := MatchTargets.judge(career, stats, _rng(career, "target"))
 	var trust := (50 - p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort]
-	var fame := -life.fame * _FAME_FADES
+	var fame := -life.fame * _FAME_FADES * PlayerBelongings.fame_fades(life)
 	if stats != null:
 		var share := clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
 		trust += (stats.rating - _USUAL_RATING) * _TRUST_PER_MARK * maxf(share, 0.4)
@@ -258,11 +262,13 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 		fame += 0.7
 	if life.wants_move:
 		trust -= 0.8
-	p.trust = clampi(p.trust + _roll(trust, rng), 0, 100)
-	life.fame = clampi(life.fame + _roll(fame, rng), 0, 100)
+	p.trust = clampi(p.trust + roll(trust, rng), 0, 100)
+	life.fame = clampi(life.fame + roll(fame, rng), 0, 100)
 	if stats != null:
 		life.last_week.append(_result_text(career))
 		life.last_week.append(_match_text(stats))
+		if target != "":
+			life.last_week.append(target)
 	if absi(p.trust - trust_before) >= 2:
 		life.last_week.append("The manager thinks %s of you." % ("more" if p.trust > trust_before else "less"))
 
@@ -315,7 +321,8 @@ static func _spend_week(career: Career, rng: RandomNumberGenerator) -> void:
 ## Wages and sponsors in, helpers out. Helpers who can't be paid leave.
 static func _pay(career: Career, weeks: int) -> void:
 	var life := career.player_life
-	life.savings += (career.controlled_player.wage + sponsorship(life) - helpers_cost(life)) * weeks
+	life.savings += (career.controlled_player.wage + sponsorship(life) + PlayerBelongings.income(life) \
+			- helpers_cost(life)) * weeks
 	if life.savings < 0:
 		life.savings = 0
 		life.helpers.fill(0)
@@ -328,6 +335,7 @@ static func _pay(career: Career, weeks: int) -> void:
 static func _end_season(career: Career) -> void:
 	var p := career.controlled_player
 	var club := career.managed_club
+	PlayerCircle.end_season(career)
 	var record := PlayerCareerRecord.new()
 	record.season = career.season
 	record.club_name = club.club_name
@@ -343,6 +351,8 @@ static func _end_season(career: Career) -> void:
 			record.assists += total.assists
 			marks += total.rating_total
 	record.caps = _caps_this_season(career)
+	record.targets_met = career.player_life.targets_met
+	career.player_life.targets_met = 0
 	record.average = roundf(marks / maxi(record.appearances, 1) * 100.0) / 100.0
 	record.honours = AwardRules.give(career)
 	career.player_life.records.append(record)
@@ -360,3 +370,8 @@ static func _rng(career: Career, purpose: String) -> RandomNumberGenerator:
 static func seed_for(career: Career, purpose: String) -> int:
 	var whose := "player " if career.seat == 0 else "player %d " % career.seat
 	return hash([career.career_seed, career.season, career.current_round, whose + purpose])
+
+
+## The same number all season.
+static func seed_for_season(career: Career, purpose: String) -> int:
+	return hash([career.career_seed, career.season, career.seat, purpose])

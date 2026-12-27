@@ -27,7 +27,8 @@ const BACKING_PAD := 10.0
 # Per-seat player panels (bottom-left, stacked) — a colour-coded label
 # per human seat, so players can be told apart. Built by setup_player_hud.
 const PHUD_W     := 168.0
-var _player_panels: Array = []   # [{root: Control}]
+var _player_panels: Array = []   # [{root: Control, target: Label}]
+const C_TARGET_MET := Color(0.45, 0.95, 0.45)
 
 # Minimap (bottom-right).
 const MINIMAP_W := 240.0
@@ -345,8 +346,22 @@ func setup_player_hud(slots: Array) -> void:
 		label.add_theme_color_override("font_color", slot.marker_color)
 		root.add_child(label)
 
+		var target := Label.new()
+		target.add_theme_font_size_override("font_size", 20)
+		target.position.x = label.get_combined_minimum_size().x + 18.0
+		root.add_child(target)
+
 		$UIRoot.add_child(root)
-		_player_panels.append({"root": root})
+		_player_panels.append({"root": root, "target": target})
+
+
+## Beside a seat's name: what they are to do in the match, and how much of it is done.
+func set_target(seat: int, text: String, is_met: bool) -> void:
+	var label: Label = _player_panels[seat]["target"]
+	if label.text == text:
+		return
+	label.text = text
+	label.add_theme_color_override("font_color", C_TARGET_MET if is_met else Color.WHITE)
 
 
 # ── Minimap ──────────────────────────────────────────────────────────────────--
