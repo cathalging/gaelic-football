@@ -6,7 +6,7 @@ extends VBoxContainer
 
 signal ordered(kind: String, numbers: Array[int])
 
-const PITCH_WIDTH := 860.0
+const PITCH_WIDTH := 800.0
 const HINT := "Press a player, then a substitute to bring on or another player to switch with."
 
 var _squad: MatchSquad = null
