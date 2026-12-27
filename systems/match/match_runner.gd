@@ -215,6 +215,7 @@ func _tick_live(dt: float) -> void:
 	if _restart_runs != null and (_st.ball.carrier != null or not _restart_runs.advance(dt, false)):
 		_restart_runs = null
 	_update_possession_age(dt)
+	_keep_halves()
 	_update_ball_chasers()
 	_ai_tackles()
 	if _play != Play.LIVE:
@@ -771,6 +772,24 @@ func _launch_shot(dir: Vector2, power: float, is_goal: bool, bend := 0.0) -> voi
 # ── Off-the-ball movement (mirrors AIPlayer._off_ball_target & friends) ───────────--
 
 func _off_ball_target(p: SimPlayer) -> Vector2:
+	return HalfwayRule.keep(_free_off_ball_target(p), p.half_order, p.attack_dir.x)
+
+
+## Have both teams keep enough players in each half (mirrors match_scene._keep_halves).
+func _keep_halves() -> void:
+	for team in 2:
+		var roster := _st.roster(team)
+		var progress := PackedFloat32Array()
+		var is_busy := PackedByteArray()
+		for p: SimPlayer in roster:
+			progress.append(p.pos.x * p.attack_dir.x)
+			is_busy.append(int(p.is_carrying or p.is_ball_chaser))
+		var orders := HalfwayRule.orders(progress, is_busy)
+		for i in roster.size():
+			(roster[i] as SimPlayer).half_order = orders[i]
+
+
+func _free_off_ball_target(p: SimPlayer) -> Vector2:
 	if p.is_press_support:
 		return _pressure_cover_target(p)
 	if _restart_runs != null and not p.is_keeper:
@@ -1560,6 +1579,7 @@ func _tick_set_piece(dt: float) -> void:
 	if _sp_taker.is_carrying:
 		_st.ball.pos = _sp_taker.pos
 	_update_possession_age(dt)
+	_keep_halves()
 	_restart_runs.advance(dt, true)
 	# Everyone but the taker may move and set up; opponents are held at the retreat line.
 	for p in _acting:

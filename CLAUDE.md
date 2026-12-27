@@ -767,6 +767,9 @@ tunables, with their home file:
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
   are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.
+- **Three in each half.** `HalfwayRule` (`systems/match/halfway_rule.gd`) gives AI players a `half_order`, so that their
+  team keeps three outfielders in each half whatever a person does. It only bends `_off_ball_target()`, and nobody is
+  ever penalised. The usual formation never needs it.
 - **Solo and go.** `SoloAndGo` (`systems/match/solo_and_go.gd`) says which frees can be played to yourself and when an
   AI does. The taker keeps the ball and the match goes live; the opposition's usual 13 m is the head start.
 - **Kickouts** follow `KickoutRules` (`systems/match/kickout_rules.gd`): from the 20 m line, and out of the arc before

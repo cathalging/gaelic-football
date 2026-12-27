@@ -580,6 +580,19 @@ func _update_team_phases(delta: float) -> void:
 		for player in roster:
 			(player as AIPlayer).team_phase = phase
 			(player as AIPlayer).possession_age = _phase_possession_age
+		_keep_halves(roster)
+
+
+## Have a team keep enough players in each half.
+func _keep_halves(roster: Array) -> void:
+	var progress := PackedFloat32Array()
+	var is_busy := PackedByteArray()
+	for ai: AIPlayer in roster:
+		progress.append(ai.global_position.x * ai._attack_dir.x)
+		is_busy.append(int(ai.is_human_controlled or ai.is_carrying or ai.is_ball_chaser))
+	var orders := HalfwayRule.orders(progress, is_busy)
+	for i in roster.size():
+		(roster[i] as AIPlayer).half_order = orders[i]
 
 
 func _process(delta: float) -> void:

@@ -103,6 +103,10 @@ it is worth **two points**, from play or from a free. A 45 is always worth one.
 - From out there a shot strays more. With room, an average player who aims well scores about half of
   them and a very good shooter about three in four. A free is easier, with time to line it up.
 
+### Three in each half
+A team has to keep three outfield players in each half. Your team-mates see to it: if you bring a forward back
+over halfway, somebody else goes up. You are never penalised for it.
+
 ### Solo and go
 At a free, press **solo** instead of kicking and you play the ball to yourself and run. The other side have been
 moved back 13 metres and can't tackle you for the first few steps.

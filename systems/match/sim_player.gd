@@ -25,6 +25,7 @@ var has_target := false
 
 var is_carrying := false
 var is_ball_chaser := false
+var half_order := 0             # mirrors AIPlayer.half_order
 var is_press_support := false
 var steps_taken := 0.0
 var has_bounced := false
