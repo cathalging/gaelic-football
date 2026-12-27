@@ -72,6 +72,8 @@ static func call_up_problem(career: Career, county: ClubData, p: PlayerData) -> 
 		return "They can't be called up."
 	if county.squad.size() >= LARGEST_PANEL:
 		return "Your panel is full at %d players." % LARGEST_PANEL
+	if club.goodwill < ClubTerms.BAD:
+		return "%s won't give you anybody else. Let them have a player when they ask, and they may come round." % club.club_name
 	return ""
 
 
@@ -81,6 +83,7 @@ static func call_up(career: Career, county: ClubData, player_id: int) -> bool:
 			if p.id == player_id and call_up_problem(career, county, p) == "":
 				county.squad.append(p)
 				p.morale = mini(p.morale + _CALL_UP_MORALE, 100)
+				ClubTerms.called_up(club)
 				return true
 	return false
 
@@ -103,6 +106,7 @@ static func drop(career: Career, county: ClubData, player_id: int) -> bool:
 		return false
 	var p := county.squad[place]
 	SquadRules.remove(county, p)
+	ClubTerms.dropped(club_of(career, p))
 	p.morale = maxi(p.morale + _DROPPED_MORALE, 0)
 	p.promised_starts = 0
 	p.promise_weeks = 0
@@ -241,6 +245,7 @@ static func forget_unmanaged(career: Career) -> void:
 ## the best of the clubs' players, and at each club a youngster follows everyone who retires.
 static func turn_over(career: Career, county: ClubData, rng: RandomNumberGenerator) -> void:
 	for club in of_county(career, county):
+		ClubTerms.new_season(club)
 		for i in club.squad.size():
 			var p := club.squad[i]
 			if p.age + 1 < PlayerGrowth.RETIRES_AT:
