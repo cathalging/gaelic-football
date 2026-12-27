@@ -35,6 +35,8 @@ const SCENE_SETTINGS    := "res://ui/settings/settings.tscn"
 const SCENE_TUTORIAL    := "res://ui/tutorial/tutorial.tscn"
 const SCENE_TRAINING    := "res://scenes/training/training_ground.tscn"
 const SCENE_MATCH       := "res://scenes/match/MatchScene.tscn"
+const SCENE_GUEST_MATCH := "res://scenes/match/guest_match.tscn"
+const SCENE_LIVE_SETUP  := "res://ui/live_setup/live_setup.tscn"
 const SCENE_MATCH_SETUP := "res://ui/match_setup/match_setup.tscn"
 const SCENE_CAREER_START := "res://ui/career_start/career_start.tscn"
 const SCENE_CAREER_HUB   := "res://ui/career_hub/career_hub.tscn"
@@ -50,6 +52,15 @@ var career_mode: CareerMode = CareerMode.NONE
 ## even if opened directly (isolated testing).
 var match_config: MatchConfig = MatchConfig.single_player()
 
+
+## The other computers in the match being played, or null when it is only here. See MatchLine.
+var match_line: MatchLine = null
+
+## The friends at other computers for matches outside a career, or null.
+var live_session: LiveSession = null
+
+## Why a match between computers came to an end, for the next screen to show once.
+var parting_words := ""
 
 ## The match the lobby is for, or null for a Quick Play one with sides made up at kick-off.
 var lobby_match: MatchConfig = null
@@ -85,7 +96,10 @@ func open_career_hub() -> void:
 
 ## Leave the match scene for wherever it was started from.
 func leave_match() -> void:
-	if career_mode != CareerMode.NONE:
+	match_line = null
+	if live_session != null:
+		open_live_setup()
+	elif career_mode != CareerMode.NONE:
 		open_career_hub()
 	else:
 		return_to_main_menu()
@@ -120,6 +134,30 @@ func open_match_setup() -> void:
 	change_scene(SCENE_MATCH_SETUP)
 
 
+## Open the lobby for a match with friends at other computers.
+func open_live_setup() -> void:
+	career_mode = CareerMode.NONE
+	_set_state(State.MATCH_SETUP)
+	change_scene(SCENE_LIVE_SETUP)
+
+
+## Host matches for friends, or be ready to join one. The old session, if any, is over.
+func new_live_session() -> LiveSession:
+	close_live_session()
+	live_session = LiveSession.new()
+	live_session.match_started.connect(join_live_match)
+	live_session.ended.connect(func(_why: String) -> void: close_live_session())
+	add_child(live_session)
+	return live_session
+
+
+func close_live_session() -> void:
+	match_line = null
+	if live_session != null:
+		live_session.close()
+		live_session = null
+
+
 ## Open the lobby for a match between two managers in a career. Everything but who plays is
 ## already in `config`.
 func open_match_lobby(config: MatchConfig) -> void:
@@ -132,6 +170,44 @@ func open_match_lobby(config: MatchConfig) -> void:
 ## load and spawns one PlayerInput per seat. Called by the setup lobby. The difficulty comes
 ## from the settings here, so nothing that starts a match has to think of it.
 func start_match(config: MatchConfig) -> void:
+	match_line = null
+	_open_match(config)
+
+
+## Start a match with everybody in live_session, which is run here.
+func start_live_match() -> void:
+	var config := live_session.make_match()
+	match_line = live_session.line
+	_open_match(config)
+	live_session.tell_start(config)
+
+
+## Show a match that runs at another computer.
+func join_live_match(config: MatchConfig, line: MatchLine) -> void:
+	get_tree().paused = false
+	match_line = line
+	match_config = config
+	_set_state(State.MATCH)
+	change_scene(SCENE_GUEST_MATCH)
+
+
+## A match at another computer is over before its time, and why.
+func end_live_match(why: String) -> void:
+	parting_words = why
+	if career_mode == CareerMode.NONE:
+		match_line = null
+		open_live_setup()
+	else:
+		leave_match()
+
+
+## Leave a match at another computer while it goes on.
+func quit_live_match() -> void:
+	close_live_session()
+	leave_match()
+
+
+func _open_match(config: MatchConfig) -> void:
 	match_config = config if config != null else MatchConfig.single_player()
 	# Difficulty is for people on the pitch. A watched match plays like a simulated one.
 	match_config.difficulty = Difficulty.Level.NORMAL if match_config.is_watched() \

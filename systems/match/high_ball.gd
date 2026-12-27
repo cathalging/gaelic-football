@@ -50,6 +50,8 @@ const PUNCH_OPEN    := 40.0  # … who has this much room
 var spot := Vector2.ZERO
 var heading := Vector2.ZERO
 var time_left := 0.0
+## Seconds to wait past LATE for the press of somebody at another computer.
+var patience := 0.0
 
 var _teams: PackedInt32Array
 var _ai_offsets: PackedFloat32Array   # seconds from IDEAL at which each player presses, if an AI
@@ -96,11 +98,11 @@ func is_catch_on() -> bool:
 
 
 ## A player goes for the ball now. Each gets one go; returns false if it is used up or the ball
-## is still too far off.
-func press(player: int, punch: bool) -> bool:
-	if not is_open() or _offsets.has(player):
+## is still too far off. `seconds_ago` is for a press that took time to arrive.
+func press(player: int, punch: bool, seconds_ago := 0.0) -> bool:
+	if time_left + seconds_ago > OPENS or _offsets.has(player):
 		return false
-	_offsets[player] = IDEAL - time_left
+	_offsets[player] = IDEAL - time_left - seconds_ago
 	_punches[player] = punch
 	return true
 
@@ -151,7 +153,7 @@ func is_contested(team: int, positions: PackedVector2Array) -> bool:
 ## `landed` with nobody in reach or no contest. `able` holds the players who could take the ball.
 func settle(landed: bool, able: PackedInt32Array, positions: PackedVector2Array,
 		rng: RandomNumberGenerator) -> Dictionary:
-	if not landed and time_left > IDEAL - LATE:
+	if not landed and time_left > IDEAL - LATE - patience:
 		return _result(Outcome.NONE, -1)
 	var there: Array[int] = []
 	for i in able:

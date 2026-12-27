@@ -46,6 +46,7 @@ var _one_shot: StringName = &""
 var _time := 0.0            # position in the one-shot, in frames
 var _phase := 0.0           # position in the looping animation, 0..1
 var _moving := false
+var _own_direction := 0     # for run_on()
 var _locked_facing := Vector2.ZERO   # a strike keeps facing the way the ball went
 var _since_flying := INF
 
@@ -100,6 +101,17 @@ func unpack(pose: int) -> void:
 	frame      = (pose >> 1) & 7
 	direction  = (pose >> 4) & 7
 	anim       = PlayerFrames.ANIMATIONS[pose >> 7]
+
+
+## After unpack(): if they are only running or standing, do so the way `p` is moving now.
+func run_on(p: AIPlayer, delta: float) -> void:
+	if anim not in [&"idle", &"run", &"carry", &"carry_run", &"jockey"] or _is_winding_up(p):
+		return
+	var speed := p.velocity.length()
+	_moving = speed > (RUN_STOP if _moving else RUN_START)
+	_choose_loop(p, speed, delta)
+	_own_direction = turned(_own_direction, _visual_facing(p))
+	direction = _own_direction
 
 
 # ── One-shots ─────────────────────────────────────────────────────────────────

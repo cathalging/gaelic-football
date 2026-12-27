@@ -165,6 +165,16 @@ screen, where each device joins for itself:
 Up to **4 players** can join, on either team in any split. The keyboard and mouse count as
 one player: with a mouse, click a team to join it or to move there. In the match each player has their own marker colour, and a stamina bar at their player's feet.
 
+### A friend's computer
+
+**Friend's Computer**, on the same screen, is a match between two to four computers with one person at each.
+One person presses **Host** and tells the others the address and code shown. They type them in and press
+**Join**. Everybody picks a team, the host starts, and the match is played on the host's computer. Either
+menu (**Esc / Start**) stops the match for everybody. If somebody leaves, the computer plays on for them; if the
+host leaves, it is over. It uses UDP port 24642, which Windows may ask the host to allow.
+
+Between two houses, see "Playing over the internet" in `docs/career-design.md`.
+
 ---
 
 ## Training Ground

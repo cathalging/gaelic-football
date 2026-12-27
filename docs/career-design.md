@@ -229,11 +229,12 @@ network that is all it takes. From another house, something has to let the conne
 Recommended: a private network app now, and Steam if the game is ever released there. The connection is
 not encrypted by the game, which is one more reason to prefer the first over an open port.
 
-**Live matches between computers.** Looks possible, and hasn't been started, because it is Cathal's choice.
-The connection, joining and seats exist already. The figures here are estimates from reading the code.
+**Live matches between computers.** A match on its own is built (Quick Play, *Friend's Computer*), with the delay
+hidden. How it works is in CLAUDE.md. Next are the meetings in shared careers. It has been tried with two copies of
+the game on one computer over a connection made slow, never between two real ones. The plan it was built from:
 
 *How it would work.* The host's computer runs the match as it does now. Guests send what they press, and get
-back where everyone is, thirty times a second, which their screen draws. The other way, where every computer
+back where everyone is, sixty times a second, which their screen draws. The other way, where every computer
 runs the whole match from the same presses, needs less traffic but every computer must get exactly the same
 sums. Godot's physics doesn't promise that between different computers, so one small difference would leave two
 different matches.
@@ -241,21 +242,14 @@ different matches.
 | Part | What it takes | Size |
 |---|---|---|
 | Presses from another computer | `PlayerInput` is already the only way in, one for each person. A version that is filled from messages. The mouse has to be sent as a spot on the pitch, not on the screen | Small |
-| The state of the match | Positions, what each player is doing, the ball, score, clock and rings, packed small: about 400 bytes, so about 12 KB/s for each guest | Medium |
+| The state of the match | Positions, what each player is doing, the ball, score, clock and rings, packed small: about 400 bytes, so about 25 KB/s for each guest | Medium |
 | A match that only draws | `match_scene.gd` and `ai_player.gd` decide and draw in the same scripts. Guests need the drawing without the deciding, so the two have to be told apart in both. The animation, sounds and crowd only watch the match, which helps | Large, and the main risk |
 | Hiding the delay | Guests see everything a little late. Their own player's running can be shown at once and corrected after. Tackles and high balls are judged on timing, so the host has to judge a press by what the guest saw when they pressed | Medium, then a lot of trying it out |
 | Around the match | Starting together, pausing, half time, somebody dropping out (the computer takes over their player), results filed once | Medium |
 
-*In what order.* First a Quick Play match between two computers, host against guest, on one home network, with
-no hiding of the delay. That shows whether it feels good enough before anything is built around it. Then the
-delay, then careers. Expect it to be the largest job yet, larger than sharing careers was.
-
 *What it wouldn't do.* The guest is always a little behind the host, so a tight match is slightly unfair to
 them. On one home network it should hardly show. Between houses it depends on their broadband. It needs no
 outside servers, and friends join by the same address as now.
-
-*Recommended.* Play some shared careers first. If simulating the meetings is what everyone complains about,
-build the Quick Play trial.
 
 ### 7. Club and County — under way
 
