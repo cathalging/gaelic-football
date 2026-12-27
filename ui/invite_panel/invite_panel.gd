@@ -45,6 +45,8 @@ func show_invite(invite: MatchInvite) -> void:
 					else "%s\nFinish your week to have it simulated, or ask again." % invite.why
 			%Close.text = "OK"
 	_keep_focus_inside()
+	if invite.kind == MatchInvite.Kind.WAITING:
+		%Close.grab_focus()   # pressing Play twice must not start it without them
 
 
 ## The arrows must not reach the screen behind.
