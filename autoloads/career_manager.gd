@@ -227,6 +227,8 @@ func play_match(seat: MatchPlayerSlot) -> void:
 		return
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
+	if seat.player_id != 0:
+		MatchTargets.fill_in(active_career, seat)
 	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat,
 			ChampionshipRules.ending_of(_playing), _occasion())
 
@@ -238,6 +240,7 @@ func play_match_together(slots: Array[MatchPlayerSlot]) -> void:
 		return
 	for slot in slots:
 		slot.team = int(_playing.away.squad.any(func(p: PlayerData) -> bool: return p.id == slot.player_id))
+		MatchTargets.fill_in(active_career, slot)
 	MatchEngine.play_as_players(_playing.home, _playing.away, _playing.match_seed, slots, _occasion())
 
 
@@ -274,6 +277,21 @@ func _must_choose_club() -> bool:
 
 func _managed_side() -> int:
 	return 0 if _playing.home == SeriesRules.team_of(active_career) else 1
+
+
+## Go to the training ground for this week's session in a Player Career.
+func start_session() -> void:
+	if PlayerSession.can_train(active_career):
+		pause_background()
+		GameManager.open_session(PlayerSession.drill(active_career), active_career.controlled_player,
+				active_career.managed_club)
+
+
+## Back from the training ground, with this many good tries, or -1 if they never started.
+func finish_session(score: int) -> void:
+	if score >= 0:
+		decide_as_player(PlayerDecisions.TRAIN, [score])
+	GameManager.open_career_hub()
 
 
 ## In a Player Career with one person, go through weeks without a match for them, until there is

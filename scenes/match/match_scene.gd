@@ -724,6 +724,8 @@ func _setup_slots() -> void:
 		pi.marker_color  = SEAT_COLORS[i % SEAT_COLORS.size()]
 		pi.label         = slot_data.person if slot_data.person != "" else "P%d" % (i + 1)
 		pi.player_id     = slot_data.player_id
+		pi.target        = slot_data.target
+		pi.target_amount = slot_data.target_amount
 		add_child(pi)
 		if pi.player_id != 0:
 			for p in _club_of(pi.team).squad:
@@ -2820,6 +2822,19 @@ func _all_players() -> Array:
 func _update_hud_indicators() -> void:
 	var carrier := _current_carrier()
 	_hud.set_possession(carrier.team if carrier else -1)
+	_show_targets()
+
+
+## How the people who play as one player are doing with what the manager asked of them.
+func _show_targets() -> void:
+	for i in _slots.size():
+		var seat := _slots[i] as PlayerInput
+		if seat.target == MatchTargets.Kind.NONE or seat.controlled == null or (seat.controlled as AIPlayer).is_puppet:
+			continue
+		var done := MatchTargets.done(seat.target, (seat.controlled as AIPlayer).stats)
+		var is_met := done >= seat.target_amount
+		_hud.set_target(i, "%s: %s" % [MatchTargets.text(seat.target, seat.target_amount),
+				"done!" if is_met else "%d so far" % done], is_met)
 
 
 # ── Slow-motion goal replay ──────────────────────────────────────────────────────

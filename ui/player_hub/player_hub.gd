@@ -18,6 +18,7 @@ var _is_asking := false
 	%InboxButton: %InboxPanel,
 	%WeekButton: %WeekPanel,
 	%MeButton: %MePanel,
+	%LifeButton: %LifePanel,
 	%HistoryButton: %HistoryPanel,
 	%TeamButton: %TeamPanel,
 	%TableButton: %TablePanel,
@@ -38,6 +39,9 @@ func _ready() -> void:
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
 	%HomePanel.reopen_requested.connect(CareerManager.reopen_turn)
+	%HomePanel.aim_chosen.connect(func(level: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.SET_AIM, [level]))
+	%HomePanel.session_requested.connect(CareerManager.start_session)
 	%HomePanel.skip_requested.connect(CareerManager.skip_to_match)
 	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
@@ -52,6 +56,8 @@ func _ready() -> void:
 		CareerManager.decide_as_player(PlayerDecisions.PLAN_WEEK, [focus, effort, free_time]))
 	%WeekPanel.helper_chosen.connect(func(helper: int, level: int) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.SET_HELPER, [helper, level]))
+	%LifePanel.wanted.connect(func(thing: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.BUY, [thing]))
 	%MePanel.games_requested.connect(_ask.bind(PlayerDecisions.ASK_FOR_GAMES))
 	%MePanel.loan_requested.connect(_ask.bind(PlayerDecisions.ASK_FOR_LOAN))
 	%MePanel.leave_requested.connect(func(wants_to: bool) -> void:
@@ -98,10 +104,11 @@ func _refresh() -> void:
 		%Season.text = NOT_SAVED
 	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
 			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
-				return not m.is_ready and m != career.managers[career.seat]))
+				return not m.is_ready and m != career.managers[career.seat]),
+			not CareerManager.is_sharing() and not CareerManager.is_guest())
 	%TeamPanel.own_player = career.controlled_player
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
-	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %HistoryPanel, %TablePanel,
+	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %LifePanel, %HistoryPanel, %TablePanel,
 			%FixturesPanel, %StatsPanel]:
 		panel.show_career(career)
 	_show_people(career)

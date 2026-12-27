@@ -193,6 +193,9 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
 - [x] Growth, contracts, transfers, loans, helpers, sponsors, awards and retiring
 - [x] Call-ups: a World Series after the cup, for the four provinces and four other countries, picked
       from every club. In Player Careers only, so managers' seasons are as long as before.
+- [x] Something to aim for each match: a target from the manager, counted on screen as they play
+- [x] A life outside it: a friend and a rival at the club, reporters, signed messages, and things to buy
+- [x] A training session to play each week, on the training ground
 - [ ] Goalkeepers. The match has no way to play as one for long.
 - [x] A few people with a player each in one career, at one computer. They take turns, and play the same
       match together when they meet or are team-mates.

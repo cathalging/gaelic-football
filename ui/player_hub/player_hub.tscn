@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://ui/player_hub/week_panel.tscn" id="week"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/me_panel.tscn" id="me"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/history_panel.tscn" id="history"]
+[ext_resource type="PackedScene" path="res://ui/player_hub/life_panel.tscn" id="life"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/squad_panel.tscn" id="team"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/table_panel.tscn" id="table"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/fixtures_panel.tscn" id="fixtures"]
@@ -105,6 +106,14 @@ custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "You"
 
+[node name="LifeButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
+toggle_mode = true
+text = "Life"
+
 [node name="HistoryButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -191,6 +200,11 @@ layout_mode = 2
 visible = false
 
 [node name="MePanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("me")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="LifePanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("life")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

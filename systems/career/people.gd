@@ -6,6 +6,7 @@ extends RefCounted
 
 ## A job at a club, and what it is called. CHAIR is of a county's board or a professional club's.
 const CHAIR := "Chairperson"
+const MANAGER := "Manager"          ## of a club that no person runs
 const ASSISTANT := "Assistant manager"
 const COACH := "Coach"
 const PHYSIO := "Physio"
