@@ -286,6 +286,9 @@ var stamina := 1.0
 var is_set_piece_taker := false
 ## Taking a penalty in a shoot-out: every kick is for a goal, and there is no pass.
 var goals_only := false
+## A person in goal for a penalty in a shoot-out: they keep to the line and dive when told to,
+## where any other keeper goes for a shot by themselves.
+var keeps_line := false
 
 ## Set by match_scene while a human holds the ball: the team-mate the kick preview says will
 ## gather the pass, or null.
@@ -535,7 +538,9 @@ func _physics_process(delta: float) -> void:
 		redraw()
 		return
 
-	if is_keeper and not is_carrying and _go_for_shot(delta):
+	if keeps_line and is_human_controlled:
+		_keep_line()
+	elif is_keeper and not is_carrying and _go_for_shot(delta):
 		pass   # a keeper goes for a shot by themselves, even if a person has them
 	elif is_human_controlled:
 		_update_aim()
@@ -877,6 +882,34 @@ func _go_for_shot(delta: float) -> bool:
 	elif meeting.z > 0.0:
 		_move_toward(Vector2(meeting.x, meeting.y), Goalkeeping.SPEED, delta)
 	return true
+
+
+## A person facing a penalty: edge along the line, or dive the way they are steering. Holding the
+## button first and then choosing a side works too.
+func _keep_line() -> void:
+	var across := input.move_vector().y if input != null else 0.0
+	if absf(across) > 0.3 and input.pressed("tackle"):
+		dive(Vector2(0.0, signf(across) * Goalkeeping.DIVE_SPEED))
+		return
+	facing   = _attack_dir
+	velocity = Vector2(0.0, across * Goalkeeping.LINE_SPEED)
+	if absf(global_position.y) >= Goalkeeping.GUARD_MAX_Y and velocity.y * global_position.y > 0.0:
+		velocity = Vector2.ZERO
+
+
+## Draw the leg back for a shot, `seconds` into charging it. For a taker whose kick is timed by
+## somebody else: call it every frame, then strike().
+func wind_up(seconds: float) -> void:
+	_ai_kick   = KickForecast.GOAL
+	_ai_kick_t = seconds
+
+
+## Shoot for goal at `spot`.
+func strike(spot: Vector2) -> void:
+	_ai_kick     = &""
+	is_carrying  = false
+	_carry_timer = 0.0
+	_shoot_ball(global_position.direction_to(spot), _ai_shot_power(true), true)
 
 
 ## Pursuit speed: a full sprint for a loose ball (a 50/50 race), but only a gentle

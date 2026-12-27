@@ -17,8 +17,9 @@ const C_RING := Color(1.0, 0.85, 0.2)
 ## Drills in the order they are best learnt.
 var drills: Array[Drill] = [
 	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(), SetPieceDrill.free_kick(),
+	PenaltyDrill.taking(),
 	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
-	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), SetPieceDrill.kickout(),
+	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
 	GameDrill.attack(), GameDrill.defend(),
 ]
 var drill: Drill = null
@@ -191,6 +192,16 @@ func start_kickout() -> void:
 	_kickout_pending = false   # a mark would be another free, and the drill ends at the catch
 
 
+## A penalty as in a shoot-out: for the person's team, or for them to save. Whoever takes it is
+## second in their team, after the keeper.
+func start_penalty(is_ours: bool) -> void:
+	_shootout = Shootout.new()
+	_shootout.first = 0 if is_ours else 1
+	_shootout.takers = [[1], [1]]
+	_play_state = Play.SHOOTOUT
+	_place_penalty()
+
+
 ## Turn `player` towards the corner they would shoot for.
 func face_goal(player: AIPlayer) -> void:
 	player.facing = player.global_position.direction_to(player._goal_aim_point())
@@ -262,7 +273,9 @@ func open_drill(chosen: Drill) -> void:
 func _start_attempt() -> void:
 	_cancel_tackles()
 	_close_foul()
-	if _play_state == Play.SET_PIECE:
+	if _play_state == Play.SHOOTOUT:
+		_leave_penalty()
+	if _play_state in [Play.SET_PIECE, Play.SHOOTOUT]:
 		_resume_play()
 	_set_restart_runs(null)
 	_hud.clear_status()
@@ -285,6 +298,17 @@ func _start_attempt() -> void:
 	_is_trying = true
 	%Verdict.text = ""
 	_show_drill()
+
+
+## Put back what a penalty changes about the players and the view.
+func _leave_penalty() -> void:
+	_camera.zoom = Vector2.ONE * _play_zoom()
+	for p in _all_players():
+		var ai := p as AIPlayer
+		ai.goals_only = false
+		ai.keeps_line = false
+		ai.cancel_windup()
+		ai.attack_end(1.0 if ai.team == 0 else -1.0)
 
 
 func _end_attempt(words: String, colour: Color, beat: float) -> void:
@@ -396,3 +420,16 @@ func _blow_whistle(_event: String, _label: String, team: int, _spot: Vector2, _g
 		return
 	_audio.play(&"whistle_foul")
 	drill.on_foul(team != trainee.team)
+
+
+func _judge_penalty(is_goal: bool, miss: String) -> void:
+	_penalty_judged = true
+	_penalty_time = 0.0
+	_ball.in_net = is_goal
+	if _is_trying:
+		drill.on_penalty(is_goal, miss)
+
+
+## The drill says when the next one is.
+func _next_penalty() -> void:
+	pass
