@@ -1,7 +1,8 @@
 class_name PracticePitch
 extends PitchBoard
-## PracticePitch — a practice match, played by MatchRunner with the tactics being edited against a
-## team that is balanced in everything, so that a change can be seen at once. Every player on both
+## PracticePitch — a practice match, played by MatchRunner with the tactics being edited, so that
+## a change can be seen at once. The other team is balanced in everything, or plays like the next
+## opponent. Every player on both
 ## teams is average: what differs is the tactics. Nothing here touches the career.
 
 const SPEED := 2             # ticks of the match each 1/60 s; two is about 4x the played match
@@ -15,6 +16,8 @@ const NEWS_TIME := 1.6
 
 var _runner: MatchRunner = null
 var _tactics: TacticsData = null
+var _opponent := TacticsData.new()
+var _opponent_name := "Balanced team"
 var _seed := 0
 var _owed := 0.0
 var _color := Color.WHITE
@@ -38,6 +41,13 @@ func show_tactics(tactics: TacticsData, color: Color) -> void:
 		_runner.change_tactics(0, _tactics)
 
 
+## Start again, against a team that plays like this.
+func play_against(opponent_name: String, tactics: TacticsData) -> void:
+	_opponent_name = opponent_name
+	_opponent = TacticsEdits.copy(tactics)
+	_runner = null
+
+
 ## The numbers of the practice match so far, or null before it starts.
 func report() -> MatchReport:
 	return _runner.report_so_far() if _runner != null else null
@@ -47,7 +57,7 @@ func score_text() -> String:
 	if _runner == null:
 		return ""
 	var st := _runner.state()
-	return "You %d-%02d   Balanced team %d-%02d" % [st.home_goals, st.home_points, st.away_goals,
+	return "You %d-%02d   %s %d-%02d" % [st.home_goals, st.home_points, _opponent_name, st.away_goals,
 			st.away_points]
 
 
@@ -72,7 +82,7 @@ func _begin() -> void:
 	var us := ClubData.new()
 	us.tactics = _tactics
 	var them := ClubData.new()
-	them.tactics = TacticsData.new()
+	them.tactics = _opponent
 	_seed += 1
 	_seen_events = 0
 	_trail.clear()

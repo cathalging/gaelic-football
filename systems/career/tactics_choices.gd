@@ -155,3 +155,13 @@ static func current(tactics: TacticsData, choice: int) -> int:
 		if absf(values[field][option] - now) < absf(values[field][best] - now):
 			best = option
 	return best
+
+
+## A team's formation and whatever it doesn't do in the usual way: "Sweeper. Passing: Kick it."
+static func describe(tactics: TacticsData) -> String:
+	var parts: Array[String] = [Formation.name_of(tactics)]
+	for choice in IN_ORDER:
+		var option := current(tactics, choice)
+		if option != MIDDLE:
+			parts.append("%s: %s" % [CHOICES[choice]["name"], CHOICES[choice]["options"][option]])
+	return ".  ".join(parts) + "."

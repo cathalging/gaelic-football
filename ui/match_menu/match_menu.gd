@@ -62,6 +62,11 @@ func show_team(squad: MatchSquad, minute: int, kits: Array[KitData], club_name: 
 	%Tactics.show_team(squad.tactics, squad.players, kits, squad.saved_tactics, false)
 
 
+## Let the manager practise against how the other team is playing.
+func show_opponent(club_name: String, tactics: TacticsData) -> void:
+	%Tactics.show_opponent(club_name, tactics)
+
+
 ## Show the final report, with nothing to do but leave.
 func show_full_time(score: String, report: MatchReport, colors: Array[Color], team: int = -1) -> void:
 	_is_over = true

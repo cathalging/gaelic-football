@@ -366,6 +366,9 @@ func _show_managed_team() -> void:
 		kits.assign(_kits[_managed_team])
 		%MatchMenu.show_team(_squads[_managed_team], _recorder.minute, kits,
 				_club_of(_managed_team).club_name if _both_managed else "")
+		if not _both_managed:
+			%MatchMenu.show_opponent(_club_of(1 - _managed_team).club_name,
+					_squads[1 - _managed_team].tactics)
 
 
 ## The other manager has a turn at the menu.

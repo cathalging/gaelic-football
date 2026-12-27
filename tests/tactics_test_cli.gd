@@ -209,6 +209,13 @@ func _check_editor() -> void:
 	var practice: Control = editor.get_node("%Style").get_node("%Practice")
 	_check("the practice match is under way", practice.report() != null
 			and practice.report().teams.size() == 2)
+	var against: Control = editor.get_node("%Style").get_node("%Against")
+	_check("the next opponent can be practised against", against.visible and against.get_child_count() == 2)
+	against.get_child(1).button_pressed = true
+	against.get_child(1).pressed.emit()
+	await _frames(2)
+	_check("and their style is described", against.get_child(1).text in practice.score_text()
+			and editor.get_node("%Style").get_node("%Style").text != "")
 	for tab: String in ["%FreesTab", "%SavedTab", "%StyleTab", "%FormationTab"]:
 		editor.get_node(tab).pressed.emit()
 		await _frames(2)

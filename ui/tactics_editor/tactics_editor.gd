@@ -70,6 +70,11 @@ func show_team(tactics: TacticsData, players: Array, kits: Array[KitData],
 	_refresh()
 
 
+## Say who the team plays next, or plays now, to practise against. Null for nobody.
+func show_opponent(opponent_name: String, tactics: TacticsData) -> void:
+	%Style.show_opponent(opponent_name, tactics)
+
+
 ## True while a player or a run is being moved.
 func is_busy() -> bool:
 	return %Board.is_busy()
