@@ -2,8 +2,8 @@ class_name BlockDrill
 extends Drill
 ## Charge down a low shot.
 ##
-## The one drill that tells an AI what to do: left to itself, it takes a point when somebody is
-## in the way of a goal.
+## The one drill that tells an AI what to do: left to itself, it takes a point about half the time
+## when somebody is in the way of a goal (AIBrain.shoots_through).
 
 const DRAWS_BACK := 1.1    # seconds before the shooter starts to charge the shot
 const WAIT := 1.6          # seconds after the shot
@@ -20,7 +20,7 @@ func _init() -> void:
 	how = [
 		"Get close in front of the shooter, in line with the way they are facing. There is no button to press.",
 		"Only a low shot at goal can be charged down, and only just as it leaves the boot. After that it is up to the keeper.",
-		"A point goes over your head. If they stand in the way of a goal, most players will tap one over instead, so being there is worth it either way.",
+		"A point goes over your head. With you in the way, players take that point about half the time instead of going for goal, so being there is worth it either way.",
 	]
 
 

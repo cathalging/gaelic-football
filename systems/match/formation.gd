@@ -57,7 +57,7 @@ const PRESETS: Array[Dictionary] = [
 		"places": [
 			Vector2(-820, 0),
 			Vector2(-630, -220), Vector2(-630, 0), Vector2(-630, 220),
-			Vector2(-375, -170), Vector2(-375, 170),
+			Vector2(-375, -130), Vector2(-375, 130),   # near enough to pick up the centre half forward
 			Vector2(-105, -140), Vector2(-105, 140),
 			Vector2(205, -330), Vector2(205, -115), Vector2(205, 115), Vector2(205, 330),
 			Vector2(490, -180), Vector2(490, 0), Vector2(490, 180),

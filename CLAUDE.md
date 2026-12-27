@@ -553,7 +553,7 @@ a script that extends `match_scene.gd`. So everything in it is the real match, a
 - **Drills** are `Drill`s, one script for each kind in `scenes/training/drills/`. A drill places players and judges the
   attempt with `ground.succeed()`, `fail()` or `try_again()`. It must never move the ball or decide a contest, so
   that drills stay right when the match is tuned. The one exception is `BlockDrill`, whose shooter is told to go
-  for goal, because an AI taps over a point when its way is blocked. Add a new one to `TrainingGround.drills`, and play it in the test.
+  for goal, because an AI taps over a point about half the time when its way is blocked. Add a new one to `TrainingGround.drills`, and play it in the test.
 - **Words** name controls as `{tackle}`, which `ControlNames` fills in for the keyboard or controller in use. When a
   mechanic changes, check its drill's `how`, as well as `tutorial.gd` and `CONTROLS.md`.
 - **Progress** is `TrainingProgress`, in `user://training.cfg`, by drill `id`. It is never part of a career.
@@ -669,6 +669,8 @@ tunables, with their home file:
   position, reaction, dive, reach and save odds, for the played match and `MatchRunner`. No
   ball out of reach is ever saved. A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
   difficulty settings for goals. A square ball is only given from a set piece.
+- **Charge-downs** need shots that go low with somebody in the way: `AIBrain.BRAVE_SHOT_CHANCE` is how often an AI
+  close to goal does. At 0.5 the scores of a match stay the same, as the goals make up for the shots blocked.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
   passes, the HUD bar and the preview alike. `ShotRules` has a shot's own difficulty. While
@@ -695,7 +697,8 @@ tunables, with their home file:
   from where a place is, never from the jersey, so any shape works; don't test jersey numbers to
   decide what a player does. A brief for the traditional formation must play exactly as it always
   has. The presets and duties were measured over 48 matches each against the default: keep any new
-  one within about 4 points a match. Check with
+  one within about 4 points a match. See who is left free first: leaving a centre half forward unmarked
+  cost All-out attack seven. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/formation_test_cli.gd`.
 - **Pace and space.** The pitch is full size (13 px/m), so to make it feel bigger or
   smaller, change the players, not `PitchGeometry`: `SPRITE_HEIGHT`, `PLAYER_RADIUS`, the

@@ -46,6 +46,7 @@ const DANGER_FULL  := 380.0   # …and inside which they press at once
 const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close rushes the shot
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
+const BRAVE_SHOT_CHANCE := 0.5     # how often a shooter goes low at goal with somebody in the way
 
 # Off-ball positioning — the zonal block's slide toward the ball. Forwards' holding
 # spots and runs live in TeamPlanner.
@@ -187,6 +188,13 @@ static func goal_lane_clear(pos: Vector2, aim: Vector2, outfield_enemy_positions
 		if lateral < GOAL_LANE_CLEARANCE:
 			return false
 	return true
+
+
+## True if a shooter close to goal goes for it even with somebody in the way, rather than tapping
+## over a point. `roll` is 0 to 1, made once as they draw back, so that they don't change their
+## mind. It is what makes standing in front of a shot worth it: the low ball can be charged down.
+static func shoots_through(roll: float) -> bool:
+	return roll < BRAVE_SHOT_CHANCE
 
 
 ## Goalside marking spot — stand between the marked man (`mark_target_pos`) and our
