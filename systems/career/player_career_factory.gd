@@ -88,6 +88,7 @@ static func _settle(career: Career, p: PlayerData, province: String) -> void:
 	var club := career.managed_club
 	p.id = career.next_player_id
 	career.next_player_id += 1
+	p.jump = PlayerFactory.jump_of(p.id)
 	ContractRules.sign_player(p, PlayerMarket.fair_wage(p), career.season + _CONTRACT)
 	club.squad.append(p)
 	career.controlled_player = p

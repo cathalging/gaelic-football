@@ -679,6 +679,7 @@ func _resolve_squad(club: ClubData, team_id: int) -> Array:
 			var pd := PlayerData.new()
 			pd.position     = _placeholder_position(i)
 			pd.foot         = PlayerFactory.foot_of(i + 1)
+			pd.jump         = PlayerFactory.jump_of(i + 1)
 			pd.display_name = "%s %d" % ["Home" if team_id == 0 else "Away", i + 1]
 			out.append(pd)
 	return out
@@ -1431,8 +1432,11 @@ func _update_high_ball() -> void:
 	for i in players.size():
 		var ai := players[i] as AIPlayer
 		positions.append(ai.global_position)
-		ai.catch_on = ai.is_human_controlled and _high_ball.is_catch_on() \
-				and not _high_ball.has_pressed(i) and _high_ball.in_reach(ai.global_position)
+		var may_go := ai.is_human_controlled and not _high_ball.has_pressed(i)
+		ai.catch_on = may_go and _high_ball.is_catch_on(i, ai.global_position) \
+				and _high_ball.in_reach(ai.global_position)
+		if may_go:
+			ai.catch_left = _high_ball.time_until(i, ai.global_position)
 		if ai.can_pick_up():
 			able.append(i)
 			if not ai.is_human_controlled:
@@ -1444,10 +1448,12 @@ func _update_high_ball() -> void:
 
 func _begin_high_ball() -> void:
 	var teams := PackedInt32Array()
+	var reaches := PackedFloat32Array()
 	for t in _all_players():
 		teams.append((t as AIPlayer).team)
+		reaches.append((t as AIPlayer).high_ball_reach())
 	_high_ball = HighBall.begin(_ball.global_position, _ball.velocity, _ball.drift(), _ball.height,
-			_ball.vertical_speed, teams, _rng, _difficulty.catch_timing)
+			_ball.vertical_speed, teams, reaches, _rng, _difficulty.catch_timing)
 	_contest_pressed.clear()
 	if _high_ball == null:
 		return
@@ -1498,7 +1504,7 @@ func _on_contest_pressed(slot: PlayerInput, punch: bool) -> void:
 	var player := slot.controlled as AIPlayer
 	if player == null or not player.can_pick_up() or slot in _contest_pressed:
 		return
-	if _high_ball.press(_all_players().find(player), punch, slot.lag):
+	if _high_ball.press(_all_players().find(player), punch, player.global_position, slot.lag):
 		_contest_pressed.append(slot)
 		player.leap(punch)
 		player.catch_on = false
@@ -1572,6 +1578,7 @@ func _end_high_ball() -> void:
 		var ai := t as AIPlayer
 		ai.high_ball_spot = Vector2.INF
 		ai.catch_on = false
+		ai.catch_left = INF
 
 
 ## Any strike starts a new flight.
@@ -2423,7 +2430,7 @@ func _update_kick_preview() -> void:
 			return   # over the line but not judged until the next tick: keep the last marks
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.drift(), tick, _ball.shooter != null)
-		_kick_preview.show_flight(fall, _high_ball, _ball.is_two)
+		_kick_preview.show_flight(fall, _high_ball != null, _ball.is_two)
 		if on.is_empty():
 			_camera.look_at_spot = fall.landing
 		return

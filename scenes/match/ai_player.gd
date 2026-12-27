@@ -366,6 +366,9 @@ var _steer_at_switch := Vector2.ZERO   # what the person was holding when they g
 
 ## A person could catch the high ball cleanly by pressing now. Set by match_scene.
 var catch_on := false
+## Seconds until the perfect moment for them to go for the high ball, below 0 once it has gone, for the
+## ring PlayerVisual draws. It stays as it was when they press. INF = no ring.
+var catch_left := INF
 var leap_left := 0.0        # >0 while in the air for a high ball
 var is_leap_punch := false  # … with a fist rather than two hands
 var _fumble_time := 0.0     # >0 after a failed go at a high ball: can't gather it
@@ -2118,6 +2121,11 @@ func cancel_windup() -> void:
 func leap(punch: bool) -> void:
 	leap_left     = LEAP_TIME
 	is_leap_punch = punch
+
+
+## How high they get for a high ball (see HighBall.reach_of).
+func high_ball_reach() -> float:
+	return HighBall.reach_of(look.height, (data.jump if data != null else 50) * ability)
 
 
 ## Beaten to a high ball: can't gather it for `seconds`.

@@ -80,6 +80,9 @@ func _test_old_saves() -> void:
 	_check(career != null and career.managed_club.tactics.mark_goalside_far == stand_off.mark_goalside_far
 			and career.managed_club.saved_tactics[0].mark_goalside_far == stand_off.mark_goalside_far,
 			"a version 6 team standing off does so as it is now")
+	_check(career.managed_club.squad.any(func(p: PlayerData) -> bool: return p.jump >= 60)
+			and career.managed_club.squad.any(func(p: PlayerData) -> bool: return p.jump <= 40),
+			"players in an old save jump higher or lower than each other")
 
 
 func _test_decisions(career: Career) -> void:

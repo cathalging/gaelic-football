@@ -107,6 +107,7 @@ static func _resolve_squad(club: ClubData, team_id: int) -> Array:
 			var pd := PlayerData.new()
 			pd.position = _placeholder_position(i)
 			pd.foot = PlayerFactory.foot_of(i + 1)
+			pd.jump = PlayerFactory.jump_of(i + 1)
 			pd.display_name = "%s %d" % ["Home" if team_id == 0 else "Away", i + 1]
 			out.append(pd)
 	return out

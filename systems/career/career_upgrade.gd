@@ -23,6 +23,15 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_7(career)
 	if from_version < 8:
 		_to_8(career)
+	if from_version < 9:
+		_to_9(career)
+
+
+## Version 9: players have a jump. A county player is in two squads, and gets the same.
+static func _to_9(career: Career) -> void:
+	for club in career.clubs + career.county_clubs:
+		for p in club.squad:
+			p.jump = PlayerFactory.jump_of(p.id)
 
 
 ## Version 8: the tactics to pick from were balanced again, so a team that had picked one gets what

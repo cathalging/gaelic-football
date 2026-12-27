@@ -3,12 +3,13 @@ extends RefCounted
 ## HighBall — the contest for one ball dropping out of the air, for the played match and
 ## MatchRunner alike. Play never slows for it.
 ##
-## As the ball comes down a ring closes on the spot where it will land. Everyone under it gets
-## one press: catch it, or punch it clear. The best timed press wins, helped by standing on the
-## spot and in front of the opponent. Nothing is rolled for: the only luck is how well an AI
-## times its press. A press a little off only breaks the ball loose, and one further off is a
-## miss, so holding or tapping the button never pays. With no press that counts, position
-## decides.
+## As the ball comes down, everyone under it gets one press: catch it, or punch it clear. Each has a
+## moment of their own at which it is perfect (moment()): sooner for somebody tall, with a good jump
+## or in front of where the ball lands, who meets it higher up. A ring closing on a person's player
+## shows theirs. The best timed press wins, helped by standing on the spot, in front of the opponent,
+## and by height and jump. Nothing is rolled for: the only luck is how well an AI times its press. A
+## press a little off only breaks the ball loose, and one further off is a miss, so holding or
+## tapping the button never pays. With no press that counts, position decides.
 ##
 ## Players are known by their index in the arrays passed in, home team first.
 
@@ -16,14 +17,21 @@ enum Grade { MISSED, TOUCH, GOOD }
 enum Outcome { NONE, CATCH, PUNCH, BREAK, POSITION }
 
 const MIN_PEAK := 24.0   # px a ball must rise to be a high one: longer kick passes, kickouts, points
-const OPENS    := 0.75   # seconds before landing that the ring starts to close and a press counts
-const IDEAL    := 0.14   # …and at which a press is perfect, with the ball at head height
+const OPENS    := 0.95   # seconds before landing that the rings start to close and a press counts
+const IDEAL    := 0.28   # …and at which an average player on the spot times it perfectly
 
-# Seconds either side of IDEAL. A punch is easier to time, but doesn't win the ball.
-const CATCH_EARLY := 0.10
-const PUNCH_EARLY := 0.17
-const LATE        := 0.08   # for both. The winner takes the ball once this has passed.
-const TOUCH_EARLY := 0.24   # earlier than this is a miss; any press after LATE is a touch
+# How much sooner than IDEAL somebody's moment is, in seconds. Below 0 is later.
+const REACH_LEAD := 0.05    # for the tallest with the best jump
+const PLACE_LEAD := 0.06    # at most, for standing where the ball passes before it lands
+const SLOWEST    := 200.0   # px/s: a ball dropping straight down passes everyone at about once
+
+# Seconds either side of a player's moment. A punch is easier to time, but doesn't win the ball.
+# CATCH_EARLY + LATE is how long the ring is white. Keep it above 0.3: people take about a quarter
+# of a second to react to it, so any less and waiting for the white is always too late.
+const CATCH_EARLY := 0.20
+const PUNCH_EARLY := 0.28
+const LATE        := 0.16   # for both. The winner takes the ball once this has passed.
+const TOUCH_EARLY := 0.40   # earlier than this is a miss; any press after LATE is a touch
 
 const REACH         := AIPlayer.PICK_RADIUS + 4.0   # px from the landing spot
 const CONTEST_RANGE := 60.0   # an opponent this near makes it a contest
@@ -33,9 +41,13 @@ const FAR_COST    := 0.8   # at the edge of REACH
 const BEHIND_COST := 0.3   # with an opponent between you and the ball
 const BEHIND_GAP  := 8.0   # px nearer the ball that counts as in front
 const BEHIND_WIDE := 30.0  # px to the side that still does
+const REACH_WORTH := 0.25  # what being the tallest with the best jump takes off
+
+const HEIGHT_RANGE := 1.0 / 16.0   # how far LookData.height goes either side of 1
+const JUMP_RANGE   := 20.0         # … and PlayerData.jump either side of 50
 
 ## Standard deviation, in seconds, of an AI's timing. Difficulty scales it.
-const AI_SPREAD := 0.10
+const AI_SPREAD := 0.18
 
 const FUMBLE_TIME := 0.35    # seconds after landing before someone who pressed and lost can gather it
 const BREAK_SPEED := 260.0   # px/s of a ball broken loose …
@@ -53,15 +65,27 @@ var time_left := 0.0
 ## Seconds to wait past LATE for the press of somebody at another computer.
 var patience := 0.0
 
+## How fast the ball travels over the ground.
+var speed := 0.0
+
 var _teams: PackedInt32Array
-var _ai_offsets: PackedFloat32Array   # seconds from IDEAL at which each player presses, if an AI
-var _offsets: Dictionary[int, float] = {}   # player → when they pressed, from IDEAL; negative = early
+var _reaches: PackedFloat32Array      # each player's reach_of()
+var _ai_offsets: PackedFloat32Array   # seconds from their moment at which each player presses, if an AI
+var _offsets: Dictionary[int, float] = {}   # player → when they pressed, from their moment; negative = early
 var _punches: Dictionary[int, bool] = {}
 
 
+## How high somebody gets for a ball, from -1 to 1: half of it height (LookData.height) and half
+## jump (PlayerData.jump), less when tired. 0 is average.
+static func reach_of(height: float, jump: float) -> float:
+	return clampf((height - 1.0) / HEIGHT_RANGE, -1.0, 1.0) * 0.5 + clampf((jump - 50.0) / JUMP_RANGE, -1.0, 1.0) * 0.5
+
+
 ## The contest for a ball that was just kicked, or null if it isn't a high one or is going out.
+## `reaches` holds each player's reach_of().
 static func begin(pos: Vector2, velocity: Vector2, wind: Vector2, height: float, vertical_speed: float,
-		teams: PackedInt32Array, rng: RandomNumberGenerator, spread_scale := 1.0) -> HighBall:
+		teams: PackedInt32Array, reaches: PackedFloat32Array, rng: RandomNumberGenerator,
+		spread_scale := 1.0) -> HighBall:
 	var climb := maxf(vertical_speed, 0.0)
 	if height + climb * climb / (2.0 * BallPhysics.GRAVITY) < MIN_PEAK:
 		return null
@@ -71,8 +95,10 @@ static func begin(pos: Vector2, velocity: Vector2, wind: Vector2, height: float,
 	var out := HighBall.new()
 	out.spot = landing
 	out.heading = velocity.normalized()
+	out.speed = velocity.length()
 	out.time_left = BallPhysics.time_of_flight(height, vertical_speed)
 	out._teams = teams
+	out._reaches = reaches
 	for i in teams.size():
 		out._ai_offsets.append(rng.randfn(0.0, AI_SPREAD * spread_scale))
 	return out
@@ -87,22 +113,28 @@ func is_open() -> bool:
 	return time_left <= OPENS
 
 
-## How far the ring still has to close: 1 when it appears, 0 at the perfect moment.
-func ring() -> float:
-	return clampf((time_left - IDEAL) / (OPENS - IDEAL), 0.0, 1.0)
+## Seconds before landing at which a press is perfect for somebody at `pos` with this reach_of().
+func moment(pos: Vector2, reach: float) -> float:
+	var ahead := (spot - pos).dot(heading) / maxf(speed, SLOWEST)
+	return IDEAL + REACH_LEAD * reach + clampf(ahead, -PLACE_LEAD, PLACE_LEAD)
+
+
+## Seconds until `player`'s moment, from where they are. Below 0 once it has gone.
+func time_until(player: int, pos: Vector2) -> float:
+	return time_left - moment(pos, _reaches[player])
 
 
 ## True while a press would catch the ball cleanly.
-func is_catch_on() -> bool:
-	return _grade_of(IDEAL - time_left, false) == Grade.GOOD
+func is_catch_on(player: int, pos: Vector2) -> bool:
+	return grade_of(-time_until(player, pos), false) == Grade.GOOD
 
 
-## A player goes for the ball now. Each gets one go; returns false if it is used up or the ball
-## is still too far off. `seconds_ago` is for a press that took time to arrive.
-func press(player: int, punch: bool, seconds_ago := 0.0) -> bool:
+## A player at `pos` goes for the ball now. Each gets one go; returns false if it is used up or the
+## ball is still too far off. `seconds_ago` is for a press that took time to arrive.
+func press(player: int, punch: bool, pos: Vector2, seconds_ago := 0.0) -> bool:
 	if time_left + seconds_ago > OPENS or _offsets.has(player):
 		return false
-	_offsets[player] = IDEAL - time_left - seconds_ago
+	_offsets[player] = -time_until(player, pos) - seconds_ago
 	_punches[player] = punch
 	return true
 
@@ -116,7 +148,7 @@ func is_punch(player: int) -> bool:
 
 
 func grade(player: int) -> Grade:
-	return _grade_of(_offsets[player], _punches[player]) if _offsets.has(player) else Grade.MISSED
+	return grade_of(_offsets[player], _punches[player]) if _offsets.has(player) else Grade.MISSED
 
 
 ## True if `player` pressed after the ball had gone by.
@@ -129,10 +161,10 @@ func was_late(player: int) -> bool:
 func ai_presses(candidates: PackedInt32Array, positions: PackedVector2Array) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for i in candidates:
-		if _offsets.has(i) or time_left > IDEAL - _ai_offsets[i] or not in_reach(positions[i]) \
+		if _offsets.has(i) or time_until(i, positions[i]) > -_ai_offsets[i] or not in_reach(positions[i]) \
 				or not is_contested(_teams[i], positions):
 			continue
-		if press(i, _is_second_best(i, positions)):
+		if press(i, _is_second_best(i, positions), positions[i]):
 			out.append(i)
 	return out
 
@@ -153,12 +185,14 @@ func is_contested(team: int, positions: PackedVector2Array) -> bool:
 ## `landed` with nobody in reach or no contest. `able` holds the players who could take the ball.
 func settle(landed: bool, able: PackedInt32Array, positions: PackedVector2Array,
 		rng: RandomNumberGenerator) -> Dictionary:
-	if not landed and time_left > IDEAL - LATE - patience:
-		return _result(Outcome.NONE, -1)
 	var there: Array[int] = []
+	var over := false   # nobody there can catch it any more
 	for i in able:
 		if in_reach(positions[i]):
+			over = (over or there.is_empty()) and time_until(i, positions[i]) <= -LATE - patience
 			there.append(i)
+	if not landed and not over:
+		return _result(Outcome.NONE, -1)
 	var best := _best(there.filter(func(i: int) -> bool: return grade(i) == Grade.GOOD), positions, rng)
 	if best != -1:
 		return _result(Outcome.PUNCH if _punches[best] else Outcome.CATCH, best)
@@ -198,7 +232,8 @@ func punch_target(player: int, attack: Vector2, positions: PackedVector2Array) -
 	return target
 
 
-func _grade_of(offset: float, punch: bool) -> Grade:
+## How good a press `offset` seconds from a player's moment is. Negative is early.
+static func grade_of(offset: float, punch: bool) -> Grade:
 	if offset < -TOUCH_EARLY:
 		return Grade.MISSED
 	if offset > LATE or offset < -(PUNCH_EARLY if punch else CATCH_EARLY):
@@ -231,7 +266,7 @@ func _timing_cost(player: int) -> float:
 
 func _position_cost(player: int, positions: PackedVector2Array) -> float:
 	var pos := positions[player]
-	var cost := FAR_COST * pos.distance_to(spot) / REACH
+	var cost := FAR_COST * pos.distance_to(spot) / REACH - REACH_WORTH * _reaches[player]
 	for i in positions.size():
 		if _teams[i] == _teams[player] or not in_reach(positions[i]):
 			continue

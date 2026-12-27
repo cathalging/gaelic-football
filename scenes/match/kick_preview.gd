@@ -14,6 +14,7 @@ const PIXEL := PlayerFrames.DRAW_SCALE   # one art pixel, the same size as the p
 
 const C_FLIGHT   := Color(1.0, 0.97, 0.88)   # a ball in flight belongs to nobody yet
 const C_LOST     := Color(1.0, 0.36, 0.28)   # an opponent gets there first, or it goes out
+const C_DROP     := Color(1.0, 0.86, 0.20)   # where a ball to be won in the air lands
 const C_TWO      := Color(1.0, 0.62, 0.16)   # over the bar for two, like the umpire's orange flag
 const IDLE_ALPHA := 0.7                      # the hand pass on offer before pass is pressed
 
@@ -27,12 +28,6 @@ const AIR_Z       := 5      # over the players and goals
 # Rings on the grass, in art pixels.
 const LANDING_RING  := Vector2i(31, 17)
 const RECEIVER_RING := Vector2i(27, 15)
-
-# The ring that closes on the landing ring of a high ball (see HighBall), in world px.
-const CATCH_RING_NEAR := 24.0
-const CATCH_RING_FAR  := 95.0
-const C_CATCH_RING := Color(0.45, 0.78, 1.0)   # closing …
-const C_CATCH_NOW  := Color(1.0, 1.0, 1.0)     # … and the moment to press
 
 # Marks as art pixels: # is tinted, o is the dark outline.
 const _CROSS: Array[String] = [
@@ -49,6 +44,28 @@ const _CROSS: Array[String] = [
 	".oo####oo...........oo####oo.",
 	"o####oo...............oo####o",
 	".oooo...................oooo.",
+]
+# Four arrows pointing at the spot where a high ball lands.
+const _DROP: Array[String] = [
+	".............ooooooooo.............",
+	".............o#######o.............",
+	"..............o#####o..............",
+	"...............o###o...............",
+	"................o#o................",
+	".................o.................",
+	"ooo.............................ooo",
+	"o##oo.........................oo##o",
+	"o####oo.........ooo.........oo####o",
+	"o######o.......o###o.......o######o",
+	"o####oo.........ooo.........oo####o",
+	"o##oo.........................oo##o",
+	"ooo.............................ooo",
+	".................o.................",
+	"................o#o................",
+	"...............o###o...............",
+	"..............o#####o..............",
+	".............o#######o.............",
+	".............ooooooooo.............",
 ]
 const _ARROW: Array[String] = [
 	"ooooooooooo",
@@ -81,7 +98,7 @@ var _spread := 0.0
 var _lost := false
 var _is_two := false
 var _show_path := false
-var _high_ball: HighBall = null
+var _is_high := false
 var _air: Node2D = null
 
 
@@ -108,11 +125,12 @@ func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: 
 
 
 ## Show where a ball already in the air will come down. Red if it is a shot going wide.
-## `high_ball` is the contest for it, or null.
-func show_flight(forecast: KickForecast, high_ball: HighBall, is_two: bool) -> void:
+## `is_high` is for one to be won in the air, whose spot has a mark unlike the rings on the players
+## going for it (see PlayerVisual).
+func show_flight(forecast: KickForecast, is_high: bool, is_two: bool) -> void:
 	var wide := forecast.result == KickForecast.WIDE
 	_set_marks(forecast, C_LOST if wide else C_FLIGHT, null, wide, 0.0, is_two)
-	_high_ball = high_ball
+	_is_high = is_high
 	_show_path = false
 	modulate.a = 1.0
 
@@ -131,7 +149,7 @@ func _set_marks(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost:
 	_receiver = receiver
 	_lost     = lost
 	_spread   = spread
-	_high_ball = null
+	_is_high = false
 	queue_redraw()
 	_air.queue_redraw()
 
@@ -143,23 +161,12 @@ func _draw() -> void:
 		_draw_roll()
 		if _spread > 0.0:
 			_draw_spread()
-	if _high_ball != null and _high_ball.is_open():
-		_draw_catch_ring()
 	if _forecast.landing_height <= 0.0 or _lost:
-		_stamp(self, &"cross" if _lost else &"landing", _forecast.landing, 0.0)
+		var is_drop := _is_high and not _lost
+		_stamp(self, &"cross" if _lost else &"drop" if is_drop else &"landing", _forecast.landing, 0.0,
+				C_DROP if is_drop else _colour)
 	if _receiver != null:
 		_stamp(self, &"receiver", _receiver.global_position, 0.0)
-
-
-## The ring closing on the spot where a high ball lands: press as it arrives, when it is white.
-func _draw_catch_ring() -> void:
-	var now := _high_ball.is_catch_on()
-	var depth := PitchProjection.scale_at(_forecast.landing.y)
-	var radius := lerpf(CATCH_RING_NEAR, CATCH_RING_FAR, _high_ball.ring())
-	draw_set_transform(PitchProjection.ground(_forecast.landing), 0.0, Vector2(depth, depth * 0.55))
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, MatchSprites.OUTLINE, 9.0 if now else 7.0)
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, C_CATCH_NOW if now else C_CATCH_RING, 6.0 if now else 4.0)
-	draw_set_transform(Vector2.ZERO)
 
 
 ## Small dots from the landing spot to where the ball stops rolling.
@@ -235,6 +242,7 @@ static func _texture(mark: StringName) -> ImageTexture:
 			&"landing":  img = _ring(LANDING_RING, true)
 			&"receiver": img = _ring(RECEIVER_RING, false)
 			&"cross":    img = _from_rows(_CROSS)
+			&"drop":     img = _from_rows(_DROP)
 			&"two":
 				img = _from_rows(_TWO)
 				img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
