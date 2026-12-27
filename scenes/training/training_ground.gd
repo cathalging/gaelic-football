@@ -17,7 +17,8 @@ const C_RING := Color(1.0, 0.85, 0.2)
 
 ## Drills in the order they are best learnt.
 var drills: Array[Drill] = [
-	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(), SetPieceDrill.free_kick(),
+	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(), ShootingDrill.two_points(),
+	SetPieceDrill.free_kick(),
 	PenaltyDrill.taking(),
 	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
 	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
@@ -239,6 +240,11 @@ func point_at(spot: Vector2) -> void:
 ## While the ball is being struck: true if it is a shot rather than a pass.
 func is_shot() -> bool:
 	return _ball.shooter != null
+
+
+## True if the shot is worth two over the bar.
+func is_two() -> bool:
+	return _ball.is_two
 
 
 ## `player`'s number in a HighBall.

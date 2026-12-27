@@ -49,6 +49,10 @@ var from_set_piece := false
 ## The player who took the current shot — set on release, used to credit scorers.
 ## Cleared on pick-up so a score is only credited to whoever actually shot it.
 var shooter: Node2D = null
+## The current shot is worth two over the bar, for where it was kicked from. Set by match_scene.
+var is_two := false
+## Placed for a 45, which is only ever worth one. Set by match_scene, and cleared on pick-up.
+var is_45 := false
 ## The AI teammate a pass is intended for. Transient scene state only: the
 ## receiving player uses the projected landing point to run onto the ball instead
 ## of everyone reacting to the ball's old position. Cleared as soon as it is gathered.
@@ -184,6 +188,8 @@ func pick_up(new_carrier: Node2D, placed: bool = false) -> void:
 	in_net       = false
 	skid_time    = 0.0
 	shooter      = null   # a fresh carry — clear any stale shooter credit
+	is_two       = false
+	is_45        = false
 	intended_receiver = null
 	height       = 0.0
 	vertical_speed = 0.0

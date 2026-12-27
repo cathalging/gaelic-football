@@ -40,7 +40,7 @@ const MECHANICS := [
 	],
 	[
 		"Points vs goals",
-		"What you score is decided by the ball's actual arc as it crosses the goal line, not by which attempt you pressed. Over the crossbar = a [b]point[/b]; under the bar (into the net) = a [b]goal[/b]. The ball gains a ring when it is above crossbar height, and the crossbar is drawn in a warm colour, so you can read the height as it flies. There is a little leeway just outside the posts.",
+		"What you score is decided by the ball's actual arc as it crosses the goal line, not by which attempt you pressed. Over the crossbar = a [b]point[/b]; under the bar (into the net) = a [b]goal[/b]. The ball gains a ring when it is above crossbar height, and the crossbar is drawn in a warm colour, so you can read the height as it flies. There is a little leeway just outside the posts. Kick it over the bar from on or outside the [b]40 metre arc[/b], the curved line, and it is worth [b]two points[/b]: the landing ring turns orange with a 2. From out there a shot strays more, and most of all with somebody near you. A 45 is always worth one.",
 	],
 	[
 		"Tackling",

@@ -95,6 +95,7 @@ func _be_host() -> void:
 	# Ann scores, and it is seen at both ends.
 	await _until(func() -> bool: return scene._play_state == scene.Play.LIVE)
 	scene._ball.shooter = scene._team_a[13]
+	scene._ball.is_two = true
 	scene._score_for_home(false)
 	_check("the guest sees the score", await _until(func() -> bool: return _has_note("scored")))
 
@@ -244,7 +245,7 @@ func _play_as_guest() -> void:
 	_check("and is what the kick gets", absf(speed - _read_note("shot-power").to_float()) < speed * 0.12)
 
 	_check("a score is seen", await _until(func() -> bool:
-		return scene.get_node("HUD")._home_label.text == "0-01"))
+		return scene.get_node("HUD")._home_label.text == "0-02"))
 	_leave_note("scored", "")
 	await _until(func() -> bool: return not paused)
 	await _press_pause()
@@ -264,7 +265,7 @@ func _play_as_guest() -> void:
 	var board: CanvasLayer = scene.get_node("%BreakBoard")
 	_check("half time is seen, with everyone walking off", await _until(func() -> bool:
 		return board.visible and board.get_node("%Title").text == "Half time")
-			and board.get_node("%HomeScore").text == "0-01" and board.get_node("%Details").visible
+			and board.get_node("%HomeScore").text == "0-02" and board.get_node("%Details").visible
 			and scene._ceremony.get_child_count() == 30 and not own.visible)
 	await create_timer(1.5).timeout
 	await _picture("live-guest-half-time")

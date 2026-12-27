@@ -10,6 +10,7 @@ const AWAY := Vector2(-200.0, 300.0)   # out of the way of every shot
 var _match: Node = null
 var _ball: Ball = null
 var _failures := 0
+var _shown_two := false    # the ring in flight said it was worth two
 var _shown_wide := false   # the ring turned red during the last _outcome()
 
 
@@ -27,6 +28,7 @@ func _run() -> void:
 	await _check_walls()
 	await _check_scoring()
 	await _check_other_balls()
+	await _check_two_points()
 	await _check_keeper()
 	print("Goal checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -138,6 +140,38 @@ func _check_other_balls() -> void:
 	_check("a goal from inside the small square stands", await _outcome(player, [_match._team_a[12]]) == KickForecast.GOAL)
 
 
+## A kick over the bar from on or outside the arc is worth two, but not from a 45.
+func _check_two_points() -> void:
+	for team in 2:
+		var player: AIPlayer = (_match._team_a if team == 0 else _match._team_b)[13]
+		var goal := Vector2(Referee.attack_goal_x(team), 0.0)
+		for degrees: float in [-55.0, 0.0, 40.0]:
+			for case: Array in [[Referee.ARC_RADIUS + 3.0, false, 2], [Referee.ARC_RADIUS - 12.0, false, 1],
+					[Referee.ARC_RADIUS + 60.0, false, 2], [Referee.ARC_RADIUS + 65.0, true, 1]]:
+				_stage(player, goal + (Vector2.ZERO - goal).normalized().rotated(deg_to_rad(degrees)) * case[0])
+				_ball.is_45 = case[1]
+				var twos := player.stats.two_pointers
+				var before := _tally()
+				_aim(player, goal, 60.0)
+				var given := await _outcome(player)
+				_check("%s from %d px at %d degrees is worth %d" % ["a 45" if case[1] else "a point", case[0], degrees, case[2]],
+						given == KickForecast.POINT and _tally().y - before.y == case[2]
+						and player.stats.two_pointers - twos == case[2] - 1
+						and _shown_two == (case[2] == 2))
+	var player: AIPlayer = _match._team_a[13]
+	_stage(player, Vector2(PitchGeometry.HALF_LENGTH - Referee.ARC_RADIUS - 20.0, 0.0))
+	var before := _tally()
+	_aim(player, Vector2(PitchGeometry.HALF_LENGTH, 0.0), 10.0)
+	_check("a goal from out there is still a goal", await _outcome(player) == KickForecast.GOAL
+			and _tally().y == before.y)
+	_stage(player, Vector2(300.0, 0.0))
+	_match._award_45(0, 1.0, 0.0)
+	_check("a 45 is known for one", _ball.is_45 and not _match._is_two_from(_match._sp_taker))
+	var report: MatchReport = _match._report()
+	_check("scores are counted, not points", report.scores(0) == report.total(0, &"goals")
+			+ report.total(0, &"points") - report.total(0, &"two_pointers"))
+
+
 ## The keeper stops what they can reach and nothing else.
 func _check_keeper() -> void:
 	var line := PitchGeometry.HALF_LENGTH
@@ -218,6 +252,7 @@ func _outcome(player: AIPlayer, kept: Array = []) -> StringName:
 	var before := _tally()
 	_match._update_kick_preview()
 	_shown_wide = _match._kick_preview._lost
+	_shown_two = _match._kick_preview._is_two
 	for i in 200:
 		_clear(player, kept)
 		await physics_frame

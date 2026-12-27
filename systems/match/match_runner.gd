@@ -52,6 +52,7 @@ var _recorder: MatchRecorder = null
 var _play := Play.LIVE
 var _sp_timer := 0.0
 var _sp_goes_long := false     # a kickout that will be driven to midfield
+var _sp_is_45 := false          # mirrors Ball.is_45
 var _sp_time := 0.0            # seconds since the set piece was given
 var _sp_taker: SimPlayer = null
 
@@ -499,6 +500,10 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		_begin_shot(p, false)
 		return
 
+	if _goes_for_two(p):
+		_begin_shot(p, false)
+		return
+
 	var pressured := _nearest_enemy_distance(p) < AIBrain.pressure_range(dist_goal, AIPlayer.POINT_RANGE,
 			_tactics(p).press_trigger_distance)
 	p.pressured_for = p.pressured_for + dt if pressured else 0.0
@@ -519,6 +524,15 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if pressured:
 		_maybe_dash(p, steer)
 	_move_dir(p, steer, _carry_speed(p), dt)
+
+
+## Mirrors AIPlayer._goes_for_two.
+func _goes_for_two(p: SimPlayer) -> bool:
+	if p.weighed_two or not ShotRules.is_two_on(p.pos, p.goal_centre, _nearest_enemy_distance(p)):
+		return false
+	p.weighed_two = true
+	return _st.rng.randf() < ShotRules.two_chance(p.pos, p.goal_centre, _nearest_enemy_distance(p),
+			_shot_accuracy(p), _tactics(p))
 
 
 ## A hop and a solo in turn (mirrors AIPlayer._hop_or_solo).
@@ -557,7 +571,8 @@ func _charge_kick(p: SimPlayer, dt: float) -> void:
 	p.kick_time += dt
 	if p.kick_time < KickPower.charge_time(p.kick_power):
 		_solo(p)
-		var settled := p.pos.distance_to(p.goal_centre) < AIPlayer.AI_SETTLE_RANGE
+		var settled := p.pos.distance_to(p.goal_centre) < AIPlayer.AI_SETTLE_RANGE \
+				or (p.kick == KickForecast.POINT and Referee.is_outside_arc(p.pos, p.goal_centre))
 		_move_dir(p, _carry_steer_dir(p), 0.0 if settled else _carry_speed(p), dt)
 		return
 	var kind := p.kick
@@ -590,7 +605,7 @@ func _ai_shoot(p: SimPlayer, go_for_goal: bool) -> void:
 
 
 func _shot_power(p: SimPlayer, go_for_goal: bool) -> float:
-	return AIPlayer.AI_GOAL_POWER if go_for_goal else AIBrain.point_power(p.pos.distance_to(p.goal_centre))
+	return AIPlayer.AI_GOAL_POWER if go_for_goal else ShotRules.point_power(p.pos, p.goal_centre)
 
 
 ## Release a shot in `dir`, applying the accuracy spread (range + pressure + power),
@@ -598,6 +613,8 @@ func _shot_power(p: SimPlayer, go_for_goal: bool) -> float:
 func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> void:
 	_recorder.shot(p.stats, p.pos.distance_to(p.goal_centre))
 	_st.ball.shooter = p
+	_st.ball.is_two = Referee.is_outside_arc(p.pos, p.goal_centre) \
+			and not (_play == Play.SET_PIECE and _sp_is_45)
 	_st.ball.last_touch_team = p.team
 	var spread := _shot_spread(p, power)
 	var aimed := dir.rotated(_st.rng.randf_range(-spread, spread))
@@ -605,12 +622,12 @@ func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> voi
 
 
 func _shot_spread(p: SimPlayer, power: float) -> float:
-	var dist := p.pos.distance_to(p.goal_centre)
-	var range_factor := clampf(dist / AIPlayer.POINT_RANGE, 0.0, 1.0)
-	var pressure := 1.0 - clampf(_nearest_enemy_distance(p) / AIBrain.SHOT_PRESSURE, 0.0, 1.0)
-	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
-	var accuracy := _attr_mult(p.data.shooting * p.ability if p.data != null else 50.0, -AIPlayer.SHOOT_ACCURACY_SPREAD)
-	return (difficulty * AIPlayer.MAX_SHOT_SPREAD + KickPower.spread(power)) * accuracy
+	return ShotRules.spread(p.pos.distance_to(p.goal_centre), _nearest_enemy_distance(p), power,
+			_shot_accuracy(p), _play == Play.SET_PIECE)
+
+
+func _shot_accuracy(p: SimPlayer) -> float:
+	return _attr_mult(p.data.shooting * p.ability if p.data != null else 50.0, -AIPlayer.SHOOT_ACCURACY_SPREAD)
 
 
 func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
@@ -653,6 +670,9 @@ func _take_set_piece(p: SimPlayer, must_kick: bool) -> void:
 		return
 	if p.pos.distance_to(p.goal_centre) < AIPlayer.SHOOT_RANGE:
 		_ai_shoot(p, true)
+		return
+	if not _sp_is_45 and ShotRules.is_placed_two_on(p.pos, p.goal_centre, _shot_accuracy(p)):
+		_ai_shoot(p, false)
 		return
 	var target := _best_pass_target(p)
 	if target != null:
@@ -1130,6 +1150,7 @@ func _pick_up(p: SimPlayer) -> void:
 	p.has_bounced      = false
 	p.carry_timer      = 0.0
 	p.pressured_for    = 0.0
+	p.weighed_two      = false
 	p.cancel_kick()
 	p.tackle_immunity  = AIPlayer.TACKLE_IMMUNITY
 	p.stuck_timer      = 0.0
@@ -1340,13 +1361,14 @@ func _check_scoring(prev: Vector2, prev_h: float) -> bool:
 
 
 func _apply_score(attacking: int, is_goal: bool, scorer: SimPlayer) -> void:
+	var points := 2 if _st.ball.is_two else 1
 	if attacking == 0:
 		if is_goal: _st.home_goals += 1
-		else: _st.home_points += 1
+		else: _st.home_points += points
 	else:
 		if is_goal: _st.away_goals += 1
-		else: _st.away_points += 1
-	_recorder.scored(scorer.stats, is_goal)
+		else: _st.away_points += points
+	_recorder.scored(scorer.stats, is_goal, _st.ball.is_two)
 	_award_kickout(Referee.other_team(attacking))
 
 
@@ -1417,6 +1439,7 @@ func _award_45(team: int, end_sign: float, y: float) -> void:
 	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X,
 			clampf(y, -PitchGeometry.HALF_WIDTH + 40.0, PitchGeometry.HALF_WIDTH - 40.0))
 	_begin_set_piece(spot, _nearest_player(team, spot), false)
+	_sp_is_45 = true
 
 
 func _award_sideline(team: int, spot: Vector2) -> void:
@@ -1457,6 +1480,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_play     = Play.SET_PIECE
 	_sp_timer = AI_SET_PIECE_DELAY + _st.rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_time  = 0.0
+	_sp_is_45 = false
 	_sp_goes_long = _st.rng.randf() < _st.tactics_for(taker.team).long_kickouts
 	_sp_taker = taker
 	_kickout_team = -1

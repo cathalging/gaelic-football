@@ -150,17 +150,21 @@ func tackled(by: PlayerMatchStats, victim: PlayerMatchStats) -> void:
 	victim.times_tackled += 1
 
 
-func scored(by: PlayerMatchStats, is_goal: bool) -> void:
+## A goal, or else a point, worth two if `is_two`.
+func scored(by: PlayerMatchStats, is_goal: bool, is_two: bool = false) -> void:
+	var worth := 3 if is_goal else 2 if is_two else 1
 	if is_goal:
 		by.goals += 1
 	else:
-		by.points += 1
+		by.points += worth
+		by.two_pointers += int(is_two)
 	if _since_won <= QUICK_SCORE:
-		_team(by.team).quick_scores += 3 if is_goal else 1
+		_team(by.team).quick_scores += worth
 	var event := MatchEvent.new()
 	event.minute = minute
 	event.team = by.team
-	event.kind = MatchEvent.Kind.GOAL if is_goal else MatchEvent.Kind.POINT
+	event.kind = MatchEvent.Kind.GOAL if is_goal \
+			else MatchEvent.Kind.TWO_POINTS if is_two else MatchEvent.Kind.POINT
 	event.player_id = by.player_id
 	event.player_name = by.player_name
 	if _provider != null and _provider.team == by.team:

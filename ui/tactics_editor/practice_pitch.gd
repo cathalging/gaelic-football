@@ -96,7 +96,8 @@ func _look_for_news() -> void:
 	while _seen_events < events.size():
 		var event := events[_seen_events]
 		_seen_events += 1
-		_news = "%s, %s" % ["Goal" if event.kind == MatchEvent.Kind.GOAL else "Point",
+		_news = "%s, %s" % ["Goal" if event.kind == MatchEvent.Kind.GOAL \
+				else "Two points" if event.kind == MatchEvent.Kind.TWO_POINTS else "Point",
 				"you" if event.team == 0 else "them"]
 		_news_for = NEWS_TIME
 

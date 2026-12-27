@@ -62,6 +62,9 @@ var ball_climb := 0.0
 var ball_state := 0
 var ball_held := false
 var is_shot := false
+## Worth two if it goes over, and placed for a 45 (Ball).
+var is_two := false
+var is_45 := false
 var last_touch := -1
 ## There is a contest for the ball in the air (HighBall).
 var is_high_ball := false
@@ -85,7 +88,7 @@ func to_bytes() -> PackedByteArray:
 	b.put_u8(speed)
 	b.put_u8(int(is_replay) | int(is_live) << 1 | int(ball_held) << 2 | int(is_shot) << 3
 			| int(is_high_ball) << 4 | ball_state << 5)
-	b.put_u8(half | (last_touch + 1) << 4)
+	b.put_u8(half | (last_touch + 1) << 4 | int(is_two) << 6 | int(is_45) << 7)
 	b.put_float(clock)
 	_put_spot(b, ball_position)
 	b.put_float(ball_height)
@@ -144,7 +147,9 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	s.ball_state = mini(bits >> 5, Ball.State.size() - 1)
 	bits = b.get_u8()
 	s.half = bits & 15
-	s.last_touch = clampi((bits >> 4) - 1, -1, 1)
+	s.last_touch = clampi((bits >> 4 & 3) - 1, -1, 1)
+	s.is_two = bits >> 6 & 1 == 1
+	s.is_45 = bits >> 7 & 1 == 1
 	s.clock = _number(b.get_float())
 	s.ball_position = _get_spot(b)
 	s.ball_height = _number(b.get_float())
