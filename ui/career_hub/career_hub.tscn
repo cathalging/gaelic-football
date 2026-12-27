@@ -15,6 +15,8 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/club_panel.tscn" id="club"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/board_panel.tscn" id="board"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/managers_panel.tscn" id="managers"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/bainisteoir_panel.tscn" id="bainisteoir"]
+[ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="look"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
@@ -52,6 +54,14 @@ theme_override_constants/separation = 20
 layout_mode = 2
 theme_override_constants/separation = 32
 
+[node name="Portrait" type="Control" parent="Margin/Page/Header"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(76, 76)
+script = ExtResource("look")
+close_up = true
+
 [node name="ClubName" type="Label" parent="Margin/Page/Header"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -72,14 +82,14 @@ theme_override_constants/separation = 24
 [node name="Nav" type="VBoxContainer" parent="Margin/Page/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(300, 0)
+custom_minimum_size = Vector2(330, 0)
 theme_override_constants/separation = 6
 
 [node name="OverviewButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Overview"
 
@@ -87,87 +97,139 @@ text = "Overview"
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Inbox"
 
-[node name="PlayersButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="TeamHeading" type="Label" parent="Margin/Page/Body/Nav"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Your team"
+
+[node name="Team" type="GridContainer" parent="Margin/Page/Body/Nav"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="PlayersButton" type="Button" parent="Margin/Page/Body/Nav/Team"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Squad"
 
-[node name="SquadButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="SquadButton" type="Button" parent="Margin/Page/Body/Nav/Team"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Line-up"
 
-[node name="TacticsButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="TacticsButton" type="Button" parent="Margin/Page/Body/Nav/Team"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Tactics"
 
-[node name="TrainingButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="TrainingButton" type="Button" parent="Margin/Page/Body/Nav/Team"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Training"
 
-[node name="TransfersButton" type="Button" parent="Margin/Page/Body/Nav"]
-unique_name_in_owner = true
+[node name="SeasonHeading" type="Label" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
-theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
-toggle_mode = true
-text = "Transfers"
+theme_type_variation = &"SmallLabel"
+text = "The season"
 
-[node name="TableButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="Season" type="GridContainer" parent="Margin/Page/Body/Nav"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="TableButton" type="Button" parent="Margin/Page/Body/Nav/Season"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Table"
 
-[node name="FixturesButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="FixturesButton" type="Button" parent="Margin/Page/Body/Nav/Season"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Fixtures"
 
-[node name="StatsButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="StatsButton" type="Button" parent="Margin/Page/Body/Nav/Season"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Stats"
 
-[node name="ClubButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="OfficeHeading" type="Label" parent="Margin/Page/Body/Nav"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "The office"
+
+[node name="Office" type="GridContainer" parent="Margin/Page/Body/Nav"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="BainisteoirButton" type="Button" parent="Margin/Page/Body/Nav/Office"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
+toggle_mode = true
+text = "Bainisteoir"
+
+[node name="ClubButton" type="Button" parent="Margin/Page/Body/Nav/Office"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Club"
 
-[node name="ManagersButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="TransfersButton" type="Button" parent="Margin/Page/Body/Nav/Office"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
+toggle_mode = true
+text = "Transfers"
+
+[node name="ManagersButton" type="Button" parent="Margin/Page/Body/Nav/Office"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Managers"
 
@@ -179,7 +241,7 @@ size_flags_vertical = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallButton"
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 50)
 text = "Main menu"
 
 [node name="Content" type="PanelContainer" parent="Margin/Page/Body"]
@@ -249,6 +311,11 @@ layout_mode = 2
 visible = false
 
 [node name="ManagersPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("managers")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="BainisteoirPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("bainisteoir")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
