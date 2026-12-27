@@ -244,7 +244,8 @@ static func _team_briefs(tactics: TacticsData, attack_x: float) -> Array[PlayerB
 		elif b.duty == Duty.HOLD:
 			attack.x -= _HOLD_BACK.get(b.line, 0.0)
 			defend.x -= _HOLD_HELP.get(b.line, 0.0)
-		if b.line >= Line.HALF_FORWARD:
+		# Told to come back, the inside forwards still stay up, for somebody to give the ball to.
+		if b.line == Line.HALF_FORWARD or (b.line > Line.HALF_FORWARD and tactics.track_back < 0.0):
 			defend.x -= tactics.track_back
 		var facing := Vector2(attack_x, 1.0)
 		b.home = places[i] * facing

@@ -23,10 +23,12 @@ const BENCH_SIZE := 11
 ## starting it tired. A whole match costs an average player about twelve points in a hundred.
 const TIRING := 0.004
 const FULL_MATCH := 60.0
-# What each second of patience given up, each extra runner and each px of tracking back adds to effort().
+# What each second of patience given up, sending a second player in, each extra runner and each px of
+# tracking back add to effort().
 const PRESS_EFFORT := 0.15
+const SWARM_EFFORT := 0.11
 const RUN_EFFORT := 0.08
-const TRACK_EFFORT := 0.0006
+const TRACK_EFFORT := 0.0003
 
 ## The minutes from which an assistant will have made this many changes, and the same for extra time.
 const ASSISTANT_SUBS_FROM: Array[int] = [38, 43, 47, 51, 55]
@@ -308,11 +310,12 @@ func _spent(place: int, minute: int) -> float:
 	return SquadLife.match_drain(players[place]) * worked / FULL_MATCH
 
 
-## How quickly the way a team plays tires it, where 1 is balanced: pressing sooner, sending more
+## How quickly the way a team plays tires it, where 1 is balanced: pressing sooner or in twos, sending more
 ## runners and bringing the forwards back all take their toll.
 static func effort(t: TacticsData) -> float:
 	var usual := TacticsData.new()
 	return clampf(1.0 + (usual.press_patience - t.press_patience) * PRESS_EFFORT
+			+ t.double_up * SWARM_EFFORT
 			+ (t.runner_count - usual.runner_count) * RUN_EFFORT
 			+ maxf(t.track_back, 0.0) * TRACK_EFFORT, 0.5, 2.0)
 

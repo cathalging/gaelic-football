@@ -27,6 +27,18 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_9(career)
 	if from_version < 10:
 		_to_10(career)
+	if from_version < 11:
+		_to_11(career)
+
+
+## Version 11: the tactics to pick from were balanced again, so a team that had picked one gets what
+## it is now. Raise the version and do this again if TacticsChoices' values change.
+static func _to_11(career: Career) -> void:
+	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
+		for tactics: TacticsData in [club.tactics] + club.saved_tactics:
+			if tactics != null:
+				for choice in TacticsChoices.CHOICES.size():
+					TacticsChoices.apply(tactics, choice, TacticsChoices.current(tactics, choice))
 
 
 ## Version 10: players have a jump. A county player is in two squads, and gets the same.
@@ -49,7 +61,6 @@ static func _to_9(career: Career) -> void:
 
 ## Version 8: the tactics to pick from were balanced again, so a team that had picked one gets what
 ## it is now, and the two half backs of All-out attack moved in.
-## Raise the version and do this again if TacticsChoices' values change.
 static func _to_8(career: Career) -> void:
 	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
 		for tactics: TacticsData in [club.tactics] + club.saved_tactics:
