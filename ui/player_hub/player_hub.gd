@@ -80,7 +80,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not %Margin.visible:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
-		_on_menu_pressed()
+		if not %Working.visible and not %HomePanel.visible:
+			_go_home()
+		else:
+			_on_menu_pressed()
 
 
 func _refresh() -> void:

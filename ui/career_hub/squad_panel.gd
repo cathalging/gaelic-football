@@ -77,7 +77,7 @@ func _label(place: int) -> String:
 		return "%d %s\n%s %d  %d%%" % [place + 1, surname, p.position,
 				SquadRules.rating(p, _roles[place]), p.condition]
 	return "%s %s %d  %s" % [surname, p.position, SquadRules.natural_rating(p),
-			"injured" if p.injury_weeks > 0 else "%d%%" % p.condition]
+			"out" if p.injury_weeks > 0 else "%d%%" % p.condition]
 
 
 func _show_details(place: int) -> void:
