@@ -53,7 +53,7 @@ const SHIFT_Y_MAX := 110.0   # …and (y)
 # an opponent on top of them a carrier favours a hand pass.
 const CROWDED_RANGE     := 90.0    # an opponent this close starts to put them off a kick
 const CROWDED_KICK_COST := 260.0   # …by this much score, once right on top of them
-const KICK_BIAS         := 160.0   # what TacticsData.kick_bias is worth to a kick, by score, at its most
+const KICK_BIAS         := 320.0   # what TacticsData.kick_bias is worth to a kick, by score, at its most
 const KICKOUT_OPEN         := 110.0      # …and one this close rules out a kickout to them
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
