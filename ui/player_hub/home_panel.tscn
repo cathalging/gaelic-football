@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://ui/player_hub/home_panel.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/league_table.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://ui/career_hub/match_list.tscn" id="3"]
 
 [node name="HomePanel" type="HBoxContainer"]
 theme_override_constants/separation = 28
@@ -47,6 +46,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(220, 68)
 text = "Simulate"
 
+[node name="Skip" type="Button" parent="Next/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(360, 68)
+text = "Skip ahead"
+
 [node name="NextSeason" type="Button" parent="Next/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -68,15 +73,18 @@ text = "Last week"
 [node name="News" type="Label" parent="Next"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="ResultsHeading" type="Label" parent="Next"]
+[node name="Gap" type="Control" parent="Next"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Standing" type="PanelContainer" parent="Next"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"HeadingLabel"
+theme_type_variation = &"WellPanel"
 
-[node name="ResultList" parent="Next" instance=ExtResource("3")]
+[node name="Facts" type="HBoxContainer" parent="Next/Standing"]
 unique_name_in_owner = true
 layout_mode = 2
 
@@ -99,3 +107,4 @@ compact = true
 [connection signal="pressed" from="Next/Actions/Simulate" to="." method="_on_simulate_pressed"]
 [connection signal="pressed" from="Next/Actions/NextSeason" to="." method="_on_next_season_pressed"]
 [connection signal="pressed" from="Next/Actions/Choose" to="." method="_on_choose_pressed"]
+[connection signal="pressed" from="Next/Actions/Skip" to="." method="_on_skip_pressed"]

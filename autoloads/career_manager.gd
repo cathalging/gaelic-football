@@ -247,6 +247,21 @@ func _managed_side() -> int:
 	return 0 if _playing.home == SeriesRules.team_of(active_career) else 1
 
 
+## In a Player Career with one person, go through weeks without a match for them, until there is
+## one, they are asked something, or the season is over.
+func skip_to_match() -> void:
+	if _closing or is_shared() or not active_career.is_player_career():
+		return
+	while managed_fixture() == null and not LeagueRules.is_season_over(active_career) \
+			and not _must_choose_club():
+		var asked := active_career.inbox.filter(Inbox.can_answer).size()
+		WeekRules.finish_week(active_career)
+		if active_career.inbox.filter(Inbox.can_answer).size() > asked:
+			break
+	_prepare_round()
+	_start_week()
+
+
 ## Finish the round without playing: simulate the managed match, if there is one.
 func simulate_round() -> void:
 	if _closing or _must_choose_club() or LeagueRules.is_season_over(active_career):
