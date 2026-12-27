@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/tactics_editor/style_page.gd" id="1"]
+[ext_resource type="Script" path="res://ui/tactics_editor/practice_pitch.gd" id="2"]
+[ext_resource type="Script" path="res://ui/tactics_editor/effect_list.gd" id="3"]
+
+[node name="StylePage" type="HBoxContainer"]
+theme_override_constants/separation = 28
+script = ExtResource("1")
+
+[node name="Choices" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(700, 0)
+theme_override_constants/separation = 2
+
+[node name="Side" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Score" type="Label" parent="Side"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Practice match"
+
+[node name="Practice" type="Control" parent="Side"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(600, 330)
+size_flags_vertical = 3
+script = ExtResource("2")
+
+[node name="About" type="Label" parent="Side"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+
+[node name="Does" type="Label" parent="Side"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(600, 58)
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Effects" type="GridContainer" parent="Side"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 64)
+theme_override_constants/h_separation = 28
+columns = 2
+script = ExtResource("3")

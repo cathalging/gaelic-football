@@ -74,6 +74,7 @@ res://
 ├── tools/                 # Asset pipelines run outside Godot (ignored by the editor)
 │   ├── audio/             #   Python script that makes the sounds, and one that measures them
 │   ├── sprites/           #   Blender script for the players, Pillow script for the crowd
+│   ├── tactics/           #   measures what each tactical choice does
 │   └── ui/                #   draws the menu controls and builds the theme
 └── icon.svg
 ```
@@ -146,6 +147,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `RestartRun`   | `systems/data/restart_run.gd`   | One player's run at a kickout or free  |
 | `FixtureData`  | `systems/data/fixture_data.gd`  | Scheduled match + result               |
 | `MatchReport`  | `systems/data/match_report.gd`  | Scorers and every player's numbers     |
+| `TeamMatchStats` | `systems/data/team_match_stats.gd` | What a team did in a match, to show how its tactics worked |
 | `PlayerSeasonStats` | `systems/data/player_season_stats.gd` | A player's totals for a season |
 | `LeagueData`   | `systems/data/league_data.gd`   | One league's name and shape            |
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
@@ -381,11 +383,15 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   are substitutes.
 - **Tactics.** `TacticsData` holds a formation, duties, instructions and restart runs. Every way
   to change one is a `TacticsEdits` kind, which are `ManagerDecision` kinds too. `TacticsChoices`
-  has the three-way instructions; the middle option must match the `TacticsData` defaults.
+  has the three-way instructions; the middle option must match the `TacticsData` defaults. Only add one that
+  changes the match in both `MatchRunner` and the match scene, and say what it does in plain words. What each choice,
+  formation and role does is shown beside it from `TacticsEffects`, which is measured: when one changes, run
+  `tools/tactics/measure.gd` and put its numbers there. Never write an effect that wasn't measured.
   `ClubData.saved_tactics` holds named copies. AI clubs get a random style, and half of them a
   formation other than the traditional one, when a career starts.
 - **Tactics editor.** `ui/tactics_editor/` is handed a team and reports edits as a kind and numbers.
-  `PitchBoard` is the pitch, with `BoardSpot`s to pick up. Check with
+  `PitchBoard` is the pitch, with `BoardSpot`s to pick up, and `PracticePitch` a live match by `MatchRunner` with the
+  tactics being edited. Arrows for where players go come from `TeamPlanner.usual_spot()`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tactics_test_cli.gd`.
 - **Saving.** `CareerStore` writes every exported field of every resource it can reach, so
   new fields need no work. Renaming a field or class loses it from existing saves. If old saves need
@@ -629,7 +635,7 @@ tunables, with their home file:
   `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,
   empty for the standard ones, and edited on the tactics screen. Runs repeat until the kick, and each
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
-  are kept, set by `LONG_KICKOUT_CHANCE` and `KICKOUT_OPEN` in `AIBrain`. Check with
+  are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
   must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8

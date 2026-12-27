@@ -18,6 +18,7 @@ extends RefCounted
 # Pitch half-extents, centred on origin (~140 m × 86 m at ~13 px/m).
 const HALF_LENGTH := 900.0   # goal-to-goal      (−HALF_LENGTH … HALF_LENGTH)
 const HALF_WIDTH  := 560.0   # sideline-to-sideline (−HALF_WIDTH … HALF_WIDTH)
+const PX_PER_METRE := 13.0
 
 # GAA goal mouth half-width (post centre to pitch centre). Widened a touch above the
 # real 6.5 m so low shots can score in the tilted view — see pitch.gd / match_scene.gd.

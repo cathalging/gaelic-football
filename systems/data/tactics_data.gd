@@ -62,7 +62,23 @@ class_name TacticsData
 ## in behind the defence).
 @export_range(0.0, 1.0, 0.05) var directness: float = 0.5
 
+## How much more readily than usual a carrier looks for a kick pass, −1 (hand passes whenever
+## there is one) … 0 … 1 (kicks it up the pitch whenever there is somebody to kick to).
+@export_range(-1.0, 1.0, 0.05) var kick_bias: float = 0.0
+## How far out they take a simple point, against the usual distance (see AIBrain.easy_point_range).
+## Higher = more shots from further out; lower = they work it closer first.
+@export_range(0.5, 1.2, 0.01) var shot_range: float = 1.0
+
+# ── Tackling and tracking back ────────────────────────────────────────────────
+## How hard they go into tackles: multiplies the odds of winning the ball and raises
+## the odds of a foul by more (Referee.foul_rate).
+@export_range(0.5, 1.5, 0.05) var tackle_bite: float = 1.0
+## How far forwards come back up the pitch without the ball (px). Below 0 they stay further up.
+@export_range(-250.0, 300.0, 10.0) var track_back: float = 0.0
+
 # ── Runs at restarts ──────────────────────────────────────────────────────────
+## Share of kickouts driven long to midfield however many are free nearer.
+@export_range(0.0, 1.0, 0.05) var long_kickouts: float = 0.5
 ## Who runs where while this team's kickouts and frees are taken (frees include 45s and
 ## sideline balls). Empty means the standard runs in RestartRuns.
 @export var kickout_runs: Array[RestartRun] = []

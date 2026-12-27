@@ -286,7 +286,9 @@ func _ready() -> void:
 		_place_guides.append(PlaceGuide.new())
 		add_child(_place_guides[-1])
 	_ball.released.connect(_on_ball_struck)
-	_ball.gathered.connect(func(by: Node2D) -> void: _recorder.gathered((by as AIPlayer).stats))
+	_ball.gathered.connect(func(by: Node2D) -> void:
+		var player := by as AIPlayer
+		_recorder.gathered(player.stats, player.global_position.x * player._attack_dir.x))
 
 	_setup_wind()
 	if not _own_player_seats().is_empty():
@@ -1142,7 +1144,8 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
 	# A tackler who is better than the carrier widens both success bands; evenly matched
 	# players roll with the constants as they are.
-	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability)
+	var skill := Referee.tackle_contest(defender.data, victim.data, defender.ability, victim.ability) \
+			* defender._tactics().tackle_bite
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
 	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
@@ -1167,7 +1170,10 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 ## Roll for whether a failed tackle is a foul.
 func _is_foul(defender: AIPlayer, victim: AIPlayer) -> bool:
 	var from_front := defender.is_legal_tackle_angle(victim)
-	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND)
+	# A person goes into tackles their own way, whatever the team is told.
+	var bite := 1.0 if defender.is_human_controlled else defender._tactics().tackle_bite
+	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND) \
+			* Referee.foul_rate(bite)
 
 
 # ── High balls ────────────────────────────────────────────────────────────────
@@ -1343,11 +1349,12 @@ func _end_high_ball() -> void:
 
 
 ## Any strike starts a new flight.
-func _on_ball_struck(by: Node2D, _kind: StringName, _direction: Vector2) -> void:
+func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
+	var player := by as AIPlayer
 	if by == _ball.shooter:
-		_recorder.shot((by as AIPlayer).stats)
+		_recorder.shot(player.stats, player.global_position.distance_to(player._goal_centre))
 	else:
-		_recorder.passed((by as AIPlayer).stats)
+		_recorder.passed(player.stats, kind != Ball.HAND_PASS)
 	_end_high_ball()
 	_flight_judged = false
 
@@ -2035,6 +2042,7 @@ func _award_kickout(team: int) -> void:
 	# set-piece call, which clears any previous pending mark.
 	_kickout_pending = true
 	_kickout_team    = team
+	_recorder.kickout(team)
 
 
 func _award_square_ball(defending_team: int) -> void:
@@ -2075,7 +2083,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 			else AI_SET_PIECE_DELAY + _rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_taker     = taker
 	_sp_label     = label
-	_sp_goes_long = _rng.randf() < AIBrain.LONG_KICKOUT_CHANCE
+	_sp_goes_long = _rng.randf() < (_tactics_a if taker.team == 0 else _tactics_b).long_kickouts
 
 	# Everyone but the taker is released so both teams can set up and make runs
 	# during the dead ball instead of standing frozen. Nobody may win the ball,
@@ -2457,7 +2465,8 @@ func _build_result() -> Dictionary:
 
 ## The report up to now.
 func _report() -> MatchReport:
-	return _recorder.up_to_date(_home_goals * 3 + _home_points, _away_goals * 3 + _away_points)
+	return _recorder.up_to_date(_home_goals * 3 + _home_points, _away_goals * 3 + _away_points,
+			_squads)
 
 
 ## "Kerry 1-12 : 0-14 Galway"

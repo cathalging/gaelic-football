@@ -102,6 +102,18 @@ static func run_number(brief: PlayerBrief, possession_age: float, runner_count: 
 	return lap * (brief.runners + 1) + slot
 
 
+## Where a player usually is when their team has the ball at `ball_pos`, or the other team has if
+## not `is_attacking`: runs, marking and team-mates in the way aside. To show, not to play by.
+static func usual_spot(brief: PlayerBrief, tactics: TacticsData, ball_pos: Vector2,
+		attack_dir: Vector2, is_attacking: bool) -> Vector2:
+	if not is_attacking:
+		return AIBrain.tactical_position(brief.defend_home, ball_pos, 1.0)
+	if not brief.is_forward():
+		return AIBrain.tactical_position(brief.attack_home, ball_pos, tactics.attacking_width)
+	return hold_position(ball_pos, attack_dir * PitchGeometry.HALF_LENGTH, attack_dir, brief,
+			tactics.attacking_width, tactics.support_distance)
+
+
 ## Destination for a forward in a settled attack: their timed run when it is their
 ## turn, otherwise their holding position. `directness` is the share of runs that go in
 ## behind; the rest come short to show for the ball.

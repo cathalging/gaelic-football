@@ -7,6 +7,10 @@ extends RefCounted
 
 ## Length of a half in game-minutes, as in match_scene and MatchRunner.
 const HALF_MINUTES := 30
+## A score this soon after winning the ball, in seconds of play, came from winning it.
+const QUICK_SCORE := 10.0
+## A kickout gathered this far up the pitch, from the middle and towards the other goal, was long.
+const LONG_KICKOUT_FROM := -300.0
 
 var report := MatchReport.new()
 ## The minute being played, from 1.
@@ -16,6 +20,10 @@ var _passer: PlayerMatchStats = null     # the last pass, until somebody gathers
 var _provider: PlayerMatchStats = null   # whose pass the player now on the ball took
 var _on_ball: PlayerMatchStats = null
 var _time_on_ball: Array[float] = [0.0, 0.0]
+var _team_on_ball := -1         # who last had it in open play, or -1 after a dead ball
+var _since_won := INF           # seconds of play since they took it off the other team
+var _kickout_team := -1         # whose kickout has yet to be taken, …
+var _is_kickout_away := false   # …or gathered
 
 
 ## Somebody takes the field, playing as `role` (see SquadRules.ROLES).
@@ -58,23 +66,46 @@ func set_clock(half: int, seconds: float) -> void:
 func hold(team: int, seconds: float) -> void:
 	if team != -1:
 		_time_on_ball[team] += seconds
+	_since_won += seconds
 
 
-func passed(by: PlayerMatchStats) -> void:
+## A pass or a clearance, by hand or, if `is_kick`, by foot.
+func passed(by: PlayerMatchStats, is_kick: bool = false) -> void:
 	by.passes += 1
 	_passer = by
+	_is_kickout_away = _kickout_team == by.team
+	if is_kick and not _is_kickout_away:
+		_team(by.team).kick_passes += 1
+	elif not is_kick:
+		_team(by.team).hand_passes += 1
 
 
-## A shot. Whoever passed to the shooter sets it up if it scores.
-func shot(by: PlayerMatchStats) -> void:
+## `team` has a kickout, not yet taken.
+func kickout(team: int) -> void:
+	_kickout_team = team
+	_is_kickout_away = false
+
+
+## A shot from `distance` px. Whoever passed to the shooter sets it up if it scores.
+func shot(by: PlayerMatchStats, distance: float = 0.0) -> void:
 	by.shots += 1
+	_team(by.team).shot_metres += roundi(distance / PitchGeometry.PX_PER_METRE)
 	_passer = null
 	if by != _on_ball:   # struck first time, so nobody is credited with a pass
 		_provider = null
 
 
-## `by` has the ball, whether from a pass, a tackle or the ground.
-func gathered(by: PlayerMatchStats) -> void:
+## `by` has the ball, whether from a pass, a tackle or the ground, `progress` px past halfway
+## towards the goal they attack.
+func gathered(by: PlayerMatchStats, progress: float = 0.0) -> void:
+	if _is_kickout_away:
+		_kickout_gathered(by.team, progress if by.team == _kickout_team else -progress)
+	elif _team_on_ball == 1 - by.team:
+		_team(by.team).balls_won += 1
+		_team(by.team).balls_won_high += int(progress > 0.0)
+		_since_won = 0.0
+	if _kickout_team == -1:
+		_team_on_ball = by.team
 	_provider = null
 	if _passer != null:
 		if _passer.team != by.team:
@@ -90,6 +121,29 @@ func gathered(by: PlayerMatchStats) -> void:
 func ball_dead() -> void:
 	_passer = null
 	_provider = null
+	_team_on_ball = -1
+	_since_won = INF
+	_kickout_team = -1
+	_is_kickout_away = false
+
+
+## `progress` is from the side of the team that kicked it out.
+func _kickout_gathered(team: int, progress: float) -> void:
+	var kicking := _team(_kickout_team)
+	var is_long := progress >= LONG_KICKOUT_FROM
+	var is_kept := team == _kickout_team
+	kicking.kickouts += 1
+	kicking.kickouts_won += int(is_kept)
+	kicking.long_kickouts += int(is_long)
+	kicking.long_kickouts_won += int(is_long and is_kept)
+	_kickout_team = -1
+	_is_kickout_away = false
+
+
+func _team(team: int) -> TeamMatchStats:
+	while report.teams.size() < 2:
+		report.teams.append(TeamMatchStats.new())
+	return report.teams[team]
 
 
 func tackled(by: PlayerMatchStats, victim: PlayerMatchStats) -> void:
@@ -102,6 +156,8 @@ func scored(by: PlayerMatchStats, is_goal: bool) -> void:
 		by.goals += 1
 	else:
 		by.points += 1
+	if _since_won <= QUICK_SCORE:
+		_team(by.team).quick_scores += 3 if is_goal else 1
 	var event := MatchEvent.new()
 	event.minute = minute
 	event.team = by.team
@@ -117,8 +173,10 @@ func scored(by: PlayerMatchStats, is_goal: bool) -> void:
 
 
 ## The report as it stands, with minutes, possession and ratings worked out. The scores are in
-## points. Can be called during a match too.
-func up_to_date(home_score: int, away_score: int) -> MatchReport:
+## points. Can be called during a match too. `squads` are the two teams, where there are any.
+func up_to_date(home_score: int, away_score: int, squads: Array[MatchSquad] = []) -> MatchReport:
+	for squad in squads:
+		_team(squad.team).energy = squad.team_energy(minute)
 	for s in report.players:
 		s.minutes = (s.went_off if s.went_off > 0 else minute) - s.came_on
 	var held := _time_on_ball[0] + _time_on_ball[1]
