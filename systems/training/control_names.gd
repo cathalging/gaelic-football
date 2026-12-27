@@ -13,7 +13,7 @@ const PAD_BUTTONS := {
 }
 const PAD_AXES := {JOY_AXIS_TRIGGER_LEFT: "left trigger", JOY_AXIS_TRIGGER_RIGHT: "right trigger"}
 const _ACTIONS: Array[String] = [
-	"pass", "shoot", "sprint", "solo", "bounce", "tackle", "jockey", "switch_player", "pause", "goal",
+	"pass", "shoot", "sprint", "solo", "tackle", "jockey", "switch_player", "pause", "goal",
 ]
 
 

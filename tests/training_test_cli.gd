@@ -179,7 +179,7 @@ func _play(d: RefCounted) -> void:
 				_hold_for(JOY_BUTTON_A if d.id == &"kick_pass" else JOY_BUTTON_RIGHT_SHOULDER, power, t)
 		&"carry":
 			_steer(me.global_position.direction_to(d._ring))
-			_hold(JOY_BUTTON_X if me.has_bounced else JOY_BUTTON_Y, me.steps_taken > 3.0)
+			_hold(JOY_BUTTON_X, me.steps_taken > 3.0)
 		&"free":
 			var far := me.global_position.distance_to(Vector2(900.0, 0.0))
 			_steer(me.global_position.direction_to(Vector2(900.0, 0.0)) if t < 12 else Vector2.ZERO)
