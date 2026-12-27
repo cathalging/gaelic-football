@@ -37,6 +37,11 @@ var carried_for := 0.0
 ## Seconds until anyone can gather a ball that was just knocked loose (see TackleRules).
 var skid_time := 0.0
 
+## Where the ball was last struck from, and how long it has been in the air since (see PassCut).
+var struck_from := Vector2.ZERO
+var air_time := 0.0
+var _flight_peak := 0.0   # how high this flight goes
+
 ## Play is stopped and nobody may gather or strike the ball. Set by match_scene when the
 ## whistle goes; cleared when the ball is next given to a player.
 var dead := false
@@ -137,6 +142,8 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector2.ZERO
 			carried_for += delta
 		State.FLYING:
+			air_time += delta
+			_flight_peak = maxf(_flight_peak, HighBall.peak(height, vertical_speed))
 			velocity += drift() * delta   # the ball drifts on the breeze while airborne
 			move_and_slide()
 			vertical_speed -= GRAVITY * delta
@@ -221,7 +228,7 @@ func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D 
 	released.emit(carrier, HAND_PASS, direction)
 	heard.emit(HAND_PASS, power)
 	carrier      = null
-	ball_state   = State.FLYING
+	_begin_flight()
 	var launch := BallPhysics.hand_pass(direction, power)
 	velocity       = launch["velocity"]
 	height         = launch["height"]
@@ -238,7 +245,7 @@ func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null
 	released.emit(carrier, KICK, direction)
 	heard.emit(KICK, power)
 	carrier        = null
-	ball_state     = State.FLYING
+	_begin_flight()
 	is_goal_attempt = false
 	curl           = Vector2.ZERO
 	shooter        = null   # a pass is not a shot — it can't register a score
@@ -259,7 +266,7 @@ func release_kick(direction: Vector2, power: float, is_goal: bool, bend := 0.0) 
 	heard.emit(KICK, power)
 	from_set_piece = carrier != null and carrier.get("is_set_piece_taker") == true
 	carrier      = null
-	ball_state   = State.FLYING
+	_begin_flight()
 	is_goal_attempt = is_goal
 	intended_receiver = null
 	# A goal attempt stays low (blockable); a point is lofted to clear the bar. Both
@@ -269,6 +276,30 @@ func release_kick(direction: Vector2, power: float, is_goal: bool, bend := 0.0) 
 	velocity       = launch["velocity"]
 	vertical_speed = launch["vertical_speed"]
 	height         = launch["height"]
+
+
+## Outcome: an opponent got a hand to the pass but didn't hold it.
+func deflect(by_team: int) -> void:
+	ball_state      = State.FREE
+	velocity        *= PassCut.DEFLECT_PACE
+	height          = 0.0
+	vertical_speed  = 0.0
+	skid_time       = PassCut.DEFLECT_SKID
+	last_touch_team = by_team
+	intended_receiver = null
+
+
+## True while a pass that can be cut out is in the air: one too low to be a HighBall.
+func is_flat_pass() -> bool:
+	return ball_state == State.FLYING and shooter == null and not is_goal_attempt and not dead and kickout_team == -1 \
+			and maxf(_flight_peak, HighBall.peak(height, vertical_speed)) < HighBall.MIN_PEAK
+
+
+func _begin_flight() -> void:
+	ball_state  = State.FLYING
+	struck_from = global_position
+	air_time    = 0.0
+	_flight_peak = 0.0
 
 
 ## Where the current airborne ball will land if no player gets there first. Used by

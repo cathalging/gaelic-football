@@ -83,6 +83,10 @@ func _test_old_saves() -> void:
 	_check(career.managed_club.squad.any(func(p: PlayerData) -> bool: return p.jump >= 60)
 			and career.managed_club.squad.any(func(p: PlayerData) -> bool: return p.jump <= 40),
 			"players in an old save jump higher or lower than each other")
+	var usual := TacticsData.new()
+	var up_to_date := career.clubs.all(func(c: ClubData) -> bool:
+		return c.tactics.press_trigger_distance == usual.press_trigger_distance and c.tactics.composure == usual.composure)
+	_check(up_to_date, "teams in an old save see a tackler coming as soon as new ones")
 
 
 func _test_decisions(career: Career) -> void:

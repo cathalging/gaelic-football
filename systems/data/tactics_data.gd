@@ -25,10 +25,10 @@ class_name TacticsData
 # ── Defensive shape & pressing ────────────────────────────────────────────────
 ## An opponent closer to the carrier than this (px) counts as pressure — the
 ## carrier then looks for a pass. Lower = the team lets you carry before reacting.
-@export var press_trigger_distance: float = 70.0
+@export var press_trigger_distance: float = 95.0
 ## Seconds a carrier stays under pressure before looking to pass. Higher = a calmer team
 ## that gives an opponent time to get a tackle in.
-@export_range(0.0, 2.0, 0.05) var composure: float = 0.25
+@export_range(0.0, 2.0, 0.05) var composure: float = 0.1
 ## How far goalside of his man a marker stands (px). Higher = tighter, riskier
 ## marking that follows the man further from goal.
 @export var mark_goalside: float = 55.0

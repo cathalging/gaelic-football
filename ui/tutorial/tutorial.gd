@@ -57,7 +57,11 @@ const MECHANICS := [
 	],
 	[
 		"Beating a tackle",
-		"AI players fill a slower ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] past, pass or shoot. Dash in time and they are left behind.",
+		"AI players fill a slower ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] and break the tackle, which leaves them behind, or to pass or shoot. AI players break your tackles with a dash too, so press as soon as they flash white, or stay with them until they have no dash left.",
+	],
+	[
+		"Cutting out passes",
+		"Stand or run in the way of a hand pass or a low kick and you cut it out, with no button to press. At the edge of your reach you only knock it down. Opponents do the same, and step into passes they read in time, so pass where the way is clear or kick it over them.",
 	],
 	[
 		"Winning a high ball",

@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## It changes only decisions and reactions: how soon defenders press, how closely they mark,
 ## how fast they line up a tackle on a person, how soon an AI on the ball sees a tackler
-## coming, how long it holds on under pressure
+## coming, how long it holds on under pressure, how quickly it breaks a tackle or reads a pass,
 ## how well players time a catch under a high ball, and how fast keepers react. Every AI player on both teams follows it, team-mates included.
 ## Nobody runs faster, shoots straighter or gets luckier rolls, so neither side is favoured.
 ##
@@ -37,6 +37,11 @@ var settle := 1.0
 var tackle_time := 1.0
 ## Times the warning a person gets before that tackle lands.
 var tackle_warning := 1.0
+## Times the seconds an AI on the ball takes to break a person's tackle once it is on.
+var break_time := 1.0
+## Times the seconds an AI needs to read a pass before going to cut it out, and those it
+## expects of opponents when choosing its own, so a lower number is also a more careful passer.
+var pass_reading := 1.0
 ## Times the seconds before a keeper moves for a shot.
 var keeper_reaction := 1.0
 ## Times how far off an AI's timing is when it goes for a high ball (see HighBall).
@@ -47,15 +52,15 @@ static func of(wanted: Level) -> Difficulty:
 	var d := Difficulty.new()
 	d.level = wanted
 	match wanted:
-		Level.EASY:        d._set_all(1.7, 1.25, 2.4, 0.85, 1.25, 1.6, 1.45, 1.6, 1.7)
-		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 1.45, 0.6, 0.65, 0.8, 0.7, 0.7)
-		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 2.1, 0.25, 0.4, 0.65, 0.4, 0.45)
+		Level.EASY:        d._set_all(1.7, 1.25, 5.0, 0.63, 2.0, 1.6, 1.45, 2.4, 1.6, 1.6, 1.7)
+		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 1.25, 0.8, 0.65, 0.8, 1.0, 0.75, 0.7, 0.7)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 1.55, 0.4, 0.4, 0.65, 1.0, 0.5, 0.4, 0.45)
 	return d
 
 
 func _set_all(p_patience: float, p_space: float, p_composure: float, p_awareness: float,
-		p_settle: float, p_tackle_time: float, p_tackle_warning: float, p_keeper_reaction: float,
-		p_catch_timing: float) -> void:
+		p_settle: float, p_tackle_time: float, p_tackle_warning: float, p_break_time: float,
+		p_pass_reading: float, p_keeper_reaction: float, p_catch_timing: float) -> void:
 	patience        = p_patience
 	space           = p_space
 	composure       = p_composure
@@ -63,6 +68,8 @@ func _set_all(p_patience: float, p_space: float, p_composure: float, p_awareness
 	settle          = p_settle
 	tackle_time     = p_tackle_time
 	tackle_warning  = p_tackle_warning
+	break_time      = p_break_time
+	pass_reading    = p_pass_reading
 	keeper_reaction = p_keeper_reaction
 	catch_timing    = p_catch_timing
 

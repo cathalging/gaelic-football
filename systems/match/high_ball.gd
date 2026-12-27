@@ -86,8 +86,7 @@ static func reach_of(height: float, jump: float) -> float:
 static func begin(pos: Vector2, velocity: Vector2, wind: Vector2, height: float, vertical_speed: float,
 		teams: PackedInt32Array, reaches: PackedFloat32Array, rng: RandomNumberGenerator,
 		spread_scale := 1.0) -> HighBall:
-	var climb := maxf(vertical_speed, 0.0)
-	if height + climb * climb / (2.0 * BallPhysics.GRAVITY) < MIN_PEAK:
+	if peak(height, vertical_speed) < MIN_PEAK:
 		return null
 	var landing := BallPhysics.landing_point(pos, velocity, wind, height, vertical_speed)
 	if Referee.is_out(landing):
@@ -102,6 +101,12 @@ static func begin(pos: Vector2, velocity: Vector2, wind: Vector2, height: float,
 	for i in teams.size():
 		out._ai_offsets.append(rng.randfn(0.0, AI_SPREAD * spread_scale))
 	return out
+
+
+## How high a ball in the air will still get.
+static func peak(height: float, vertical_speed: float) -> float:
+	var climb := maxf(vertical_speed, 0.0)
+	return height + climb * climb / (2.0 * BallPhysics.GRAVITY)
 
 
 ## Follow the ball down.

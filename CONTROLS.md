@@ -173,16 +173,18 @@ behind. Every degree further round makes the ring slower and the white shorter.
 
 | Your angle    | Ring fills in | White lasts | A tackle on white |
 |---------------|---------------|-------------|-------------------|
-| 0° (dead ahead)    | 0.20 s   | 0.33 s      | Wins the ball     |
-| 45°                | 0.38 s   | 0.27 s      | Wins the ball     |
-| 90° (beside)       | 0.50 s   | 0.23 s      | Wins the ball     |
-| 135°               | 0.60 s   | 0.19 s      | Knocks it loose   |
-| 180° (behind)      | 0.70 s   | 0.16 s      | Knocks it loose   |
+| 0° (dead ahead)    | 0.20 s   | 0.28 s      | Wins the ball     |
+| 45°                | 0.38 s   | 0.23 s      | Wins the ball     |
+| 90° (beside)       | 0.50 s   | 0.20 s      | Wins the ball     |
+| 135°               | 0.60 s   | 0.18 s      | Knocks it loose   |
+| 180° (behind)      | 0.70 s   | 0.15 s      | Knocks it loose   |
 
 Past 100° you can only knock the ball loose.
 
 - **Ring still filling** → too early. You stumble, the ring empties and you can't tackle for
   about a second, so spamming the button never works.
+- **AI players break tackles too.** Leave it and they dash clear, which costs them stamina. Press
+  as soon as they flash white, or stay with them until they have no dash left.
 - **Gold** → you left it late, and only knock the ball loose. Then the ring starts again.
 - **A loose ball** skids away from the tackler, and nobody can gather it for the first third of
   a second. You are off balance for a moment too, so it is a race: use a teammate.
@@ -194,7 +196,13 @@ contact, more often from behind.
 
 AI players have to fill a slower ring to tackle you, so turning your back shields the ball.
 When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
-them. **Dash**, pass or shoot in that half second and you beat the tackle.
+them. **Dash** in that half second and you break the tackle. Passing or shooting in time works too.
+
+### Cutting out passes
+Get in the way of a hand pass or a low kick (up to about 25 m) and you cut it out. There is no
+button: the ball is yours if it comes to you, and you knock it down if it is at the edge of your
+reach. Opponents do the same to your passes, and step into ones they read in time, so look for a
+clear way through, or kick it over them.
 
 ### Penalty shoot-outs
 **Taking one:** aim, hold **shoot** and let go. Every kick is for goal.

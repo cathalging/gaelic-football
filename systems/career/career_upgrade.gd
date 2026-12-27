@@ -25,13 +25,26 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_8(career)
 	if from_version < 9:
 		_to_9(career)
+	if from_version < 10:
+		_to_10(career)
 
 
-## Version 9: players have a jump. A county player is in two squads, and gets the same.
-static func _to_9(career: Career) -> void:
+## Version 10: players have a jump. A county player is in two squads, and gets the same.
+static func _to_10(career: Career) -> void:
 	for club in career.clubs + career.county_clubs:
 		for p in club.squad:
 			p.jump = PlayerFactory.jump_of(p.id)
+
+
+## Version 9: AI players see a tackler coming sooner and settle on the ball faster. No screen changes
+## either, so every team gets what a new one has.
+static func _to_9(career: Career) -> void:
+	var usual := TacticsData.new()
+	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
+		for tactics: TacticsData in [club.tactics] + club.saved_tactics:
+			if tactics != null:
+				tactics.press_trigger_distance = usual.press_trigger_distance
+				tactics.composure = usual.composure
 
 
 ## Version 8: the tactics to pick from were balanced again, so a team that had picked one gets what
