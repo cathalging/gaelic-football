@@ -166,6 +166,61 @@ func make_changes(recorder: MatchRecorder) -> Array[int]:
 	return changed
 
 
+## How the team is now, for its manager's screen at another computer.
+func to_data() -> Dictionary:
+	return {
+		"players": players.map(func(p: PlayerData) -> int: return p.id),
+		"bench": bench.map(func(p: PlayerData) -> int: return p.id),
+		"ratings": stats.map(func(s: PlayerMatchStats) -> float: return s.rating),
+		"since": _since, "subs_left": subs_left, "assistant": has_assistant,
+		"waiting": waiting.map(func(d: ManagerDecision) -> Dictionary:
+			return {"kind": d.kind, "numbers": d.numbers}),
+		"tactics": CareerStore.pack(tactics),
+	}
+
+
+## Take the shape in to_data(). This one must have been made for the same club. What makes no sense
+## is left as it is.
+func take_data(data: Dictionary) -> void:
+	var on := _players_in(data.get("players"))
+	if on.size() == players.size():
+		players = on
+	bench = _players_in(data.get("bench"))
+	for i in players.size():
+		stats[i] = PlayerMatchStats.new()
+		stats[i].rating = _number_in(data.get("ratings"), i)
+		_since[i] = _number_in(data.get("since"), i)
+	subs_left = int(_number_in([data.get("subs_left")], 0))
+	has_assistant = data.get("assistant") == true
+	waiting.clear()
+	if data.get("waiting") is Array:
+		for entry: Variant in data["waiting"]:
+			if entry is Dictionary and entry.get("numbers") is Array:
+				var d := ManagerDecision.new()
+				d.kind = str(entry.get("kind"))
+				for i in entry["numbers"].size():
+					d.numbers.append(int(_number_in(entry["numbers"], i)))
+				if d.numbers.size() == 2 and d.numbers.all(func(id: int) -> bool: return player_by_id(id) != null):
+					waiting.append(d)
+	var now := CareerStore.unpack(str(data.get("tactics", ""))) as TacticsData
+	if now != null:
+		tactics = now
+
+
+func _players_in(ids: Variant) -> Array[PlayerData]:
+	var out: Array[PlayerData] = []
+	if ids is Array:
+		for i in ids.size():
+			var p := player_by_id(int(_number_in(ids, i)))
+			if p != null:
+				out.append(p)
+	return out
+
+
+static func _number_in(list: Variant, i: int) -> float:
+	return list[i] if list is Array and i < list.size() and (list[i] is float or list[i] is int) else 0.0
+
+
 func player_by_id(id: int) -> PlayerData:
 	for p: PlayerData in _shirts:
 		if p.id == id:

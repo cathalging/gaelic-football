@@ -188,7 +188,7 @@ script = ExtResource("13_ceremony")
 unique_name_in_owner = true
 
 [connection signal="menu_requested" from="HUD/UIRoot/WatchBar" to="." method="_open_menu"]
-[connection signal="speed_chosen" from="HUD/UIRoot/WatchBar" to="." method="_set_speed"]
+[connection signal="speed_chosen" from="HUD/UIRoot/WatchBar" to="." method="_on_speed_chosen"]
 [connection signal="resumed" from="MatchMenu" to="." method="_on_menu_closed"]
 [connection signal="leave_requested" from="MatchMenu" to="." method="_leave"]
 [connection signal="ordered" from="MatchMenu" to="." method="_on_order_given"]

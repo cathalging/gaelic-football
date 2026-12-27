@@ -36,6 +36,7 @@ func _ready() -> void:
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
 	%HomePanel.reopen_requested.connect(CareerManager.reopen_turn)
+	%HomePanel.skip_requested.connect(CareerManager.skip_to_match)
 	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
 	%PeoplePanel.join_requested.connect(GameManager.open_player_join)
@@ -94,6 +95,7 @@ func _refresh() -> void:
 	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
 			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
 				return not m.is_ready and m != career.managers[career.seat]))
+	%TeamPanel.own_player = career.controlled_player
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
 	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %HistoryPanel, %TablePanel,
 			%FixturesPanel, %StatsPanel]:

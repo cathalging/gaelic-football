@@ -97,6 +97,8 @@ func _keep_time(shot: MatchSnapshot) -> void:
 	var offset := shot.step - _clock * PHYSICS_RATE * shot.speed
 	if _newest_step == -1 or shot.speed != _speed or absf(offset - _offset) > LOST_STEPS * shot.speed:
 		_speed  = shot.speed
+		if _speed in WatchBar.SPEEDS:
+			%WatchBar.show_speed(_speed)
 		_offset = offset
 		return
 	# The quickest to arrive are the best guide, and the others show how uneven it is.
@@ -113,8 +115,13 @@ func _on_heard(_peer: int, message: Dictionary, text: String) -> void:
 			_is_stopped = true
 			get_tree().paused = true
 			_hud.show_pause(str(message.get("why", "")))
+			_take_team(message)
 			if message.get("yours") == true and not %MatchMenu.visible:
 				_show_menu(str(message.get("score", "")), CareerStore.unpack(text) as MatchReport)
+		"team":
+			_take_team(message)
+			if %MatchMenu.visible:
+				_show_managed_team()
 		"go":
 			_is_stopped = false
 			_hud.hide_pause()
@@ -127,7 +134,7 @@ func _on_heard(_peer: int, message: Dictionary, text: String) -> void:
 			_show_full_time(str(message.get("score", "")), float(str(message.get("seconds", 0))))
 		"over":
 			if not _is_finished:
-				_leave_with("The host ended the match.")
+				_leave_with("The match was ended before full time, so it doesn't count.")
 
 
 func _on_lost(why: String) -> void:
@@ -164,8 +171,28 @@ func _open_menu() -> void:
 
 
 func _show_menu(score: String, report: MatchReport) -> void:
-	%MatchMenu.open(score, "The computer will take over your player. Press again to leave.",
+	%MatchMenu.open(score, "%s Press again to leave." % ("The computer will take over your player." \
+			if _seat_number != -1 else "The match goes on with your assistant in charge."),
 			report if report != null else MatchReport.new(), _team_colors)
+	_show_managed_team()
+
+
+func _take_team(message: Dictionary) -> void:
+	if _managed_team != -1 and message.get("team") is Dictionary:
+		_squads[_managed_team].take_data(message["team"])
+
+
+func _on_order_given(kind: String, numbers: Array[int]) -> void:
+	_line.send(MatchLine.HOST, {"is": "order", "kind": kind, "numbers": numbers})
+
+
+func _on_speed_chosen(speed: int) -> void:
+	_line.send(MatchLine.HOST, {"is": "speed", "speed": speed})
+
+
+## The match runs at the host's speed, whoever chooses it, and time here is as ever.
+func _set_speed(_new_speed: int) -> void:
+	pass
 
 
 func _on_menu_closed() -> void:
@@ -177,6 +204,7 @@ func _leave() -> void:
 	if _full_time:
 		GameManager.leave_match()
 	else:
+		_line.send(MatchLine.HOST, {"is": "leave"})
 		GameManager.quit_live_match()
 
 

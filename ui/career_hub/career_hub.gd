@@ -45,6 +45,8 @@ func _ready() -> void:
 	CareerManager.team_changed.connect(_on_team_changed)
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
+	CareerManager.invite_changed.connect(_show_invite)
+	%InvitePanel.answered.connect(CareerManager.answer_invite)
 	%OverviewPanel.reopen_requested.connect(CareerManager.reopen_turn)
 	%ManagersPanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
@@ -85,6 +87,7 @@ func _ready() -> void:
 		_show_working()
 	else:
 		_start_turn()
+	_show_invite()
 
 
 func _process(_delta: float) -> void:
@@ -178,6 +181,14 @@ func _start_turn() -> void:
 func _on_turn_taken() -> void:
 	%Margin.visible = true
 	%OverviewPanel.focus_first()
+
+
+## Ask about a live match with somebody at another computer, over whatever is open.
+func _show_invite() -> void:
+	var was_open: bool = %InvitePanel.visible
+	%InvitePanel.show_invite(CareerManager.invite)
+	if was_open and not %InvitePanel.visible and %OverviewPanel.is_visible_in_tree():
+		%OverviewPanel.focus_first()
 
 
 func _on_turn_changed() -> void:

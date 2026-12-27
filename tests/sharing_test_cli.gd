@@ -115,15 +115,15 @@ func _be_host() -> void:
 	_check("to the same club", career.managers.size() == 2 and not _careers.is_here(ben))
 	await _compare("back", "with the career as it is now")
 
-	# A meeting between two computers is simulated.
+	# A meeting between two computers, which they don't ask to play live (see live_career_test_cli.gd).
 	while Managers.opponent_in(career, _careers.managed_fixture(), career.managed_club) == null:
 		WeekRules.finish_week(career)
 	career.managers.map(func(m: ManagerData) -> void: m.is_sacked = false)
 	_careers._prepare_round()
 	_careers._start_week()
 	await _frames(2)
-	_check("two managers apart can't play each other", not overview.get_node("%Play").visible
-			and "another computer" in overview.get_node("%Detail").text)
+	_check("two managers apart can play each other", await _until(func() -> bool:
+		return overview.get_node("%Play").visible and "another computer" in overview.get_node("%Detail").text))
 	week = career.current_round
 	overview.get_node("%Simulate").pressed.emit()
 	_check("their match is simulated", await _until(func() -> bool: return career.current_round == week + 1))
