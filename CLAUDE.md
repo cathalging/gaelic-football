@@ -656,6 +656,13 @@ tunables, with their home file:
   the end line is dead, between the posts too. The preview gets its result from the same
   `Referee` call. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/goal_test_cli.gd`.
+- **Two points.** A kick over the bar from on or outside the 40 m arc is worth two, but never from a 45.
+  `Referee.is_outside_arc()` says where, `Ball.is_two` is set as the ball is struck, and the points of a score,
+  a report or a season include both: `two_pointers` says how many there were. So count scores with `scores()`,
+  never `goals + points`. `ShotRules` (`systems/match/shot_rules.gd`) holds how much every shot strays, and when the
+  AI goes for two. It should stay worth about as much as working the ball in, for an average shooter: raise
+  `TWO_EAGERNESS` for more of them, `LONG_SPREAD_PER_PX` to make them harder. The rules follow the GAA's Official
+  Guide for 2026.
 - **Goals are solid to players.** `PitchGeometry.outside_goals()` keeps everyone out of the
   goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
 - **The keeper has to get there.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their

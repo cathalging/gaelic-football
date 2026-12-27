@@ -1,10 +1,11 @@
 class_name ShootingDrill
 extends Drill
-## Kick points over the bar, or beat the keeper for a goal.
+## Kick points over the bar, kick one from outside the arc for two, or beat the keeper for a goal.
 
 const WAIT := 3.0   # seconds after the shot before it is given up on
 
 var _for_goal := false
+var _for_two := false
 var _struck_at := -1.0
 
 
@@ -17,6 +18,21 @@ static func points() -> ShootingDrill:
 		"{aim} between the posts, hold {shoot} and let go in the green.",
 		"The ring shows where the ball will cross the line. White is good and red is going wide.",
 		"The dots either side of the ring show how far it could stray. Shots are safest close in, with nobody near you.",
+	]
+	return d
+
+
+static func two_points() -> ShootingDrill:
+	var d := ShootingDrill.new()
+	d._for_two = true
+	d.id = &"two_points"
+	d.title = "Score a two-pointer"
+	d.aim = "Kick the ball over the bar from outside the arc"
+	d.goal = 3
+	d.how = [
+		"The curved line is 40 metres from goal. Over the bar from on or outside it is worth two points.",
+		"Stand still, {aim} between the posts, hold {shoot} and let go in the green. An orange ring with a 2 means it is worth two.",
+		"It is easy to miss from out here, as the dots either side of the ring show. Having room to kick helps, and so does a good kicker.",
 	]
 	return d
 
@@ -37,7 +53,9 @@ static func goals() -> ShootingDrill:
 
 func set_up() -> void:
 	ground.field([11], [])
-	var from := _around(Vector2(PitchGeometry.HALF_LENGTH - 165.0, 0.0), Vector2(20.0, 80.0)) if _for_goal \
+	var out := Referee.ARC_RADIUS + ground.rng.randf_range(12.0, 40.0)
+	var from := Vector2(PitchGeometry.HALF_LENGTH, 0.0) + Vector2.LEFT.rotated(ground.rng.randf_range(-0.4, 0.4)) * out if _for_two \
+			else _around(Vector2(PitchGeometry.HALF_LENGTH - 165.0, 0.0), Vector2(20.0, 80.0)) if _for_goal \
 			else _around(Vector2(PitchGeometry.HALF_LENGTH - 250.0, 0.0), Vector2(70.0, 170.0))
 	ground.place(ground.trainee, from)
 	ground.give_ball(ground.trainee)
@@ -60,8 +78,10 @@ func on_struck(by: AIPlayer, _kind: StringName) -> void:
 func on_score(by_us: bool, is_goal: bool) -> void:
 	if not by_us:
 		return
-	if is_goal == _for_goal:
-		ground.succeed("Goal!" if is_goal else "Over the bar!")
+	if _for_two and not is_goal and not ground.is_two():
+		ground.try_again("Only one point: you were inside the arc")
+	elif is_goal == _for_goal:
+		ground.succeed("Goal!" if is_goal else "Two points!" if _for_two else "Over the bar!")
 	elif is_goal:
 		ground.try_again("A goal! Now one over the bar: hold {shoot} once")
 	else:

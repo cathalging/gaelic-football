@@ -43,6 +43,7 @@ static func rows(report: MatchReport) -> Array[Row]:
 				_share(b.kick_passes, b.kick_passes + b.hand_passes)),
 		Row.new(1, "Shots", str(report.total(0, &"shots")), str(report.total(1, &"shots"))),
 		Row.new(5, "Shots that scored", _scored(report, 0), _scored(report, 1)),
+		Row.new(5, "Two-pointers", str(report.total(0, &"two_pointers")), str(report.total(1, &"two_pointers"))),
 		Row.new(5, "Average distance of a shot", _distance(report, 0), _distance(report, 1)),
 		Row.new(0, "Balls won in the other half", str(a.balls_won_high), str(b.balls_won_high)),
 		Row.new(0, "Scored soon after winning it", _points(a.quick_scores), _points(b.quick_scores)),
@@ -76,7 +77,7 @@ static func notes(report: MatchReport, team: int) -> Array[Note]:
 				"You scored %s soon after winning the ball." % _points(us.quick_scores), 1)])
 	var shots := report.total(team, &"shots")
 	if shots >= 5:
-		var scores := report.total(team, &"goals") + report.total(team, &"points")
+		var scores := report.scores(team)
 		var rate := float(scores) / shots
 		if rate < 0.55:
 			found.append([(0.8 - rate) * 3.0, Note.new("Only %d of your %d shots scored, from %s out on average." % [
@@ -119,7 +120,7 @@ static func _points(count: int) -> String:
 
 
 static func _scored(report: MatchReport, team: int) -> String:
-	return _of(report.total(team, &"goals") + report.total(team, &"points"), report.total(team, &"shots"))
+	return _of(report.scores(team), report.total(team, &"shots"))
 
 
 static func _distance(report: MatchReport, team: int) -> String:

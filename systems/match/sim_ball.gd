@@ -19,6 +19,7 @@ var carried_for := 0.0       # seconds the carrier has held it; mirrors Ball.car
 var skid_time := 0.0         # seconds until it can be gathered; mirrors Ball.skid_time
 var shooter: SimPlayer = null   # who struck the current shot — cleared on pick-up/pass
 var intended_receiver: SimPlayer = null  # transient pass target; mirrors Ball.intended_receiver
+var is_two := false             # mirrors Ball.is_two
 var last_touch_team := -1
 var is_goal_attempt := false
 var from_set_piece := false  # mirrors Ball.from_set_piece

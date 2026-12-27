@@ -32,9 +32,12 @@ const BASE_SHOT_CHANCE := 0.55
 const DOM_SHOT_SWING   := 0.62
 ## Of shots taken, the share gone for goal rather than a point (the rest are points).
 const GOAL_ATTEMPT_RATE := 0.14
+## … and the share gone for two points, from outside the arc.
+const TWO_ATTEMPT_RATE := 0.05
 ## Base conversion of a point attempt / a goal attempt, plus the dominance swing.
 const POINT_CONVERSION := 0.62
 const GOAL_CONVERSION  := 0.38
+const TWO_CONVERSION   := 0.48
 const DOM_CONVERSION_SWING := 0.50
 
 ## What the rest of a player's game adds to their rating, on average, and how much it varies.
@@ -126,14 +129,16 @@ static func _resolve_attack(club: ClubData, att_str: Dictionary,
 		return   # the attack broke down before a shot
 
 	recorder.minute = int(float(attack_index) / float(ATTACKS_PER_TEAM) * MATCH_MINUTES) + 1
-	var going_for_goal := rng.randf() < GOAL_ATTEMPT_RATE
+	var kind := rng.randf()
+	var going_for_goal := kind < GOAL_ATTEMPT_RATE
+	var going_for_two := not going_for_goal and kind < GOAL_ATTEMPT_RATE + TWO_ATTEMPT_RATE
 	var chance := clampf(GOAL_CONVERSION + edge * DOM_CONVERSION_SWING, 0.05, 0.95) if going_for_goal \
-			else clampf(POINT_CONVERSION + edge * DOM_CONVERSION_SWING, 0.10, 0.98)
+			else clampf((TWO_CONVERSION if going_for_two else POINT_CONVERSION) + edge * DOM_CONVERSION_SWING, 0.10, 0.98)
 	var shooter := players[_pick_shooter(club, players, rng)]
 	recorder.shot(shooter)
 	if rng.randf() < chance:
-		score["goals" if going_for_goal else "points"] += 1
-		recorder.scored(shooter, going_for_goal)
+		score["goals" if going_for_goal else "points"] += 2 if going_for_two else 1
+		recorder.scored(shooter, going_for_goal, going_for_two)
 
 
 ## Put a club's fifteen in the report.

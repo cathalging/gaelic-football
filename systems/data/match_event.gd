@@ -2,7 +2,7 @@ extends Resource
 class_name MatchEvent
 ## Something worth remembering in a match, for its timeline.
 
-enum Kind { GOAL, POINT, SUBSTITUTION }
+enum Kind { GOAL, POINT, SUBSTITUTION, TWO_POINTS }
 
 @export var minute: int = 0
 ## 0 = home, 1 = away.

@@ -166,13 +166,15 @@ func _play(d: RefCounted) -> void:
 		&"hand_pass":
 			_steer(me.global_position.direction_to(d._mate.global_position) if t < 6 else Vector2.ZERO)
 			_hold(JOY_BUTTON_A, t > 20 and t < 24)
-		&"kick_pass", &"points", &"goals":
+		&"kick_pass", &"points", &"two_points", &"goals":
 			var target: Vector2 = d._mate.global_position if d.id == &"kick_pass" \
-					else Vector2(900.0, 0.0) if d.id == &"points" \
+					else Vector2(900.0, 0.0) if d.id in [&"points", &"two_points"] \
 					else Vector2(900.0, -signf(me.global_position.y) * 42.0)
 			var far := me.global_position.distance_to(target)
 			_steer(me.global_position.direction_to(target) if t < 6 else Vector2.ZERO)
-			if d.id == &"points":
+			if d.id == &"two_points":
+				_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(48 * ShotRules.TWO_POWER))
+			elif d.id == &"points":
 				_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(48 * AIBrain.point_power(far)))
 			else:
 				var power := BallPhysics.kick_pass_power_for_distance(far) if d.id == &"kick_pass" else 0.68

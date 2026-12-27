@@ -58,8 +58,9 @@ func show_player(career: Career, p: PlayerData) -> void:
 func _season_text(career: Career, p: PlayerData) -> String:
 	for s in p.seasons:
 		if s.season == career.season and s.appearances > 0:
-			return "This season: %d %s, scored %d-%d, average rating %.1f" % [s.appearances,
-					"match" if s.appearances == 1 else "matches", s.goals, s.points, s.average_rating()]
+			return "This season: %d %s, scored %d-%02d%s, average rating %.1f" % [s.appearances,
+					"match" if s.appearances == 1 else "matches", s.goals, s.points,
+					" (%d from outside the arc)" % s.two_pointers if s.two_pointers > 0 else "", s.average_rating()]
 	return "Hasn't played this season"
 
 

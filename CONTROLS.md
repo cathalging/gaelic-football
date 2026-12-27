@@ -71,6 +71,15 @@ that spot in view. The ring is red if a shot is going wide, and dots drop from a
 ground so you can see which side of the post it is. The path includes
 the wind.
 
+### Two points from outside the arc
+The curved line in front of each goal is 40 metres out. A kick over the bar from on or outside
+it is worth **two points**, from play or from a free. A 45 is always worth one.
+
+- While you charge the shot, its ring turns **orange with a 2** if it would be worth two. It is where
+  you stand when you let go that counts, so running in over the line loses it.
+- From out there a shot strays more. With room, an average player who aims well scores about half of
+  them and a very good shooter about three in four. A free is easier, with time to line it up.
+
 ### Dash
 Any player you control can always dash, with or without the ball. The **stamina bar** at
 their feet has two blocks, and a dash uses one. A **green** block is a full dash and an
