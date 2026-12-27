@@ -94,10 +94,12 @@ func _check_team_numbers() -> void:
 	var b := report.teams[1]
 	# There are few enough kickouts in one match for it to be down to luck.
 	var kicked_long := [a.long_kickouts, b.long_kickouts]
+	var notes := TacticsReview.notes(report, 0).size()
 	for match_seed in [5, 6]:
-		var teams: Array = MatchRunner.simulate(short, long, match_seed)["report"].teams
+		var another: MatchReport = MatchRunner.simulate(short, long, match_seed)["report"]
+		notes += TacticsReview.notes(another, 0).size()
 		for i in 2:
-			kicked_long[i] += teams[i].long_kickouts
+			kicked_long[i] += another.teams[i].long_kickouts
 	_check("a team told to kick long does", kicked_long[1] > kicked_long[0])
 	_check("a team told to kick passes does", float(b.kick_passes) / (b.kick_passes + b.hand_passes)
 			> float(a.kick_passes) / (a.kick_passes + a.hand_passes))
@@ -105,8 +107,9 @@ func _check_team_numbers() -> void:
 	_check("the report says what each team was told to do",
 			TacticsReview.option_of(report, 0, 8) == "Short" and TacticsReview.option_of(report, 1, 8) == "Long")
 	_check("a team's own numbers and the other's are told apart",
-			TacticsReview.notes(report, 0).size() > 0 and TacticsReview.rows(report)[0].values[0]
-			== "%d of %d" % [a.kickouts_won, a.kickouts])
+			TacticsReview.rows(report)[0].values[0] == "%d of %d" % [a.kickouts_won, a.kickouts]
+			and TacticsReview.rows(report)[0].values[1] == "%d of %d" % [b.kickouts_won, b.kickouts])
+	_check("and there is something to say about what they did", notes > 0)
 
 
 func _check_swaps() -> void:
