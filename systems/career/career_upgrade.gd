@@ -17,6 +17,17 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_4(career)
 	if from_version < 5 and career.world == Career.COUNTY:
 		CountyBoard.set_up(career)   # version 5: counties have boards
+	if from_version < 6 and career.world == Career.COUNTY:
+		_to_6(career)
+
+
+## Version 6: the clubs of a managed county play when the county season is over.
+static func _to_6(career: Career) -> void:
+	var was_over := LeagueRules.is_season_over(career)
+	CountyClubs.ensure(career)
+	if was_over:
+		LeagueRules.add_fixtures_after(career, career.current_round - 1)
+		career.current_day = Calendar.day_of(career, career.current_round)
 
 
 ## Version 4: the county season goes on after the league, and has free weekends.

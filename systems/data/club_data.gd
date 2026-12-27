@@ -14,6 +14,8 @@ class_name ClubData
 ## The panel. The first 15 are the starting line-up, in the order of the formation arrays
 ## (0 = goalkeeper, 1–6 backs, 7–8 midfield, 9–14 forwards); the rest are substitutes.
 @export var squad: Array[PlayerData] = []
+## For a club inside a county, the county's id (see CountyClubs). 0 = not one.
+@export var county_id: int = 0
 ## Three-letter name for tight spaces, e.g. "KER".
 @export var short_name: String = ""
 ## Roughly how good the squad is (0–100). Used to generate players, not in matches.

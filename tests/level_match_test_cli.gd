@@ -118,7 +118,7 @@ func _check_season_of_replays() -> void:
 				f.played = true
 		WeekRules.finish_week(_career)
 		weeks += 1
-	_check("two weeks longer (%d)" % weeks, weeks == 20 and ChampionshipRules.replay_weeks(_career) == 2)
+	_check("two weeks longer (%d)" % weeks, weeks == 20 + ClubChampionship.rounds(_career) and ChampionshipRules.replay_weeks(_career) == 2)
 	var replays := _career.fixtures.filter(func(f: FixtureData) -> bool: return f.is_replay)
 	_check("five replays", replays.size() == 5)
 	var last_day := -1
