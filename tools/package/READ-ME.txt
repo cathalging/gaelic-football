@@ -19,9 +19,10 @@ In the same house (the same Wi-Fi or network):
 In different houses, the PCs first have to be able to reach each other. The easy way is Tailscale
 (tailscale.com), a free app that makes a private network:
 1. Everybody installs it and signs in with an account of their own.
-2. The host shares their PC with the others, from the machines page at login.tailscale.com, and
-   they accept.
-3. Do the same as above, but type in the host's Tailscale address, which starts with 100.
+2. The host opens login.tailscale.com, finds their PC under Machines, and chooses Share from the
+   menu beside it. The others accept the invitation.
+3. Do the same as above, but type in the address that the host's PC has in your own Tailscale app.
+   It starts with 100.
 
 IF A FRIEND CAN'T JOIN
 - "Nobody answered at that address": the host has to be on the page with the code before you press
