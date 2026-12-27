@@ -25,6 +25,15 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_8(career)
 	if from_version < 9:
 		_to_9(career)
+	if from_version < 10:
+		_to_10(career)
+
+
+## Version 10: players have a jump. A county player is in two squads, and gets the same.
+static func _to_10(career: Career) -> void:
+	for club in career.clubs + career.county_clubs:
+		for p in club.squad:
+			p.jump = PlayerFactory.jump_of(p.id)
 
 
 ## Version 9: AI players see a tackler coming sooner and settle on the ball faster. No screen changes

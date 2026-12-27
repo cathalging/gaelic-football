@@ -745,10 +745,13 @@ tunables, with their home file:
 - **High balls.** `HighBall` (`systems/match/high_ball.gd`) is the contest for a ball kicked above
   `MIN_PEAK`, for the played match and `MatchRunner`: the press windows, what position is worth, and
   when an AI jumps. One press each, and no odds: the only randomness is the AI's timing error
-  (`AI_SPREAD`, scaled by `Difficulty.catch_timing`). Catch is the `tackle` action and punch is
+  (`AI_SPREAD`, scaled by `Difficulty.catch_timing`). Each player has a `moment()` of their own, from where they
+  stand and `reach_of()` them (`LookData.height` and `PlayerData.jump`), and `PlayerVisual` draws it as a ring
+  closing on them; `KickPreview` marks the landing spot with arrows. The white must last over 0.3 s, or nobody
+  can react to it. Catch is the `tackle` action and punch is
   `pass`, which do nothing else while nobody has the ball. `match_scene.gd` hands a person the
-  player who can reach the ball, who runs onto it until steered. Check with
-  `godot --headless --fixed-fps 60 --path . -s tests/high_ball_test_cli.gd`.
+  player who can reach the ball, who runs onto it until steered, and switching player goes by where it lands.
+  Check with `godot --headless --fixed-fps 60 --path . -s tests/high_ball_test_cli.gd`.
 - **Fouls.** A foul knocks the carrier over, or they ride it and keep the ball
   (`Referee.STAY_UP_CHANCE`). `FoulAdvantage` (`systems/match/foul_advantage.gd`) then rules:
   play on only if the fouled team has the ball, called back for the free if they lose it

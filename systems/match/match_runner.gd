@@ -1134,9 +1134,12 @@ func _update_high_ball() -> void:
 			return
 		_flight_judged = true
 		var teams := PackedInt32Array()
+		var reaches := PackedFloat32Array()
 		for p in _st.players:
 			teams.append(p.team)
-		_high_ball = HighBall.begin(b.pos, b.vel, b.drift(), b.height, b.vertical_speed, teams, _st.rng)
+			reaches.append(HighBall.reach_of(Appearance.look_of(p.data).height, p.data.jump * p.ability)
+					if p.data != null else 0.0)
+		_high_ball = HighBall.begin(b.pos, b.vel, b.drift(), b.height, b.vertical_speed, teams, reaches, _st.rng)
 		if _high_ball == null:
 			return
 	var landed := b.state == SimBall.State.FREE

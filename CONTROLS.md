@@ -13,7 +13,7 @@
 | Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
 | Hop / solo   | C                 | X                           | Starts your four steps again; a hop and a solo in turn (see below) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
-| Catch a high ball | F            | Right bumper                | Same button as tackle: press as the ring closes (see below) |
+| Catch a high ball | F            | Right bumper                | Same button as tackle: press while the ring on you is white (see below) |
 | Punch a high ball | Left click   | A                           | Same button as pass: easier to time, but only sends the ball away |
 | Jockey       | E (hold)          | Left trigger (hold)         | **Defender only** — shadow the carrier at a controlled speed to line up a tackle |
 | Pause / Menu | Esc               | Start                       | Returns to main menu in Quick Play           |
@@ -89,8 +89,8 @@ roll.
 - **Red path and cross:** an opponent is likely to get there first, or the ball goes out.
   A red shot is going wide.
 
-Once any ball is in the air, a white ring shows where it will come down, and the camera keeps
-that spot in view. The ring is red if a shot is going wide, and dots drop from a shot's ring to the
+Once any ball is in the air, a white ring shows where it will come down, or four yellow arrows if it is a
+[high ball](#high-balls), and the camera keeps that spot in view. The ring is red if a shot is going wide, and dots drop from a shot's ring to the
 ground so you can see which side of the post it is. The path includes
 the wind.
 
@@ -131,25 +131,30 @@ is shorter and slower. Only dashing uses stamina, and the bar refills by itself,
 you run. A player you switch to, or pass to, always has at least one full dash.
 
 ### High balls
-When a long kick is dropping, a blue ring closes on the spot where it will land. Get under it
-and press once as the ring arrives. When the ring and your player flash **white**, a press
-catches it cleanly.
+When a long kick is in the air, **four yellow arrows on the grass** point at the spot where it will land. As it
+drops, a ring closes on **your player**. When it meets the still ring around them is the perfect moment for
+that player to go up. Press once, while the ring and your player are **white**. That lasts about a third of
+a second, long enough to wait for it, but the nearer to the moment the rings meet the better.
 
-| Your press | Catch (tackle button) | Punch (pass button) |
-|------------|-----------------------|---------------------|
-| Perfect moment, 0.14 s before it lands | Wins the ball | Sends it the way you aim |
-| Up to 0.10 s early or 0.08 s late      | Wins the ball | Sends it the way you aim |
-| Up to 0.17 s early                     | Breaks loose  | Sends it the way you aim |
-| Up to 0.24 s early, or later than that | Breaks loose  | Breaks loose |
-| Any earlier                            | You miss it   | You miss it |
+| Your press, from the moment the rings meet | Catch (tackle button) | Punch (pass button) |
+|--------------------------------------------|-----------------------|---------------------|
+| Up to 0.20 s early or 0.16 s late (white)  | Wins the ball | Sends it the way you aim |
+| Up to 0.28 s early                         | Breaks loose  | Sends it the way you aim |
+| Up to 0.40 s early, or later than that     | Breaks loose  | Breaks loose |
+| Any earlier                                | You miss it   | You miss it |
 
-- If both of you time it well, the better timing wins, helped by being **on the spot** and **in
-  front** of your opponent. There is no luck in it.
+- **The moment is your player's own.** It comes sooner for a tall player with a big jump, who meets the ball
+  higher up, and sooner if you stand in front of where it lands than behind it. The ring allows for all of that.
+- **Faint rings** mean you aren't near enough yet. After you press, the ring stops where it was: **green** was
+  good, **amber** only gets a touch and **red** misses.
+- If both of you time it well, the better timing wins, helped by being **on the spot**, **in front** of
+  your opponent, **taller** and with a **better jump**. There is no luck in it.
 - If nobody presses well enough, the better placed player gets it.
 - You get **one press** per ball, so tapping or holding the button doesn't work.
 - With no opponent near, there is nothing to time: just be there.
 - If you can't get to the ball, you are given the teammate who can, and they run onto it until
   you steer. After your own long pass that is the receiver.
+- **Switch player** picks whoever is nearest to where it will land. It does nothing while you are already under it.
 
 Each half starts with one of these: the referee throws the ball up between one player from each team, with
 another from each waiting at the sidelines. Yours is under it, and nobody can move until it comes down.

@@ -228,7 +228,7 @@ func _play(d: RefCounted) -> void:
 			var gap := contest.spot - me.global_position if contest != null else Vector2.ZERO
 			_steer(gap if gap.length() > 8.0 else Vector2.ZERO)
 			_hold(JOY_BUTTON_A if d.id == &"punch" else JOY_BUTTON_RIGHT_SHOULDER,
-					contest != null and contest.time_left <= HighBall.IDEAL)
+					contest != null and me.catch_left <= 0.0)
 		&"attack":
 			var on: AIPlayer = _ground._slots[0].controlled
 			var goal := Vector2(900.0, 0.0)
@@ -253,7 +253,7 @@ func _play_kickout(keeper: AIPlayer, ball: Ball) -> void:
 		var on: AIPlayer = _ground._slots[0].controlled
 		var to: Vector2 = contest.spot if contest != null else ball.predicted_landing_point()
 		_steer(to - on.global_position if to.distance_to(on.global_position) > 8.0 else Vector2.ZERO)
-		_hold(JOY_BUTTON_RIGHT_SHOULDER, contest != null and contest.time_left <= HighBall.IDEAL)
+		_hold(JOY_BUTTON_RIGHT_SHOULDER, contest != null and on.catch_left <= 0.0)
 		return
 	if _kick_from < 0 or _frame > _kick_from + 100:
 		_target = keeper._free_kickout_target()

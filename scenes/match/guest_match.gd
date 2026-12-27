@@ -382,11 +382,17 @@ func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
 			_high_ball = HighBall.new()
 		_high_ball.follow(_ball.height, _ball.vertical_speed)
 		_high_ball.spot = _ball.predicted_landing_point()
+		_high_ball.heading = _ball.velocity.normalized()
+		_high_ball.speed = _ball.velocity.length()
 	else:
 		_high_ball = null
 	for slot: PlayerInput in _slots:
 		if slot.controlled != null:
-			(slot.controlled as AIPlayer).high_ball_spot = _high_ball.spot if _high_ball != null else Vector2.INF
+			var going := slot.controlled as AIPlayer
+			going.high_ball_spot = _high_ball.spot if _high_ball != null else Vector2.INF
+			going.catch_left = INF
+			if _high_ball != null and _high_ball.is_open() and going.leap_left <= 0.0:
+				going.catch_left = _high_ball.time_left - _high_ball.moment(going.global_position, going.high_ball_reach())
 
 
 func _between(from: Vector2, to: Vector2, part: float) -> Vector2:

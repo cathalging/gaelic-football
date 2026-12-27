@@ -34,6 +34,10 @@ const C_GLOW_WHITE := Color(1.00, 1.00, 1.00)        # carrier: tackle now
 const C_GLOW_LATE  := Color(1.00, 0.72, 0.10)        # carrier: late, only knocks it loose
 const C_GLOW_WARN  := Color(1.00, 0.15, 0.15)        # AI about to tackle a person
 const LEAP_HEIGHT  := 12.0                           # px a player rises for a high ball
+const CATCH_RING   := 20.0                           # px: the ring a closing one meets at the moment to go up …
+const CATCH_CLOSES := 105.0                          # … and how fast that closes, px/s
+const CATCH_THIN   := 2.0                            # px it stops at, long past the moment
+const CATCH_FAR    := 0.5                            # how faint both are while too far from the ball
 const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 
 ## The player this renders. Set by AIPlayer right after add_child; also resolved from
@@ -117,6 +121,9 @@ func _draw() -> void:
 	if glow.a > 0.0:
 		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 8.0, 0.0, TAU, 32, glow, 4.0, true)
 
+	if _p.catch_left < INF and _p.is_human_controlled and not _p.replay:
+		_draw_catch_ring()
+
 	# ── Upright billboard ───────────────────────────────────────────────────────
 	var leap := LEAP_HEIGHT * s * sin(PI * _p.leap_left / AIPlayer.LEAP_TIME) if not _p.replay else 0.0
 	var standing := Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base - Vector2(0.0, leap))
@@ -164,6 +171,28 @@ func _glow_color() -> Color:
 		TackleRules.Phase.WHITE:  return C_GLOW_WHITE
 		TackleRules.Phase.FADING: return C_GLOW_LATE
 	return Color.TRANSPARENT
+
+
+## The ring closing on somebody under a high ball. When it meets the still one is the perfect moment
+## for them, from where they stand. It is white while a press would catch the ball, and once they have
+## pressed it stays put, coloured by how good that was. Faint = they aren't near enough yet.
+func _draw_catch_ring() -> void:
+	var near := _p.global_position.distance_to(_p.high_ball_spot) <= HighBall.REACH
+	var alpha := 1.0 if near else CATCH_FAR
+	var colour := C_RING_FILL
+	if _p.leap_left > 0.0:
+		match HighBall.grade_of(-_p.catch_left, _p.is_leap_punch):
+			HighBall.Grade.GOOD:  colour = C_DASH_READY
+			HighBall.Grade.TOUCH: colour = C_GLOW_LATE
+			_:                    colour = C_GLOW_WARN
+	elif _p.catch_on:
+		colour = C_GLOW_WHITE
+	var radius := maxf(CATCH_RING + _p.catch_left * CATCH_CLOSES, CATCH_THIN)
+	var width := 6.0 if _p.catch_on else 4.0
+	draw_arc(Vector2.ZERO, CATCH_RING, 0.0, TAU, 32, Color(MatchSprites.OUTLINE, 0.8 * alpha), 7.0)
+	draw_arc(Vector2.ZERO, CATCH_RING, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.75 * alpha), 3.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(MatchSprites.OUTLINE, alpha), width + 3.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(colour, alpha), width)
 
 
 ## A small ground-plane arrow at the feet pointing where the player faces. The figure

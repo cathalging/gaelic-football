@@ -17,6 +17,8 @@ enum Foot { RIGHT, LEFT, BOTH }
 @export_enum("GK", "DEF", "MID", "FWD") var position: String = "MID"
 ## The foot they kick best with (see ShotRules).
 @export var foot: Foot = Foot.RIGHT
+## How high they jump (0-100), for a high ball. 50 = average. It isn't part of their rating.
+@export var jump: int = 50
 ## What they look like. Appearance.assign() fills this in; null = worked out from the name.
 @export var look: LookData = null
 

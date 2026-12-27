@@ -12,6 +12,7 @@ extends Camera2D
 # Loose, smoothed follow that mostly turns to track play (see _follow).
 const CAM_FOLLOW_X  := 5.0    # horizontal follow responsiveness (loose, smoothed)
 const CAM_FOLLOW_Y  := 2.0    # vertical follow responsiveness (gentler)
+const CAM_HURRY_Y   := 6.0    # … with a high ball in the air, to show where it lands in time
 const CAM_VERT_BIAS := 0.55   # only drift this fraction toward the ball's screen y
 const CAM_MAX_ROT   := 0.06   # rad of pan/turn at the extremes of the pitch
 const CAM_ROT_LERP  := 2.5    # how quickly the pan eases toward its target angle
@@ -30,6 +31,9 @@ var ball: Node2D = null
 ## A spot on the flat pitch to keep in view as well as the ball, such as where a charged
 ## kick will land. Vector2.INF for none. match_scene sets it every frame.
 var look_at_spot := Vector2.INF
+
+## Get to look_at_spot sooner than usual. match_scene sets it every frame.
+var is_hurried := false
 
 ## A spot that has to be in view with the ball, however far the camera must pull back: the goal, while a
 ## shot is lined up. Vector2.INF for none. match_scene sets it every frame.
@@ -137,7 +141,7 @@ func _follow(delta: float) -> void:
 		look_ahead = _look_ahead(target, PitchProjection.ground(spot))
 	var cam := global_position
 	var fx := lerpf(cam.x, target.x + look_ahead.x, clampf(CAM_FOLLOW_X * delta, 0.0, 1.0))
-	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS + look_ahead.y, clampf(CAM_FOLLOW_Y * delta, 0.0, 1.0))
+	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS + look_ahead.y, clampf((CAM_HURRY_Y if is_hurried else CAM_FOLLOW_Y) * delta, 0.0, 1.0))
 	global_position = Vector2(fx, fy)
 	# Pan/turn slightly toward whichever end the play is at — the broadcast "the
 	# camera swings to follow the ball downfield" feel.

@@ -18,6 +18,7 @@ const CONTROLS := [
 	["Sprint", "Shift", "Right trigger", "A dash burst. You can always dash, but it is weaker when the stamina bar at your player's feet has no green block."],
 	["Hop / solo", "C", "X button", "Play the ball back to yourself and start your four steps again. It takes turns: a hop, then a solo, which slows you for a moment."],
 	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
+	["Catch / punch", "F / left click", "Right bumper / A", "Under a high ball: press once while the ring closing on your player is white. Tackle catches it, pass punches it away."],
 	["Jockey", "E (hold)", "Left trigger (hold)", "Defender only. Shadow the carrier at contain speed, staying square to set up a tackle."],
 	["Switch player", "Q", "Left bumper", "On defence, take control of the player nearest the ball."],
 	["Pause", "Esc", "Start", "Pause the match / back out of menus."],
@@ -61,6 +62,10 @@ const MECHANICS := [
 	[
 		"Cutting out passes",
 		"Stand or run in the way of a hand pass or a low kick and you cut it out, with no button to press. At the edge of your reach you only knock it down. Opponents do the same, and step into passes they read in time, so pass where the way is clear or kick it over them.",
+	],
+	[
+		"Winning a high ball",
+		"Four yellow arrows on the grass show where a high ball will land. Get there, and watch the ring closing on [b]your player[/b]. When it meets the still ring around them is the perfect moment to go up, but any press while it is [b]white[/b] can win it. Faint rings mean you aren't near enough. You get one press: [b]tackle[/b] to catch it, or [b]pass[/b] to punch it away, which is easier to time. The moment is each player's own: it comes sooner for somebody tall with a big jump, and sooner in front of where the ball lands than behind it. If you both time it well, the best timing wins, helped by being on the spot, in front, and higher in the air.",
 	],
 	[
 		"Charging down a shot",

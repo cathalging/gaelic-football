@@ -37,8 +37,8 @@ func show_player(career: Career, p: PlayerData) -> void:
 	var place := _club.squad.find(p)
 	%Look.show_look(Appearance.look_of(p), Appearance.home_kit_of(_club), place + 1)
 	%Name.text = p.display_name
-	%About.text = "%s, age %d, %s\n%s" % [PlayerWords.ROLE_NAMES[p.position], p.age, p.nationality,
-			PlayerWords.promise(p)]
+	%About.text = "%s, age %d, %s\n%s\n%s" % [PlayerWords.ROLE_NAMES[p.position], p.age, p.nationality,
+			PlayerWords.in_the_air(p), PlayerWords.promise(p)]
 	if p.injury_weeks > 0:
 		%About.text += "\nOut for %s with %s" % [SquadLife.weeks_text(p.injury_weeks), p.injury]
 	%Season.text = _season_text(career, p)

@@ -81,6 +81,7 @@ static func make(career: Career, club: ClubData, role: String, age: int, potenti
 	p.display_name = _unused_name(club, nationality, rng)
 	p.age = age
 	p.foot = foot_of(p.id)
+	p.jump = jump_of(p.id)
 	p.position = role
 	p.potential = clampi(potential, 1, 99)
 	var bias: Dictionary = ROLE_BIAS[role]
@@ -99,6 +100,11 @@ static func make(career: Career, club: ClubData, role: String, age: int, potenti
 static func foot_of(id: int) -> PlayerData.Foot:
 	var n := (id * 7 + 3) % 20
 	return PlayerData.Foot.LEFT if n < 5 else PlayerData.Foot.BOTH if n == 5 else PlayerData.Foot.RIGHT
+
+
+## How high a player jumps, from their id: anything from 30 to 70.
+static func jump_of(id: int) -> int:
+	return 30 + (id * 17 + 5) % 41
 
 
 ## A first name and a surname from a country.
