@@ -4,7 +4,7 @@ extends RefCounted
 ## roofs, floodlights and what lies outside. Crowd builds the ground from it.
 ## Distances are world px on the flat plane, as in PitchGeometry.
 
-const GAP := 48.0   # grass between the lines and the front of the stands
+const GAP := PitchGeometry.RUN_OFF   # grass between the lines and the front of the stands
 # Sized from the pixel, so people stay the same size as the players and just as closely
 # packed if SPRITE_HEIGHT changes.
 const ROW_DEPTH   := 14.4 * PixelLayer.PIXEL   # from one terrace step to the next

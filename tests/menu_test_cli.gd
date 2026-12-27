@@ -25,9 +25,10 @@ func _run() -> void:
 	_check_saving()
 	_check_difficulty()
 	await _check_settings_screen()
+	await _check_main_menu()
 	await _check_lobby()
 
-	_check("every part ran to the end", _finished == 4)
+	_check("every part ran to the end", _finished == 5)
 	if had_file:
 		FileAccess.open(GameSettings.PATH, FileAccess.WRITE).store_buffer(own_file)
 	else:
@@ -102,6 +103,31 @@ func _check_settings_screen() -> void:
 	var dead := current_scene.get_node("%PlayerCareerButton").get_parent().get_children().filter(
 			func(n: Node) -> bool: return n is Button and (n.disabled or n.focus_mode == Control.FOCUS_NONE))
 	_check("every main menu button works", dead.is_empty())
+	_finished += 1
+
+
+## Every way to press a button, on the one that opens Player Career.
+func _check_main_menu() -> void:
+	for way: String in ["a click", "the keyboard", "a controller"]:
+		_game.return_to_main_menu()
+		await _frames(3)
+		var button: Button = current_scene.get_node("%PlayerCareerButton")
+		if way == "a click":
+			await _click(button)
+		else:
+			for i in 10:
+				if button.has_focus():
+					break
+				if way == "the keyboard":
+					await _key(KEY_DOWN)
+				else:
+					await _pad(JOY_BUTTON_DPAD_DOWN)
+			if way == "the keyboard":
+				await _key(KEY_ENTER)
+			else:
+				await _pad(JOY_BUTTON_A)
+		await _frames(3)
+		_check("%s opens Player Career" % way, current_scene.name == "PlayerStart")
 	_finished += 1
 
 

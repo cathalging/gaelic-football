@@ -249,7 +249,7 @@ func show_event(text: String, duration: float = 2.0) -> void:
 	_event_label.visible = true
 	_event_count += 1
 	var shown := _event_count
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 	if shown == _event_count:   # a later message keeps its own time
 		_event_label.visible = false
 
