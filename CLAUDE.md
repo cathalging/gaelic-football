@@ -440,7 +440,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   new fields need no work. Renaming a field or class loses it from existing saves. If old saves need
   changing, raise `CareerStore.VERSION` and add a step to `CareerUpgrade`; `tests/saves/` keeps a save
   from each version to test with. Careers are saved after every round and every change, each in its own
-  file in `user://careers/`.
+  file in `user://careers/`. The hubs say so when `CareerManager.can_save` is false. Call `pause_background()` before changing
+  `save_path`, so that a change waiting to be saved goes to the career it was made in. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/saving_test_cli.gd`.
 - **A round.** A simulated managed match uses `MatchRunner`, on one background thread, in menus only:
   GDScript on two threads runs at well under half speed. Every other match uses the instant
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.

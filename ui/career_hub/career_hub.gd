@@ -7,6 +7,7 @@ extends Control
 
 ## Asks again before the main menu cuts guests off.
 const LEAVE_TEXT := "Cut friends off?"
+const NOT_SAVED := "Couldn't save! Is the disk full?"
 
 ## The device that last pressed something, which is who will play the match.
 var _seat := MatchPlayerSlot.new()
@@ -46,6 +47,7 @@ func _ready() -> void:
 	CareerManager.round_closing.connect(_show_working)
 	CareerManager.round_completed.connect(_on_round_completed)
 	CareerManager.team_changed.connect(_on_team_changed)
+	CareerManager.saving_changed.connect(func() -> void: _show_heading(CareerManager.active_career))
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
 	CareerManager.invite_changed.connect(_show_invite)
@@ -160,6 +162,8 @@ func _show_heading(career: Career) -> void:
 	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day),
 			Calendar.year_of(career, career.current_day),
 			LeagueRules.competition_name(career, career.managed_club)]
+	if not CareerManager.can_save:
+		%Season.text = NOT_SAVED
 
 
 func _on_team_changed() -> void:

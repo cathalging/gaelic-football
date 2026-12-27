@@ -21,6 +21,7 @@ func _run() -> void:
 	_game = root.get_node("GameManager")
 	_careers = root.get_node("CareerManager")
 	seed(3)
+	root.size = Vector2i(1920, 1080)   # without a window it is a square, and everything fits
 	var saves: Array[String] = []
 	_game.return_to_main_menu()
 	await _check_screen("main menu")
@@ -47,6 +48,11 @@ func _run() -> void:
 		_careers.simulate_round()
 		while _careers.is_closing_round():
 			await process_frame
+		# As it is later in a season, with every list on the Training screen full.
+		var squad: Array[PlayerData] = _careers.active_career.managed_club.squad
+		for i in 10:
+			squad[i].season_start_rating = SquadRules.natural_rating(squad[i]) + (3 if i < 5 else -3)
+		_careers.team_changed.emit()
 		await _check_hub(world)
 	await _check_match()
 	_game.start_player_career()
