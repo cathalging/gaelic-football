@@ -1,0 +1,401 @@
+extends "res://scenes/match/match_scene.gd"
+## Guest match — the match scene at a computer that doesn't run the match. It is set up as at the
+## host's, and then everybody on the pitch is a puppet: MatchSnapshots say where they are, and
+## cues what else is seen and heard. No rule of the game is applied here. See MatchBroadcast.
+##
+## Two things hide the delay. Everything is shown a little late, by as much as the network is
+## uneven, so that it moves smoothly. And the person's own player runs at once: their position
+## in the last snapshot is moved on by whatever was pressed since. When the host sees it
+## differently, because of a collision for instance, the difference is eased away.
+
+const STEP := 1.0 / PHYSICS_RATE
+const RESEND := 8              # frames in each packet, so that a lost one is made up for
+const JUMP := 60.0             # px in one snapshot that is a new place and not a run
+const EASE := 12.0             # how fast a wrong guess is eased away
+const LEAST_DELAY := 1.2       # steps behind the newest snapshot that things are shown …
+const MOST_DELAY := 14.0
+const LATENESS_WORTH := 3.0    # … and more for each step that snapshots arrive late on average
+const LOST_STEPS := 20.0       # so far out that the match is caught up with at once
+
+var _line: MatchLine = null
+var _seat_number := -1         # this computer's place in _slots, or -1 for somebody watching
+var _device: PlayerInput = null
+var _is_stopped := false
+var _is_finished := false
+var _end_report: MatchReport = null
+
+var _snapshots: Array[MatchSnapshot] = []   # the one on show first, then newer ones
+var _newest_step := -1
+var _cues: Array[Dictionary] = []
+
+# Which step to show. _clock runs with this computer, and _offset turns it into the host's step.
+var _clock := 0.0
+var _offset := 0.0
+var _lateness := 0.0
+var _speed := 1
+var _shown := -1.0
+
+# The person's own player.
+var _sent: Array[InputFrame] = []    # frames the host hasn't used yet, and the last it has
+var _next_seq := 1
+var _is_news := false                # a snapshot has come since the last step
+var _own: AIPlayer = null            # while they are moved from here
+var _guess := Vector2.ZERO           # where they are, going by what was pressed
+var _slip := Vector2.ZERO            # what is left to ease away
+
+
+func _connect_computers() -> void:
+	_line = GameManager.match_line
+	_ball.is_puppet = true
+	_ball.get_node("CollisionShape2D").set_deferred("disabled", true)
+	_official.replay = true
+	for t in _all_players():
+		(t as AIPlayer).is_puppet = true
+	for i in _slots.size():
+		if not (_slots[i] as PlayerInput).is_away:
+			_seat_number = i
+	_line.heard.connect(_on_heard)
+	_line.fast_heard.connect(_on_snapshot)
+	_line.lost.connect(_on_lost)
+	var listener := PauseListener.new()
+	listener.pressed.connect(func() -> void:
+		if not %MatchMenu.visible:
+			_open_menu())
+	add_child(listener)
+	_line.send(MatchLine.HOST, {"is": "ready"})
+
+
+## Every seat is driven by frames: this computer's from its own device, by way of _device, and the
+## rest not at all.
+func _make_input(seat: MatchPlayerSlot) -> PlayerInput:
+	var out := FrameInput.new()
+	out.is_away = seat.peer != GameManager.match_line.me
+	out.set_physics_process(false)
+	if not out.is_away:
+		_device = PlayerInput.new()
+		_device.any_device = true
+		_device.is_keyboard = seat.is_keyboard
+		_device.device = seat.device_id
+		add_child(_device)
+	return out
+
+
+# ── Hearing from the host ─────────────────────────────────────────────────────
+
+func _on_snapshot(_peer: int, data: PackedByteArray) -> void:
+	var shot := MatchSnapshot.from_bytes(data)
+	if shot == null or shot.step <= _newest_step:
+		return
+	_keep_time(shot)
+	_newest_step = shot.step
+	_snapshots.append(shot)
+	_is_news = true
+
+
+## Work out how the host's steps run beside this computer's clock.
+func _keep_time(shot: MatchSnapshot) -> void:
+	var offset := shot.step - _clock * PHYSICS_RATE * shot.speed
+	if _newest_step == -1 or shot.speed != _speed or absf(offset - _offset) > LOST_STEPS * shot.speed:
+		_speed  = shot.speed
+		_offset = offset
+		return
+	# The quickest to arrive are the best guide, and the others show how uneven it is.
+	var late := maxf(_offset - offset, 0.0)
+	_lateness = lerpf(_lateness, late, 0.05)
+	_offset   = lerpf(_offset, offset, 0.3 if offset > _offset else 0.02)
+
+
+func _on_heard(_peer: int, message: Dictionary, text: String) -> void:
+	match message.get("is"):
+		"cue", "line_up":
+			_cues.append(message)
+		"held":
+			_is_stopped = true
+			get_tree().paused = true
+			_hud.show_pause(str(message.get("why", "")))
+			if message.get("yours") == true and not %MatchMenu.visible:
+				_show_menu(str(message.get("score", "")), CareerStore.unpack(text) as MatchReport)
+		"go":
+			_is_stopped = false
+			_hud.hide_pause()
+			_sent.clear()
+			_device_let_go()
+			get_tree().paused = false
+		"full_time":
+			_is_finished = true
+			_end_report = CareerStore.unpack(text) as MatchReport
+			_show_full_time(str(message.get("score", "")))
+		"over":
+			if not _is_finished:
+				_leave_with("The host ended the match.")
+
+
+func _on_lost(why: String) -> void:
+	if not _is_finished:
+		_leave_with(why)
+
+
+func _leave_with(why: String) -> void:
+	get_tree().paused = false
+	GameManager.end_live_match(why)
+
+
+func _device_let_go() -> void:
+	if _device != null:
+		_device.release_all()
+
+
+func _show_full_time(score: String) -> void:
+	_device_let_go()
+	await get_tree().create_timer(FULL_TIME_WAIT, false).timeout
+	_full_time = true
+	%MatchMenu.show_full_time(score, _end_report if _end_report != null else MatchReport.new(), _team_colors)
+
+
+# ── The menu ──────────────────────────────────────────────────────────────────
+
+## The menu opens once the host has stopped the match, and sent the report so far.
+func _open_menu() -> void:
+	if _full_time:
+		_leave()
+	elif not _is_finished:
+		_line.send(MatchLine.HOST, {"is": "hold", "on": true})
+
+
+func _show_menu(score: String, report: MatchReport) -> void:
+	%MatchMenu.open(score, "The computer will take over your player. Press again to leave.",
+			report if report != null else MatchReport.new(), _team_colors)
+
+
+func _on_menu_closed() -> void:
+	_line.send(MatchLine.HOST, {"is": "hold", "on": false})
+
+
+func _leave() -> void:
+	get_tree().paused = false
+	if _full_time:
+		GameManager.leave_match()
+	else:
+		GameManager.quit_live_match()
+
+
+# ── Every step: what is pressed, and the person's own player ──────────────────
+
+func _physics_process(delta: float) -> void:
+	if _newest_step == -1 or _is_finished or _seat_number == -1:
+		return
+	var slot := _slots[_seat_number] as FrameInput
+	var frame := InputFrame.sample(_device, slot.controlled as AIPlayer, _next_seq, maxi(int(_shown), 0))
+	_next_seq += 1
+	_sent.append(frame)
+	_line.send_fast(MatchLine.HOST, InputFrame.write_all(_sent.slice(-RESEND)))
+	_line.flush()
+	_move_own_player(slot, delta)
+
+
+func _move_own_player(slot: FrameInput, delta: float) -> void:
+	var seat := _snapshots[-1].seats[_seat_number] if _seat_number < _snapshots[-1].seats.size() \
+			else MatchSnapshot.Seat.new()
+	_control(slot, seat.player)
+	while _sent.size() > 1 and _sent[0].seq < seat.used:
+		_sent.pop_front()
+	slot.use(_sent[-1], _sent[-2].buttons if _sent.size() > 1 else 0)
+	var player := slot.controlled as AIPlayer
+	if player == null or _snapshots[-1].is_replay or not seat.is_steered:
+		_own = null
+		if player != null and seat.is_taker and not _snapshots[-1].is_replay:
+			player._aim_in_place()
+			player._update_aim()
+			if seat.can_kick:
+				player.follow_kick(delta)
+		elif player != null:
+			player.cancel_windup()
+		_is_news = false
+		return
+	if player != _own or _is_news:
+		var shown_at := player.global_position if player != _own else _guess + _slip
+		player.take_state(seat)
+		for i in range(1, _sent.size() - 1):
+			if _sent[i].seq > seat.used:
+				_foretell(player, slot, i)
+		_slip = shown_at - player.global_position
+		if _slip.length() > JUMP:
+			_slip = Vector2.ZERO
+		_own = player
+	else:
+		player.global_position = _guess
+	_is_news = false
+	_foretell(player, slot, _sent.size() - 1)
+	player.follow_kick(delta)
+	_guess = player.global_position
+	_slip *= exp(-EASE * delta)
+	player.global_position = _guess + _slip
+
+
+func _foretell(player: AIPlayer, slot: FrameInput, i: int) -> void:
+	slot.use(_sent[i], _sent[i - 1].buttons if i > 0 else 0)
+	player.foretell(STEP)
+
+
+## Give a seat the player in this place in the list of all of them.
+func _control(slot: PlayerInput, number: int) -> void:
+	var player: AIPlayer = _all_players()[number] if number != MatchSnapshot.NOBODY else null
+	if player == slot.controlled:
+		return
+	_release(slot)
+	_assign(slot, player)
+
+
+# ── Every frame: show the match as it was a moment ago ────────────────────────
+
+func _process(delta: float) -> void:
+	_clock += delta
+	if _newest_step == -1:
+		return
+	_run_clock(delta)
+	while _snapshots.size() > 1 and _snapshots[1].step <= _shown:
+		_snapshots.pop_front()
+	var now := _snapshots[0]
+	var next := _snapshots[1] if _snapshots.size() > 1 else now
+	var part := clampf((_shown - now.step) / maxf(next.step - now.step, 1.0), 0.0, 1.0)
+	_show(now, next, part, delta)
+	while not _cues.is_empty() and float(str(_cues[0].get("step", 0))) <= _shown + 0.01:
+		_act_on(_cues.pop_front())
+	_update_kick_preview()
+	_update_place_guides(delta)
+	_update_power_bar_shown(now)
+	_update_hud_indicators()
+
+
+## Move on towards the step that should be on show, a little faster or slower as needed.
+func _run_clock(delta: float) -> void:
+	var rate := PHYSICS_RATE * _speed
+	var delay := clampf(LEAST_DELAY + _lateness / _speed * LATENESS_WORTH, LEAST_DELAY, MOST_DELAY) * _speed
+	var wanted := _clock * rate + _offset - delay
+	var gap := wanted - _shown
+	if _shown < 0.0 or absf(gap) > LOST_STEPS * _speed:
+		_shown = wanted
+	else:
+		_shown += rate * delta * (1.0 + clampf(gap / _speed * 0.08, -0.25, 0.25))
+	_shown = clampf(_shown, _snapshots[0].step, _newest_step)
+
+
+func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -> void:
+	_play_state = Play.REPLAY if now.is_replay else (Play.LIVE if now.is_live else Play.SETTLE)
+	if not now.is_live and _is_taking(now):
+		_play_state = Play.SET_PIECE
+	if now.half != _half or int(now.clock) != int(_match_time):
+		_half = now.half
+		_match_time = now.clock
+		_recorder.set_clock(_half, _match_time)
+		_update_clock_display()
+	for i in mini(_slots.size(), now.seats.size()):
+		if i != _seat_number:
+			_control(_slots[i], now.seats[i].player)
+	var players := _all_players()
+	for i in players.size():
+		var ai := players[i] as AIPlayer
+		ai.replay      = now.is_replay
+		ai.is_carrying = i == now.carrier
+		ai.show_marks(now.marks[i])
+		ai.ring_fill   = now.ring_fill
+		if ai._stun_timer > 0.0 and ai._pass_phase + ai._shoot_phase != 0:
+			ai.cancel_windup()
+		var pose := now.poses[i] if now.poses[i] >> 7 < PlayerFrames.ANIMATIONS.size() else 0
+		if ai == _own:
+			ai.show_steered_pose(pose, delta)
+		else:
+			var spot := _between(now.positions[i], next.positions[i], part)
+			ai.velocity = (next.positions[i] - now.positions[i]).limit_length(JUMP) \
+					/ maxf(next.step - now.step, 1.0) * PHYSICS_RATE
+			ai.global_position = spot
+			if not (ai.input != null and not ai.input.is_away and _is_taking(now)):
+				ai.facing = Vector2.from_angle(now.facings[i])
+			ai.show_recorded_pose(pose)
+		ai.redraw()
+	for i in mini(_slots.size(), now.seats.size()):
+		var ai := (_slots[i] as PlayerInput).controlled as AIPlayer
+		if ai != null:
+			ai.steps_taken = now.seats[i].steps
+			if ai != _own:
+				ai.stamina = now.seats[i].stamina
+	_show_ball(now, next, part)
+	_official.global_position = _between(now.official_position, next.official_position, part)
+	_official.unpack(now.official_pose)
+
+
+func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
+	_ball.replay_frozen   = now.is_replay
+	_ball.replay_held     = now.ball_held
+	_ball.global_position = _between(now.ball_position, next.ball_position, part)
+	_ball.height          = lerpf(now.ball_height, next.ball_height, part)
+	_ball.velocity        = now.ball_velocity
+	_ball.vertical_speed  = lerpf(now.ball_climb, next.ball_climb, part)
+	_ball.ball_state      = now.ball_state as Ball.State
+	_ball.last_touch_team = now.last_touch
+	_ball.carrier = _all_players()[now.carrier] if now.carrier != MatchSnapshot.NOBODY else null
+	_ball.shooter = _all_players()[0] if now.is_shot else null   # who it was doesn't matter here
+	if _ball.carrier != null and not now.is_replay:
+		_ball.global_position = _ball.carrier.global_position
+	if now.is_high_ball and _ball.ball_state == Ball.State.FLYING:
+		if _high_ball == null:
+			_high_ball = HighBall.new()
+		_high_ball.follow(_ball.height, _ball.vertical_speed)
+		_high_ball.spot = _ball.predicted_landing_point()
+	else:
+		_high_ball = null
+	for slot: PlayerInput in _slots:
+		if slot.controlled != null:
+			(slot.controlled as AIPlayer).high_ball_spot = _high_ball.spot if _high_ball != null else Vector2.INF
+
+
+func _between(from: Vector2, to: Vector2, part: float) -> Vector2:
+	if from.distance_to(to) > JUMP * _speed:
+		return from
+	return from.lerp(to, part)
+
+
+func _is_taking(shot: MatchSnapshot) -> bool:
+	return _seat_number != -1 and _seat_number < shot.seats.size() and shot.seats[_seat_number].is_taker
+
+
+
+
+func _act_on(message: Dictionary) -> void:
+	if message["is"] == "line_up":
+		_line_out(message.get("teams"))
+		return
+	var what := StringName(str(message.get("do", "")))
+	var on := str(message.get("of", ""))
+	if message.get("with") is Array and what in MatchBroadcast.CUES.get(on, []):
+		get_node(on).callv(what, message["with"])
+
+
+## Dress whoever has come on.
+func _line_out(teams: Variant) -> void:
+	if not teams is Array or teams.size() != 2:
+		return
+	for team in 2:
+		var roster: Array = _team_a if team == 0 else _team_b
+		for i in roster.size():
+			var ai := roster[i] as AIPlayer
+			var id := int(teams[team][i])
+			var p := _squads[team].player_by_id(id) if id != ai.data.id else null
+			if p != null:
+				ai.become(p, ai.stats, _squads[team].shirt_of(p))
+
+
+func _place_wanted(own: AIPlayer) -> Vector2:
+	if own == null or not _snapshots[0].is_live:
+		return Vector2.INF
+	for i in mini(_slots.size(), _snapshots[0].seats.size()):
+		if _slots[i].controlled == own:
+			return _snapshots[0].seats[i].place
+	return Vector2.INF
+
+
+func _update_power_bar_shown(shot: MatchSnapshot) -> void:
+	if shot.is_live or _is_taking(shot):
+		_update_power_bar()
+	else:
+		_hud.hide_power()

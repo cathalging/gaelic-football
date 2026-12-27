@@ -54,6 +54,12 @@ layout_mode = 2
 size_flags_horizontal = 4
 text = "Multiplayer"
 
+[node name="LiveButton" type="Button" parent="Center/Root/ModePanel"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Friend's Computer"
+
 [node name="DifficultyPanel" type="PanelContainer" parent="Center/Root/ModePanel"]
 layout_mode = 2
 size_flags_horizontal = 4
@@ -159,6 +165,7 @@ horizontal_alignment = 1
 
 [connection signal="pressed" from="Center/Root/ModePanel/SingleButton" to="." method="_on_single_pressed"]
 [connection signal="pressed" from="Center/Root/ModePanel/MultiButton" to="." method="_on_multi_pressed"]
+[connection signal="pressed" from="Center/Root/ModePanel/LiveButton" to="." method="_on_live_pressed"]
 [connection signal="changed" from="Center/Root/ModePanel/DifficultyPanel/Difficulty" to="." method="_on_difficulty_changed"]
 [connection signal="pressed" from="Center/Root/ModePanel/BackButton" to="." method="_on_back_pressed"]
 [connection signal="gui_input" from="Center/Root/TeamsPanel/Teams/HomePanel" to="." method="_on_team_input" binds= [0]]
