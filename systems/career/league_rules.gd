@@ -83,7 +83,7 @@ static func short_round(f: FixtureData) -> String:
 	if f.cup == SeriesRules.NAME and not f.is_final:
 		return "G"
 	if not f.is_final:
-		return str(f.round_number)
+		return f.competition.right(1) if ClubChampionship.is_club_match(f) else str(f.round_number)
 	var name := f.competition.to_lower().trim_suffix(" replay")
 	for pair: Array in [["quarter-final", "QF"], ["semi-final", "SF"], ["final", "F"], ["first round", "R1"]]:
 		if name.ends_with(pair[0]):
@@ -152,12 +152,13 @@ static func week_fixtures(career: Career, round_number: int, number: int) -> Arr
 	return out if not out.is_empty() else round_fixtures(career, round_number, 0)
 
 
-## The same for the manager of one club: in the weeks of the club championship, the matches of their
-## own county's clubs.
+## The same for the manager of one club: in the weeks of the club championship, the matches of the
+## clubs in their county.
 static func seen_fixtures(career: Career, round_number: int, club: ClubData) -> Array[FixtureData]:
 	var number := ClubChampionship.round_at(career, round_number)
-	return ClubChampionship.fixtures(career, club, number) if number > 0 \
-			else week_fixtures(career, round_number, club.division)
+	var county := CountyClubs.county_of(career, club) if club.county_id != 0 else club
+	return ClubChampionship.seen_from(career, county, number) if number > 0 \
+			else week_fixtures(career, round_number, county.division)
 
 
 ## The matches someone in charge of a club cares about in a week: those of its own championship if
@@ -206,9 +207,28 @@ static func table(career: Career, number: int) -> Array[LeagueRow]:
 	return rows
 
 
-## 1-based league position.
+## The table a club is in: its league's, or its group's in a club championship.
+static func table_of(career: Career, club: ClubData) -> Array[LeagueRow]:
+	return ClubChampionship.table_of(career, club) if club.county_id != 0 else table(career, club.division)
+
+
+## "Division 1" or "Kerry Club Championship".
+static func competition_name(career: Career, club: ClubData) -> String:
+	if club.county_id == 0:
+		return league_of(career, club).league_name
+	var matches := club_fixtures(career, club)
+	return matches[-1].cup if not matches.is_empty() else ClubChampionship.name_in(CountyClubs.county_of(career, club))
+
+
+## Everyone a club competes with, and itself.
+static func rivals_of(career: Career, club: ClubData) -> Array[ClubData]:
+	return CountyClubs.of_county(career, CountyClubs.county_of(career, club)) if club.county_id != 0 \
+			else clubs_in(career, club.division)
+
+
+## 1-based position in the club's table.
 static func position_of(career: Career, club: ClubData) -> int:
-	var rows := table(career, club.division)
+	var rows := table_of(career, club)
 	for i in rows.size():
 		if rows[i].club == club:
 			return i + 1

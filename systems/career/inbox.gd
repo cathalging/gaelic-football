@@ -16,6 +16,9 @@ const JOB_OFFER := "job_offer"
 ## The manager has lost the job. Answers: the clubs that will have them.
 const SACKED := "sacked"
 
+## Clubs in the county want its manager for the autumn. Answers: the clubs, or none.
+const AUTUMN_CLUB := "autumn_club"
+
 # In a Player Career.
 ## Another club wants the player. Answers: join, ask for more, or stay.
 const TRANSFER_OFFER := "transfer_offer"
@@ -115,6 +118,9 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 				m.text += "\n\n" + ContractRules.renew_all(career)
 		JOB_OFFER, SACKED:
 			if not JobRules.answer(career, m, choice):
+				return false
+		AUTUMN_CLUB:
+			if not AutumnClub.answer(career, m, choice):
 				return false
 		TRANSFER_OFFER, OWN_CONTRACT, OUT_OF_CONTRACT:
 			if not PlayerDeals.answer(career, m, choice):

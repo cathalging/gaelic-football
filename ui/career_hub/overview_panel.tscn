@@ -52,6 +52,13 @@ layout_mode = 2
 custom_minimum_size = Vector2(200, 68)
 text = "Simulate"
 
+[node name="Skip" type="Button" parent="Next/Actions"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(200, 68)
+text = "Skip to next year"
+
 [node name="NextSeason" type="Button" parent="Next/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -104,5 +111,6 @@ layout_mode = 2
 [connection signal="pressed" from="Next/Actions/Play" to="." method="_on_play_pressed"]
 [connection signal="pressed" from="Next/Actions/Watch" to="." method="_on_watch_pressed"]
 [connection signal="pressed" from="Next/Actions/Simulate" to="." method="_on_simulate_pressed"]
+[connection signal="pressed" from="Next/Actions/Skip" to="." method="_on_skip_pressed"]
 [connection signal="pressed" from="Next/Actions/Jobs" to="." method="_on_jobs_pressed"]
 [connection signal="pressed" from="Next/Actions/NextSeason" to="." method="_on_next_season_pressed"]
