@@ -51,6 +51,7 @@ static func answer(career: Career, m: InboxMessage, choice: int) -> bool:
 	manager.club = club
 	manager.autumn_club = club.id
 	_take_tactics(manager.county, club)
+	Mail.brief(career)
 	return true
 
 

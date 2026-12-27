@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://ui/career_hub/team_talk_panel.tscn" id="talk"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/backroom_panel.tscn" id="backroom"]
 [ext_resource type="Script" path="res://ui/career_hub/career_hub.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/overview_panel.tscn" id="3"]
@@ -17,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/clubs_panel.tscn" id="clubs"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/managers_panel.tscn" id="managers"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/bainisteoir_panel.tscn" id="bainisteoir"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/press_panel.tscn" id="press"]
 [ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="look"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
 [ext_resource type="PackedScene" path="res://ui/invite_panel/invite_panel.tscn" id="invite"]
@@ -95,13 +98,28 @@ custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Overview"
 
-[node name="InboxButton" type="Button" parent="Margin/Page/Body/Nav"]
+[node name="Messages" type="GridContainer" parent="Margin/Page/Body/Nav"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 6
+
+[node name="InboxButton" type="Button" parent="Margin/Page/Body/Nav/Messages"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Inbox"
+
+[node name="PressButton" type="Button" parent="Margin/Page/Body/Nav/Messages"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 50)
+toggle_mode = true
+text = "Press"
 
 [node name="TeamHeading" type="Label" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
@@ -150,6 +168,15 @@ custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Training"
 
+[node name="TeamTalkButton" type="Button" parent="Margin/Page/Body/Nav/Team"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 50)
+toggle_mode = true
+text = "Team talk"
+
 [node name="SeasonHeading" type="Label" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
@@ -187,6 +214,15 @@ theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Stats"
+
+[node name="ManagersButton" type="Button" parent="Margin/Page/Body/Nav/Season"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 50)
+toggle_mode = true
+text = "Managers"
 
 [node name="OfficeHeading" type="Label" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
@@ -226,14 +262,14 @@ custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Transfers"
 
-[node name="ManagersButton" type="Button" parent="Margin/Page/Body/Nav/Office"]
+[node name="BackroomButton" type="Button" parent="Margin/Page/Body/Nav/Office"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
-text = "Managers"
+text = "Backroom"
 
 [node name="Gap" type="Control" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
@@ -318,6 +354,21 @@ layout_mode = 2
 visible = false
 
 [node name="BainisteoirPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("bainisteoir")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="TeamTalkPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("talk")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="BackroomPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("backroom")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="PressPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("press")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

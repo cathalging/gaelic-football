@@ -173,7 +173,7 @@ static func gate_for(career: Career, f: FixtureData) -> int:
 static func _pay_weeks(club: ClubData, weeks: int) -> void:
 	var share := _year(club) / WEEKS_IN_YEAR * weeks
 	var sponsors := roundi(share * _SPONSORS)
-	var upkeep := roundi(share * (_UPKEEP + _ACADEMY * club.academy))
+	var upkeep := roundi(share * (_UPKEEP + _ACADEMY * club.academy)) + Backroom.weekly_cost(club) * weeks
 	var paid := wages(club) * weeks
 	club.accounts.sponsors += sponsors
 	club.accounts.upkeep += upkeep

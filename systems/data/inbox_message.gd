@@ -28,3 +28,13 @@ class_name InboxMessage
 ## The last season of a contract on offer, and which PlayerEvents event this is.
 @export var until: int = 0
 @export var event: String = ""
+
+@export_group("Who sent it")
+## Their name and their job. Empty for messages from before people signed them, and for those nobody in
+## particular sent.
+@export var sender: String = ""
+@export var sender_job: String = ""
+## Whose colours they wear: a club's id, or 0 for somebody outside the clubs.
+@export var sender_club: int = 0
+## The player who wrote it, or 0.
+@export var sender_player: int = 0

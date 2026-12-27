@@ -355,6 +355,15 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   somebody who hasn't said who they are. `Bainisteoir` has the rules: skills are asked about through its functions,
   which give the ordinary value for the computer's clubs, so a skill of 0 must change nothing. `ManagerForm` is what
   is filled in, and `ui/manager_creator/` the page, at the start of a career and in the hub.
+- **The press.** `Press` books interviews when a week ends and carries out the answers. The questions are data: add a
+  row to `PressQuestions.ALL`. `People` makes up everyone around a club or a paper who doesn't play, from the career's seed, and
+  `PlayerLook` with `close_up` set draws their portrait.
+- **Mail.** `Inbox.post()` and the rest take the job of whoever writes, from `People`; the secretary signs what nobody
+  else does. `Mail` writes the assistant's briefing before each match, notes, and now and then a decision from
+  `MailEvents.ALL`, which is data: add a row there.
+- **Talking and helpers.** `ManManagement` has words with players and the team talk; `Backroom` the people a manager hires
+  (`ClubData.staff`). Both change nothing where nobody uses them, which is every computer's club. A screen explains
+  how somebody will play with `SquadLife.match_reasons()`, which must add up to `match_factor()`.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
@@ -432,7 +441,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
   `PACE_SPREAD`: twelve rating points are worth about five points a match.
 
-Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/pro_world_test_cli.gd` and
+Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
 
 ---

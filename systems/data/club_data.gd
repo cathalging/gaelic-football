@@ -33,6 +33,8 @@ class_name ClubData
 ## How the club trains: a SquadLife.Intensity, and a place in SquadLife.FOCUS_NAMES.
 @export var training_intensity: int = 1
 @export var training_focus: int = 0
+## The level of each job in Backroom.JOBS. Empty where nobody has been hired.
+@export var staff: Array[int] = []
 
 # Money and the board (see Finance). Counties have a reputation and a board (see CountyBoard), and no
 # money.

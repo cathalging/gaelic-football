@@ -49,6 +49,12 @@ class_name PlayerData
 ## Starts the manager still owes them, and the weeks left to give them in.
 @export var promised_starts: int = 0
 @export var promise_weeks: int = 0
+## Weeks until a word from the manager does anything again (see ManManagement).
+@export var talk_rest: int = 0
+## How much better they play this week for the team talk, in percent. Below 0 is worse.
+@export var lift: int = 0
+## What they work on by themselves: a place in PlayerFactory.ATTRIBUTES, from 1. 0 = with everyone else.
+@export var own_training: int = 0
 ## Their rating when the season began, to show how they have come on. 0 = not known.
 @export var season_start_rating: int = 0
 
