@@ -42,7 +42,7 @@ func show_career(career: Career, is_here: Array, is_guest: bool, code: String) -
 	if %League.item_count == 0:
 		for league in career.leagues:
 			%League.add_item(league.league_name)
-		%League.select(career.managed_club.division - 1)
+		%League.select(CountyClubs.own_county(career).division - 1)
 	_fill_clubs()
 	%AddRow.visible = career.managers.size() < Managers.MOST and not is_guest
 	%AddHeading.visible = %AddRow.visible
@@ -73,7 +73,7 @@ func _fill_people() -> void:
 		var m := _career.managers[seat]
 		var item: TreeItem = %People.create_item()
 		var cells: Array[String] = [Managers.name_of(_career, seat), m.club.club_name,
-				LeagueRules.league_of(_career, m.club).league_name,
+				LeagueRules.competition_name(_career, m.club),
 				PlayerWords.ordinal(LeagueRules.position_of(_career, m.club)),
 				"Finished" if m.is_ready else "Not yet", "%d" % m.honours.size(),
 				"Here" if _is_here[seat] else "Online"]

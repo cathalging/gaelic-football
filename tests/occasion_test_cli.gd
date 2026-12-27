@@ -50,6 +50,13 @@ func _check_fixtures() -> void:
 	_check("a quarter-final is no final", not quarter.is_final)
 	var replay := Occasions.for_fixture(career, _fixture(strong, weak, "All-Ireland final replay", "All-Ireland"))
 	_check("but a replay of one is", replay.is_final and replay.ground == MatchOccasion.Ground.NATIONAL)
+	var club := Occasions.for_fixture(career, _fixture(strong, weak, "Kerry Club Championship round 1", "Kerry Club Championship"))
+	_check("clubs play on a parish field, however good they are", club.ground == MatchOccasion.Ground.PARISH)
+	var title := Occasions.for_fixture(career, _fixture(strong, weak, "Kerry Club Championship final", "Kerry Club Championship"))
+	_check("and for the county title at the county's ground", title.is_final and title.place == "Kerry County Grounds")
+	var club_final := Occasions.for_fixture(career, _fixture(strong, weak, "All-Ireland Club Championship final", "All-Ireland Club Championship"))
+	_check("the All-Ireland club final is at the national stadium, not full", club_final.filled < 0.7
+			and club_final.ground == MatchOccasion.Ground.NATIONAL)
 	_check("numbers read well", Occasions.with_commas(82300) == "82,300"
 			and Occasions.with_commas(950) == "950")
 

@@ -54,15 +54,13 @@ static func club_of(career: Career, p: PlayerData) -> ClubData:
 	return null
 
 
-static func by_id(career: Career, id: int) -> ClubData:
-	for club in career.county_clubs:
-		if club.id == id:
-			return club
-	return null
-
-
 static func county_of(career: Career, club: ClubData) -> ClubData:
 	return DecisionRules.club_by_id(career, club.county_id)
+
+
+## The county of the manager in the seat, also while they are at one of its clubs.
+static func own_county(career: Career) -> ClubData:
+	return Managers.county_of(career.managers[career.seat])
 
 
 # ── The panel ──────────────────────────────────────────────────────────────────
@@ -119,38 +117,57 @@ static func ensure(career: Career) -> void:
 	if career.world != Career.COUNTY:
 		return
 	for m in career.managers:
-		if of_county(career, m.club).is_empty():
-			_make(career, m.club)
+		var county := Managers.county_of(m)
+		if of_county(career, county).is_empty():
+			_make(career, county)
 
 
 static func _make(career: Career, county: ClubData) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([career.career_seed, career.season, county.id, "clubs"])
-	var names := _names(career, county)
 	var clubs: Array[ClubData] = []
 	for i in CLUBS:
-		var club := ClubData.new()
-		club.id = career.next_club_id
-		career.next_club_id += 1
-		club.county_id = county.id
-		club.club_name = names[i][0]
-		club.short_name = names[i][1]
-		club.country = county.country
-		club.strength = clampi(roundi(county.strength - _BELOW_COUNTY - i * _PER_CLUB), 1, 99)
-		club.reputation = club.strength
-		club.tactics = TacticsData.new()
-		CareerFactory.give_style(club, rng)
-		CareerFactory.give_formation(club, career.career_seed)
-		Appearance.assign_kits(club, rng)
-		clubs.append(club)
+		clubs.append(_make_empty(career, county, i, roundi(county.strength - _BELOW_COUNTY - i * _PER_CLUB), rng))
 	_place_county_players(county, clubs, rng)
 	for club in clubs:
-		for role: String in SQUAD:
-			while club.squad.filter(func(p: PlayerData) -> bool: return p.position == role).size() < SQUAD[role]:
-				club.squad.append(_new_player(career, club, role, club.strength,
-						rng.randi_range(18, PlayerGrowth.RETIRES_AT - 1), rng))
-		SquadRules.pick_best(club)
+		_fill(career, club, rng)
 	career.county_clubs.append_array(clubs)
+
+
+## One club of a county that has none, with players of its own only. `place` picks its name: the
+## same club comes back under the same name. The caller keeps it.
+static func make_club(career: Career, county: ClubData, place: int, level: int,
+		rng: RandomNumberGenerator) -> ClubData:
+	var club := _make_empty(career, county, place, level, rng)
+	_fill(career, club, rng)
+	return club
+
+
+static func _make_empty(career: Career, county: ClubData, place: int, level: int,
+		rng: RandomNumberGenerator) -> ClubData:
+	var names: Array = _names(career, county)[place]
+	var club := ClubData.new()
+	club.id = career.next_club_id
+	career.next_club_id += 1
+	club.county_id = county.id
+	club.club_name = names[0]
+	club.short_name = names[1]
+	club.country = county.country
+	club.strength = clampi(level, 1, 99)
+	club.reputation = club.strength
+	club.tactics = TacticsData.new()
+	CareerFactory.give_style(club, rng)
+	CareerFactory.give_formation(club, career.career_seed)
+	Appearance.assign_kits(club, rng)
+	return club
+
+
+static func _fill(career: Career, club: ClubData, rng: RandomNumberGenerator) -> void:
+	for role: String in SQUAD:
+		while club.squad.filter(func(p: PlayerData) -> bool: return p.position == role).size() < SQUAD[role]:
+			club.squad.append(_new_player(career, club, role, club.strength,
+					rng.randi_range(18, PlayerGrowth.RETIRES_AT - 1), rng))
+	SquadRules.pick_best(club)
 
 
 ## Names and three-letter names, the same every time for a county in one career.
