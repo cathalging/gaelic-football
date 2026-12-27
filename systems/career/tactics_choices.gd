@@ -101,10 +101,10 @@ const CHOICES: Array[Dictionary] = [
 		"does": [
 			"Players tackle carefully. They win fewer balls and give away hardly any frees.",
 			"Players tackle as usual.",
-			"Players go in hard. They win more balls and give away more frees.",
+			"Players go in hard. They win more balls, and risk more frees.",
 		],
 		"values": {
-			"tackle_bite": [0.8, 1.0, 1.25],
+			"tackle_bite": [0.75, 1.0, 1.4],
 		},
 	},
 	{

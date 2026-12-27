@@ -429,7 +429,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   has the three-way instructions; the middle option must match the `TacticsData` defaults. Only add one that
   changes the match in both `MatchRunner` and the match scene, and say what it does in plain words. What each choice,
   formation and role does is shown beside it from `TacticsEffects`, which is measured: when one changes, run
-  `tools/tactics/measure.gd` and put its numbers there. Never write an effect that wasn't measured.
+  `tools/tactics/measure.gd` and put its numbers there. Never write an effect that wasn't measured: a number under twice its standard error is written as 0.
   `ClubData.saved_tactics` holds named copies. AI clubs get a random style, and half of them a
   formation other than the traditional one, when a career starts.
 - **Tactics editor.** `ui/tactics_editor/` is handed a team and reports edits as a kind and numbers.
@@ -678,7 +678,7 @@ tunables, with their home file:
   `PlayerBrief` for each place: home spots, line, duty, opponent and turn to run. A line follows
   from where a place is, never from the jersey, so any shape works; don't test jersey numbers to
   decide what a player does. A brief for the traditional formation must play exactly as it always
-  has. The presets and duties were measured over 24 matches each against the default: keep any new
+  has. The presets and duties were measured over 48 matches each against the default: keep any new
   one within about 4 points a match. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/formation_test_cli.gd`.
 - **Pace and space.** The pitch is full size (13 px/m), so to make it feel bigger or

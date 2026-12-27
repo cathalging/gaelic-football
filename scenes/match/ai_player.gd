@@ -620,7 +620,8 @@ func _update_tackle_engagement(delta: float) -> void:
 		_tackle_ring = 0.0
 	if carrier != null \
 			and global_position.distance_to(carrier.global_position) <= TACKLE_ENGAGE_RADIUS:
-		_engage_time += delta * TackleRules.charging_rate(carrier.is_charging_kick())
+		_engage_time += delta * TackleRules.charging_rate(carrier.is_charging_kick()) \
+				* AIBrain.swarm_rate(_tactics().double_up)
 	else:
 		_engage_time = 0.0
 

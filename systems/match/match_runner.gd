@@ -434,7 +434,7 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 		return
 	var carrier := _enemy_carrier_of(p)
 	if carrier != null and p.pos.distance_to(carrier.pos) <= AIPlayer.TACKLE_ENGAGE_RADIUS:
-		p.engage_time += dt * TackleRules.charging_rate(carrier.kick != &"")
+		p.engage_time += dt * TackleRules.charging_rate(carrier.kick != &"") * AIBrain.swarm_rate(_tactics(p).double_up)
 	else:
 		p.engage_time = 0.0
 

@@ -9,7 +9,8 @@ const BAD := Color8(240, 130, 110)
 @export var heading := "In test matches against a balanced team:"
 ## How many to show at most.
 @export var most := 4
-@export var columns := 2
+## Puts as many on a line as fit, rather than one.
+@export var side_by_side := true
 
 
 ## `if_none` is said where nothing was clearly different.
@@ -21,13 +22,13 @@ func show_effects(effects: Array[TacticsEffects.Effect], if_none: String = "") -
 			_add_label(if_none, self)
 		return
 	_add_label(heading, self)
-	var grid := GridContainer.new()
-	grid.columns = columns
-	grid.add_theme_constant_override(&"h_separation", 28)
-	grid.add_theme_constant_override(&"v_separation", 0)
-	add_child(grid)
+	var lines: Container = HFlowContainer.new() if side_by_side else VBoxContainer.new()
+	for gap: StringName in [&"v_separation", &"separation"]:
+		lines.add_theme_constant_override(gap, 0)
+	lines.add_theme_constant_override(&"h_separation", 28)
+	add_child(lines)
 	for effect: TacticsEffects.Effect in effects.slice(0, most):
-		var label := _add_label(effect.text, grid)
+		var label := _add_label(effect.text, lines)
 		if effect.good != 0:
 			label.add_theme_color_override(&"font_color", GOOD if effect.good > 0 else BAD)
 

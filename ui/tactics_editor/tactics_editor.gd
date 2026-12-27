@@ -90,6 +90,7 @@ func _open(tab: int) -> void:
 		_tabs[i].set_pressed_no_signal(i == tab)
 	%BoardPage.visible = tab in [0, 2, 3]
 	%FormationSide.visible = tab == 0
+	%Tests.visible = tab == 0
 	%RunsSide.visible = tab in [2, 3]
 	%Style.visible = tab == 1
 	%SavedPage.visible = tab == 4
@@ -172,8 +173,8 @@ func _refresh_player() -> void:
 	%DutyEffects.show_effects(TacticsEffects.of_duty(Formation.line_of(i, place),
 			Formation.duty_of(_tactics, i)), "" if Formation.duty_of(_tactics, i) == Formation.Duty.BALANCED \
 			else TacticsEffects.NO_DIFFERENCE)
-	%Marks.text = "" if i == 0 or not _briefs[i].marks else "Marks their number %d." % _briefs[i].opponent \
-			if _briefs[i].opponent > 0 else ""
+	if i > 0 and _briefs[i].marks and _briefs[i].opponent > 0:
+		%PlaceName.text += ", on their number %d" % _briefs[i].opponent
 
 
 func _on_duty_changed(index: int) -> void:
