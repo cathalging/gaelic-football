@@ -42,7 +42,7 @@ static func knowledge(career: Career, p: PlayerData, home: ClubData) -> int:
 		return COMPLETE
 	var known := _FREE_AGENT if home == null \
 			else (_OWN_LEAGUE if home.division == club.division else _ELSEWHERE)
-	if home != null and home.county_id == club.id:
+	if home != null and home.county_id != 0 and home.county_id in [club.id, club.county_id]:
 		known = _OWN_COUNTY
 	var report := report_on(club, p.id)
 	return maxi(known, report.knowledge) if report != null else known
