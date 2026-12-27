@@ -81,18 +81,41 @@ func _check_screens() -> void:
 		await process_frame
 	_check("then goes on to the next", career.current_round == 2 and hub.get_node("%HomePanel").visible
 			and not hub.get_node("%Working").visible)
-	var too_big: Array[String] = []
-	for button: Button in hub._panels:
-		button.pressed.emit()
-		await _frames(2)
-		var page: Control = hub.get_node("Margin")
-		if page.size.x > hub.size.x or page.size.y > hub.size.y:
-			too_big.append("%s %s" % [button.text, page.size])
-	_check("every screen fits %s" % ", ".join(too_big), too_big.is_empty())
+	hub.get_node("%HomeButton").pressed.emit()
+	await _frames(3)
+	_check("the way out is on the screen", hub.get_node("%MenuButton").get_global_rect().end.y <= hub.size.y)
+	_check("a week can be skipped only without a match", not hub.get_node("%HomePanel/%Skip").visible)
 	hub.get_node("%MenuButton").pressed.emit()
 	await _frames(3)
 	_check("the save can be opened again", _careers.load_career(_careers.save_path)
 			and _careers.active_career.current_round == 2)
+	career = _careers.active_career
+	_game.career_mode = _game.CareerMode.PLAYER
+	_game.open_career_hub()
+	await _frames(3)
+	hub = current_scene
+	var too_big: Array[String] = []
+	while not LeagueRules.is_season_over(career):
+		for button: Button in hub._panels:
+			button.pressed.emit()
+			await _frames(1)
+			var page: Vector2 = hub.get_node("%Margin").get_combined_minimum_size()
+			if page.x > hub.size.x or page.y > hub.size.y:
+				too_big.append("%s in week %d %s" % [button.text, career.current_round, page])
+		if _careers.managed_fixture() != null or career.current_round < LeagueRules.league_rounds(career):
+			WeekRules.finish_week(career)
+			hub._refresh()
+			continue
+		for m in career.inbox:
+			if Inbox.can_answer(m):
+				Inbox.answer(career, m.id, 0)
+		hub._refresh()
+		var week := career.current_round
+		hub.get_node("%HomePanel/%Skip").pressed.emit()
+		if career.current_round == week:
+			_check("weeks without a match can be skipped", false)
+			break
+	_check("every screen fits all season %s" % ", ".join(too_big), too_big.is_empty())
 	_careers.delete_save(_careers.save_path)
 	_finished += 1
 
