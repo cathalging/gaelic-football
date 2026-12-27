@@ -223,8 +223,12 @@ func _test_scouting() -> void:
 	_check(Scouting.knowledge(career, targets[0], home) == Scouting.COMPLETE, "three weeks are enough")
 	_check(career.inbox.any(func(m: InboxMessage) -> bool:
 		return m.title == "Scout report: %s" % targets[0].display_name), "the scout reports back")
-	_check(career.inbox.any(func(m: InboxMessage) -> bool:
-		return m.title.begins_with("Your scouts like")), "idle scouts suggest somebody")
+	# Some weeks nobody is good enough and affordable.
+	var has_suggestion := func(m: InboxMessage) -> bool: return m.title.begins_with("Your scouts like")
+	for _week in 6:
+		if not career.inbox.any(has_suggestion):
+			WeekRules.finish_week(career)
+	_check(career.inbox.any(has_suggestion), "idle scouts suggest somebody")
 	var copy := CareerStore.from_text(CareerStore.to_text(career))
 	_check(copy.managed_club.scouting.size() == club.scouting.size() \
 			and copy.managed_club.scouting[0].knowledge == Scouting.COMPLETE, "reports are saved")
