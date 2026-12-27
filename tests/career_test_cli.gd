@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_test_jobs()
 	_test_county_board()
 	_test_early_deals()
+	_test_bainisteoir()
 	_test_loans()
 	_test_old_saves()
 	_test_decisions(career)
@@ -345,6 +346,46 @@ func _test_county_board() -> void:
 				ChampionshipRules.TAILTEANN) == club), "only the Tailteann Cup winners win it")
 	CareerFactory.start_next_season(career)
 	_check(career.history[-1].managed_club == career.managed_club or career.is_sacked, "in the record")
+
+
+## Creating a manager, what their skills do, and learning more.
+func _test_bainisteoir() -> void:
+	for key: String in Bainisteoir.BACKGROUNDS:
+		var levels: Array = Bainisteoir.BACKGROUNDS[key][2]
+		_check(levels.size() == Bainisteoir.SKILLS.size() and levels.reduce(func(a: int, b: int) -> int:
+			return a + b) == 6, "%s is as good a start as any" % key)
+	var form := ManagerForm.new()
+	form.manager_name = "Ann Daly"
+	form.home = "Clare"
+	form.background = "scientist"
+	var career := CareerFactory.create("Clare", 9)
+	var club := career.managed_club
+	var make := func() -> ManagerDecision:
+		return ManagerDecision.make(DecisionRules.SET_PROFILE, club, form.numbers(), form.words())
+	form.home = "Atlantis"
+	_check(not DecisionRules.apply(career, make.call()), "a home that isn't there is refused")
+	form.home = "Clare"
+	_check(DecisionRules.apply(career, make.call()) and career.managers[0].manager_name == "Ann Daly",
+			"a manager is created")
+	form.background = "star"
+	_check(not DecisionRules.apply(career, make.call()), "the past can't be changed")
+	form.background = "scientist"
+	form.outfit = 1
+	_check(DecisionRules.apply(career, make.call()) and career.managers[0].profile.skills[3] == 4,
+			"a look can")
+	var manager := career.managers[0]
+	_check(Bainisteoir.injury_rate(manager) < 1.0 and Bainisteoir.injury_rate(null) == 1.0
+			and Bainisteoir.level(career, career.clubs[0], Bainisteoir.Skill.FITNESS) == 0, "skills count for their own club")
+	_check(not _decide(career, DecisionRules.LEARN, [0]), "nothing is learned without points")
+	while not LeagueRules.is_season_over(career):
+		WeekRules.finish_week(career)
+	_check(manager.won + manager.drawn + manager.lost == LeagueRules.club_fixtures(career, club).size(),
+			"every match is in the record")
+	CareerFactory.start_next_season(career)
+	_check(manager.profile.points > 0 and _decide(career, DecisionRules.LEARN, [0])
+			and manager.profile.skills[0] == 2, "a season teaches something")
+	_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career)))
+			== CareerStore.to_text(career), "the manager is saved")
 
 
 func _test_loans() -> void:
