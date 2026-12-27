@@ -150,12 +150,18 @@ func _show_sacked(career: Career) -> void:
 ## The season is still going, but without the managed club.
 func _show_no_match(career: Career) -> void:
 	var club := career.managed_club
-	var matches := LeagueRules.week_fixtures(career, career.current_round, club.division)
+	var matches := LeagueRules.seen_fixtures(career, career.current_round, club)
 	var names: Array[String] = []
 	for f in matches:
 		names.append("%s v %s" % [f.home.club_name, f.away.club_name])
 	%Heading.text = matches[0].competition if not matches.is_empty() else ""
 	%Match.text = "\n".join(names)
+	if ClubChampionship.is_on(career):
+		%Heading.text = "%s: %s" % [Calendar.date_text(career, career.current_day), ClubChampionship.name_in(club)]
+		if matches.size() != 1:
+			%Match.text = ClubChampionship.SHORT_NAMES[ClubChampionship.round_at(career, career.current_round) - 1]
+		%Detail.text = "The county season is over, and your players are with their clubs. Look out for others who could do a job for you: you can call them up on the Clubs screen."
+		return
 	if career.world == Career.COUNTY and matches.any(func(f: FixtureData) -> bool: return f.cup != ""):
 		_show_championship(career, club, matches)
 		return
