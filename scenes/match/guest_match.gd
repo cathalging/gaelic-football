@@ -65,6 +65,11 @@ func _connect_computers() -> void:
 	_line.send(MatchLine.HOST, {"is": "ready"})
 
 
+## The host says when it starts and ends.
+func _wait_for_parade(_occasion: MatchOccasion) -> void:
+	pass
+
+
 ## Every seat is driven by frames: this computer's from its own device, by way of _device, and the
 ## rest not at all.
 func _make_input(seat: MatchPlayerSlot) -> PlayerInput:
