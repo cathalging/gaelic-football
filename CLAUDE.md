@@ -337,7 +337,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   a draw, and `Shootout` the penalties, for the played match, `MatchRunner` and `MatchSimulator`. A new caller must
   pass on `ChampionshipRules.ending_of(fixture)`. A level provincial or All-Ireland final is replayed in a week of its
   own, which moves the rounds after it: so ask `ChampionshipRules.week_of()`, `round_at()` and `Calendar.day_of()`,
-  never count weeks. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
+  never count weeks. A played shoot-out is the `SHOOTOUT` play state of the match scene. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/level_match_test_cli.gd`.
 - **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
