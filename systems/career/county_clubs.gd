@@ -38,6 +38,12 @@ const _TAILS: Array[String] = ["quill", "sorrel", "teal", "brack", "finch", "wre
 		"ember", "heron", "plover", "tansy", "sedge", "yarrow", "lark", "barley", "otter", "bram"]
 const _ENDINGS: Array[String] = ["Gaels", "Emmets", "Harps", "Rovers", "Stars", ""]
 
+## What a manager is told when they first meet the clubs. The numbers are how many clubs and the largest panel.
+const _INTRODUCTION := "Your panel comes from the %d clubs of %s. They are on the Clubs screen." \
+		+ "\n\nCall up any club player you like, for a panel of up to %d." \
+		+ "\n\nNow and then a club wants somebody back in the week of a county match. Refuse a club too often and it will let nobody else go." \
+		+ "\n\nIn the autumn the clubs play for the county title, and some may ask you to take their team."
+
 
 # ── Questions ──────────────────────────────────────────────────────────────────
 
@@ -124,6 +130,8 @@ static func ensure(career: Career) -> void:
 		var county := Managers.county_of(m)
 		if of_county(career, county).is_empty():
 			_make(career, county)
+			Inbox.tell(career, county, "The clubs of %s" % county.club_name, _INTRODUCTION % [
+					CLUBS, county.club_name, LARGEST_PANEL])
 
 
 static func _make(career: Career, county: ClubData) -> void:

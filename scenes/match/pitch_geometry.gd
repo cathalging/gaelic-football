@@ -31,6 +31,15 @@ const GOAL_DEPTH := 28.0
 # relative to this, and match_scene scores against it.
 const CROSSBAR_HEIGHT := 30.0
 
+# Grass between the lines and the advertising boards.
+const RUN_OFF := 48.0
+
+
+## `pos` moved back in front of the advertising boards, for a body of `radius`.
+static func inside_boards(pos: Vector2, radius: float) -> Vector2:
+	var most := Vector2(HALF_LENGTH, HALF_WIDTH) + Vector2.ONE * (RUN_OFF - radius)
+	return pos.clamp(-most, most)
+
 
 ## `pos` moved out of either goal, for a body of `radius`. Players can't enter the goals: not
 ## over the line, nor through the net from the side or behind.

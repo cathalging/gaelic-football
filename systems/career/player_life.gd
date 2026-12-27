@@ -261,9 +261,38 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 	p.trust = clampi(p.trust + _roll(trust, rng), 0, 100)
 	life.fame = clampi(life.fame + _roll(fame, rng), 0, 100)
 	if stats != null:
-		life.last_week.append("You played %d minutes and were rated %.1f." % [stats.minutes, stats.rating])
+		life.last_week.append(_result_text(career))
+		life.last_week.append(_match_text(stats))
 	if absi(p.trust - trust_before) >= 2:
 		life.last_week.append("The manager thinks %s of you." % ("more" if p.trust > trust_before else "less"))
+
+
+## "Won 2-14 to 1-10 against Port Eskin."
+static func _result_text(career: Career) -> String:
+	var team := SeriesRules.team_of(career)
+	var f := LeagueRules.club_fixture(career, team, career.current_round)
+	var is_home := f.home == team
+	var ours: Dictionary = f.result["home_score" if is_home else "away_score"]
+	var theirs: Dictionary = f.result["away_score" if is_home else "home_score"]
+	var lead := LeagueRules.home_total(f) - LeagueRules.away_total(f)
+	return "%s %d-%02d to %d-%02d against %s." % [
+			["Lost", "Drew", "Won"][signi(lead if is_home else -lead) + 1], ours["goals"], ours["points"],
+			theirs["goals"], theirs["points"], (f.away if is_home else f.home).club_name]
+
+
+## "You scored 0-03, won 2 tackles and were rated 7.2."
+static func _match_text(stats: PlayerMatchStats) -> String:
+	var did: Array[String] = []
+	if stats.goals + stats.points > 0:
+		did.append("scored %d-%02d" % [stats.goals, stats.points])
+	for count: Array in [[stats.assists, "set up a score", "set up %d scores"],
+			[stats.saves, "made a save", "made %d saves"], [stats.tackles, "won a tackle", "won %d tackles"]]:
+		if count[0] > 0:
+			did.append(count[1] if count[0] == 1 else count[2] % count[0])
+	did.append("were rated %.1f" % stats.rating)
+	var minutes := "" if stats.minutes >= MatchRatings.FULL_MATCH \
+			else " in %d minutes" % stats.minutes
+	return "You %s%s." % [Managers.names_text(did), minutes]
 
 
 ## Effort, free time and helpers: what they do to energy, spirits, form and injuries.

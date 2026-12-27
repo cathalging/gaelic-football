@@ -10,7 +10,7 @@ extends Node2D
 const HALF_LENGTH := PitchGeometry.HALF_LENGTH
 const HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 
-const STAND_GAP   := 48.0   # grass between the lines and the advertising boards
+const STAND_GAP   := PitchGeometry.RUN_OFF   # grass between the lines and the advertising boards
 const STAND_DEPTH := 234.0  # how far the terraces run back
 # Sized from the pixel, so people stay the same size as the players and just as closely
 # packed if SPRITE_HEIGHT changes.

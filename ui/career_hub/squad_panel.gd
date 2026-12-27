@@ -16,6 +16,9 @@ const BAD := PlayerTable.BAD
 const MISPLACED := Color8(255, 196, 92)
 const TIRED := 80   # energy below this is worth a warning
 
+## The person's own player in a Player Career, who stands out, or null.
+var own_player: PlayerData = null
+
 var _club: ClubData = null
 var _season := 0
 var _buttons: Array[Button] = []   # by place in the squad
@@ -40,7 +43,7 @@ func show_club(club: ClubData, season: int) -> void:
 		_build(club.squad.size())
 	var gain := SquadRules.best_change(club)
 	%Best.text = "Pick best team (%+d)" % gain if gain > 0 else "Best team is picked"
-	_show_details(0)
+	_show_details(maxi(club.squad.find(own_player), 0))
 	_refresh_picked()
 
 
@@ -101,6 +104,8 @@ func _color(place: int) -> Color:
 	if _picked != -1 and _picked != place:
 		var text := _swap_text(place)
 		return Color.TRANSPARENT if text in ["", "+0"] else GOOD if text.begins_with("+") else BAD
+	if p == own_player:
+		return GOOD
 	if p.injury_weeks > 0 or p.condition < TIRED:
 		return BAD
 	return MISPLACED if place < SquadRules.STARTERS and p.position != _roles[place] else Color.TRANSPARENT

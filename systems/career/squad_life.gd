@@ -209,7 +209,8 @@ static func _mood(p: PlayerData, lift: int, started: bool, played: bool, rating:
 		p.weeks_out += 1
 		if p.weeks_out >= _PATIENCE and SquadRules.natural_rating(p) >= standard:
 			morale += _LEFT_OUT_MORALE
-	if p.promise_weeks > 0:
+	# A promise is about matches they could have started.
+	if p.promise_weeks > 0 and played and (started or p.injury_weeks == 0):
 		p.promised_starts -= int(started)
 		p.promise_weeks -= 1
 		if p.promised_starts <= 0:
