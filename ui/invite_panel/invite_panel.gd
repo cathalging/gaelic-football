@@ -7,8 +7,8 @@ extends ColorRect
 signal answered(how: String)
 
 const HOW_TEXT: Dictionary[String, String] = {
-	Meetings.PLAY: "They will play it themselves.",
-	Meetings.WATCH: "They will manage from the sideline.",
+	Meetings.PLAY: "%s will be on the pitch.",
+	Meetings.WATCH: "%s will manage from the sideline.",
 }
 
 @onready var _buttons: Array[Button] = [%Play, %Watch, %Close]
@@ -24,7 +24,8 @@ func show_invite(invite: MatchInvite) -> void:
 	match invite.kind:
 		MatchInvite.Kind.ASKED:
 			%Heading.text = "%s wants to play your match live" % invite.by
-			%Detail.text = "%s, how will you take part?\n%s" % [invite.whom.manager_name, HOW_TEXT.get(invite.how, "")]
+			%Detail.text = "%s, how will you take part?\n%s" % [invite.whom.manager_name,
+					HOW_TEXT.get(invite.how, "%s will take part.") % invite.by]
 			%Close.text = "Not live"
 		MatchInvite.Kind.WAITING:
 			%Heading.text = "Waiting for an answer"
