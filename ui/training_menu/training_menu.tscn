@@ -71,10 +71,25 @@ custom_minimum_size = Vector2(560, 0)
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="List" type="VBoxContainer" parent="Margin/Page/Body/Nav"]
-unique_name_in_owner = true
+[node name="Scroll" type="ScrollContainer" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
 size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+; Room for the frame around the button with the focus.
+[node name="Edge" type="MarginContainer" parent="Margin/Page/Body/Nav/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="List" type="VBoxContainer" parent="Margin/Page/Body/Nav/Scroll/Edge"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
 [node name="Content" type="PanelContainer" parent="Margin/Page/Body"]
