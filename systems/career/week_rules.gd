@@ -48,7 +48,8 @@ static func finish_week(career: Career) -> void:
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	Managers.each_in_turn(career, func() -> void:
 		WorldNews.after_week(career)
-		ClubChampionship.after_week(career))
+		ClubChampionship.after_week(career)
+		ClubTerms.after_week(career))
 	_pick_teams(career)
 	SeriesRules.after_week(career)
 	if career.current_round == LeagueRules.last_round(career):
