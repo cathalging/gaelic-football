@@ -52,7 +52,7 @@ const DEADZONE := 0.2
 # (menus), and aim is read live (mouse / stick), so neither is listed here.
 const _ACTIONS: Array[String] = [
 	"pass", "shoot", "sprint", "solo", "bounce", "tackle", "jockey",
-	"switch_player", "pause",
+	"switch_player", "pause", "goal",
 ]
 
 # Held state, edge-updated from device-filtered events; previous-frame snapshot

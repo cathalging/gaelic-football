@@ -570,8 +570,9 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | Action      | Keyboard         | Controller                     | Notes                                      |
 |-------------|------------------|--------------------------------|--------------------------------------------|
 | `move_*`    | WASD             | Left stick + D-pad             |                                            |
-| `pass`      | Left click       | A button                       | Tap = hand pass; double-tap+hold = kick pass (power from hold). Under a high ball it punches |
-| `shoot`     | Right click      | B button                       | Hold = point attempt; double-tap+hold 2nd = goal attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
+| `pass`      | Left click       | A button                       | Tap = hand pass, struck as it is let go; hold = kick pass (power from hold). Under a high ball it punches |
+| `shoot`     | Right click      | B button                       | Hold = point attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
+| `goal`      | Space            | Right bumper                   | With the ball: hold = goal attempt. Shares its button with `tackle`, so it is ignored for `AIPlayer.GOAL_WAIT` after getting the ball |
 | `sprint`    | Shift            | Right trigger                  | Dash burst, always available to any controlled player. The bar at their feet holds two full dashes; with less than one left the burst is weaker. A player you take control of always has at least one. Numbers are in `DashRules` |
 | `solo`      | C                | X button                       | Resets carry step counter (unlimited)      |
 | `bounce`    | V                | Y button                       | Resets carry step counter (once/possession)|

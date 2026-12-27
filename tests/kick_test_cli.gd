@@ -21,6 +21,7 @@ func _run() -> void:
 	await _start_match()
 	await _check_hand_pass()
 	await _check_kick_pass()
+	await _check_buttons()
 	await _check_ai_charges()
 	await _check_spam()
 	print("Kick checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
@@ -48,9 +49,13 @@ func _check_ring_speed() -> void:
 
 func _check_hand_pass() -> void:
 	var passer := await _give_ball(_match._team_a[7])
-	passer._pass_phase = 2   # tapped, and waiting to see if it is a double tap
-	_check("a hand pass doesn't bring the tackle on", not passer.is_charging_kick())
-	passer.cancel_windup()
+	_seat._pressed["pass"] = true
+	await _frames(6)
+	_check("a hand pass doesn't bring the tackle on", passer.is_winding_up() and not passer.is_charging_kick())
+	_seat._pressed["pass"] = false
+	await _frames(1)
+	_check("a tap is a hand pass, and goes at once", not passer.is_carrying and _ball.shooter == null
+			and _ball.vertical_speed <= BallPhysics.HAND_PASS_V0)
 	for gap: float in [60.0, 100.0, 140.0]:
 		passer = await _give_ball(_match._team_a[7])
 		var mate: AIPlayer = _match._team_a[8]
@@ -70,19 +75,41 @@ func _check_kick_pass() -> void:
 		for i in 12:
 			var passer := await _give_ball(_match._team_a[7])
 			var aim := passer.aim_dir
-			passer._pass_phase = 3
+			passer._pass_held = true
 			passer._pass_held_t = KickPower.charge_time(power)
 			if i == 0:
 				_check("charging a kick brings the tackle on", passer.is_charging_kick())
 				_check("the preview shows the error at power %.1f" % power,
 						is_equal_approx(passer.next_kick()["spread"], KickPower.spread(power)))
-			passer._fire_kick_pass(power)
+			passer._human_kick_pass(power)
 			widest = maxf(widest, absf(aim.angle_to(_ball.velocity)))
 		if power == 0.5:
 			_check("a kick pass in the green goes where it is aimed", widest < 0.001)
 		else:
 			_check("a kick pass in the red strays, but no more than shown",
 					widest > 0.02 and widest <= KickPower.WILD_SPREAD + 0.001)
+
+
+## Holding pass kicks it, shoot lifts it and goal keeps it low, but not straight after winning it.
+func _check_buttons() -> void:
+	for each: Array in [["pass", KickForecast.KICK_PASS], ["shoot", KickForecast.POINT], ["goal", KickForecast.GOAL]]:
+		var kicker := await _give_ball(_match._team_a[7])
+		kicker._had_ball_t = 1.0
+		_seat._pressed[each[0]] = true
+		await _frames(30)
+		_check("holding %s charges it" % each[0], kicker.is_charging_kick() and kicker.next_kick()["kind"] == each[1])
+		var launch := KickForecast.launch(each[1], Vector2.LEFT, kicker.windup_power())
+		_seat._pressed[each[0]] = false
+		await _frames(1)
+		_check("...and letting go kicks it", not kicker.is_carrying
+				and (_ball.shooter == kicker) == (each[0] != "pass")
+				and absf(_ball.vertical_speed - launch["vertical_speed"]) < 10.0)
+	var winner := await _give_ball(_match._team_a[7])
+	_seat._pressed["goal"] = true
+	await _frames(20)
+	_seat._pressed["goal"] = false
+	await _frames(2)
+	_check("a press just after winning the ball doesn't kick it away", winner.is_carrying)
 
 
 ## An AI has to charge a kick too, and losing the ball stops it.

@@ -12,8 +12,9 @@ extends Control
 ## One control row: action name, keyboard binding, controller binding, and notes.
 const CONTROLS := [
 	["Move", "WASD", "Left stick / D-pad", "Run your player around the pitch."],
-	["Pass", "Left click", "A button", "Tap for a hand pass. Double-tap and hold for a kick pass — the longer you hold, the more power."],
-	["Shoot", "Right click", "B button", "Hold for a point attempt. Double-tap and hold the second press for a goal attempt — power comes from the hold."],
+	["Pass", "Left click", "A button", "Tap for a hand pass. Hold for a kick pass: the longer you hold, the farther it goes."],
+	["Shoot", "Right click", "B button", "Hold and let go to kick for a point. The longer you hold, the more power."],
+	["Go for goal", "Space", "Right bumper", "With the ball: hold and let go to drive a low shot at the net."],
 	["Sprint", "Shift", "Right trigger", "A dash burst. You can always dash, but it is weaker when the stamina bar at your player's feet has no green block."],
 	["Solo", "C", "X button", "Toe-tap the ball to yourself. Resets your carry-step counter — unlimited uses."],
 	["Bounce", "V", "Y button", "Bounce the ball. Also resets the carry-step counter, but only once per possession."],
@@ -32,11 +33,11 @@ const MECHANICS := [
 	],
 	[
 		"Passing",
-		"A quick [b]tap[/b] of pass plays a short, quick hand pass to a teammate in the direction you are aiming. For distance, [b]double-tap and hold[/b] to wind up a kick pass — the power bar fills while you hold, and the ball travels further the longer you charge. Defenders get a tackle in faster while you charge a kick, but not for a hand pass, so use your hands under pressure. Passes can never score: the ball stops being a shot the moment it leaves your hands.",
+		"A quick [b]tap[/b] of pass plays a short, quick hand pass to a teammate in the direction you are aiming. For distance, [b]hold[/b] pass to wind up a kick — the power bar fills while you hold, and the ball travels further the longer you charge. Defenders get a tackle in faster while you charge a kick, but not for a hand pass, so use your hands under pressure. Passes can never score: the ball stops being a shot the moment it leaves your hands.",
 	],
 	[
 		"Shooting & the power bar",
-		"[b]Hold shoot[/b] for a point attempt; [b]double-tap and hold[/b] the second press for a goal attempt. The power bar fills fast. In the [color=#5CCC5C]green[/color] the kick goes where you aim. In the [color=#FFB81A]amber[/color] it starts to stray, and in the [color=#FF4040]red[/color] it can go well wide. Kick passes work the same way. Dots beside the landing ring show how far off it could go.",
+		"[b]Hold shoot[/b] to kick for a point, or [b]hold go for goal[/b] to drive it low at the net. Either takes time, so find some room first. In the [color=#5CCC5C]green[/color] the kick goes where you aim. In the [color=#FFB81A]amber[/color] it starts to stray, and in the [color=#FF4040]red[/color] it can go well wide. Kick passes work the same way. Dots beside the landing ring show how far off it could go.",
 	],
 	[
 		"Points vs goals",
