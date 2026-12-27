@@ -132,6 +132,10 @@ func _be_host() -> void:
 	page.get_node("%Start").pressed.emit()
 	await _until(func() -> bool: return current_scene != null and current_scene.name == "MatchScene" and not paused)
 	scene = current_scene
+	scene._wait_for_parade(MatchOccasion.new())
+	_check("a parade is seen at both ends", await _until(func() -> bool: return _has_note("parade")))
+	scene._break_left = 0.6
+	await _until(func() -> bool: return not scene._halftime_pause)
 	_leave_note("leave", "")
 	_check("when they leave, the computer takes over", await _until(func() -> bool: return scene._slots.size() == 1))
 	await _frames(30)
@@ -281,7 +285,12 @@ func _play_as_guest() -> void:
 	_leave_note("in-lobby", "")
 
 	await _until(func() -> bool: return current_scene != null and current_scene.name == "GuestMatch")
+	await _until(func() -> bool: return current_scene.get_node("%BreakBoard").visible \
+			and current_scene._ceremony.get_child_count() > 40)
+	_leave_note("parade", "")
 	await _until(func() -> bool: return _has_note("leave"))
+	_check("and play goes on after it", await _until(func() -> bool:
+		return current_scene._ceremony.get_child_count() == 0 and current_scene._slots[1].controlled.visible))
 	current_scene._leave()
 	await _frames(3)
 	_check("leaving goes to the menu", _game.live_session == null and current_scene.name == "MainMenu")

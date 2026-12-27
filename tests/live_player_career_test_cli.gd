@@ -141,6 +141,12 @@ func _play_with_dara(career: Career) -> void:
 	_check("each as themselves", range(4).all(func(i: int) -> bool: return scene._slots.any(func(s: PlayerInput) -> bool:
 		return s.controlled != null and s.controlled.data == career.managers[i].player)))
 	_check("with the camera on those two", is_equal_approx(scene._camera.zoom.x, scene.OWN_PLAYERS_ZOOM) and scene._place_guides.size() == 2)
+	await _until(func() -> bool: return _has_note("cian-four"))
+	scene._wait_for_parade(MatchOccasion.new())   # as before a final
+	await _until(func() -> bool: return scene._parade_note == "")
+	scene._break_left = 0.6
+	_check("after a parade, each is told about their own player", await _until(func() -> bool: return _has_note("cian-told"))
+			and "Kelly" in scene.get_node("HUD")._event_label.text)
 	_leave_note("four", "")
 	_check("when Ben leaves, the others stay", await _until(func() -> bool: return scene._slots.size() == 3))
 	await _frames(5)
@@ -306,7 +312,11 @@ func _be_cian() -> void:
 	await _answer("%Play")
 	await _until(func() -> bool: return _in("GuestMatch"))
 	scene = current_scene
+	scene._wait_for_parade(null)
 	_leave_note("cian-four", "")
+	await _until(func() -> bool: return scene._parade_note == "")
+	_check("Cian is told he is Cian", scene.get_node("HUD")._event_label.text.begins_with("You are Walsh"))
+	_leave_note("cian-told", "")
 	await _until(func() -> bool: return _has_note("ben-gone"))
 	await create_timer(0.5).timeout
 	_check("Cian keeps his player when Ben goes", _own(scene, scene._seat_number) != null

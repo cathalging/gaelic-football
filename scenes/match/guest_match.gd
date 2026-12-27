@@ -65,6 +65,11 @@ func _connect_computers() -> void:
 	_line.send(MatchLine.HOST, {"is": "ready"})
 
 
+## The host says when it starts and ends.
+func _wait_for_parade(_occasion: MatchOccasion) -> void:
+	_parade_note = "to come"
+
+
 ## Every seat is driven by frames: this computer's from its own device, by way of _device, and the
 ## rest not at all.
 func _make_input(seat: MatchPlayerSlot) -> PlayerInput:
@@ -400,6 +405,9 @@ func _act_on(message: Dictionary) -> void:
 	var on := str(message.get("of", ""))
 	if message.get("with") is Array and what in MatchBroadcast.CUES.get(on, []):
 		get_node(on).callv(what, message["with"])
+		if what == &"go_on" and _parade_note != "":
+			_parade_note = ""
+			_say_first_words()
 
 
 ## Dress whoever has come on.

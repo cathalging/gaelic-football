@@ -142,7 +142,8 @@ var _half         := 1    # 3 and 4 are extra time (see MatchEnding)
 var _ending := MatchEnding.Rule.DRAW
 var _penalties: Array[int] = []
 var _clock_frozen := false
-var _is_final := false   # for show: the winners get a cup
+var _is_final := false   # for show: there is a parade, and the winners get a cup
+var _parade_note := ""   # set until the parade has started
 var _halftime_pause := false  # true during the half-time interval — play is suspended
 
 # Where each team's human seats start: outfield slots handed out in this order
@@ -286,7 +287,8 @@ func _ready() -> void:
 	if cfg.occasion != null:
 		_crowd_audio.fill(cfg.occasion)
 		_pitch.add_sibling(MatchWeather.new(cfg.occasion, _pitch, _crowd))
-		_hud.show_occasion(cfg.occasion)
+		if not _is_final:   # the board of the parade says it all
+			_hud.show_occasion(cfg.occasion)
 
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
@@ -311,8 +313,10 @@ func _ready() -> void:
 	_ball.gathered.connect(func(by: Node2D) -> void: _recorder.gathered((by as AIPlayer).stats))
 
 	_setup_wind()
-	if not _own_players_here().is_empty():
-		_hud.show_event(_own_player_intro(), 4.0)
+	if _is_final:
+		_wait_for_parade(cfg.occasion)
+	else:
+		_say_first_words()
 
 	if _watched:
 		%WatchBar.visible = true
@@ -343,8 +347,14 @@ func _setup_wind() -> void:
 	var angle := _rng.randf_range(0.0, TAU)
 	var strength := _rng.randf_range(0.4, 1.0) * WIND_MAX
 	_ball.wind = Vector2.RIGHT.rotated(angle) * strength
-	var dir_label := "→" if _ball.wind.x >= 0.0 else "←"
-	_hud.show_event("Wind %s" % dir_label, 2.0)
+
+
+## What everyone should know as play starts. Each computer has its own words, for the players there.
+func _say_first_words() -> void:
+	if _own_players_here().is_empty():
+		_hud.show_words("Wind %s" % ("→" if _ball.wind.x >= 0.0 else "←"), 2.0)
+	else:
+		_hud.show_words(_own_player_intro(), 4.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -480,6 +490,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _halftime_pause:
 		# The whole match is suspended during the interval (see _on_half_over).
+		if _parade_note != "":
+			_hold_parade()
 		_tick_break(delta)
 		_update_hud_indicators()
 		return
@@ -1970,6 +1982,7 @@ func _take_penalties() -> void:
 # MatchCeremony is all that is seen of one. Only the clock below is part of the match, so a break
 # ends at the same step however it looks.
 
+const PARADE_LENGTH    := 10.0  # before a final
 const HALF_TIME_LENGTH := 9.0   # seconds; a press of pass ends any break early
 const SHORT_BREAK      := 6.0   # before and during extra time, and before penalties
 const FULL_TIME_LENGTH := 4.0   # celebrating before the report …
@@ -1989,6 +2002,25 @@ func _hold_break(seconds: float) -> void:
 	await _break_over
 	if not _full_time:
 		_ceremony.go_on()
+
+
+## Nobody moves until there has been a parade. It starts with the first step, when every computer
+## is ready.
+func _wait_for_parade(occasion: MatchOccasion) -> void:
+	_parade_note = "%s. Attendance %s" % [WeatherRules.name_of(occasion), Occasions.with_commas(occasion.attendance)]
+	_halftime_pause = true
+	_clock_frozen = true
+	_freeze_all(true)
+
+
+func _hold_parade() -> void:
+	_ceremony.show_parade(_parade_note)
+	_parade_note = ""
+	await _hold_break(PARADE_LENGTH)
+	_freeze_all(false)
+	_halftime_pause = false
+	_clock_frozen = false
+	_say_first_words()
 
 
 func _tick_break(delta: float) -> void:

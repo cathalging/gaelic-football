@@ -317,6 +317,27 @@ def lift(i):
     return pose
 
 
+def walk(i):
+    """Walking, for whoever has no reason to run."""
+    pose = Pose()
+    p = run_legs(pose, i, stride=0.24, lift=0.10)
+    s = cos(2 * pi * p)
+    pose.pelvis = (0.0, 0.0, 0.88 + 0.015 * cos(4 * pi * (p - 0.45)))
+    pose.lean = 0.06
+    pose.twist = 0.10 * s
+    pose.hand_l = (0.06 - 0.20 * s, 0.29, 0.94 - 0.03 * s)
+    pose.hand_r = (0.06 + 0.20 * s, -0.29, 0.94 + 0.03 * s)
+    return pose
+
+
+def march(i):
+    """In a band: walking upright and playing something held in front. `ball` marks it."""
+    pose = walk(i)
+    pose.lean = 0.0
+    pose.twist = 0.0
+    return hold(pose, x=0.30, z=1.16)
+
+
 # -- The referee ----------------------------------------------------------------
 # Animations named ref_* are drawn in the referee's strip (see render_player.py).
 
@@ -361,4 +382,4 @@ def ref_card(i):
 # Row order here is the order the sheets are written in; one sheet per animation.
 ANIMATIONS = {f.__name__: f for f in (
     idle, run, carry, carry_run, solo, bounce, kick, hand_pass, catch, pickup, tackle, jockey, stunned,
-    knocked_forward, knocked_back, celebrate, dejected, applaud, lift, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}
+    knocked_forward, knocked_back, celebrate, dejected, applaud, lift, walk, march, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}

@@ -8,9 +8,13 @@ const ARRIVED := 3.0
 const FADE_TIME := 0.5
 ## How fast each animation goes round, in frames per second.
 const FPS := {&"idle": 6.0, &"dejected": 5.0, &"celebrate": 11.0, &"applaud": 13.0, &"lift": 9.0}
+## Flat px covered in one cycle of each way of getting about.
+const STRIDES := {&"run": PlayerAnimator.STRIDE, &"walk": 48.0, &"march": 48.0}
 
-## Something held over the head, or null.
+## Something held over the head or, in a band, played. Or null.
 var held: Texture2D = null
+## How they get about, one of STRIDES.
+var gait: StringName = &"run"
 
 var _look: LookData
 var _figure: PlayerFigure
@@ -67,8 +71,8 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0 and gap.length() > ARRIVED:
 		position += gap.limit_length(_speed * delta)
 		facing = gap
-		_drawn = &"run"
-		_phase += _speed / PlayerAnimator.STRIDE * delta
+		_drawn = gait
+		_phase += _speed / STRIDES[gait] * delta
 	else:
 		if _toward.is_finite():
 			facing = _toward - position
@@ -90,4 +94,4 @@ func _draw() -> void:
 	_figure.transform = Transform2D(0.0, Vector2(s, s) * _look.height, 0.0, base)
 	_shadow.transform = _figure.transform
 	_shadow.show_frame(_drawn, _direction, frame)
-	_figure.show_frame(_drawn, _direction, frame, held if _drawn == &"lift" else null)
+	_figure.show_frame(_drawn, _direction, frame, held if _drawn in [&"lift", &"march"] else null)
