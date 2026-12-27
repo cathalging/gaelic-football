@@ -154,6 +154,7 @@ a second, long enough to wait for it, but the nearer to the moment the rings mee
 - With no opponent near, there is nothing to time: just be there.
 - If you can't get to the ball, you are given the teammate who can, and they run onto it until
   you steer. After your own long pass that is the receiver.
+- **Switch player** picks whoever is nearest to where it will land. It does nothing while you are already under it.
 
 Each half starts with one of these: the referee throws the ball up between one player from each team, with
 another from each waiting at the sidelines. Yours is under it, and nobody can move until it comes down.

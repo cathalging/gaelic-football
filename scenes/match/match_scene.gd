@@ -968,11 +968,12 @@ func _release(slot: PlayerInput) -> void:
 
 ## Switching grabs the seat's teammate closest to the ball — or to the opposition
 ## carrier, if there is one — skipping anyone another human already controls.
-## Repeated presses within SWITCH_CYCLE_TIME step out to the next-closest.
+## Repeated presses within SWITCH_CYCLE_TIME step out to the next-closest. Under a high ball it is
+## where the ball will land that counts, as the ball itself may still be at the other end.
 func _switch_player(slot: PlayerInput) -> void:
 	if _play_state != Play.LIVE:
 		return   # control stays put during set pieces, settles and replays
-	var ref_pos := _ball.global_position
+	var ref_pos := _high_ball.spot if _high_ball != null else _ball.global_position
 	var carrier := _opponent_carrier_of(slot.team)
 	if carrier:
 		ref_pos = carrier.global_position
@@ -1063,11 +1064,18 @@ func _poll_seat_actions() -> void:
 		var slot := s as PlayerInput
 		if slot.player_id != 0:
 			continue
-		if slot.just_pressed("switch_player"):
+		var stays := _is_under_high_ball(slot.controlled as AIPlayer)
+		if slot.just_pressed("switch_player") and not stays:
 			_switch_player(slot)
 		var dir := slot.flick(RS_FLICK_ON, RS_FLICK_OFF)
-		if dir != Vector2.ZERO:
+		if dir != Vector2.ZERO and not stays:
 			_switch_in_direction(slot, dir)
+
+
+## True while `player` is where a dropping ball will land. Nobody is switched away from them then, as
+## a press a moment early would give the ball away.
+func _is_under_high_ball(player: AIPlayer) -> bool:
+	return player != null and _is_contest_open() and _high_ball.in_reach(player.global_position)
 
 
 ## A human just completed a pass — remember the passer so the receiver can be
@@ -2481,6 +2489,7 @@ func _place_wanted(own: AIPlayer) -> Vector2:
 func _update_kick_preview() -> void:
 	_camera.look_at_spot = Vector2.INF
 	_camera.also_show = Vector2.INF
+	_camera.is_hurried = false
 	var on := _own_players_here().filter(func(s: PlayerInput) -> bool: return s.controlled != null)
 	if not on.is_empty():   # between them, if there are several
 		_camera.look_at_spot = Vector2.ZERO
@@ -2498,6 +2507,7 @@ func _update_kick_preview() -> void:
 		_kick_preview.show_flight(fall, _high_ball != null, _ball.is_two)
 		if on.is_empty():
 			_camera.look_at_spot = fall.landing
+			_camera.is_hurried   = _high_ball != null
 		return
 	var kicker := _current_carrier()
 	if kicker == null or not kicker.is_human_controlled:

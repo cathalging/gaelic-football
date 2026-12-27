@@ -24,6 +24,8 @@ func _run() -> void:
 	await _check_timing()
 	await _check_spam()
 	await _check_handover()
+	await _check_switching()
+	await _check_view()
 	_check_mark_rule()
 	await _check_mark()
 	await _check_throw_in()
@@ -192,6 +194,50 @@ func _check_handover() -> void:
 			func() -> void: _match._team_a[4].global_position = Vector2(-60.0, 40.0))
 	await _frames(2)
 	_check("a defender is handed over too", _seat.controlled == _match._team_a[4])
+
+
+## Switching goes by where the ball lands, and never off a player who is under it.
+func _check_switching() -> void:
+	var by_kicker: AIPlayer = _match._team_a[5]
+	var under: AIPlayer = _match._team_a[9]
+	var near: AIPlayer = _match._team_a[10]
+	await _kick(KICK_FROM, _match._team_b[7], func() -> void:
+		by_kicker.global_position = KICK_FROM + Vector2(30.0, 40.0)
+		near.global_position = SPOT + Vector2(60.0, 60.0)
+		under.global_position = SPOT)
+	await _frames(3)
+	_match._assign(_seat, _match._team_a[1])
+	_match._switch_player(_seat)
+	_check("switching goes to somebody near where it lands", _seat.controlled == under or _seat.controlled == near)
+	_match._assign(_seat, under)
+	while not _match._is_contest_open():
+		await physics_frame
+	under.global_position = _match._high_ball.spot
+	_seat._pressed["switch_player"] = true
+	await _frames(2)
+	_seat._pressed["switch_player"] = false
+	_check("…but not off the player under it", _seat.controlled == under)
+
+
+## Where a kickout to the wing lands is on screen well before the ball gets there.
+func _check_view() -> void:
+	var from := Vector2(640.0, 0.0)
+	await _kick(from, _match._team_b[7])
+	_match._team_b[7].pick_up_ball()   # _kick() sent it along the middle
+	_match._team_b[7].is_carrying = false
+	_match._camera.global_position = PitchProjection.ground(from) * Vector2(1.0, BroadcastCamera.CAM_VERT_BIAS)
+	_match._ball.release_kick_pass(Vector2(-0.35, 1.0).normalized(),
+			BallPhysics.kick_pass_power_for_distance(530.0), null)
+	var seen_at := -1.0
+	while _match._ball.ball_state == Ball.State.FLYING:
+		await process_frame
+		if _match._high_ball == null:
+			continue
+		var view: Vector2 = Vector2(1920.0, 1080.0) / _match._camera.zoom   # there is no window here
+		var off: Vector2 = PitchProjection.ground(_match._high_ball.spot) - _match._camera.global_position
+		if seen_at < 0.0 and absf(off.y) < view.y * 0.5 - 30.0 and absf(off.x) < view.x * 0.5 - 30.0:
+			seen_at = _match._high_ball.time_left
+	_check("where a kickout lands is in view %.2f s before" % seen_at, seen_at >= 0.6)
 
 
 ## A pass from outside the 45, caught without a bounce on or inside the 20 m line.
