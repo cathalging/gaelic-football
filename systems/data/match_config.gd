@@ -47,6 +47,11 @@ const MAX_SEATS := 4
 ## Where it is played and who came to see it, for show only. null = an ordinary county ground.
 @export var occasion: MatchOccasion = null
 
+## For the training ground in a Player Career: the one drill to do, by Drill.id, and who does it. "" and
+## null for a match, or for the training ground on its own.
+@export var drill: StringName = &""
+@export var trainee: PlayerData = null
+
 ## What happens if it is level at full time.
 @export var ending: MatchEnding.Rule = MatchEnding.Rule.DRAW
 

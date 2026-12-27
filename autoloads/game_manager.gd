@@ -254,11 +254,24 @@ func open_tutorial() -> void:
 ## one person, at the difficulty in the settings.
 func open_training() -> void:
 	career_mode = CareerMode.NONE
+	_open_training_ground()
+
+
+## One drill for the player of a Player Career, in their club's colours. The career hub comes next.
+func open_session(drill: StringName, trainee: PlayerData, club: ClubData) -> void:
+	_open_training_ground(drill, trainee, club)
+
+
+func _open_training_ground(drill: StringName = &"", trainee: PlayerData = null, club: ClubData = null) -> void:
 	match_config = MatchConfig.single_player()
 	match_config.difficulty = settings.difficulty
 	_pick_exhibition_sides()
 	match_config.occasion = MatchOccasion.new()
 	match_config.occasion.ground = MatchOccasion.Ground.PARISH
+	match_config.drill = drill
+	match_config.trainee = trainee
+	if club != null:
+		match_config.home_club.home_kit = Appearance.home_kit_of(club)
 	_set_state(State.TRAINING)
 	change_scene(SCENE_TRAINING)
 

@@ -11,7 +11,7 @@ const HOW_TEXT: Dictionary[String, String] = {
 	Meetings.WATCH: "%s will manage from the sideline.",
 }
 
-@onready var _buttons: Array[Button] = [%Play, %Watch, %Close]
+@onready var _buttons: Array[Button] = [%Play, %Watch, %Start, %Close]
 
 
 func show_invite(invite: MatchInvite) -> void:
@@ -19,23 +19,34 @@ func show_invite(invite: MatchInvite) -> void:
 	if invite == null:
 		return
 	var is_question := invite.kind == MatchInvite.Kind.ASKED
+	var can_sit_out := invite.can_sit_out()
 	%Play.visible = is_question
-	%Watch.visible = is_question
+	%Watch.visible = is_question and not can_sit_out
+	%Start.visible = invite.kind == MatchInvite.Kind.WAITING and can_sit_out
 	match invite.kind:
 		MatchInvite.Kind.ASKED:
 			%Heading.text = "%s wants to play your match live" % invite.by
 			%Detail.text = "%s, how will you take part?\n%s" % [invite.whom.manager_name,
 					HOW_TEXT.get(invite.how, "%s will take part.") % invite.by]
 			%Close.text = "Not live"
+			if can_sit_out:
+				%Heading.text = "%s is starting your match" % invite.by
+				%Detail.text = "%s, do you want to play in it?\nIf not, the computer plays for you." \
+						% Managers.names_text(invite.everyone().map(Managers.called))
+				%Close.text = "Sit it out"
 		MatchInvite.Kind.WAITING:
 			%Heading.text = "Waiting for an answer"
-			%Detail.text = "The match starts as soon as they accept."
+			%Detail.text = "The match starts as soon as everybody has answered." if can_sit_out \
+					else "The match starts as soon as they accept."
 			%Close.text = "Never mind"
 		MatchInvite.Kind.OFF:
 			%Heading.text = "No live match"
-			%Detail.text = "%s\nFinish your week to have it simulated, or ask again." % invite.why
+			%Detail.text = invite.why if can_sit_out \
+					else "%s\nFinish your week to have it simulated, or ask again." % invite.why
 			%Close.text = "OK"
 	_keep_focus_inside()
+	if invite.kind == MatchInvite.Kind.WAITING:
+		%Close.grab_focus()   # pressing Play twice must not start it without them
 
 
 ## The arrows must not reach the screen behind.
@@ -66,6 +77,10 @@ func _on_play_pressed() -> void:
 
 func _on_watch_pressed() -> void:
 	answered.emit(Meetings.WATCH)
+
+
+func _on_start_pressed() -> void:
+	answered.emit(Meetings.START)
 
 
 func _on_close_pressed() -> void:

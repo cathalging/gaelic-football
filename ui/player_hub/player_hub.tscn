@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://ui/player_hub/week_panel.tscn" id="week"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/me_panel.tscn" id="me"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/history_panel.tscn" id="history"]
+[ext_resource type="PackedScene" path="res://ui/player_hub/life_panel.tscn" id="life"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/squad_panel.tscn" id="team"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/table_panel.tscn" id="table"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/fixtures_panel.tscn" id="fixtures"]
@@ -14,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://ui/player_hub/people_panel.tscn" id="people"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/match_seats.tscn" id="seats"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
+[ext_resource type="PackedScene" path="res://ui/invite_panel/invite_panel.tscn" id="invite"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
 [node name="PlayerHub" type="Control"]
@@ -105,6 +107,14 @@ custom_minimum_size = Vector2(0, 56)
 toggle_mode = true
 text = "You"
 
+[node name="LifeButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 56)
+toggle_mode = true
+text = "Life"
+
 [node name="HistoryButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -195,6 +205,11 @@ unique_name_in_owner = true
 layout_mode = 2
 visible = false
 
+[node name="LifePanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("life")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
 [node name="HistoryPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("history")]
 unique_name_in_owner = true
 layout_mode = 2
@@ -254,6 +269,11 @@ visible = false
 layout_mode = 1
 
 [node name="MatchSeats" parent="." instance=ExtResource("seats")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="InvitePanel" parent="." instance=ExtResource("invite")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

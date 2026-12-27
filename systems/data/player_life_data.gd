@@ -7,10 +7,26 @@ class_name PlayerLifeData
 @export var focus: int = 0
 @export var effort: int = 1
 @export var free_time: int = 0
+## How much of the manager's target to go for: a MatchTargets.Level.
+@export var aim: int = 1
+## Targets met this season.
+@export var targets_met: int = 0
 ## How well known they are (0–100). It brings sponsors, and clubs' attention.
 @export var fame: int = 5
 ## Euro in the bank.
 @export var savings: int = 0
+## What they have bought: PlayerBelongings.Things.
+@export var owned: Array[int] = []
+## PlayerData.id of a friend and a rival at the club, 0 = nobody (see PlayerCircle).
+@export var friend_id: int = 0
+@export var rival_id: int = 0
+@export var friendship: int = 0                ## 0-100
+## Matches this season in which each of the two did better.
+@export var rival_won: int = 0
+@export var rival_lost: int = 0
+## The last training session they played (see PlayerSession), as season x 100 + week, and its good tries.
+@export var session_week: int = 0
+@export var session_score: int = 0
 ## The level of each helper they pay for, in the order of PlayerLife.HELPER_NAMES. 0 = none.
 @export var helpers: Array[int] = [0, 0, 0]
 ## They have asked their club to let them go.
