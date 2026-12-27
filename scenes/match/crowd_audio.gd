@@ -106,6 +106,11 @@ func react_break() -> void:
 	_react(&"crowd_applause", 0.0, true)
 
 
+## `team` has won a competition.
+func react_win(team: int) -> void:
+	_react(&"crowd_goal", 0.0 if team == 0 else _away, true)
+
+
 func _process(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	var target := _target_tension()

@@ -129,7 +129,6 @@ var _windup_victim: AIPlayer = null
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
 const CLOCK_SPEED   := 8.0
-const FULL_TIME_WAIT := 3.0   # seconds of the final whistle before the report
 const PHYSICS_RATE  := 60   # physics steps per second of match, as in project.godot
 
 var _home_goals  := 0
@@ -142,6 +141,7 @@ var _half         := 1    # 3 and 4 are extra time (see MatchEnding)
 var _ending := MatchEnding.Rule.DRAW
 var _penalties: Array[int] = []
 var _clock_frozen := false
+var _is_final := false   # for show: the winners get a cup
 var _halftime_pause := false  # true during the half-time interval — play is suspended
 
 # Where each team's human seats start: outfield slots handed out in this order
@@ -247,7 +247,11 @@ func _ready() -> void:
 	_spawn_team(1, _team_b, briefs[1], kits.away, kits.away_keeper)
 	_kits = [[kits.home, kits.home_keeper], [kits.away, kits.away_keeper]]
 	_crowd.dress(kits.home, kits.away, cfg.occasion)
+	_ceremony = MatchCeremony.new(_crowd)
+	add_child(_ceremony)
+	_is_final = cfg.occasion != null and cfg.occasion.is_final
 	_team_colors = [kits.home_label, kits.away_label]
+	%BreakBoard.set_match([_home_club.club_name, _away_club.club_name] as Array[String], _team_colors, cfg.occasion)
 	_hud.set_team_colors(kits.home_label, kits.away_label)
 
 	for ai in _team_a:
@@ -405,6 +409,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _halftime_pause:
 		# The whole match is suspended during the interval (see _on_half_over).
+		_tick_break(delta)
 		_update_hud_indicators()
 		return
 	_record_frame()
@@ -1792,12 +1797,20 @@ func _stop_play() -> void:
 func _take_break(next: int) -> void:
 	_stop_play()
 	_audio.play(&"whistle_half")
-	_hud.show_event("LEVEL AT FULL TIME\nExtra time: ten minutes each way" if _half == MatchEnding.FULL_TIME \
-			else "HALF TIME", 3.0)
+	if _half == 1:
+		_show_break("Half time", "", true)
+		_ceremony.walk_off(_all_players())
+	elif _half == MatchEnding.FULL_TIME:
+		_show_break("Level at full time", "Extra time: ten minutes each way", true)
+		_ceremony.huddle(_all_players())
+	else:
+		_show_break("Half time in extra time", "", false)
+		_ceremony.huddle(_all_players())
 	if _half == MatchEnding.FULL_TIME:
 		for squad in _squads:
 			squad.start_extra_time()
-	await get_tree().create_timer(3.5, false).timeout
+	await _hold_break(HALF_TIME_LENGTH if _half == 1 else SHORT_BREAK)
+	_end_break()
 	_half       = next
 	_match_time = 0.0
 	_make_changes()
@@ -1812,9 +1825,104 @@ func _take_break(next: int) -> void:
 func _take_penalties() -> void:
 	_stop_play()
 	_audio.play(&"whistle_half")
-	_hud.show_event("STILL LEVEL\nPenalties", 3.0)
-	await get_tree().create_timer(3.5, false).timeout
+	_show_break("Still level", "Penalties will settle it", false)
+	_ceremony.huddle(_all_players())
+	await _hold_break(SHORT_BREAK)
+	_end_break()
 	_start_shootout()
+
+
+# ── Breaks ─────────────────────────────────────────────────────────────────────
+# While there is no play the board shows the score and MatchCeremony what the players do. Only the
+# clock below is part of the match, so a break ends at the same step however it looks.
+
+const HALF_TIME_LENGTH := 9.0   # seconds; a press of pass ends any break early
+const SHORT_BREAK      := 6.0   # before and during extra time, and before penalties
+const FULL_TIME_LENGTH := 4.0   # celebrating before the report …
+const FINAL_LENGTH     := 12.0  # … and when there is a cup to lift
+const BREAK_GUARD      := 0.8   # a press this soon was meant for the match
+const BREAK_FADE       := 0.4
+const BREAK_VIEW := Vector2(0.0, -110.0)   # what the camera looks at, and how closely
+const BREAK_ZOOM := 1.0
+const WIN_ZOOM   := 2.3
+const CUP_ZOOM   := 3.2
+
+signal _break_over
+
+var _ceremony: MatchCeremony
+var _break_left := 0.0
+var _break_age  := 0.0
+var _break_fades := false
+
+
+func _show_break(title: String, note: String, with_details: bool) -> void:
+	_break_fades = true
+	_hud.set_break(true)
+	_camera.rest_on(BREAK_VIEW, BREAK_ZOOM)
+	%BreakBoard.show_break(title, _scores(), note, _report() if with_details else null, _break_prompt(),
+			with_details)
+
+
+## Wait for `seconds` of match time, or until somebody presses pass.
+func _hold_break(seconds: float) -> void:
+	_break_left = seconds
+	_break_age = 0.0
+	await _break_over
+
+
+func _tick_break(delta: float) -> void:
+	if _break_left <= 0.0:
+		return
+	_break_age += delta
+	if _break_age > BREAK_GUARD and _break_left > BREAK_FADE and _slots.any(
+			func(seat: PlayerInput) -> bool: return seat.just_pressed("pass")):
+		_break_left = BREAK_FADE
+	if _break_fades and _break_left <= BREAK_FADE:
+		_break_fades = false
+		%BreakBoard.fade_out(BREAK_FADE)
+	_break_left -= delta
+	if _break_left <= 0.0:
+		_break_over.emit()
+
+
+func _end_break() -> void:
+	_ceremony.clear()
+	_camera.follow_play()
+	_hud.set_break(false)
+	%BreakBoard.close(BREAK_FADE)
+
+
+## The board and the celebrations at the end, before the report.
+func _show_ending() -> void:
+	var margin := _home_goals * 3 + _home_points - _away_goals * 3 - _away_points
+	if not _penalties.is_empty():
+		margin = _penalties[0] - _penalties[1]
+	var winner := -1 if margin == 0 else 0 if margin > 0 else 1
+	var has_cup := _is_final and winner != -1
+	var note := "" if _penalties.is_empty() else "%s win %d-%d on penalties" % [
+			_club_of(winner).club_name, _penalties.max(), _penalties.min()]
+	_break_fades = false
+	_hud.set_break(true)
+	%BreakBoard.show_break("%s are the champions" % _club_of(winner).club_name if has_cup else "Full time",
+			_scores(), note, null, _break_prompt() if has_cup else "", has_cup)
+	var spot := _ceremony.finish(_all_players(), winner, has_cup)
+	_camera.rest_on(spot if spot.is_finite() else BREAK_VIEW, CUP_ZOOM if has_cup else WIN_ZOOM if spot.is_finite() else BREAK_ZOOM)
+	if winner != -1:
+		_crowd_audio.react_win(winner)
+	await _hold_break(FINAL_LENGTH if has_cup else FULL_TIME_LENGTH)
+	%BreakBoard.hide()
+
+
+func _scores() -> Array[Array]:
+	return [[_home_goals, _home_points], [_away_goals, _away_points]]
+
+
+## How to go on, for whoever has a seat.
+func _break_prompt() -> String:
+	if _slots.is_empty():
+		return ""
+	var control := ControlNames.of("pass", (_slots[0] as PlayerInput).is_keyboard)
+	return "%s%s to go on" % [control.left(1).to_upper(), control.substr(1)]
 
 
 # ── Shoot-out ──────────────────────────────────────────────────────────────────
@@ -1948,12 +2056,6 @@ func _finish() -> void:
 	_set_speed(1)
 	_audio.play(&"whistle_full")
 	_crowd_audio.react_break()
-	if _penalties.is_empty():
-		_hud.show_event("FULL TIME", 3.0)
-	else:
-		_hud.show_event("%s WIN %d-%d ON PENALTIES" % [
-				_club_of(0 if _penalties[0] > _penalties[1] else 1).club_name.to_upper(),
-				_penalties.max(), _penalties.min()], 3.0)
 	# Deliver the played result in MatchEngine's canonical shape, so career
 	# systems treat a played and a simulated fixture identically. CareerManager
 	# records it; in Quick Play nobody does.
@@ -1964,7 +2066,7 @@ func _finish() -> void:
 	_halftime_pause = true
 	_freeze_all(true)
 	%WatchBar.visible = false
-	await get_tree().create_timer(FULL_TIME_WAIT, false).timeout
+	await _show_ending()
 	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), report, _team_colors)
 
 

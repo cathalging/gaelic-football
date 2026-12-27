@@ -149,6 +149,13 @@ func hide_match_info() -> void:
 	setup_player_hud([])
 
 
+## Clear everything but the speed controls off the screen during a break, or bring it back.
+func set_break(is_break: bool) -> void:
+	for child in $UIRoot.get_children():
+		if child != %WatchBar:
+			(child as CanvasItem).modulate.a = 0.0 if is_break else 1.0
+
+
 ## Name the teams wherever the HUD mentions them. Call it before setup_player_hud().
 func set_team_names(home: String, away: String) -> void:
 	_team_names = [home, away]
