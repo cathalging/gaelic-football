@@ -22,6 +22,8 @@ func _ready() -> void:
 	_refresh()
 	if %Choice.visible:
 		%Host.grab_focus()
+	elif %Start.visible:   # back from a match with friends
+		%Start.grab_focus()
 
 
 func _input(event: InputEvent) -> void:
