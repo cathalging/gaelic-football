@@ -17,6 +17,15 @@ class_name MatchPlayerSlot
 ## 0 = home (attacks +x).  1 = away (attacks −x).
 @export var team: int = 0
 
+## Which computer they are at, in a match between several (see MatchLine). 0 = the one that runs it.
+@export var peer: int = 0
+
+## Their name, where it is known.
+@export var person: String = ""
+
+## The only person at their computer, who can use any device.
+@export var any_device: bool = false
+
 ## In a Player Career, PlayerData.id of the one player this seat controls, and nobody else. They
 ## may be on the bench or not in the squad at all. 0 = whoever on the team is on the ball.
 @export var player_id: int = 0

@@ -60,6 +60,9 @@ var replay_frozen := false
 ## During the replay, whether the recorded frame has the ball in a player's hands.
 var replay_held := false
 
+## Only shown here: the match is run at another computer (see AIPlayer.is_puppet).
+var is_puppet := false
+
 # Horizontal & vertical physics now live in BallPhysics (systems/match/) as pure,
 # node-free maths the headless sim shares — see release_* and _physics_process. GRAVITY
 # is re-exported here so the long-standing Ball.GRAVITY call sites keep working.
@@ -103,7 +106,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if replay_frozen:
+	if replay_frozen or is_puppet:
 		# Goal replay — match_scene positions us from the recorded buffer.
 		queue_redraw()
 		return

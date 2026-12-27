@@ -28,6 +28,11 @@ func _run() -> void:
 	await _check_screen("settings")
 	_game.start_quick_play()
 	await _check_screen("quick play")
+	_game.open_live_setup()
+	await _check_screen("live match")
+	current_scene.get_node("%Host").pressed.emit()
+	await _check_screen("live match lobby")
+	_game.close_live_session()
 	for world: String in [Career.PRO, Career.COUNTY]:
 		_game.start_manager_career()
 		await _check_screen("career start")

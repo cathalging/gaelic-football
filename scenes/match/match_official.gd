@@ -11,6 +11,7 @@ signal card_shown(is_red: bool)
 
 enum _Sign { NONE, ADVANTAGE, FREE, CARD }
 
+const _ANIMATIONS: Array[StringName] = [&"ref_idle", &"ref_run", &"ref_advantage", &"ref_free", &"ref_card"]
 const CARD_COLORS := {Referee.Card.YELLOW: Color(0.98, 0.84, 0.16), Referee.Card.RED: Color(0.88, 0.14, 0.14)}
 
 # Where to stand: behind the attack and on the far side, out of the way of the play.
@@ -202,4 +203,17 @@ func show_recorded(shot: Array) -> void:
 	_anim      = shot[1]
 	_direction = shot[2]
 	_frame     = shot[3]
+	queue_redraw()
+
+
+## What is on show now in one number, for a computer that only shows the match.
+func pack() -> int:
+	return maxi(_ANIMATIONS.find(_anim), 0) << 8 | _direction << 5 | _frame << 2 | _card
+
+
+func unpack(pose: int) -> void:
+	_anim      = _ANIMATIONS[mini(pose >> 8, _ANIMATIONS.size() - 1)]
+	_direction = pose >> 5 & 7
+	_frame     = pose >> 2 & 7
+	_card      = mini(pose & 3, Referee.Card.size() - 1) as Referee.Card
 	queue_redraw()
