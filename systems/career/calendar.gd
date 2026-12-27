@@ -8,6 +8,8 @@ const DAYS_PER_ROUND := 7
 ## Weekends from the first match day to each round of a county season: the league, its finals, the
 ## provinces and the All-Ireland series.
 const _COUNTY_WEEKENDS: Array[int] = [0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 20, 21, 23, 25]
+## Weekends to each round of the clubs' championship, in the autumn.
+const _CLUB_WEEKENDS: Array[int] = [28, 30, 32, 35, 37]
 const _DAY_SECONDS := 86400
 const _SATURDAY := 6
 ## The first match day is the first Saturday on or after this month and day.
@@ -22,6 +24,11 @@ const _MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
 ## The day a week of this season falls on. A replay is played a weekend or two after the match that
 ## was level, and the rounds after it keep their dates.
 static func day_of(career: Career, round_number: int) -> int:
+	var club_round := ClubChampionship.round_at(career, round_number)
+	if club_round > 0:
+		return _CLUB_WEEKENDS[club_round - 1] * DAYS_PER_ROUND
+	if ClubChampionship.rounds(career) > 0 and round_number > LeagueRules.last_round(career):
+		return (_CLUB_WEEKENDS[-1] + 1) * DAYS_PER_ROUND
 	var replay := ChampionshipRules.provincial_replay_week(career)
 	if replay != 0 and round_number > replay:
 		round_number -= 1
