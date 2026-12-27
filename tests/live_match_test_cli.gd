@@ -129,6 +129,7 @@ func _be_host() -> void:
 	_check("when they leave, the computer takes over", await _until(func() -> bool: return scene._slots.size() == 1))
 	await _frames(30)
 	_check("and the match goes on", not paused and _game.live_session.people.size() == 1)
+	_leave_note("come-back", "")
 	scene._leave()
 	await _frames(3)
 	_check("the friend comes back", await _until(func() -> bool: return session.people.size() == 2))
@@ -264,7 +265,7 @@ func _play_as_guest() -> void:
 	await _frames(3)
 	_check("leaving goes to the menu", _game.live_session == null and current_scene.name == "MainMenu")
 	_game.open_live_setup()
-	await create_timer(1.0).timeout
+	await _until(func() -> bool: return _has_note("come-back"))
 	_join(_read_note("code"))
 	await _until(func() -> bool: return current_scene != null and current_scene.name == "GuestMatch")
 	_check("they are told why it ended", await _until(func() -> bool:

@@ -142,7 +142,8 @@ func tell_line_up() -> void:
 
 func tell_full_time(result: Dictionary) -> void:
 	_is_over = true
-	_line.send_all({"is": "full_time", "score": _scene._score_line()}, CareerStore.pack(result["report"]))
+	_line.send_all({"is": "full_time", "score": _scene._score_line() + MatchEnding.text(result)},
+			CareerStore.pack(result["report"]))
 
 
 ## The host leaves, so the match is over for everybody.

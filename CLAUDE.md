@@ -17,6 +17,7 @@ sit on top of one shared simulation core.
    context. Career mode is `NONE`; no `CareerManager` data is used.
    Press **Esc** for the match menu. Remove or hide this button once
    career modes are implemented.
+   **Training Ground** — drills for each control, on the match itself. See "Training ground".
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
    tactics, squad, fixtures, transfers. Play matches yourself or simulate them.
 2. **Player Career** — control one player across their whole career in the Pro World:
@@ -41,7 +42,8 @@ res://
 │   ├── match_engine.gd    #   match results: simulate() or play()
 │   └── ui_audio.gd        #   menu sounds, for every button by itself
 ├── scenes/                # Gameplay scenes (visual, interactive)
-│   └── match/             #   the playable 2D match (presentation only)
+│   ├── match/             #   the playable 2D match (presentation only)
+│   └── training/          #   the training ground: the match with drills in place of the game
 ├── ui/                    # Menus & HUD
 │   ├── theme/             #   menu_theme.tres, the look of every menu
 │   ├── menu_backdrop/     #   the stadium behind each menu
@@ -49,6 +51,7 @@ res://
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
+│   ├── live_setup/        #   lobby for a match with friends at their own computers
 │   ├── player_start/      #   create a player, or continue a Player Career
 │   ├── player_hub/        #   a Player Career's home screen and its panels
 │   ├── player_look/       #   one player, large, for screens about them
@@ -58,6 +61,7 @@ res://
 │   ├── match_menu/        #   the menu over a paused match
 │   ├── tactics_editor/    #   formation, instructions, restart runs, saved tactics
 │   ├── match_report/      #   scorers, ratings and team totals of a match
+│   ├── training_menu/     #   the list of drills
 │   └── watch_bar/         #   speed controls under a watched match
 ├── systems/               # Career/data systems — NON-visual logic & data
 │   ├── appearance/        #   invents looks and kits, picks kits for a match
@@ -65,7 +69,8 @@ res://
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
 │   ├── audio/             #   SoundTakes: loads sounds with several takes
-│   └── network/           #   careers shared between computers
+│   ├── training/          #   which drills are done, and what to call each control
+│   └── network/           #   careers and matches shared between computers
 ├── assets/                # Art, audio, fonts
 │   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
@@ -109,7 +114,9 @@ Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title)
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
 for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
-mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
+mouse, a keyboard and a controller, so give one control the focus in `_ready()`. Add a
+`FocusKeeper` to a screen whose buttons are replaced or hidden, so the focus is never lost. Check with
+`godot --headless --fixed-fps 60 --path . -s tests/screens_test_cli.gd`, and add new screens to it.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For
@@ -197,7 +204,7 @@ dependency everything can reach into. Prefer plain `Resource`/`Node` classes in
 1. **Simulation ≠ presentation.** `MatchEngine.simulate()` is deterministic and
    headless; `MatchEngine.play()` hands off to the match *scene*. Both return the
    **same result shape** (`{home_score, away_score, report}`, where a score is
-   `{goals, points}` and `report` is a `MatchReport`). Leagues, stats and multiplayer never care which path ran.
+   `{goals, points}` and `report` is a `MatchReport`, and `extra_time` and `penalties` when there were any). Leagues, stats and multiplayer never care which path ran.
 2. **Data is Resources.** Everything persistent (`PlayerData`, `ClubData`,
    `FixtureData`, `Career`) is a `Resource` with `@export`ed fields and no
    behaviour. Free serialisation → easy saves and network transfer.
@@ -327,6 +334,12 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   series and Tailteann Cup, whose matches have `FixtureData.cup` set), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
   up and ageing players), `PlayerMarket` (value and wages), `SquadRules` (ratings and picking a team).
   Tables and values are always worked out, never stored.
+- **Level matches.** `MatchEnding` (`systems/match/match_ending.gd`) holds the periods of a match and what follows
+  a draw, and `Shootout` the penalties, for the played match, `MatchRunner` and `MatchSimulator`. A new caller must
+  pass on `ChampionshipRules.ending_of(fixture)`. A level provincial or All-Ireland final is replayed in a week of its
+  own, which moves the rounds after it: so ask `ChampionshipRules.week_of()`, `round_at()` and `Calendar.day_of()`,
+  never count weeks. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/level_match_test_cli.gd`.
 - **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
@@ -478,6 +491,25 @@ Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.
 
 ---
 
+## Training ground
+
+`GameManager.open_training()` opens `scenes/training/training_ground.tscn`, which is `MatchScene.tscn` with
+a script that extends `match_scene.gd`. So everything in it is the real match, at the chosen difficulty.
+
+- **What it replaces.** Only what comes next in a match: scores, the ball going out, whistles and the clock. It
+  overrides `_score_for_*`, `_check_out_of_bounds`, `_settle_high_ball` and `_blow_whistle`. If you rename one of
+  those in `match_scene.gd`, or give it other arguments, change it there too.
+- **Drills** are `Drill`s, one script for each kind in `scenes/training/drills/`. A drill places players and judges the
+  attempt with `ground.succeed()`, `fail()` or `try_again()`. It must never move the ball or decide a contest, so
+  that drills stay right when the match is tuned. Add a new one to `TrainingGround.drills`, and play it in the test.
+- **Words** name controls as `{tackle}`, which `ControlNames` fills in for the keyboard or controller in use. When a
+  mechanic changes, check its drill's `how`, as well as `tutorial.gd` and `CONTROLS.md`.
+- **Progress** is `TrainingProgress`, in `user://training.cfg`, by drill `id`. It is never part of a career.
+
+Check with `godot --headless --fixed-fps 60 --path . -s tests/training_test_cli.gd`, which does every drill.
+
+---
+
 ## Input map
 
 Actions are defined in `project.godot` and edited via *Project Settings → Input
@@ -516,6 +548,31 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
   know which device pressed them, and join/leave have no named action.
 - **Control.** A human always takes over their team's ball carrier. With two or
   more on a team, a pass hands the receiver to a different human.
+
+---
+
+## Live matches between computers
+
+`GameManager.open_live_setup()` opens the lobby. The host's computer runs the ordinary match scene. The others
+show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `match_scene.gd` and decides nothing.
+
+- **What is sent.** Guests send an `InputFrame` a step (what is pressed and where they aim), each packet repeating
+  the last few. The host sends a `MatchSnapshot` a step. Both may be lost. Everything that happens once (a sound, words
+  on the HUD, a score) is a *cue*, which always arrives and carries the step it belongs to.
+- **Adding to the match.** Something new to see goes in `MatchSnapshot` if it lasts, and in `MatchBroadcast.CUES` if it
+  happens once: the node emits `cued` from that method. Otherwise guests never see it. Raise `LiveSession.PROTOCOL`.
+- **Puppets.** On a guest's screen every `AIPlayer` and the `Ball` have `is_puppet` set: they are placed, and
+  animate, but never decide, strike or collide. New rules in `AIPlayer._physics_process()` must stay out of it.
+- **Hiding the delay.** Others are shown slightly late, smoothly. A guest's own player moves at once by replaying what the
+  host hasn't used yet (`AIPlayer.foretell()`), so how a steered player moves must depend only on the `PlayerInput`
+  and what a snapshot's `Seat` holds. `FrameInput.tackle_seen()` and `HighBall.press()` judge a guest's press by what
+  was on their screen.
+- **Stopping.** Anybody can hold the match (`MatchBroadcast.hold()`), and it runs when nobody does.
+- **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
+  network; `LiveSession` makes one for a match on its own. `systems/network/` must not name an autoload.
+
+Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
+the game in real time, over a connection made slow and lossy.
 
 ---
 

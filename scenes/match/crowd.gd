@@ -82,6 +82,11 @@ func dress(home: KitData, away: KitData) -> void:
 			_spectators.set_instance_color(i, shirts[side][_seats[i]["pick"] % 4])
 
 
+## Nobody has come, as on the training ground.
+func empty_stands() -> void:
+	_spectators.visible_instance_count = 0
+
+
 ## `team` (0 = home, 1 = away) scored: its supporters jump up, then settle again.
 func cheer(team: int, is_goal: bool) -> void:
 	cued.emit(&"cheer", [team, is_goal])

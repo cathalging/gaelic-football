@@ -30,6 +30,9 @@ func _on_text_input(event: InputEvent) -> void:
 
 func show_career(career: Career) -> void:
 	_career = career
+	# Filling the page again takes the focus from the message or the answer that was pressed.
+	var focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var had_focus := focus != null and is_ancestor_of(focus)
 	for row in %Messages.get_children():
 		%Messages.remove_child(row)
 		row.queue_free()
@@ -38,6 +41,15 @@ func show_career(career: Career) -> void:
 	if Inbox.by_id(career, _shown_id) == null and not career.inbox.is_empty():
 		_shown_id = career.inbox[0].id
 	_refresh()
+	if had_focus and is_visible_in_tree():
+		_focus_shown()
+
+
+## Point at the message on show.
+func _focus_shown() -> void:
+	for row: Button in %Messages.get_children():
+		if row.get_meta("id") == _shown_id:
+			row.grab_focus()
 
 
 ## Open the newest message. Call when the panel comes into view.
@@ -81,7 +93,7 @@ func _refresh() -> void:
 		button.queue_free()
 	var m := Inbox.by_id(_career, _shown_id)
 	%Date.text = "" if m == null else "%s %d" % [
-			Calendar.date_text(_career, Calendar.day_of_round(_career.world, m.week), m.season), m.season]
+			Calendar.date_text(_career, m.day if m.day >= 0 else Calendar.day_of(_career, m.week), m.season), m.season]
 	%MessageTitle.text = "No messages yet" if m == null else m.title
 	%Text.text = "" if m == null else m.text
 	if m == null or m.choices.is_empty():

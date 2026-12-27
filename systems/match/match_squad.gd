@@ -24,8 +24,9 @@ const BENCH_SIZE := 11
 const TIRING := 0.004
 const FULL_MATCH := 60.0
 
-## The minutes from which an assistant will have made this many changes.
+## The minutes from which an assistant will have made this many changes, and the same for extra time.
 const ASSISTANT_SUBS_FROM: Array[int] = [38, 43, 47, 51, 55]
+const ASSISTANT_EXTRA_FROM: Array[int] = [60, 66, 71]
 
 var team := 0
 var tactics: TacticsData = null
@@ -44,6 +45,8 @@ var has_assistant := true
 ## Named tactics the manager can switch to.
 var saved_tactics: Array[TacticsData] = []
 
+var _subs_made := 0
+var _made_by_full_time := -1   # -1 until extra time starts
 var _since: Array[float] = []           # the minute each place's player came on
 var _shirts: Dictionary[PlayerData, int] = {}
 var _tires := false                     # only in a career: exhibition players never tire
@@ -85,6 +88,12 @@ func line_out(recorder: MatchRecorder) -> void:
 	var roles := Formation.roles_of(tactics)
 	for i in players.size():
 		stats.append(recorder.add_player(team, roles[i], _shirts[players[i]], players[i]))
+
+
+## Extra time has substitutions of its own.
+func start_extra_time() -> void:
+	_made_by_full_time = _subs_made
+	subs_left = MatchEnding.EXTRA_SUBS
 
 
 func shirt_of(p: PlayerData) -> int:
@@ -167,6 +176,7 @@ func player_by_id(id: int) -> PlayerData:
 func _bring_on(place: int, p: PlayerData, recorder: MatchRecorder) -> void:
 	bench.erase(p)
 	subs_left -= 1
+	_subs_made += 1
 	players[place] = p
 	_since[place] = recorder.minute
 	stats[place] = recorder.substituted(stats[place], _shirts[p], p,
@@ -226,10 +236,11 @@ func _spent(place: int, minute: int) -> float:
 
 ## Once the match is far enough on, bring on whoever improves the team most by now.
 func _ask_assistant(minute: int) -> void:
-	var due := 0
-	for from in ASSISTANT_SUBS_FROM:
+	var is_extra := _made_by_full_time != -1
+	var due := _made_by_full_time if is_extra else 0
+	for from in (ASSISTANT_EXTRA_FROM if is_extra else ASSISTANT_SUBS_FROM):
 		due += int(minute >= from)
-	while MAX_SUBS - subs_left + _waiting_subs() < due:
+	while subs_left > _waiting_subs() and _subs_made + _waiting_subs() < due:
 		var d := _best_change(minute)
 		if d == null:
 			return

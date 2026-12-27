@@ -11,7 +11,7 @@ const _SCORERS := 5
 ## Call when a week's matches are in and the next cup round is drawn, before the career moves on.
 static func after_week(career: Career) -> void:
 	if career.world == Career.COUNTY \
-			and career.current_round == ChampionshipRules.week_of(career, ChampionshipRules.PROVINCIAL_FINAL):
+			and career.current_round + 1 == ChampionshipRules.week_of(career, ChampionshipRules.PROVINCIAL_FINAL + 1):
 		_tell_of_provinces(career)
 	elif career.world == Career.PRO and career.current_round in _ROUND_UPS:
 		Inbox.post(career, Inbox.NEWS, "Around the leagues after round %d" % career.current_round,

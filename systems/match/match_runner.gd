@@ -23,10 +23,9 @@ extends RefCounted
 ## Fixed gameplay step. Coarser than the live 60 fps so a full match sims quickly while
 ## the accel/speed model still settles; the swept scoring/keeper tests cover fast frames.
 const FIXED_DT := 1.0 / 30.0
-## Game-seconds per real second of ticks, and the game-seconds in a half — mirrors
-## match_scene.CLOCK_SPEED / HALF_DURATION so the simulated clock matches the played one.
+## Game-seconds per real second of ticks — mirrors match_scene.CLOCK_SPEED so the simulated
+## clock matches the played one.
 const CLOCK_SPEED   := 8.0
-const HALF_DURATION := 30.0 * 60.0
 ## Safety cap so the loop always terminates even if play somehow stalls.
 const MAX_TICKS := 400000
 ## Off-ball players re-pick their target every this many ticks (staggered by jersey), not
@@ -61,6 +60,8 @@ var _save_rolled := false
 var _high_ball: HighBall = null   # the contest for the ball in the air, or null
 var _flight_judged := false       # whether this flight has been looked at for one
 var _match_over := false
+var _ending := MatchEnding.Rule.DRAW
+var _penalties: Array[int] = []
 var _goal_flight := 0.0        # seconds the current goal attempt has been in flight
 var _restart_runs: RestartRuns = null   # the runs for the current kickout or free
 var _kickout_team := -1        # team whose kickout is still uncaught, or -1 (see _check_mark)
@@ -89,13 +90,15 @@ var _possession_age := 0.0
 
 
 ## Entry point: simulate `home` v `away` with `seed` and return the canonical result.
-static func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
-	return MatchRunner.new().run(home, away, seed)
+static func simulate(home: ClubData, away: ClubData, seed: int = 0,
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW) -> Dictionary:
+	return MatchRunner.new().run(home, away, seed, ending)
 
 
 ## Run a full match to its end and return {home_score, away_score, report}.
-func run(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
-	begin(home, away, seed)
+func run(home: ClubData, away: ClubData, seed: int = 0,
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW) -> Dictionary:
+	begin(home, away, seed, ending)
 	while not step(MAX_TICKS):
 		pass
 	return result()
@@ -103,7 +106,9 @@ func run(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
 
 ## Set up a match to be advanced with step(). Lets a caller spread a match over several
 ## frames; the result is identical to run() however the ticks are sliced.
-func begin(home: ClubData, away: ClubData, seed: int = 0) -> void:
+func begin(home: ClubData, away: ClubData, seed: int = 0,
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW) -> void:
+	_ending = ending
 	_st = MatchState.create(home, away, seed)
 	_recorder = MatchRecorder.new()
 	for squad in _st.squads:
@@ -139,7 +144,8 @@ func is_finished() -> bool:
 func progress() -> float:
 	if is_finished():
 		return 1.0
-	return (float(_st.half - 1) + _st.match_time / HALF_DURATION) * 0.5
+	var last := MatchEnding.FULL_TIME if _st.half <= MatchEnding.FULL_TIME else MatchEnding.LAST_PERIOD
+	return (MatchEnding.minutes_before(_st.half) + _st.match_time / 60.0) / MatchEnding.minutes_before(last + 1)
 
 
 ## The canonical result. Complete only once is_finished().
@@ -200,18 +206,26 @@ func _tick_clock(dt: float) -> void:
 	if _play == Play.SET_PIECE:
 		return   # the game clock pauses for set pieces, as in the played match
 	_st.match_time += dt * CLOCK_SPEED
-	if _st.match_time >= HALF_DURATION:
+	if _st.match_time >= MatchEnding.seconds(_st.half):
 		_on_half_over()
 
 
 func _on_half_over() -> void:
-	if _st.half == 1:
-		_make_changes()
-		_reset_to_centre()
-		_st.half = 2
-		_st.match_time = 0.0
-	else:
+	var is_level := _st.home_goals * 3 + _st.home_points == _st.away_goals * 3 + _st.away_points
+	var next := MatchEnding.next_period(_st.half, is_level, _ending)
+	if next == 0:
 		_match_over = true
+		if MatchEnding.needs_penalties(is_level, _ending):
+			var teams: Array[Array] = [_st.squads[0].players, _st.squads[1].players]
+			_penalties = Shootout.between(teams, _st.rng).play_out(teams, _st.rng)
+		return
+	if _st.half == MatchEnding.FULL_TIME:
+		for squad in _st.squads:
+			squad.start_extra_time()
+	_make_changes()
+	_reset_to_centre()
+	_st.half = next
+	_st.match_time = 0.0
 
 
 # ── Substitutions and tiredness (mirrors match_scene) ─────────────────────────────
@@ -1590,9 +1604,9 @@ func _tactics(p: SimPlayer) -> TacticsData:
 # ── Result ──────────────────────────────────────────────────────────────────────--
 
 func _build_result() -> Dictionary:
-	return {
+	return MatchEnding.note({
 		"home_score": {"goals": _st.home_goals, "points": _st.home_points},
 		"away_score": {"goals": _st.away_goals, "points": _st.away_points},
 		"report": _recorder.up_to_date(_st.home_goals * 3 + _st.home_points,
 				_st.away_goals * 3 + _st.away_points),
-	}
+	}, _st.half, _penalties)

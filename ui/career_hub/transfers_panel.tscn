@@ -25,21 +25,27 @@ theme_type_variation = &"SmallLabel"
 layout_mode = 2
 
 [node name="Who" type="OptionButton" parent="Filters"]
+focus_neighbor_right = NodePath("../Position")
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(270, 0)
 
 [node name="Position" type="OptionButton" parent="Filters"]
+focus_neighbor_left = NodePath("../Who")
+focus_neighbor_right = NodePath("../Age")
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(270, 0)
 
 [node name="Age" type="OptionButton" parent="Filters"]
+focus_neighbor_left = NodePath("../Position")
+focus_neighbor_right = NodePath("../InReach")
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(270, 0)
 
 [node name="InReach" type="CheckBox" parent="Filters"]
+focus_neighbor_left = NodePath("../Age")
 unique_name_in_owner = true
 layout_mode = 2
 button_pressed = true
