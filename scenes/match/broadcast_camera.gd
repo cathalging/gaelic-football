@@ -30,6 +30,9 @@ var ball: Node2D = null
 ## kick will land. Vector2.INF for none. match_scene sets it every frame.
 var look_at_spot := Vector2.INF
 
+## Set by move_in(): shown in place of look_at_spot until pull_back().
+var _close_up := Vector2.INF
+
 # Presentation-only RNG for the shake jitter — always randomised, never the seeded
 # simulation RNG, so a jolt can never perturb a deterministic match.
 var _fx_rng := RandomNumberGenerator.new()
@@ -46,6 +49,25 @@ func add_shake(mag: float) -> void:
 	_shake_mag = maxf(_shake_mag, mag)
 
 
+## Go close, for a penalty, and lean towards (x, y) on the flat pitch. Numbers, because a cue can
+## only carry those.
+func move_in(how_close: float, x: float, y: float) -> void:
+	cued.emit(&"move_in", [how_close, x, y])
+	zoom = Vector2.ONE * how_close
+	_close_up = Vector2(x, y)
+
+
+## Back to how play is shown.
+func pull_back(how_close: float) -> void:
+	cued.emit(&"pull_back", [how_close])
+	zoom = Vector2.ONE * how_close
+	_close_up = Vector2.INF
+
+
+func is_close_up() -> bool:
+	return _close_up.is_finite()
+
+
 func _process(delta: float) -> void:
 	_follow(delta)
 	_update_shake(delta)
@@ -59,8 +81,9 @@ func _follow(delta: float) -> void:
 		return
 	var target := PitchProjection.ground(ball.global_position)
 	var look_ahead := Vector2.ZERO
-	if look_at_spot.is_finite():
-		look_ahead = _look_ahead(target, PitchProjection.ground(look_at_spot))
+	var spot := _close_up if is_close_up() else look_at_spot
+	if spot.is_finite():
+		look_ahead = _look_ahead(target, PitchProjection.ground(spot))
 	var cam := global_position
 	var fx := lerpf(cam.x, target.x + look_ahead.x, clampf(CAM_FOLLOW_X * delta, 0.0, 1.0))
 	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS + look_ahead.y, clampf(CAM_FOLLOW_Y * delta, 0.0, 1.0))
