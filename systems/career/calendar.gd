@@ -19,6 +19,20 @@ const _MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
 		"Oct", "Nov", "Dec"]
 
 
+## The day a week of this season falls on. A replay is played a weekend or two after the match that
+## was level, and the rounds after it keep their dates.
+static func day_of(career: Career, round_number: int) -> int:
+	var replay := ChampionshipRules.provincial_replay_week(career)
+	if replay != 0 and round_number > replay:
+		round_number -= 1
+	elif round_number == replay:
+		return day_of_round(career.world, round_number - 1) + DAYS_PER_ROUND
+	if career.world == Career.COUNTY and round_number > _COUNTY_WEEKENDS.size():
+		return day_of_round(career.world, round_number) + DAYS_PER_ROUND   # the All-Ireland replay
+	return day_of_round(career.world, round_number)
+
+
+## The same for a season without replays.
 static func day_of_round(world: String, round_number: int) -> int:
 	if world == Career.COUNTY:
 		var last := _COUNTY_WEEKENDS.size()

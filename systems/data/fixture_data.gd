@@ -13,6 +13,8 @@ class_name FixtureData
 ## The championship it is part of: a province, a name in ChampionshipRules,
 ## or SeriesRules.NAME. Empty = none.
 @export var cup: String = ""
+## Played because the first match was still level after extra time.
+@export var is_replay: bool = false
 @export var played: bool = false
-@export var result: Dictionary = {}  ## home_score and away_score, as MatchEngine gives them
+@export var result: Dictionary = {}  ## as MatchEngine gives it, without the report
 @export var report: MatchReport = null ## kept for the managed club's matches only

@@ -197,7 +197,7 @@ dependency everything can reach into. Prefer plain `Resource`/`Node` classes in
 1. **Simulation ≠ presentation.** `MatchEngine.simulate()` is deterministic and
    headless; `MatchEngine.play()` hands off to the match *scene*. Both return the
    **same result shape** (`{home_score, away_score, report}`, where a score is
-   `{goals, points}` and `report` is a `MatchReport`). Leagues, stats and multiplayer never care which path ran.
+   `{goals, points}` and `report` is a `MatchReport`, and `extra_time` and `penalties` when there were any). Leagues, stats and multiplayer never care which path ran.
 2. **Data is Resources.** Everything persistent (`PlayerData`, `ClubData`,
    `FixtureData`, `Career`) is a `Resource` with `@export`ed fields and no
    behaviour. Free serialisation → easy saves and network transfer.
@@ -327,6 +327,12 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   series and Tailteann Cup, whose matches have `FixtureData.cup` set), `CareerFactory` (new careers and new seasons), `PlayerFactory` and `PlayerGrowth` (making
   up and ageing players), `PlayerMarket` (value and wages), `SquadRules` (ratings and picking a team).
   Tables and values are always worked out, never stored.
+- **Level matches.** `MatchEnding` (`systems/match/match_ending.gd`) holds the periods of a match and what follows
+  a draw, and `Shootout` the penalties, for the played match, `MatchRunner` and `MatchSimulator`. A new caller must
+  pass on `ChampionshipRules.ending_of(fixture)`. A level provincial or All-Ireland final is replayed in a week of its
+  own, which moves the rounds after it: so ask `ChampionshipRules.week_of()`, `round_at()` and `Calendar.day_of()`,
+  never count weeks. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/level_match_test_cli.gd`.
 - **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask

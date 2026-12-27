@@ -12,7 +12,8 @@ static func finish_week(career: Career) -> void:
 		if f.round_number != career.current_round:
 			continue
 		if not f.played:
-			f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed)
+			f.result = MatchSimulator.simulate(f.home, f.away, f.match_seed,
+					ChampionshipRules.ending_of(f))
 			f.played = true
 		var report: MatchReport = f.result.get("report", f.report)
 		if report != null:
@@ -49,7 +50,7 @@ static func finish_week(career: Career) -> void:
 	SeriesRules.after_week(career)
 	Managers.new_week(career)
 	career.current_round += 1
-	career.current_day = Calendar.day_of_round(career.world, career.current_round)
+	career.current_day = Calendar.day_of(career, career.current_round)
 
 
 ## Add a finished match to the players' seasons, once. Only the matches of the clubs that
