@@ -225,6 +225,8 @@ func _open_match(config: MatchConfig) -> void:
 			else settings.difficulty
 	if match_config.home_club == null and match_config.away_club == null:
 		_pick_exhibition_sides()
+		if match_config.occasion == null:
+			match_config.occasion = Occasions.exhibition(match_config.home_club, randi())
 	_set_state(State.MATCH)
 	change_scene(SCENE_MATCH)
 
@@ -255,6 +257,8 @@ func open_training() -> void:
 	match_config = MatchConfig.single_player()
 	match_config.difficulty = settings.difficulty
 	_pick_exhibition_sides()
+	match_config.occasion = MatchOccasion.new()
+	match_config.occasion.ground = MatchOccasion.Ground.PARISH
 	_set_state(State.TRAINING)
 	change_scene(SCENE_TRAINING)
 

@@ -69,6 +69,9 @@ func _show_squad() -> void:
 					"%d-%02d" % [total.goals, total.points], total.assists,
 					"%.2f" % total.average_rating()]
 		_fill(item, cells, 0)
+		if p == _career.controlled_player:
+			for column: int in %Squad.columns:
+				item.set_custom_color(column, MatchReportView.GOOD)
 
 
 func _show_ranks(tree: Tree, rows: Array[Array], value: Callable) -> void:

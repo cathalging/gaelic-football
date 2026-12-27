@@ -131,7 +131,7 @@ func _on_heard(_peer: int, message: Dictionary, text: String) -> void:
 		"full_time":
 			_is_finished = true
 			_end_report = CareerStore.unpack(text) as MatchReport
-			_show_full_time(str(message.get("score", "")))
+			_show_full_time(str(message.get("score", "")), float(str(message.get("seconds", 0))))
 		"over":
 			if not _is_finished:
 				_leave_with("The match was ended before full time, so it doesn't count.")
@@ -152,9 +152,10 @@ func _device_let_go() -> void:
 		_device.release_all()
 
 
-func _show_full_time(score: String) -> void:
+func _show_full_time(score: String, seconds: float) -> void:
 	_device_let_go()
-	await get_tree().create_timer(FULL_TIME_WAIT, false).timeout
+	await get_tree().create_timer(clampf(seconds, 0.0, FINAL_LENGTH), false).timeout
+	%BreakBoard.hide()
 	_full_time = true
 	%MatchMenu.show_full_time(score, _end_report if _end_report != null else MatchReport.new(), _team_colors)
 

@@ -100,7 +100,7 @@ func _show_scouts(club: ClubData) -> void:
 	elif free == 0:
 		%ScoutNote.text = "All your scouts are busy."
 	else:
-		%ScoutNote.text = "Takes %s. %d of %d scouts free." % [weeks, free, Scouting.SCOUTS]
+		%ScoutNote.text = "Takes %s. %d of %d scouts free." % [weeks, free, Backroom.scouts(club)]
 
 
 ## What there is to say before any talks.

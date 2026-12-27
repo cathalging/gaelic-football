@@ -15,9 +15,9 @@ static func after_week(career: Career) -> void:
 		_tell_of_provinces(career)
 	elif career.world == Career.PRO and career.current_round in _ROUND_UPS:
 		Inbox.post(career, Inbox.NEWS, "Around the leagues after round %d" % career.current_round,
-				"%s\n\n%s" % [_leaders(career), _scorers(career)])
+				"%s\n\n%s" % [_leaders(career), _scorers(career)], People.GAMES)
 	elif career.current_round == LeagueRules.main_season_end(career):
-		Inbox.post(career, Inbox.NEWS, "How the %d season ended" % career.season, _ending(career))
+		Inbox.post(career, Inbox.NEWS, "How the %d season ended" % career.season, _ending(career), People.GAMES)
 
 
 ## Who won the provinces, and which championship the manager's county plays in next.
@@ -31,7 +31,7 @@ static func _tell_of_provinces(career: Career) -> void:
 	else:
 		text += "The Tailteann Cup is for the sixteen counties outside the All-Ireland series. Its winners play in next year's All-Ireland series."
 	Inbox.post(career, Inbox.NEWS, "You are in the %s" % (next.cup if next.cup != ChampionshipRules.ALL_IRELAND \
-			else "All-Ireland series"), text + " You can lose once and still win it, but not twice.")
+			else "All-Ireland series"), text + " You can lose once and still win it, but not twice.", People.GAMES)
 
 
 static func _provinces(career: Career) -> String:
