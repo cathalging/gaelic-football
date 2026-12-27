@@ -1,0 +1,45 @@
+class_name ControlNames
+extends RefCounted
+## ControlNames — what to call each control in a sentence, on the keyboard or a controller.
+## Read from the input map, so that changing a binding changes the words.
+
+const MOUSE_BUTTONS := {
+	MOUSE_BUTTON_LEFT: "left click", MOUSE_BUTTON_RIGHT: "right click", MOUSE_BUTTON_MIDDLE: "middle click",
+}
+const PAD_BUTTONS := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_LEFT_SHOULDER: "left bumper", JOY_BUTTON_RIGHT_SHOULDER: "right bumper",
+	JOY_BUTTON_START: "Start", JOY_BUTTON_BACK: "Back",
+}
+const PAD_AXES := {JOY_AXIS_TRIGGER_LEFT: "left trigger", JOY_AXIS_TRIGGER_RIGHT: "right trigger"}
+const _ACTIONS: Array[String] = [
+	"pass", "shoot", "sprint", "solo", "bounce", "tackle", "jockey", "switch_player", "pause",
+]
+
+
+## `text` with each action in braces, such as {tackle}, replaced by its control. {move} and
+## {aim} work too. `colour` marks the controls with BBCode.
+static func fill_in(text: String, is_keyboard: bool, colour := true) -> String:
+	var names := {
+		"move": "WASD" if is_keyboard else "the left stick",
+		"aim": "Aim with the mouse" if is_keyboard else "Face the way you want to aim",
+	}
+	for action in _ACTIONS:
+		names[action] = ("[color=#FFC83C]%s[/color]" if colour else "%s") % of(action, is_keyboard)
+	return text.format(names)
+
+
+## The control for `action`: "F", "left click", "right bumper".
+static func of(action: String, is_keyboard: bool) -> String:
+	for event in InputMap.action_get_events(action):
+		if is_keyboard and event is InputEventKey:
+			var key := event as InputEventKey
+			var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+			return "Esc" if code == KEY_ESCAPE else OS.get_keycode_string(code)
+		if is_keyboard and event is InputEventMouseButton:
+			return MOUSE_BUTTONS.get((event as InputEventMouseButton).button_index, "mouse")
+		if not is_keyboard and event is InputEventJoypadButton:
+			return PAD_BUTTONS.get((event as InputEventJoypadButton).button_index, "a button")
+		if not is_keyboard and event is InputEventJoypadMotion:
+			return PAD_AXES.get((event as InputEventJoypadMotion).axis, "the stick")
+	return action
