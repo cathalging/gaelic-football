@@ -251,7 +251,7 @@ different matches.
 them. On one home network it should hardly show. Between houses it depends on their broadband. It needs no
 outside servers, and friends join by the same address as now.
 
-### 7. Club and County — under way
+### 7. Club and County — done
 
 - [x] Provincial championships, the All-Ireland series and the Tailteann Cup, as played in 2026 and
   2027 (`ChampionshipRules`). Left out: New York, neutral venues, weekends when only some
@@ -264,7 +264,8 @@ outside servers, and friends join by the same address as now.
   and skip to next year.
 - [x] Provincial and All-Ireland club championships (`ProvincialClubs`), played only while the manager's
   club is in them. Four champions in each province, to keep the winter short.
-- [ ] The pull between club and county during the county season.
+- [x] The pull between club and county during the county season (`ClubTerms`): clubs ask for their players
+  back for a match, which tires the player or sours the club.
 - [x] Something at stake for a county manager: a county board with a league and a championship target,
   the sack and offers from other counties (`CountyBoard`). The sack can be turned off.
 

@@ -396,7 +396,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   end of the year. Ask `LeagueRules.seen_fixtures()` for a week's matches to show.
   In an `AutumnClub` the manager runs a club for those weeks: `Career.managed_club` is the club, and
   `Managers.county_of()` or `CountyClubs.own_county()` the county. Its division is 0, so use `LeagueRules.table_of()`,
-  `competition_name()` and `rivals_of()`. If it wins the county, `ProvincialClubs` adds weeks to the year. Check with
+  `competition_name()` and `rivals_of()`. If it wins the county, `ProvincialClubs` adds weeks to the year.
+  `ClubTerms` moves `ClubData.goodwill`, what a club thinks of the county manager. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/club_championship_test_cli.gd`.
 - **Early deals.** `EarlyDeals`: once the last window has closed, a player in the last season of their contract can
   agree to join another club next season (`PlayerData.next_club`). `ProSeason.turn_over()` moves them.
