@@ -49,8 +49,10 @@ res://
 │   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
+│   ├── manager_creator/   #   create a bainisteoir, or change one
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
+│   ├── live_setup/        #   lobby for a match with friends at their own computers
 │   ├── player_start/      #   create a player, or continue a Player Career
 │   ├── player_hub/        #   a Player Career's home screen and its panels
 │   ├── player_look/       #   one player, large, for screens about them
@@ -69,7 +71,7 @@ res://
 │                          #   MatchConfig, MatchPlayerSlot
 │   ├── audio/             #   SoundTakes: loads sounds with several takes
 │   ├── training/          #   which drills are done, and what to call each control
-│   └── network/           #   careers shared between computers
+│   └── network/           #   careers and matches shared between computers
 ├── assets/                # Art, audio, fonts
 │   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
@@ -113,7 +115,9 @@ Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title)
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
 for the pictures) and run it, rather than editing the `.tres`. Everything must work with a
-mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
+mouse, a keyboard and a controller, so give one control the focus in `_ready()`. Add a
+`FocusKeeper` to a screen whose buttons are replaced or hidden, so the focus is never lost. Check with
+`godot --headless --fixed-fps 60 --path . -s tests/screens_test_cli.gd`, and add new screens to it.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For
@@ -155,6 +159,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `ScoutReport`  | `systems/data/scout_report.gd` | What scouts know about one player      |
 | `ManagerData`  | `systems/data/manager_data.gd`  | One person managing a club, their inbox and dealings |
+| `ManagerProfile` | `systems/data/manager_profile.gd` | Who a manager is, and their skills |
 | `PlayerLifeData` | `systems/data/player_life_data.gd` | A Player Career's own player: plans, fame, money |
 | `PlayerCareerRecord` | `systems/data/player_career_record.gd` | How one season of theirs went |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
@@ -335,13 +340,17 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   a draw, and `Shootout` the penalties, for the played match, `MatchRunner` and `MatchSimulator`. A new caller must
   pass on `ChampionshipRules.ending_of(fixture)`. A level provincial or All-Ireland final is replayed in a week of its
   own, which moves the rounds after it: so ask `ChampionshipRules.week_of()`, `round_at()` and `Calendar.day_of()`,
-  never count weeks. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
+  never count weeks. A played shoot-out is the `SHOOTOUT` play state of the match scene. Use `LeagueRules.outcome()` for who won, as the scores of a shoot-out are level. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/level_match_test_cli.gd`.
 - **Managers.** `Career.managers` holds a `ManagerData` for each person, up to eight, and
   `Career.seat` is whose turn it is. `managed_club`, `inbox`, `talks`, `is_sacked` and so on are that manager's.
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
   `Managers.is_run_by_a_person(career, club)` to know if the computer decides for a club, and tell people things
   with `Inbox.tell()` or `tell_everyone()`. A career with one manager must play exactly as if there were no others.
+- **The bainisteoir.** `ManagerData.profile` is a `ManagerProfile` (look, home, background, skills), or null for
+  somebody who hasn't said who they are. `Bainisteoir` has the rules: skills are asked about through its functions,
+  which give the ordinary value for the computer's clubs, so a skill of 0 must change nothing. `ManagerForm` is what
+  is filled in, and `ui/manager_creator/` the page, at the start of a career and in the hub.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
@@ -494,11 +503,12 @@ Check with `godot --headless --fixed-fps 60 --path . -s tests/matchday_test_cli.
 a script that extends `match_scene.gd`. So everything in it is the real match, at the chosen difficulty.
 
 - **What it replaces.** Only what comes next in a match: scores, the ball going out, whistles and the clock. It
-  overrides `_score_for_*`, `_check_out_of_bounds`, `_settle_high_ball` and `_blow_whistle`. If you rename one of
+  overrides `_score_for_*`, `_check_out_of_bounds`, `_check_shot_block`, `_begin_restart_runs`, `_settle_high_ball` and `_blow_whistle`. If you rename one of
   those in `match_scene.gd`, or give it other arguments, change it there too.
 - **Drills** are `Drill`s, one script for each kind in `scenes/training/drills/`. A drill places players and judges the
   attempt with `ground.succeed()`, `fail()` or `try_again()`. It must never move the ball or decide a contest, so
-  that drills stay right when the match is tuned. Add a new one to `TrainingGround.drills`, and play it in the test.
+  that drills stay right when the match is tuned. The one exception is `BlockDrill`, whose shooter is told to go
+  for goal, because an AI taps over a point when its way is blocked. Add a new one to `TrainingGround.drills`, and play it in the test.
 - **Words** name controls as `{tackle}`, which `ControlNames` fills in for the keyboard or controller in use. When a
   mechanic changes, check its drill's `how`, as well as `tutorial.gd` and `CONTROLS.md`.
 - **Progress** is `TrainingProgress`, in `user://training.cfg`, by drill `id`. It is never part of a career.
@@ -545,6 +555,31 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
   know which device pressed them, and join/leave have no named action.
 - **Control.** A human always takes over their team's ball carrier. With two or
   more on a team, a pass hands the receiver to a different human.
+
+---
+
+## Live matches between computers
+
+`GameManager.open_live_setup()` opens the lobby. The host's computer runs the ordinary match scene. The others
+show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `match_scene.gd` and decides nothing.
+
+- **What is sent.** Guests send an `InputFrame` a step (what is pressed and where they aim), each packet repeating
+  the last few. The host sends a `MatchSnapshot` a step. Both may be lost. Everything that happens once (a sound, words
+  on the HUD, a score) is a *cue*, which always arrives and carries the step it belongs to.
+- **Adding to the match.** Something new to see goes in `MatchSnapshot` if it lasts, and in `MatchBroadcast.CUES` if it
+  happens once: the node emits `cued` from that method. Otherwise guests never see it. Raise `LiveSession.PROTOCOL`.
+- **Puppets.** On a guest's screen every `AIPlayer` and the `Ball` have `is_puppet` set: they are placed, and
+  animate, but never decide, strike or collide. New rules in `AIPlayer._physics_process()` must stay out of it.
+- **Hiding the delay.** Others are shown slightly late, smoothly. A guest's own player moves at once by replaying what the
+  host hasn't used yet (`AIPlayer.foretell()`), so how a steered player moves must depend only on the `PlayerInput`
+  and what a snapshot's `Seat` holds. `FrameInput.tackle_seen()` and `HighBall.press()` judge a guest's press by what
+  was on their screen.
+- **Stopping.** Anybody can hold the match (`MatchBroadcast.hold()`), and it runs when nobody does.
+- **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
+  network; `LiveSession` makes one for a match on its own. `systems/network/` must not name an autoload.
+
+Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
+the game in real time, over a connection made slow and lossy.
 
 ---
 

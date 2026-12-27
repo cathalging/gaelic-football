@@ -36,7 +36,7 @@ signal progress_made(progress: float)
 signal ended(why: String)
 
 ## Raise this when a message changes, so that two versions of the game don't misunderstand each other.
-const PROTOCOL := 3
+const PROTOCOL := 4
 const CODE_LENGTH := 6
 const _CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # none that look alike
 const _LONGEST_LIST := 512
@@ -57,11 +57,17 @@ var _is_over := false
 
 func host(port: int = CareerLink.PORT) -> Error:
 	is_host = true
-	for i in CODE_LENGTH:
-		code += _CODE_LETTERS[randi() % _CODE_LETTERS.length()]
+	code = make_code()
 	_link.peer_left.connect(_on_guest_left)
 	_link.received.connect(_on_heard_from_guest)
 	return _link.host(Managers.MOST, port)
+
+
+static func make_code() -> String:
+	var out := ""
+	for i in CODE_LENGTH:
+		out += _CODE_LETTERS[randi() % _CODE_LETTERS.length()]
+	return out
 
 
 ## Whether somebody at another computer is playing this manager.

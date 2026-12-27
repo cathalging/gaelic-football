@@ -1,0 +1,171 @@
+extends SceneTree
+## Goes through every screen of the menus and careers, and checks that it fits, that something has
+## the focus, and that the arrow keys can reach everything on it.
+## Run: godot --headless --fixed-fps 60 --path . -s tests/screens_test_cli.gd
+## Exits with code 1 if any check fails.
+
+const SIDES: Array[Side] = [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]
+
+var _failures := 0
+var _screens := 0
+# By node, because a script run with -s is compiled before the autoloads have names.
+var _game: Node = null
+var _careers: Node = null
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_game = root.get_node("GameManager")
+	_careers = root.get_node("CareerManager")
+	seed(3)
+	var saves: Array[String] = []
+	_game.return_to_main_menu()
+	await _check_screen("main menu")
+	_game.open_settings()
+	await _check_screen("settings")
+	_game.start_quick_play()
+	await _check_screen("quick play")
+	_game.open_live_setup()
+	await _check_screen("live match")
+	current_scene.get_node("%Host").pressed.emit()
+	await _check_screen("live match lobby")
+	_game.close_live_session()
+	for world: String in [Career.PRO, Career.COUNTY]:
+		_game.start_manager_career()
+		await _check_screen("career start")
+		current_scene._show_clubs(world)
+		await _check_screen("clubs")
+		_careers.new_career(CareerFactory.clubs_of(world)[3].club_name, 5, world)
+		saves.append(_careers.save_path)
+		_game.open_career_hub()
+		await _frames(4)
+		_careers.simulate_round()
+		while _careers.is_closing_round():
+			await process_frame
+		await _check_hub(world)
+	await _check_match()
+	_game.start_player_career()
+	await _check_screen("player start")
+	var start := current_scene
+	start.get_node("%NewPlayer").pressed.emit()
+	await _check_screen("new player")
+	start.get_node("%Continue").pressed.emit()
+	await _check_screen("player clubs")
+	for button: Button in start.get_node("%ClubPicker/%Clubs").get_children():
+		if not button.disabled:
+			button.pressed.emit()
+			break
+	start.get_node("%Start").pressed.emit()
+	saves.append(_careers.save_path)
+	await _frames(4)
+	await _check_hub("player")
+	for path in saves:
+		_careers.delete_save(path)
+	print("Screen checks, %d screens: %s" % [_screens,
+			"all passed" if _failures == 0 else "%d FAILED" % _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+## Every panel of a career hub, with the tabs inside them, and the way back to the front page.
+func _check_hub(label: String) -> void:
+	var hub := current_scene
+	for nav: Button in hub._panels:
+		if not nav.visible:
+			continue
+		var panel: Control = hub._panels[nav]
+		nav.grab_focus()
+		nav.pressed.emit()
+		await _check_screen("%s, %s" % [label, nav.text])
+		for button: Button in panel.find_children("*", "Button", true, false):
+			if button.text in ["Instructions", "Kickouts", "Frees", "Saved", "Best in the league", "Match reports"]:
+				button.pressed.emit()
+				await _check_screen("%s, %s" % [label, button.text])
+	await _press(KEY_ESCAPE)
+	_check("%s: Esc goes to the front page first" % label, current_scene == hub
+			and (hub._panels.values()[0] as Control).visible and root.gui_get_focus_owner() != null)
+
+
+## The menu over a watched match.
+func _check_match() -> void:
+	_careers.watch_match()
+	await _frames(30)
+	var scene := current_scene
+	await _check_screen("watching")
+	scene._open_menu()
+	var menu: Node = scene.get_node("%MatchMenu")
+	for nav: Button in menu._panels:
+		nav.pressed.emit()
+		await _check_screen("match menu, %s" % nav.text, menu)
+	menu.get_node("%BenchButton").pressed.emit()
+	var bench: Node = menu.get_node("%Bench")
+	(bench.get_node("%Pitch").get_child(0).get_child(0) as Button).grab_focus()
+	bench.show_squad(bench._squad, 1)
+	await _frames(3)
+	var focus := root.gui_get_focus_owner()
+	_check("the focus stays on the page when it is filled in again", focus != null
+			and bench.is_ancestor_of(focus))
+	paused = false
+
+
+## `within` is what is on show, if that isn't the whole scene.
+func _check_screen(label: String, within: Node = null) -> void:
+	await _frames(4)
+	_screens += 1
+	if within == null:
+		within = current_scene
+	var focus := root.gui_get_focus_owner()
+	_check("%s: something has the focus" % label, focus != null)
+	if focus == null:
+		return
+	var reached: Dictionary[Control, bool] = {focus: true}
+	var queue: Array[Control] = [focus]
+	while not queue.is_empty():
+		var from: Control = queue.pop_back()
+		for side in SIDES:
+			var next := from.find_valid_focus_neighbor(side)
+			if next != null and not reached.has(next):
+				reached[next] = true
+				queue.append(next)
+	var screen := root.get_visible_rect().grow(1.0)
+	for control: Control in within.find_children("*", "Control", true, false):
+		if not control.is_visible_in_tree():
+			continue
+		if control.focus_mode == Control.FOCUS_ALL and not reached.has(control) \
+				and not (control is BaseButton and (control as BaseButton).disabled):
+			_check("%s: the arrows reach %s" % [label, within.get_path_to(control)], false)
+		if (control is Button or control is Label) and not _is_scrolled(control, within) \
+				and not screen.encloses(control.get_global_rect()):
+			_check("%s: %s is on the screen" % [label, within.get_path_to(control)], false)
+
+
+func _is_scrolled(control: Control, within: Node) -> bool:
+	var parent := control.get_parent()
+	while parent != null and parent != within:
+		if parent is ScrollContainer:
+			return true
+		parent = parent.get_parent()
+	return false
+
+
+func _press(key: Key) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _frames(2)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _check(what: String, passed: bool) -> void:
+	if not passed:
+		_failures += 1
+		print("FAILED: %s" % what)

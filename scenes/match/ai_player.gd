@@ -254,6 +254,10 @@ var frozen := false
 ## of its own logic and is positioned frame-by-frame from the recorded buffer.
 var replay := false
 
+## Only shown here: the match is run at another computer, and GuestMatch puts them where they
+## are there. They decide nothing and strike nothing.
+var is_puppet := false
+
 ## Set by match_scene during the pre-set-piece countdown. While true the taker may
 ## aim but not yet kick; cleared when the countdown ends and play resumes.
 var set_piece_locked := false
@@ -284,6 +288,8 @@ var stamina := 1.0
 ## frozen, this player may still aim and pass/shoot (human) or be told to take
 ## the kick (AI) — but cannot run until play resumes.
 var is_set_piece_taker := false
+## Taking a penalty in a shoot-out: every kick is for a goal, and there is no pass.
+var goals_only := false
 
 ## Set by match_scene while a human holds the ball: the team-mate the kick preview says will
 ## gather the pass, or null.
@@ -397,16 +403,7 @@ func _ready() -> void:
 	# Top-down movement. The default (grounded) mode treats bodies below as floor and
 	# above as ceiling, so contact played out differently depending on its direction.
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
-	if team == 0:
-		_goal_centre = Vector2( PITCH_HALF_LENGTH, 0.0)
-		_attack_dir  = Vector2.RIGHT
-		aim_dir      = Vector2.RIGHT
-		facing       = Vector2.RIGHT
-	else:
-		_goal_centre = Vector2(-PITCH_HALF_LENGTH, 0.0)
-		_attack_dir  = Vector2.LEFT
-		aim_dir      = Vector2.LEFT
-		facing       = Vector2.LEFT
+	attack_end(1.0 if team == 0 else -1.0)
 	# Mix the match seed in so shot spread differs match-to-match yet reproduces for a
 	# given seed; XOR with 0 (Quick Play) keeps the original per-player sequence.
 	_shot_rng.seed = hash(Vector2i(team, jersey)) ^ match_seed
@@ -415,6 +412,15 @@ func _ready() -> void:
 	_render = PlayerVisual.new()
 	_render._p = self
 	add_child(_render)
+
+
+## Play towards the goal at one end of the pitch (1 or -1), as each team does for the whole match
+## until a shoot-out.
+func attack_end(end: float) -> void:
+	_goal_centre = Vector2(PITCH_HALF_LENGTH * end, 0.0)
+	_attack_dir  = Vector2(end, 0.0)
+	aim_dir      = _attack_dir
+	facing       = _attack_dir
 
 
 ## Somebody else takes over this place in the team: a substitute, or a team-mate switching. The
@@ -473,6 +479,8 @@ func _physics_process(delta: float) -> void:
 		# Goal replay — match_scene drives our position/facing from the recorded
 		# buffer; we do nothing but redraw at whatever pose we've been placed in.
 		redraw()
+		return
+	if is_puppet:
 		return
 	if frozen:
 		# Set-piece — stand still (a carried ball follows us in place). The taker
@@ -554,6 +562,33 @@ func _physics_process(delta: float) -> void:
 	_update_stamina(delta)
 	_slide()
 	redraw()
+
+
+## True while a person moves this player and nothing else does, so that their own computer can
+## work out where they are going without waiting to be told.
+func is_steered() -> bool:
+	return is_human_controlled and not frozen and not replay and not is_down() and _stun_timer <= 0.0 \
+			and _lunge_time <= 0.0 and not ordered_to.is_finite() and not running_onto_ball \
+			and not is_keeper and not (is_own_player and _left_alone >= LEFT_ALONE_TIME)
+
+
+## For a puppet that is steered from this computer: move on by `delta` as _physics_process()
+## will at the other end.
+func foretell(delta: float) -> void:
+	_solo_slow = maxf(0.0, _solo_slow - delta)
+	_dash_cd   = maxf(0.0, _dash_cd - delta)
+	_dash_time = maxf(0.0, _dash_time - delta)
+	_update_aim()
+	_process_human_movement(delta)
+	_update_stamina(delta)
+	_slide()
+
+
+## For a puppet steered from this computer: follow the person's kick, for the preview and the power
+## bar. It is struck at the other end.
+func follow_kick(delta: float) -> void:
+	_process_pass(delta)
+	_process_shoot(delta)
 
 
 ## Build up "engagement" while shadowing the enemy carrier: the timer climbs only
@@ -1506,8 +1541,7 @@ func _update_aim() -> void:
 		aim_dir = facing
 		return
 	# Keyboard + mouse seat: aim toward the mouse cursor.
-	# The cursor is over the drawn, tilted pitch, so find the spot on the pitch under it.
-	var to_mouse := PitchProjection.unproject(get_global_mouse_position()) - global_position
+	var to_mouse := input.aim_spot(self) - global_position
 	if to_mouse.length() > 12.0:
 		aim_dir = to_mouse.normalized()
 	else:
@@ -1770,7 +1804,7 @@ func _try_first_time_shot() -> void:
 ##  • Single tap → hand pass (short, flat).
 ##  • Double-tap, holding the second press → kick pass, power from that hold.
 func _process_pass(delta: float) -> void:
-	if not is_carrying or input == null:
+	if not is_carrying or input == null or goals_only:
 		_pass_phase = 0
 		return
 	var pressed := input.pressed("pass")
@@ -1803,13 +1837,13 @@ func _process_pass(delta: float) -> void:
 
 func _fire_hand_pass() -> void:
 	_pass_phase = 0
-	if is_carrying:
+	if is_carrying and not is_puppet:
 		_human_hand_pass()
 
 
 func _fire_kick_pass(power: float) -> void:
 	_pass_phase = 0
-	if is_carrying:
+	if is_carrying and not is_puppet:
 		_human_kick_pass(power)
 
 
@@ -1826,7 +1860,7 @@ func _process_shoot(delta: float) -> void:
 	match _shoot_phase:
 		0:
 			if input.just_pressed("shoot"):
-				_shoot_phase  = 1
+				_shoot_phase  = 3 if goals_only else 1
 				_shoot_held_t = 0.0
 		1:
 			_shoot_held_t += delta
@@ -1857,7 +1891,7 @@ func _process_shoot(delta: float) -> void:
 
 func _fire_shoot(power: float, is_goal: bool) -> void:
 	_shoot_phase = 0
-	if is_carrying:
+	if is_carrying and not is_puppet:
 		_human_shoot(power, is_goal)
 
 
@@ -1898,6 +1932,8 @@ func next_kick() -> Dictionary:
 		2: return _kick(KickForecast.POINT, _shoot_tap_power)
 		3: return _kick(KickForecast.GOAL, _held_power(_shoot_held_t, SHOT_MIN_POWER))
 		4: return _kick(KickForecast.POINT, _held_power(_shoot_held_t, SHOT_MIN_POWER))
+	if goals_only:
+		return _kick(KickForecast.GOAL, SHOT_MIN_POWER)
 	if _is_fisted_finish():
 		return _kick(KickForecast.GOAL, FISTED_POWER)
 	return _kick(KickForecast.HAND_PASS, _hand_pass_power())
@@ -2164,3 +2200,50 @@ func recorded_pose() -> int:
 ## Show a frame recorded with recorded_pose(). Used by match_scene during the replay.
 func show_recorded_pose(pose: int) -> void:
 	_render.animator.unpack(pose)
+
+
+## The same for a puppet steered from here, who runs and turns at once rather than when the
+## recorded frame says so. Kicks, catches and so on are still shown as recorded.
+func show_steered_pose(pose: int, delta: float) -> void:
+	_render.animator.unpack(pose)
+	_render.animator.run_on(self, delta)
+
+
+## What is going on with this player, as MatchSnapshot.Mark bits.
+func marks() -> int:
+	var out := roundi(clampf(leap_left / LEAP_TIME, 0.0, 1.0) * MatchSnapshot.LEAP_STEPS) * MatchSnapshot.Mark.LEAP
+	out |= ring_phase * MatchSnapshot.Mark.RING
+	for mark: Array in [[MatchSnapshot.Mark.STUNNED, _stun_timer > 0.0], [MatchSnapshot.Mark.JOCKEYING, _jockeying],
+			[MatchSnapshot.Mark.TACKLE_SPENT, _tackle_cd > 0.0], [MatchSnapshot.Mark.WINDING_UP, tackle_windup > 0.0],
+			[MatchSnapshot.Mark.CATCH_ON, catch_on], [MatchSnapshot.Mark.CALLING, calling > 0.0],
+			[MatchSnapshot.Mark.OPEN, is_open], [MatchSnapshot.Mark.DOWN, is_down()]]:
+		if mark[1]:
+			out |= mark[0]
+	return out
+
+
+## Look as the marks say. For a puppet.
+func show_marks(bits: int) -> void:
+	_stun_timer   = float(bits & MatchSnapshot.Mark.STUNNED != 0)
+	_jockeying    = bits & MatchSnapshot.Mark.JOCKEYING != 0
+	_tackle_cd    = float(bits & MatchSnapshot.Mark.TACKLE_SPENT != 0)
+	tackle_windup = float(bits & MatchSnapshot.Mark.WINDING_UP != 0)
+	catch_on      = bits & MatchSnapshot.Mark.CATCH_ON != 0
+	calling       = float(bits & MatchSnapshot.Mark.CALLING != 0)
+	is_open       = bits & MatchSnapshot.Mark.OPEN != 0
+	_down_time    = float(bits & MatchSnapshot.Mark.DOWN != 0)
+	leap_left     = (bits / MatchSnapshot.Mark.LEAP & MatchSnapshot.LEAP_STEPS) * LEAP_TIME / MatchSnapshot.LEAP_STEPS
+	ring_phase    = mini(bits / MatchSnapshot.Mark.RING & 7, TackleRules.Phase.size() - 1) as TackleRules.Phase
+
+
+## Be moved as `seat` says. For a puppet steered from this computer, before foretell().
+func take_state(seat: MatchSnapshot.Seat) -> void:
+	global_position = seat.position
+	velocity    = seat.velocity
+	facing      = seat.facing
+	stamina     = seat.stamina
+	_dash_time  = seat.dash_time
+	_dash_cd    = seat.dash_wait
+	_dash_speed = seat.dash_speed
+	_dash_dir   = seat.dash_dir
+	_solo_slow  = seat.solo_slow
