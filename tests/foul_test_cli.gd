@@ -92,6 +92,7 @@ func _run() -> void:
 			_match._sp_taker.global_position.distance_to(_match._penalty_spot(1)) < 1.0)
 
 	await _check_solo_and_go()
+	await _check_halves()
 
 	# Too many steps by the person playing at home.
 	await _stage(fouler, victim, SPOT)
@@ -101,6 +102,18 @@ func _run() -> void:
 
 	print("Foul checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## With all of a team behind the middle, three of them go up to make the number.
+func _check_halves() -> void:
+	await _stage(_match._team_b[7], _match._team_a[7], Vector2(-400.0, 0.0))
+	for p: AIPlayer in _match._team_a:
+		p.global_position.x = minf(p.global_position.x, -60.0)
+	await _frames(100)
+	var up := 0
+	for p: AIPlayer in _match._team_a:
+		up += int(p.global_position.x > 0.0)
+	_check("a team keeps three in the other half (%d)" % up, _match._play_state != LIVE or up >= 3)
 
 
 ## A free can be played to yourself, except close to goal.

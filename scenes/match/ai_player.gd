@@ -302,6 +302,8 @@ var stamina := 1.0
 ## frozen, this player may still aim and pass/shoot (human) or be told to take
 ## the kick (AI) — but cannot run until play resumes.
 var is_set_piece_taker := false
+## The half this player has to be in (see HalfwayRule): 1 the other side's, -1 their own, 0 either.
+var half_order := 0
 ## A person taking a set piece has pressed solo, to run on with the ball. match_scene says if they can.
 var wants_to_go := false
 ## Taking a penalty in a shoot-out: every kick is for a goal, and there is no pass.
@@ -1216,6 +1218,10 @@ func _carry_steer_dir() -> Vector2:
 ## team is attacking, otherwise hold the zonal block. This is what pulls defenders
 ## out of the goalmouth (they follow their man) and gives the carrier a runner.
 func _off_ball_target() -> Vector2:
+	return HalfwayRule.keep(_free_off_ball_target(), half_order, signf(_goal_centre.x))
+
+
+func _free_off_ball_target() -> Vector2:
 	if is_press_support:
 		return _pressure_cover_target()
 	if restart_runs != null and not is_keeper:
@@ -1515,6 +1521,11 @@ func take_set_piece(must_kick: bool, goes_long: bool) -> void:
 	is_carrying  = false
 	_carry_timer = 0.0
 	ball.release_kick(_attack_dir, 0.7, false)
+
+
+## Put an advanced mark over the bar.
+func take_mark() -> void:
+	_ai_shoot(false)
 
 
 ## Keeper kickout strategy: find a runner who has got free (keeps possession), otherwise

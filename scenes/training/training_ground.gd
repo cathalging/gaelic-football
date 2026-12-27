@@ -449,6 +449,15 @@ func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
 		drill.on_high_ball(contest, outcome, players[index] if index != -1 else null)
 
 
+## Nor is there a mark: the drill says what a catch is worth.
+func _check_mark() -> void:
+	pass
+
+
+func _throw_in() -> void:
+	pass
+
+
 func _check_shot_block(delta: float) -> void:
 	var was_low := _ball.is_goal_attempt
 	super(delta)

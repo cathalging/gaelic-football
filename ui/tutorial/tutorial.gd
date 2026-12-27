@@ -68,7 +68,7 @@ const MECHANICS := [
 	],
 	[
 		"Set pieces & kickouts",
-		"When you take a free, sideline or kickout, there is no countdown — the set piece arms immediately, so aim and go. At a free you can also press [b]solo[/b] to play it to yourself and run. A kickout has to leave the 40 m arc before your team can play it, so the shortest one drops just outside. When the AI takes one, it waits a beat before kicking to give you time to react and set up.",
+		"When you take a free, sideline or kickout, there is no countdown — the set piece arms immediately, so aim and go. At a free you can also press [b]solo[/b] to play it to yourself and run. A kickout has to leave the 40 m arc before your team can play it, so the shortest one drops just outside. When the AI takes one, it waits a beat before kicking to give you time to react and set up. A long pass from outside the 45, caught without a bounce inside the 20 m line, is a [b]mark[/b]: a free from there.",
 	],
 ]
 

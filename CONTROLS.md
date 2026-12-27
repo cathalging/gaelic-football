@@ -103,6 +103,10 @@ it is worth **two points**, from play or from a free. A 45 is always worth one.
 - From out there a shot strays more. With room, an average player who aims well scores about half of
   them and a very good shooter about three in four. A free is easier, with time to line it up.
 
+### Three in each half
+A team has to keep three outfield players in each half. Your team-mates see to it: if you bring a forward back
+over halfway, somebody else goes up. You are never penalised for it.
+
 ### Solo and go
 At a free, press **solo** instead of kicking and you play the ball to yourself and run. The other side have been
 moved back 13 metres and can't tackle you for the first few steps.
@@ -146,6 +150,12 @@ catches it cleanly.
 - With no opponent near, there is nothing to time: just be there.
 - If you can't get to the ball, you are given the teammate who can, and they run onto it until
   you steer. After your own long pass that is the receiver.
+
+Each half starts with one of these: the referee throws the ball up between one player from each team, with
+another from each waiting at the sidelines. Yours is under it, and nobody can move until it comes down.
+
+**Advanced mark.** Kick a pass from outside the other side's 45 to a team-mate on or inside their 20 metre
+line, and if they catch it without a bounce they get a free from there.
 
 AI players time their jump too, on both teams. They are better at it on harder difficulty levels.
 
