@@ -1,0 +1,344 @@
+class_name TrainingGround
+extends "res://scenes/match/match_scene.gd"
+## TrainingGround — the match scene with drills in place of the game.
+##
+## It is the match, so tackles, kicks, catches and the AI are the real ones and stay right when
+## they are tuned. Only what would come next in a match is replaced: a score, a free or the
+## ball going out ends the attempt instead, and the Drill says how it went. Drills call the
+## methods under "For drills" and never touch the rest.
+
+const SUCCESS_BEAT := 1.4   # seconds between one attempt and the next, to see how it went
+const FAIL_BEAT    := 1.9   # … and to read what to do about it
+const HINT_UNTIL   := 2     # in a row, after which the panel stops saying how
+const C_GOOD := Color8(140, 230, 120)
+const C_BAD  := Color8(255, 150, 120)
+const C_RING := Color(1.0, 0.85, 0.2)
+
+## Drills in the order they are best learnt.
+var drills: Array[Drill] = [
+	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(),
+	CarryDrill.new(), DashDrill.new(), TackleDrill.new(),
+	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(),
+	GameDrill.attack(), GameDrill.defend(),
+]
+var drill: Drill = null
+## The player the person starts each attempt with.
+var trainee: AIPlayer = null
+## For where players and targets go. Nothing here has to be reproducible.
+var rng := RandomNumberGenerator.new()
+
+## Times the open drill has gone right since it was opened, and in a row up to now.
+var done := 0
+var streak := 0
+
+var _progress := TrainingProgress.load_saved()
+var _is_trying := false    # an attempt is on, so what happens counts
+var _beat := 0.0           # >0 until the next attempt starts
+var _opens_menu := false   # after the beat, because the drill is done
+var _everyone: Array[Array] = [[], []]   # both teams in jersey order, on the pitch or not
+var _ring := PlaceGuide.new()
+var _ring_at := Vector2.INF
+
+
+func _ready() -> void:
+	super()
+	rng.randomize()
+	_clock_frozen = true
+	_everyone = [_team_a.duplicate(), _team_b.duplicate()]
+	_crowd.empty_stands()
+	_crowd_audio.silence()
+	_official.visible = false
+	_hud.hide_match_info()
+	add_child(_ring)
+	_ball.released.connect(_on_ball_released)
+	_ball.gathered.connect(func(by: Node2D) -> void:
+		if _is_trying:
+			drill.on_gathered(by as AIPlayer))
+	for d in drills:
+		d.ground = self
+	field([11], [])
+	_open_menu()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if _ring_at.is_finite() and trainee != null:
+		_ring.show_place(trainee.global_position, _ring_at, C_RING, delta)
+	else:
+		_ring.clear()
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if drill == null:
+		return
+	if _is_trying:
+		drill.elapsed += delta
+		drill.step(delta)
+	elif _beat > 0.0:
+		_beat -= delta
+		if _beat <= 0.0:
+			if _opens_menu:
+				_open_menu()
+			else:
+				_start_attempt()
+
+
+func _input(event: InputEvent) -> void:
+	_follow_device(event)
+
+
+## Whichever device was used last has the controls, so nobody has to choose one.
+func _follow_device(event: InputEvent) -> void:
+	var is_pad := event is InputEventJoypadButton \
+			or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5)
+	if not is_pad and not event is InputEventKey and not event is InputEventMouseButton:
+		return
+	var seat := _slots[0] as PlayerInput
+	if seat.is_keyboard != is_pad and (not is_pad or seat.device == event.device):
+		return
+	seat.release_all()
+	seat.is_keyboard = not is_pad
+	seat.device = event.device if is_pad else 0
+	seat._input(event)   # it has already passed over this one
+	if not %TrainingMenu.visible:
+		_show_drill()
+	%TrainingMenu.set_device(seat.is_keyboard)
+
+
+# ── For drills ────────────────────────────────────────────────────────────────
+
+## Clear the pitch of everyone but the two keepers and these jerseys. The person gets the first
+## of `ours`.
+func field(ours: Array[int], theirs: Array[int]) -> void:
+	for team in [0, 1]:
+		var jerseys: Array[int] = [1]
+		jerseys.append_array(ours if team == 0 else theirs)
+		# In place, because players and the minimap hold on to these arrays.
+		(_team_a if team == 0 else _team_b).assign(_everyone[team].filter(
+				func(p: AIPlayer) -> bool: return p.jersey in jerseys))
+		for p: AIPlayer in _everyone[team]:
+			var is_on := p.jersey in jerseys
+			p.process_mode = Node.PROCESS_MODE_INHERIT if is_on else Node.PROCESS_MODE_DISABLED
+			p.visible = is_on
+			p.reset_for_restart(p.brief.home)
+	for p in _all_players():
+		var ai := p as AIPlayer
+		ai.teammates = _team_a if ai.team == 0 else _team_b
+		var man: AIPlayer = _everyone[1 - ai.team][ai.brief.opponent - 1]
+		ai.mark_target = man if ai.brief.marks and man in ai.enemies else null
+	_official.players = _all_players()
+	trainee = home(ours[0])
+	_assign(_slots[0], trainee)
+
+
+func home(jersey: int) -> AIPlayer:
+	return _everyone[0][jersey - 1]
+
+
+func away(jersey: int) -> AIPlayer:
+	return _everyone[1][jersey - 1]
+
+
+## Stand `player` at `spot`, looking along `facing` if it is given.
+func place(player: AIPlayer, spot: Vector2, facing := Vector2.ZERO) -> void:
+	player.global_position = _clamp_to_pitch(spot)
+	if facing != Vector2.ZERO:
+		player.facing = facing.normalized()
+
+
+## Keep `player` where they are until release().
+func hold(player: AIPlayer) -> void:
+	player.ordered_to = player.global_position
+
+
+func release(player: AIPlayer) -> void:
+	player.ordered_to = Vector2.INF
+
+
+## Leave `player` nobody to pass to.
+func isolate(player: AIPlayer) -> void:
+	player.teammates = [player]
+
+
+func give_ball(player: AIPlayer) -> void:
+	_give_ball_to(player, player.global_position)
+
+
+## Have `player` kick the ball high along `direction`, to land about `distance` away.
+func kick_in(player: AIPlayer, direction: Vector2, distance: float) -> void:
+	player.is_carrying = false
+	_ball.release_kick_pass(direction, BallPhysics.kick_pass_power_for_distance(distance))
+
+
+## Ring a spot on the grass.
+func point_at(spot: Vector2) -> void:
+	_ring_at = spot
+
+
+## While the ball is being struck: true if it is a shot rather than a pass.
+func is_shot() -> bool:
+	return _ball.shooter != null
+
+
+## `player`'s number in a HighBall.
+func index_of(player: AIPlayer) -> int:
+	return _all_players().find(player)
+
+
+## The attempt went right.
+func succeed(words: String) -> void:
+	if not _is_trying:
+		return
+	done += 1
+	streak += 1
+	_progress.note_streak(drill.id, streak)
+	UiAudio.play(&"accept")
+	if done == drill.goal and not _progress.is_done(drill.id):
+		_progress.finish(drill.id)
+		_opens_menu = true
+		words = "Drill done!"
+	_end_attempt(words, C_GOOD, SUCCESS_BEAT)
+
+
+## The attempt went wrong. `words` say why, or what to do instead.
+func fail(words: String) -> void:
+	if not _is_trying:
+		return
+	streak = 0
+	_end_attempt(words, C_BAD, FAIL_BEAT)
+
+
+## The attempt doesn't count either way.
+func try_again(words: String) -> void:
+	if _is_trying:
+		_end_attempt(words, Color.WHITE, FAIL_BEAT)
+
+
+# ── Attempts ──────────────────────────────────────────────────────────────────
+
+func open_drill(chosen: Drill) -> void:
+	drill = chosen
+	done = 0
+	streak = 0
+	_start_attempt()
+
+
+func _start_attempt() -> void:
+	_cancel_tackles()
+	_close_foul()
+	_hud.hide_power()
+	_kickout_pending = false
+	_opens_menu = false
+	_beat = 0.0
+	_last_pass_team = -1
+	_last_pass_passer = null
+	_phase_possession_team = -1
+	_ring_at = Vector2.INF
+	_ring.clear()
+	_ball.shooter = null
+	_ball.velocity = Vector2.ZERO
+	drill.elapsed = 0.0
+	drill.set_up()
+	_prev_ball_pos = _ball.global_position
+	_prev_ball_height = 0.0
+	_is_trying = true
+	%Verdict.text = ""
+	_show_drill()
+
+
+func _end_attempt(words: String, colour: Color, beat: float) -> void:
+	_is_trying = false
+	_beat = beat
+	_ring_at = Vector2.INF
+	%Verdict.text = "[color=#%s]%s[/color]" % [colour.to_html(false), _in_words(words)]
+	_show_drill()
+
+
+func _in_words(text: String) -> String:
+	return ControlNames.fill_in(text, (_slots[0] as PlayerInput).is_keyboard)
+
+
+func _show_drill() -> void:
+	%DrillPanel.visible = drill != null
+	if drill == null:
+		return
+	%DrillTitle.text = drill.title
+	%Aim.text = _in_words(drill.aim)
+	%Hint.text = _in_words(drill.hint if drill.hint != "" else drill.how[0])
+	%Hint.visible = streak < HINT_UNTIL   # they have it, so give them the view
+	%DrillPanel.reset_size()
+	var best := _progress.best(drill.id)
+	%Count.text = "Done %d of %d" % [done, drill.goal] if done < drill.goal else "Done %d" % done
+	%Streak.text = "In a row %d" % streak + ("   Best %d" % best if best > 0 else "")
+
+
+# ── The menu ──────────────────────────────────────────────────────────────────
+
+func _open_menu() -> void:
+	if %TrainingMenu.visible:
+		return
+	get_tree().paused = true
+	%DrillPanel.visible = false
+	%TrainingMenu.open(drills, drill, _progress, (_slots[0] as PlayerInput).is_keyboard, _opens_menu)
+
+
+func _on_training_menu_resumed() -> void:
+	get_tree().paused = false
+	_show_drill()
+	(_slots[0] as PlayerInput).release_all()   # they may have let go of a button since
+
+
+func _on_training_menu_chosen(index: int) -> void:
+	_on_training_menu_resumed()
+	open_drill(drills[index])
+
+
+# ── What happens in the match ─────────────────────────────────────────────────
+
+func _setup_wind() -> void:
+	_ball.wind = Vector2.ZERO
+
+
+func _on_ball_released(by: Node2D, kind: StringName, _direction: Vector2) -> void:
+	if _is_trying and by != null:
+		drill.on_struck(by as AIPlayer, kind)
+
+
+func _score_for_home(is_goal: bool) -> void:
+	_on_score(true, is_goal)
+
+
+func _score_for_away(is_goal: bool) -> void:
+	_on_score(false, is_goal)
+
+
+func _on_score(by_us: bool, is_goal: bool) -> void:
+	_ball.in_net = is_goal
+	if _is_trying:
+		drill.on_score(by_us, is_goal)
+
+
+func _check_out_of_bounds() -> void:
+	var carrier := _current_carrier()
+	if _is_trying and Referee.is_out(carrier.global_position if carrier != null else _ball.global_position):
+		drill.on_out()
+
+
+func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
+		positions: PackedVector2Array) -> void:
+	var contest := _high_ball
+	var outcome: HighBall.Outcome = result["outcome"]
+	super(landed, result, players, positions)
+	if _is_trying and (landed or outcome != HighBall.Outcome.NONE):
+		var index: int = result["player"]
+		drill.on_high_ball(contest, outcome, players[index] if index != -1 else null)
+
+
+## A free, by either team. There is no advantage to play: the attempt is over.
+func _blow_whistle(_event: String, _label: String, team: int, _spot: Vector2, _given: Referee.Card) -> void:
+	_foul.close()
+	if not _is_trying:
+		return
+	_audio.play(&"whistle_foul")
+	drill.on_foul(team != trainee.team)

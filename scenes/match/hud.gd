@@ -139,6 +139,14 @@ func clear_status() -> void:
 		_status_label.visible = false
 
 
+## Hide what only a match needs: the score, the clock, who has the ball and whose seat is whose.
+func hide_match_info() -> void:
+	$UIRoot/ScoreBox.visible = false
+	_clock_label.visible = false
+	_poss_label.visible = false
+	setup_player_hud([])
+
+
 ## Name the teams wherever the HUD mentions them. Call it before setup_player_hud().
 func set_team_names(home: String, away: String) -> void:
 	_team_names = [home, away]
