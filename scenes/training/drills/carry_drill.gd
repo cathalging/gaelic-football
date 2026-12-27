@@ -18,6 +18,7 @@ func _init() -> void:
 	hint = "{solo} to hop, and again to solo. Press it by the time the four dots fill"
 	how = [
 		"The dots over your player count your steps. You are allowed four, so with all four dots red, the next step is a free to the other side.",
+		"Steps only count when you are properly running: not standing, jogging or charging a kick.",
 		"Press {solo} to play the ball back to yourself and start the count again, as often as you like.",
 		"It takes turns: first a hop, which costs nothing, then a solo, which slows you for a moment.",
 	]
