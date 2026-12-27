@@ -51,7 +51,9 @@ static func after_week(career: Career, confidence_before: int) -> void:
 static func judge_season(career: Career, old_reputation: int) -> void:
 	var club := career.managed_club
 	var position := LeagueRules.position_of(career, club)
+	var honours_before := career.managers[career.seat].honours.size()
 	_add_honours(career)
+	Bainisteoir.judge_season(career, career.managers[career.seat].honours.size() - honours_before)
 	var change := clampi(club.aim_position - position, -3, 3) + (2 if position == 1 else 0)
 	if club.is_county:
 		var stages := CountyBoard.reached(career, club) - club.aim_championship
@@ -229,6 +231,9 @@ static func _means(career: Career, club: ClubData) -> String:
 static func welcome(career: Career, club: ClubData) -> String:
 	var text := "You are the new manager of %s. The board wants you to %s." % [
 			club.club_name, _aim(club)]
+	var profile := career.managers[career.seat].profile
+	if profile != null and profile.home == club.club_name:
+		text = "Welcome home. Everybody in the county knows your people, and they will all have advice for you. " + text
 	if club.is_county:
 		return text
 	return "%s\n\n%s" % [text, _means(career, club)]

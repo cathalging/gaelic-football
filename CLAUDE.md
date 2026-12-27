@@ -49,6 +49,7 @@ res://
 │   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
+│   ├── manager_creator/   #   create a bainisteoir, or change one
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── player_start/      #   create a player, or continue a Player Career
@@ -157,6 +158,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `ScoutReport`  | `systems/data/scout_report.gd` | What scouts know about one player      |
 | `ManagerData`  | `systems/data/manager_data.gd`  | One person managing a club, their inbox and dealings |
+| `ManagerProfile` | `systems/data/manager_profile.gd` | Who a manager is, and their skills |
 | `PlayerLifeData` | `systems/data/player_life_data.gd` | A Player Career's own player: plans, fame, money |
 | `PlayerCareerRecord` | `systems/data/player_career_record.gd` | How one season of theirs went |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
@@ -344,6 +346,10 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
   `Managers.is_run_by_a_person(career, club)` to know if the computer decides for a club, and tell people things
   with `Inbox.tell()` or `tell_everyone()`. A career with one manager must play exactly as if there were no others.
+- **The bainisteoir.** `ManagerData.profile` is a `ManagerProfile` (look, home, background, skills), or null for
+  somebody who hasn't said who they are. `Bainisteoir` has the rules: skills are asked about through its functions,
+  which give the ordinary value for the computer's clubs, so a skill of 0 must change nothing. `ManagerForm` is what
+  is filled in, and `ui/manager_creator/` the page, at the start of a career and in the hub.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
