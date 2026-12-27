@@ -101,10 +101,10 @@ const CHOICES: Array[Dictionary] = [
 		"does": [
 			"Players tackle carefully. They win fewer balls and give away hardly any frees.",
 			"Players tackle as usual.",
-			"Players go in hard. They win more balls and give away more frees.",
+			"Players go in hard. They win more balls, and risk more frees.",
 		],
 		"values": {
-			"tackle_bite": [0.8, 1.0, 1.25],
+			"tackle_bite": [0.75, 1.0, 1.4],
 		},
 	},
 	{
@@ -125,12 +125,12 @@ const CHOICES: Array[Dictionary] = [
 		"group": 0,
 		"options": ["Short", "Mixed", "Long"],
 		"does": [
-			"Your goalkeeper looks for a free player close by and only goes long if there is none.",
+			"Most kickouts go to a free player close by. If there is none, they still go long.",
 			"Half your kickouts go long and half go to a free player.",
-			"Your goalkeeper drives nearly every kickout to midfield, for whoever wins it.",
+			"Most kickouts are driven to midfield, for whoever wins them.",
 		],
 		"values": {
-			"long_kickouts": [0.1, 0.5, 0.9],
+			"long_kickouts": [0.3, 0.5, 0.7],
 		},
 	},
 ]

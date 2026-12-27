@@ -64,6 +64,14 @@ func _check_choices() -> void:
 		_check("the middle of %s is how the game plays by itself" % choice["name"], is_usual)
 		_check("%s says what each option does" % choice["name"], choice["does"].size() == 3
 				and i in TacticsChoices.IN_ORDER)
+		for option in [0, 2]:
+			_check("%s, option %d, has been measured" % [choice["name"], option],
+					TacticsEffects.MEASURED.has("choice %d %d" % [i, option]))
+	for numbers: Array in TacticsEffects.MEASURED.values():
+		_check("every number is measured", numbers.size() == TacticsEffects.NUMBERS.size())
+	var gain := TacticsEffects.of_choice(8, 0)
+	_check("short kickouts are kept more often", gain.any(func(e: TacticsEffects.Effect) -> bool:
+		return "kickouts" in e.text and e.text.begins_with("+") and e.good == 1))
 
 
 ## What a team is told to do has to show in the numbers of a match.

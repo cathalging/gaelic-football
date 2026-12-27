@@ -15,6 +15,8 @@ extends RefCounted
 ## Fully deterministic: pure geometry, no randomness — pitch extents come from
 ## PitchGeometry so the field size has one source of truth.
 
+const SWARM_SPEED := 1.0  # extra speed in getting ready to tackle, at a double_up of 1
+
 # Carrier context-steering — a fan of candidate headings is scored by forward progress
 # minus the danger of bodies in that lane, and the best lane is driven, so the carrier
 # arcs around defenders toward open ground instead of running into them.
@@ -241,6 +243,12 @@ static func cover_position(carrier_pos: Vector2, own_goal: Vector2, side: float,
 	var stay := 1.0 - double_up
 	return carrier_pos + goalside * lerpf(COVER_DEPTH, COVER_DEPTH_NEAR_GOAL, near) * stay \
 			+ Vector2(-goalside.y, goalside.x) * side * lerpf(COVER_WIDTH, 0.0, near) * stay
+
+
+## How much faster an AI is ready to tackle another AI when their team sends a second player in
+## (TacticsData.double_up): there is less room to turn away into. 1 for teams that don't.
+static func swarm_rate(double_up: float) -> float:
+	return 1.0 + double_up * SWARM_SPEED
 
 
 ## The zonal slot for a player whose formation home is `home_position`, with the whole

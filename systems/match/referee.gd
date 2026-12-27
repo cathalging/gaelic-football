@@ -36,7 +36,7 @@ const AI_TACKLE_CHANCE  := 0.05   # per-frame chance an in-range defender commit
 const AI_PERFECT_CHANCE := 0.30   # roll < this               → clean steal
 const AI_SUCCESS_CHANCE := 0.65   # roll < this (and ≥ above) → knock loose; else fail
 const AI_FOUL_FRONT     := 0.06   # chance a failed front/side tackle is a foul
-const FOUL_BITE         := 4.0    # how sharply fouls rise with TacticsData.tackle_bite
+const FOUL_BITE         := 10.0   # how sharply fouls rise with TacticsData.tackle_bite
 const AI_FOUL_BEHIND    := 0.20   # chance a failed behind tackle is a foul
 # A foul knocks the carrier over and the ball out of their hands, unless they stay on
 # their feet and keep it. Nobody rides a tackle from behind.

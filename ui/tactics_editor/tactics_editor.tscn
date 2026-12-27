@@ -59,11 +59,42 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 24
 
-[node name="Board" parent="BoardPage" instance=ExtResource("board")]
+[node name="BoardSide" type="VBoxContainer" parent="BoardPage"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Board" parent="BoardPage/BoardSide" instance=ExtResource("board")]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(700, 0)
 size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Tests" type="HBoxContainer" parent="BoardPage/BoardSide"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 112)
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="ShapeEffects" type="VBoxContainer" parent="BoardPage/BoardSide/Tests"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+script = ExtResource("effects")
+heading = "This formation in test matches:"
+most = 3
+side_by_side = false
+
+[node name="DutyEffects" type="VBoxContainer" parent="BoardPage/BoardSide/Tests"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+script = ExtResource("effects")
+heading = "This role, given to the whole line:"
+most = 3
+side_by_side = false
 
 [node name="Side" type="VBoxContainer" parent="BoardPage"]
 layout_mode = 2
@@ -91,13 +122,6 @@ layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="ShapeEffects" type="GridContainer" parent="BoardPage/Side/FormationSide"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/h_separation = 20
-columns = 2
-script = ExtResource("effects")
-
 [node name="Player" type="Label" parent="BoardPage/Side/FormationSide"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -118,18 +142,6 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
-
-[node name="DutyEffects" type="GridContainer" parent="BoardPage/Side/FormationSide"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/h_separation = 20
-columns = 2
-script = ExtResource("effects")
-
-[node name="Marks" type="Label" parent="BoardPage/Side/FormationSide"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"SmallLabel"
 
 [node name="RunsSide" type="VBoxContainer" parent="BoardPage/Side"]
 unique_name_in_owner = true
@@ -232,8 +244,8 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[connection signal="picked" from="BoardPage/Board" to="." method="_on_board_picked"]
-[connection signal="moved" from="BoardPage/Board" to="." method="_on_board_moved"]
+[connection signal="picked" from="BoardPage/BoardSide/Board" to="." method="_on_board_picked"]
+[connection signal="moved" from="BoardPage/BoardSide/Board" to="." method="_on_board_moved"]
 [connection signal="changed" from="BoardPage/Side/FormationSide/Duty" to="." method="_on_duty_changed"]
 [connection signal="changed" from="BoardPage/Side/RunsSide/Who" to="." method="_on_who_changed"]
 [connection signal="changed" from="BoardPage/Side/RunsSide/Start" to="." method="_on_start_changed"]
