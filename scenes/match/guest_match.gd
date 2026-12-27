@@ -433,6 +433,11 @@ func _place_wanted(own: AIPlayer) -> Vector2:
 	return Vector2.INF
 
 
+func _target_done(seat: PlayerInput) -> int:
+	var i := _slots.find(seat)
+	return _snapshots[0].seats[i].target_done if i < _snapshots[0].seats.size() else 0
+
+
 func _update_power_bar_shown(shot: MatchSnapshot) -> void:
 	if shot.is_live or _is_taking(shot):
 		_update_power_bar()

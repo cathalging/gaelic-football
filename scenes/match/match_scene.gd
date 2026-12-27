@@ -2851,12 +2851,16 @@ func _update_hud_indicators() -> void:
 func _show_targets() -> void:
 	for i in _slots.size():
 		var seat := _slots[i] as PlayerInput
-		if seat.target == MatchTargets.Kind.NONE or seat.controlled == null or (seat.controlled as AIPlayer).is_puppet:
+		if seat.target == MatchTargets.Kind.NONE or seat.controlled == null:
 			continue
-		var done := MatchTargets.done(seat.target, (seat.controlled as AIPlayer).stats)
+		var done := _target_done(seat)
 		var is_met := done >= seat.target_amount
 		_hud.set_target(i, "%s: %s" % [MatchTargets.text(seat.target, seat.target_amount),
 				"done!" if is_met else "%d so far" % done], is_met)
+
+
+func _target_done(seat: PlayerInput) -> int:
+	return MatchTargets.done(seat.target, (seat.controlled as AIPlayer).stats)
 
 
 # ── Slow-motion goal replay ──────────────────────────────────────────────────────
@@ -3025,4 +3029,6 @@ func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
 	out.solo_slow  = ai._solo_slow
 	if slot.player_id != 0 and slot.is_away:
 		out.place = _place_wanted(ai)
+	if slot.target != MatchTargets.Kind.NONE:
+		out.target_done = _target_done(slot)
 	return out

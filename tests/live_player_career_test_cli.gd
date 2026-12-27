@@ -72,7 +72,12 @@ func _start_one(career: Career) -> void:
 		called[0] = called[0] or bens.calling > 0.0
 		return called[0]))
 	_leave_note("called", "")
+	bens.stats.points += 9
+	bens.stats.assists += 9
+	bens.stats.passes_completed += 20
+	bens.stats.catches += 9
 	await create_timer(0.7).timeout
+	bens.stats.points -= 9
 
 	# Ben goes off, then Ann too.
 	var squad: MatchSquad = scene._squads[bens.team]
@@ -157,6 +162,10 @@ func _play_with_dara(career: Career) -> void:
 	_check("left early, it doesn't count", not _careers.managed_fixture().played and not _careers._meetings.is_any_on())
 
 
+func _target_text(scene: Node, seat: int) -> String:
+	return (scene.get_node("HUD")._player_panels[seat]["target"] as Label).text
+
+
 func _own(scene: Node, seat: int) -> PlayerData:
 	return scene._slots[seat].controlled.data if scene._slots[seat].controlled != null else null
 
@@ -222,8 +231,11 @@ func _be_ben() -> void:
 	_check("Ben has his own player", _own(scene, 1).display_name == "Ben Murphy" and scene._seat_number == 1)
 	_check("and the camera is close to him", is_equal_approx(scene._camera.zoom.x, scene.OWN_PLAYER_ZOOM) and scene._place_guides.size() == 1)
 	await _picture("live-player-guest")
+	var asked := scene._slots[1] as PlayerInput
+	_check("his target is on show", asked.target != MatchTargets.Kind.NONE and asked.target_amount > 0
+			and "so far" in _target_text(scene, 1))
 	_key(KEY_S, true)
-	var from: Vector2 = scene._slots[1].controlled.global_position
+	var from: Vector2 = asked.controlled.global_position
 	_check("he runs", await _until(func() -> bool: return scene._slots[1].controlled.global_position.y > from.y + 50.0))
 	_key(KEY_S, false)
 	await _until(func() -> bool: return _has_note("call"))
@@ -235,6 +247,7 @@ func _be_ben() -> void:
 		await _frames(4)
 		is_called = is_called or (scene._slots[1].controlled != null and scene._slots[1].controlled.calling > 0.0)
 	_check("he sees himself call", is_called)
+	_check("and how far he has got", await _until(func() -> bool: return "done" in _target_text(scene, 1)))
 	await _until(func() -> bool: return _has_note("ben-off"))
 	_check("taken off, he watches", await _until(func() -> bool: return scene._slots[1].controlled == null)
 			and is_equal_approx(scene._camera.zoom.x, scene._usual_zoom) and not scene.get_node("%WatchBar").visible)

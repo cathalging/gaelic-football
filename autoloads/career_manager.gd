@@ -1085,7 +1085,9 @@ func _start_meeting(m: Meetings.Meeting) -> void:
 			seat.peer = number
 			seat.person = Managers.called(person)
 			seat.team = team
-			seat.player_id = person.player.id if person.player != null else 0
+			if person.player != null:
+				seat.player_id = person.player.id
+				MatchTargets.fill_in(active_career, seat)
 			config.slots.append(seat)
 	_invite(null)
 	var line := _session.start_match(config, peers, names)
