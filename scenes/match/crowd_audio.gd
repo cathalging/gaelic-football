@@ -27,6 +27,10 @@ const FALL := 0.35          # … and lost: a crowd takes longer to settle
 const REST_BETWEEN := 1.2   # seconds before another small reaction, so they don't pile up
 const NEAR_MISS := 2.5      # a wide within this many goal half-widths of the centre is close
 
+## This was shown or heard, so that a computer that only shows the match can do the same (see
+## MatchBroadcast.CUES).
+signal cued(what: StringName, args: Array)
+
 ## How worked up the crowd is, 0 to 1.
 var tension := 0.0
 
@@ -53,6 +57,7 @@ func follow(ball: Ball) -> void:
 
 ## `team` scored: a goal, or else a point.
 func react_score(team: int, is_goal: bool) -> void:
+	cued.emit(&"react_score", [team, is_goal])
 	var support := 0.0 if team == 0 else AWAY_LEVEL
 	_react(&"crowd_goal" if is_goal else &"crowd_point", support, true)
 	tension = 1.0 if is_goal else maxf(tension, 0.6)
@@ -60,11 +65,13 @@ func react_score(team: int, is_goal: bool) -> void:
 
 ## A save.
 func react_near_miss() -> void:
+	cued.emit(&"react_near_miss", [])
 	_react(&"crowd_ooh")
 
 
 ## A shot went wide, crossing the end line at `y`.
 func react_wide(y: float) -> void:
+	cued.emit(&"react_wide", [y])
 	if absf(y) <= PitchGeometry.GOAL_HW * NEAR_MISS:
 		_react(&"crowd_ooh")
 	else:
@@ -73,11 +80,13 @@ func react_wide(y: float) -> void:
 
 ## A foul.
 func react_foul() -> void:
+	cued.emit(&"react_foul", [])
 	_react(&"crowd_groan")
 
 
 ## Half time or full time.
 func react_break() -> void:
+	cued.emit(&"react_break", [])
 	_react(&"crowd_applause", 0.0, true)
 
 

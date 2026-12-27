@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/match/MatchScene.tscn" id="1_match"]
+[ext_resource type="Script" path="res://scenes/match/guest_match.gd" id="2_guest"]
+
+; The match scene as it is, with another script in charge of it.
+[node name="GuestMatch" instance=ExtResource("1_match")]
+script = ExtResource("2_guest")

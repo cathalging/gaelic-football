@@ -1,0 +1,188 @@
+class_name MatchBroadcast
+extends Node
+## MatchBroadcast — sends the match running here to the other computers it is played from, and
+## gives what people press there to their seats. GuestMatch is the other end.
+##
+## Every step it sends a MatchSnapshot, which may get lost. What happens once, such as a sound or
+## a message on the HUD, goes as a cue, which always arrives, with the step it belongs to. A new
+## way to show something needs its method in CUES and a `cued` signal where it is done.
+##
+## What is said, by the "is" of the message:
+##   guest to host: ready, hold; and packets of InputFrames
+##   host to guest: cue, line_up, held, go, full_time, over; and packets of MatchSnapshots
+
+## Node in the match scene → what a cue can ask of it.
+const CUES: Dictionary[String, Array] = {
+	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card"],
+	"MatchAudio": [&"play"],
+	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break"],
+	"Crowd": [&"cheer"],
+	"BroadcastCamera": [&"add_shake"],
+}
+## Longest to wait for a computer that is still loading.
+const LOADING_SECONDS := 20.0
+
+var _scene: Node2D
+var _line: MatchLine
+var _step := 0
+## Who has the match stopped, and whether it is because they are still loading.
+var _holds: Dictionary[int, bool] = {}
+var _is_over := false
+
+
+func _init(scene: Node2D, line: MatchLine) -> void:
+	_scene = scene
+	_line = line
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	process_physics_priority = 999   # at the end of the step, before the next frames are taken
+	for node_name in CUES:
+		_scene.get_node(node_name).connect(&"cued", _on_cued.bind(node_name))
+	_line.heard.connect(_on_heard)
+	_line.fast_heard.connect(_on_frames)
+	_line.dropped.connect(_on_dropped)
+	var listener := PauseListener.new()
+	listener.pressed.connect(func() -> void:
+		if not _scene.get_node("%MatchMenu").visible:
+			_scene._open_menu())
+	add_child(listener)
+	for peer in _line.others:
+		_holds[peer] = true
+	if not _holds.is_empty():
+		_stop()
+		get_tree().create_timer(LOADING_SECONDS).timeout.connect(_give_up_waiting)
+
+
+func _physics_process(_delta: float) -> void:
+	if get_tree().paused:
+		return
+	_step += 1
+	for slot: PlayerInput in _scene._slots:
+		if slot is FrameInput:
+			(slot as FrameInput).step = _step
+	var speed := maxi(roundi(Engine.time_scale), 1)
+	if _step % speed == 0:
+		var shot: MatchSnapshot = _scene.snapshot()
+		shot.step = _step
+		shot.speed = speed
+		_line.send_fast_to_all(shot.to_bytes())
+		_line.flush()
+
+
+# ── Stopping and starting ─────────────────────────────────────────────────────
+
+## Somebody opens their menu, or closes it. The match runs while nobody holds it.
+func hold(peer: int, on: bool) -> void:
+	if on:
+		_holds[peer] = false
+	else:
+		_holds.erase(peer)
+	if _holds.is_empty():
+		if get_tree().paused:
+			_line.send_all({"is": "go"})
+			_scene.get_node("HUD").hide_pause()
+			_scene.carry_on()
+	else:
+		_stop()
+
+
+func _stop() -> void:
+	get_tree().paused = true
+	var text := _why_stopped()
+	_scene.get_node("HUD").show_pause(text)
+	var report := CareerStore.pack(_scene._report())
+	for peer in _line.others:
+		_line.send(peer, {"is": "held", "why": text, "yours": _holds.get(peer, true) == false,
+				"score": _scene._score_line()}, report)
+
+
+func _why_stopped() -> String:
+	var loading: Array[String] = []
+	var in_menu: Array[String] = []
+	for peer in _holds:
+		if peer != MatchLine.HOST:
+			(loading if _holds[peer] else in_menu).append(_line.others.get(peer, "?"))
+		else:
+			in_menu.append(_host_name())
+	if not loading.is_empty():
+		return "Waiting for %s" % " and ".join(loading)
+	return "Paused by %s" % " and ".join(in_menu)
+
+
+func _host_name() -> String:
+	for seat in GameManager.match_config.slots:
+		if seat.peer == MatchLine.HOST and seat.person != "":
+			return seat.person
+	return "the host"
+
+
+func _give_up_waiting() -> void:
+	for peer in _holds.keys():
+		if _holds[peer]:
+			hold(peer, false)
+
+
+# ── Telling ───────────────────────────────────────────────────────────────────
+
+func _on_cued(what: StringName, args: Array, node_name: String) -> void:
+	# The reason for a stop is sent with it, and is true at once.
+	if not get_tree().paused:
+		_line.send_all({"is": "cue", "step": _step + 1, "of": node_name, "do": what, "with": args})
+
+
+## Who is in each place now, after a substitution.
+func tell_line_up() -> void:
+	var teams: Array[Array] = []
+	for squad: MatchSquad in _scene._squads:
+		teams.append(squad.players.map(func(p: PlayerData) -> int: return p.id))
+	_line.send_all({"is": "line_up", "step": _step + 1, "teams": teams})
+
+
+func tell_full_time(result: Dictionary) -> void:
+	_is_over = true
+	_line.send_all({"is": "full_time", "score": _scene._score_line()}, CareerStore.pack(result["report"]))
+
+
+## The host leaves, so the match is over for everybody.
+func finish() -> void:
+	if not _is_over:
+		_line.send_all({"is": "over"})
+
+
+# ── Hearing ───────────────────────────────────────────────────────────────────
+
+func _on_heard(peer: int, message: Dictionary, _text: String) -> void:
+	if not _line.others.has(peer) or _is_over:
+		return
+	match message.get("is"):
+		"ready":
+			if _holds.get(peer, false):
+				hold(peer, false)
+		"hold":
+			hold(peer, message.get("on") == true)
+
+
+func _on_frames(peer: int, data: PackedByteArray) -> void:
+	for slot in _seats_of(peer):
+		slot.take(InputFrame.read_all(data))
+
+
+func _on_dropped(peer: int) -> void:
+	var gone: Array[String] = []
+	for slot in _seats_of(peer):
+		gone.append(slot.label)
+		_scene.remove_seat(slot)
+	if _is_over:
+		return
+	hold(peer, false)
+	_scene.get_node("HUD").show_event("%s has gone\nThe computer takes over" % " and ".join(gone), 4.0)
+
+
+func _seats_of(peer: int) -> Array[FrameInput]:
+	var out: Array[FrameInput] = []
+	for slot: PlayerInput in _scene._slots:
+		if slot is FrameInput and slot.peer == peer:
+			out.append(slot)
+	return out

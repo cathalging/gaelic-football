@@ -2,6 +2,10 @@ class_name HUD
 extends CanvasLayer
 ## Match HUD — score, clock, power bar. Step dots are drawn by player nodes.
 
+## This was shown or heard, so that a computer that only shows the match can do the same (see
+## MatchBroadcast.CUES).
+signal cued(what: StringName, args: Array)
+
 @onready var _home_label:  Label       = %HomeLabel
 @onready var _away_label:  Label       = %AwayLabel
 @onready var _power_bar:   ProgressBar = %PowerBar
@@ -40,6 +44,9 @@ const POWER_STAGE_ENDS: Array[float] = [KickPower.RISKY_FROM, KickPower.WILD_FRO
 const C_POWER_STAGES: Array[Color] = [
 	Color(0.36, 0.80, 0.36), Color(1.0, 0.72, 0.10), Color(0.92, 0.25, 0.20),
 ]
+
+var _is_pause_shown := false
+var _status_before := ""
 
 var _event_count := 0   # event messages shown so far
 
@@ -130,13 +137,32 @@ func _setup_status_label() -> void:
 ## Unlike show_event it does not auto-hide — call clear_status() to remove it.
 func set_status(text: String) -> void:
 	if _status_label:
+		if not _status_label.visible or _status_label.text != text:
+			cued.emit(&"set_status", [text])
 		_status_label.text    = text
 		_status_label.visible = true
 
 
 func clear_status() -> void:
-	if _status_label:
+	if _status_label and _status_label.visible:
 		_status_label.visible = false
+		cued.emit(&"clear_status", [])
+
+
+## Say why the match is stopped, in place of the banner, until hide_pause().
+func show_pause(text: String) -> void:
+	if not _is_pause_shown:
+		_is_pause_shown = true
+		_status_before = _status_label.text if _status_label.visible else ""
+	_status_label.text    = text
+	_status_label.visible = true
+
+
+func hide_pause() -> void:
+	if _is_pause_shown:
+		_is_pause_shown = false
+		_status_label.text    = _status_before
+		_status_label.visible = _status_before != ""
 
 
 ## Name the teams wherever the HUD mentions them. Call it before setup_player_hud().
@@ -158,6 +184,7 @@ func set_team_colors(home: Color, away: Color) -> void:
 func update_score(home_g: int, home_p: int, away_g: int, away_p: int) -> void:
 	_home_label.text = "%d-%02d" % [home_g, home_p]
 	_away_label.text = "%d-%02d" % [away_g, away_p]
+	cued.emit(&"update_score", [home_g, home_p, away_g, away_p])
 
 
 ## Update the match clock label.  text format: "H1  28:47"
@@ -200,6 +227,7 @@ func hide_power() -> void:
 
 ## Flash a short event message (score, foul, wide, etc.) then auto-hide.
 func show_event(text: String, duration: float = 2.0) -> void:
+	cued.emit(&"show_event", [text, duration])
 	_event_label.text    = text
 	_event_label.visible = true
 	_event_count += 1
@@ -318,6 +346,7 @@ func _setup_card() -> void:
 func show_card(is_red: bool) -> void:
 	if _card_rect == null:
 		return
+	cued.emit(&"show_card", [is_red])
 	_card_rect.color   = Color(0.85, 0.15, 0.15) if is_red else Color(0.95, 0.82, 0.18)
 	_card_rect.visible = true
 	if _card_tween and _card_tween.is_valid():
