@@ -140,13 +140,11 @@ static func after_week(career: Career) -> void:
 	var f := LeagueRules.club_fixture(career, club, career.current_round)
 	if f == null or not f.played:
 		return
-	var margin := LeagueRules.home_total(f) - LeagueRules.away_total(f)
-	if f.away == club:
-		margin = -margin
+	var outcome := LeagueRules.outcome(f, club)
 	var manager := career.managers[career.seat]
-	manager.won += int(margin > 0)
-	manager.drawn += int(margin == 0)
-	manager.lost += int(margin < 0)
+	manager.won += int(outcome > 0)
+	manager.drawn += int(outcome == 0)
+	manager.lost += int(outcome < 0)
 
 
 ## Points for a finished season: one for the experience, one for each of the board's targets met and
