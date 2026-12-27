@@ -26,6 +26,10 @@ const PANNING := 0.7           # how far sounds move to one side
 const POST_CLIP := 6.0         # px from the centre of a post or the bar that strikes it
 const POST_TOP  := 110.0       # height the uprights are heard up to
 
+## This was shown or heard, so that a computer that only shows the match can do the same (see
+## MatchBroadcast.CUES).
+signal cued(what: StringName, args: Array)
+
 var _players: Dictionary = {}  # sound → AudioStreamPlayer or AudioStreamPlayer2D
 var _ball: Ball = null
 var _last_pos := Vector2.ZERO
@@ -60,6 +64,7 @@ func follow(ball: Ball) -> void:
 
 ## Play `sound` (a key of LEVELS) at the ball. `strength` runs from 0 to 1.
 func play(sound: StringName, strength: float = 1.0) -> void:
+	cued.emit(&"play", [sound, strength])
 	var player: Node = _players[sound]
 	if player is AudioStreamPlayer2D and _ball != null:
 		(player as AudioStreamPlayer2D).global_position = PitchProjection.ground(_ball.global_position)
@@ -71,7 +76,7 @@ func _physics_process(_delta: float) -> void:
 	if _ball == null:
 		return
 	var pos := _ball.global_position
-	if _ball.ball_state == Ball.State.FLYING and not _ball.replay_frozen \
+	if _ball.ball_state == Ball.State.FLYING and not _ball.replay_frozen and not _ball.is_puppet \
 			and strikes_frame(_last_pos, _last_height, pos, _ball.height):
 		play(&"post", clampf(_ball.velocity.length() / 500.0, 0.3, 1.0))
 	_last_pos = pos

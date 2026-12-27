@@ -9,7 +9,7 @@ extends SceneTree
 ## They only meet through the career, and through notes, where each leaves the other a word or a
 ## copy of its career to compare.
 
-const PATIENCE := 60_000
+var _patience := 60_000   # milliseconds to wait for the other side
 
 # A test that extends this one has its own, so that both can run at once.
 var _save := "user://sharing_test.json"
@@ -336,7 +336,7 @@ func _clear_notes() -> void:
 
 ## Wait for something the other side does. Returns false if it never happens.
 func _until(happened: Callable) -> bool:
-	var stop := Time.get_ticks_msec() + PATIENCE
+	var stop := Time.get_ticks_msec() + _patience
 	while Time.get_ticks_msec() < stop:
 		if happened.call():
 			return true

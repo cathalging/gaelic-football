@@ -215,6 +215,8 @@ var _both_managed := false   # the menu can go between two managers' teams
 var _kits: Array[Array] = []   # home then away: outfield, goalkeeper
 ## Who is on the pitch and the bench, how tired they are and each team's tactics (home, away).
 var _squads: Array[MatchSquad] = []
+## Sends the match to the other computers it is played from, or null if there are none.
+var _live: MatchBroadcast = null
 var _watched := false   # a manager is watching, and the AI plays for both teams
 
 
@@ -308,6 +310,14 @@ func _ready() -> void:
 	_camera.ball = _ball
 	_camera.make_current()
 	_camera.global_position = PitchProjection.ground(_ball.global_position)
+	_connect_computers()
+
+
+## In a match played from several computers, let the others follow it.
+func _connect_computers() -> void:
+	if GameManager.match_line != null:
+		_live = MatchBroadcast.new(self, GameManager.match_line)
+		add_child(_live)
 
 
 ## Pick a steady match wind from the seeded RNG and tell the ball about it. Drawn
@@ -340,6 +350,9 @@ func _open_menu() -> void:
 	get_tree().paused = true
 	var warning := "" if GameManager.career_mode == GameManager.CareerMode.NONE \
 			else "This match won't count. Press again to leave."
+	if _live != null:
+		_live.hold(MatchLine.HOST, true)
+		warning = "This ends the match for everybody. Press again to leave."
 	%MatchMenu.open(_score_line(), warning, _report(), _team_colors)
 	_show_managed_team()
 
@@ -359,6 +372,14 @@ func _on_other_team_requested() -> void:
 
 
 func _on_menu_closed() -> void:
+	if _live != null:
+		_live.hold(MatchLine.HOST, false)   # which carries on once nobody holds it
+	else:
+		carry_on()
+
+
+## Start again after a pause.
+func carry_on() -> void:
 	get_tree().paused = false
 	for s in _slots:
 		(s as PlayerInput).release_all()   # they may have let go of a button since
@@ -368,6 +389,8 @@ func _on_menu_closed() -> void:
 
 func _leave() -> void:
 	get_tree().paused = false
+	if _live != null:
+		_live.finish()
 	GameManager.leave_match()
 
 
@@ -595,6 +618,8 @@ func _make_changes() -> void:
 					event.other_name.get_slice(" ", 1)])
 		if not news.is_empty():
 			_hud.show_event("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)], 3.5)
+	if _live != null:
+		_live.tell_line_up()
 	_seat_own_players()
 
 
@@ -617,12 +642,14 @@ func _setup_slots() -> void:
 	var used := {0: 0, 1: 0}   # next start-slot index per team
 	for i in cfg.slots.size():
 		var slot_data: MatchPlayerSlot = cfg.slots[i]
-		var pi := PlayerInput.new()
+		var pi := _make_input(slot_data)
+		pi.peer          = slot_data.peer
+		pi.any_device    = slot_data.any_device
 		pi.is_keyboard   = slot_data.is_keyboard
 		pi.device        = slot_data.device_id
 		pi.team          = slot_data.team
 		pi.marker_color  = SEAT_COLORS[i % SEAT_COLORS.size()]
-		pi.label         = "P%d" % (i + 1)
+		pi.label         = slot_data.person if slot_data.person != "" else "P%d" % (i + 1)
 		pi.player_id     = slot_data.player_id
 		add_child(pi)
 		if pi.player_id != 0:
@@ -637,6 +664,21 @@ func _setup_slots() -> void:
 		_assign(pi, roster[slot_idx] as AIPlayer)
 		_slots.append(pi)
 	_seat_own_players()
+	_hud.setup_player_hud(_slots)
+
+
+func _make_input(seat: MatchPlayerSlot) -> PlayerInput:
+	var is_here := GameManager.match_line == null or seat.peer == GameManager.match_line.me
+	var out := PlayerInput.new() if is_here else FrameInput.new()
+	out.is_away = not is_here
+	return out
+
+
+## Someone's computer has gone: the AI takes over their player.
+func remove_seat(slot: PlayerInput) -> void:
+	_release(slot)
+	_slots.erase(slot)
+	slot.queue_free()
 	_hud.setup_player_hud(_slots)
 
 
@@ -995,6 +1037,10 @@ func _on_tackle_pressed(slot: PlayerInput) -> void:
 	if victim == null or victim.is_shielded():
 		return
 	var chance := defender.tackle_chance(victim)
+	var phase := defender.tackle_phase(victim)
+	if slot is FrameInput:   # go by what was on their screen
+		phase  = (slot as FrameInput).tackle_seen()[0]
+		chance = (slot as FrameInput).tackle_seen()[1]
 	if chance == TackleRules.Chance.NONE:
 		if defender.global_position.distance_to(victim.global_position) <= TackleRules.MISTIME_RANGE:
 			_mistime_tackle(defender, victim)
@@ -1002,7 +1048,7 @@ func _on_tackle_pressed(slot: PlayerInput) -> void:
 	_lunger        = defender
 	_lunge_victim  = victim
 	_lunge_outcome = chance
-	_lunge_phase   = defender.tackle_phase(victim)
+	_lunge_phase   = phase
 	defender.lunge_at(victim)
 	victim.apply_stun(TackleRules.LUNGE_TIME + 0.1)
 
@@ -1064,6 +1110,9 @@ func _cancel_tackles() -> void:
 	_end_windup()
 	for t in _all_players():
 		(t as AIPlayer).ring_phase = TackleRules.Phase.NONE
+	for s in _slots:
+		if s is FrameInput:
+			(s as FrameInput).forget_tackles()
 
 
 ## Show the ring on the carrier. With several people defending, the most advanced one shows.
@@ -1071,6 +1120,9 @@ func _update_tackle_ring() -> void:
 	for t in _all_players():
 		(t as AIPlayer).ring_phase = TackleRules.Phase.NONE
 	var carrier := _current_carrier()
+	for s in _slots:
+		if s is FrameInput:
+			_remember_tackle(s as FrameInput, carrier)
 	if carrier == null:
 		return
 	if carrier == _lunge_victim:
@@ -1086,6 +1138,14 @@ func _update_tackle_ring() -> void:
 	if best != null:
 		carrier.ring_phase = best.tackle_phase(carrier)
 		carrier.ring_fill  = minf(best._tackle_ring, 1.0)
+
+
+func _remember_tackle(slot: FrameInput, carrier: AIPlayer) -> void:
+	var defender := slot.controlled as AIPlayer
+	if carrier == null or defender == null or defender.team == carrier.team:
+		slot.remember_tackle(TackleRules.Phase.NONE, TackleRules.Chance.NONE)
+	else:
+		slot.remember_tackle(defender.tackle_phase(carrier), defender.tackle_chance(carrier))
 
 
 ## White first, then gold, then the fullest ring.
@@ -1118,7 +1178,7 @@ func _ai_tackles(delta: float) -> void:
 		if victim.is_human_controlled:
 			_windup_defender = d
 			_windup_victim   = victim
-			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * _difficulty.tackle_warning
+			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * _difficulty.tackle_warning + victim.input.lag
 		else:
 			_ai_attempt_tackle(d, victim)
 		return
@@ -1199,6 +1259,11 @@ func _update_high_ball() -> void:
 	if not landed and not _high_ball.is_open():
 		return
 	var players := _all_players()
+	_high_ball.patience = 0.0
+	for s in _slots:
+		var going := (s as PlayerInput).controlled as AIPlayer
+		if going != null and s not in _contest_pressed and _high_ball.in_reach(going.global_position):
+			_high_ball.patience = maxf(_high_ball.patience, (s as PlayerInput).lag)
 	var positions := PackedVector2Array()
 	var able := PackedInt32Array()
 	var ai_able := PackedInt32Array()
@@ -1272,7 +1337,7 @@ func _on_contest_pressed(slot: PlayerInput, punch: bool) -> void:
 	var player := slot.controlled as AIPlayer
 	if player == null or not player.can_pick_up() or slot in _contest_pressed:
 		return
-	if _high_ball.press(_all_players().find(player), punch):
+	if _high_ball.press(_all_players().find(player), punch, slot.lag):
 		_contest_pressed.append(slot)
 		player.leap(punch)
 		player.catch_on = false
@@ -1954,6 +2019,8 @@ func _finish() -> void:
 	# records it; in Quick Play nobody does.
 	var result := _build_result()
 	var report: MatchReport = result["report"]
+	if _live != null:
+		_live.tell_full_time(result)
 	MatchEngine.report_play_result(result)
 	_cancel_tackles()
 	_halftime_pause = true
@@ -1970,7 +2037,7 @@ func _update_power_bar() -> void:
 	# (only one player ever charges at a time with a single ball).
 	for s in _slots:
 		var c := (s as PlayerInput).controlled as AIPlayer
-		if c == null:
+		if c == null or (s as PlayerInput).is_away:
 			continue
 		var p := c.windup_power()
 		if p >= 0.0:
@@ -1987,12 +2054,17 @@ func _update_place_guides(delta: float) -> void:
 
 
 func _update_place_guide(guide: PlaceGuide, own: AIPlayer, delta: float) -> void:
-	var place := own.place_to_be() if own != null and _play_state == Play.LIVE \
-			and not _halftime_pause and not Referee.is_out(_ball.global_position) else Vector2.INF
+	var place := _place_wanted(own)
 	if place.is_finite():
 		guide.show_place(own.global_position, place, own.marker_color, delta)
 	else:
 		guide.clear()
+
+
+## Where somebody's own player is needed, or Vector2.INF.
+func _place_wanted(own: AIPlayer) -> Vector2:
+	return own.place_to_be() if own != null and _play_state == Play.LIVE \
+			and not _halftime_pause and not Referee.is_out(_ball.global_position) else Vector2.INF
 
 
 ## Show where the ball is going: for a human carrier, the kick they would make now; for a
@@ -2036,6 +2108,9 @@ func _update_kick_preview() -> void:
 	else:
 		lost = forecast.result == KickForecast.WIDE
 	kicker.forecast_receiver = null if lost else receiver
+	if kicker.input.is_away:   # their aim is for their own screen
+		_kick_preview.clear()
+		return
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
 			kick["spread"], kick["committed"])
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
@@ -2638,3 +2713,64 @@ func _report() -> MatchReport:
 func _score_line() -> String:
 	return "%s %d-%02d : %d-%02d %s" % [_home_club.club_name, _home_goals, _home_points,
 			_away_goals, _away_points, _away_club.club_name]
+
+
+# ── For other computers ───────────────────────────────────────────────────────
+
+## All that is on show at the end of this step, for MatchBroadcast to send.
+func snapshot() -> MatchSnapshot:
+	var out := MatchSnapshot.new()
+	out.is_replay  = _play_state == Play.REPLAY
+	out.is_live    = _play_state == Play.LIVE and not _halftime_pause
+	out.half       = _half
+	out.clock      = _match_time
+	out.ball_position = _ball.global_position
+	out.ball_height   = _ball.height
+	out.ball_velocity = _ball.velocity
+	out.ball_climb    = _ball.vertical_speed
+	out.ball_state    = _ball.ball_state
+	out.ball_held     = _ball.replay_held if _ball.replay_frozen else _ball.ball_state == Ball.State.CARRIED
+	out.is_shot       = _ball.shooter != null
+	out.last_touch    = _ball.last_touch_team
+	out.is_high_ball  = _high_ball != null
+	out.official_position = _official.global_position
+	out.official_pose     = _official.pack()
+	var players := _all_players()
+	for i in players.size():
+		var ai := players[i] as AIPlayer
+		if ai.is_carrying:
+			out.carrier = i
+			out.ring_fill = ai.ring_fill
+		out.positions.append(ai.global_position)
+		out.facings.append(ai.facing.angle())
+		out.poses.append(ai.recorded_pose())
+		out.marks.append(ai.marks())
+	for s in _slots:
+		out.seats.append(_seat_snapshot(s as PlayerInput, players))
+	return out
+
+
+func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
+	var out := MatchSnapshot.Seat.new()
+	if slot is FrameInput:
+		out.used = (slot as FrameInput).frame.seq
+	var ai := slot.controlled as AIPlayer
+	if ai == null:
+		return out
+	out.player     = players.find(ai)
+	out.stamina    = ai.stamina
+	out.steps      = ai.steps_taken
+	out.is_steered = ai.is_steered() and not _halftime_pause
+	out.is_taker   = ai.is_set_piece_taker
+	out.can_kick   = not ai.set_piece_locked
+	out.position   = ai.global_position
+	out.velocity   = ai.velocity
+	out.facing     = ai.facing
+	out.dash_time  = ai._dash_time
+	out.dash_wait  = ai._dash_cd
+	out.dash_speed = ai._dash_speed
+	out.dash_dir   = ai._dash_dir
+	out.solo_slow  = ai._solo_slow
+	if slot.player_id != 0 and slot.is_away:
+		out.place = _place_wanted(ai)
+	return out

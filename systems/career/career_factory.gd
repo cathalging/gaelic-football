@@ -46,6 +46,7 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 		Finance.set_up(career)
 	else:
 		CountyBoard.set_up(career)
+		CountyClubs.ensure(career)
 	return career
 
 
@@ -111,19 +112,23 @@ static func start_next_season(career: Career) -> void:
 		Managers.each_in_turn(career, Press.new_week.bind(career))
 
 
-## In a county a youngster takes the place of each player who retires.
+## In a county a youngster takes the place of each player who retires, or where there are clubs the
+## best of theirs.
 static func _turn_counties_over(career: Career, rng: RandomNumberGenerator) -> void:
-	var before := career.managed_club.squad.duplicate()
+	CountyClubs.forget_unmanaged(career)
+	var before := career.managers.map(func(m: ManagerData) -> Array: return m.club.squad.duplicate())
 	for club in career.clubs:
+		if Managers.is_run_by_a_person(career, club):
+			CountyClubs.turn_over(career, club, rng)
+			continue
 		for i in club.squad.size():
 			club.squad[i] = _a_year_older(career, club, club.squad[i], rng)
-		if club != career.managed_club:
-			SquadRules.pick_best(club)
-	_tell_of_changes(career, before)
+		SquadRules.pick_best(club)
+	Managers.each_in_turn(career, func() -> void: _tell_of_changes(career, before[career.seat]))
 
 
 ## Tell the manager who has retired and who has come up in their place.
-static func _tell_of_changes(career: Career, before: Array[PlayerData]) -> void:
+static func _tell_of_changes(career: Career, before: Array) -> void:
 	var now := career.managed_club.squad
 	var gone := before.filter(func(p: PlayerData) -> bool: return p not in now)
 	if gone.is_empty():
@@ -131,11 +136,12 @@ static func _tell_of_changes(career: Career, before: Array[PlayerData]) -> void:
 	var lines: Array[String] = ["Retired:"]
 	for p: PlayerData in gone:
 		lines.append("%s, %d" % [p.display_name, p.age])
-	lines.append("\nUp from the youth team:")
+	lines.append("\nCalled up from the clubs:")
 	for p in now:
 		if p not in before:
-			lines.append("%s, %d, %s" % [p.display_name, p.age,
-					PlayerWords.ROLE_NAMES[p.position].to_lower()])
+			var club := CountyClubs.club_of(career, p)
+			lines.append("%s, %d, %s%s" % [p.display_name, p.age, PlayerWords.ROLE_NAMES[p.position].to_lower(),
+					", %s" % club.club_name if club != null else ""])
 	Inbox.post(career, Inbox.NEWS, "Your squad for %d" % career.season, "\n".join(lines), People.ASSISTANT)
 
 
@@ -161,6 +167,8 @@ static func _season_record(career: Career) -> SeasonRecord:
 	if career.world == Career.COUNTY:
 		record.managed_championship = CountyBoard.reached(career, career.managed_club)
 		record.cup_winner = ChampionshipRules.winner(career, ChampionshipRules.ALL_IRELAND)
+		var club_champions := ClubChampionship.winner(career, career.managed_club)
+		record.club_champions = club_champions.club_name if club_champions != null else ""
 		record.second_cup_winner = ChampionshipRules.winner(career, ChampionshipRules.TAILTEANN)
 		for province: String in CountyWorld.PROVINCES:
 			record.provincial_champions.append(ChampionshipRules.winner(career, province))

@@ -28,6 +28,11 @@ func _run() -> void:
 	await _check_screen("settings")
 	_game.start_quick_play()
 	await _check_screen("quick play")
+	_game.open_live_setup()
+	await _check_screen("live match")
+	current_scene.get_node("%Host").pressed.emit()
+	await _check_screen("live match lobby")
+	_game.close_live_session()
 	for world: String in [Career.PRO, Career.COUNTY]:
 		_game.start_manager_career()
 		await _check_screen("career start")
@@ -78,7 +83,7 @@ func _check_hub(label: String) -> void:
 		await _check_screen("%s, %s" % [label, nav.text])
 		for button: Button in panel.find_children("*", "Button", true, false):
 			if button.text in ["Instructions", "Kickouts", "Frees", "Saved", "Best in the league", "Match reports",
-					"Talk to this player, or set their training", "Change who you are"]:
+					"Talk to this player, or set their training", "Change name or look", "Championship"]:
 				button.pressed.emit()
 				await _check_screen("%s, %s" % [label, button.text])
 	await _press(KEY_ESCAPE)

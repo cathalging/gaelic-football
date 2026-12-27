@@ -16,6 +16,8 @@ class_name PlayerData
 ## What they look like. Appearance.assign() fills this in; null = worked out from the name.
 @export var look: LookData = null
 
+## ClubData.id of the club a county player belongs to (see CountyClubs). 0 = none that is known.
+@export var home_club: int = 0
 ## Totals for each season and club they have played for, oldest first.
 @export var seasons: Array[PlayerSeasonStats] = []
 

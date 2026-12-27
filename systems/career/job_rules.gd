@@ -33,7 +33,7 @@ static func standing(career: Career) -> int:
 ## After a week: the board warns, and may act.
 static func after_week(career: Career, confidence_before: int) -> void:
 	var club := career.managed_club
-	if career.is_sacked or career.current_round >= LeagueRules.last_round(career):
+	if career.is_sacked or career.current_round >= LeagueRules.main_season_end(career):
 		return
 	if career.can_be_sacked and club.board_confidence <= _SACKED_IN_SEASON:
 		_sack(career)
@@ -201,6 +201,7 @@ static func _move_to(career: Career, club: ClubData) -> void:
 	club.scouting = old.scouting
 	old.scouting = []
 	SquadRules.replace_unavailable(club)
+	CountyClubs.ensure(career)
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, welcome(career, club), People.CHAIR)
 
 
