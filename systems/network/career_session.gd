@@ -291,7 +291,8 @@ static func _result_message(what: String, home_id: int, away_id: int, result: Di
 	var home: Dictionary = result["home_score"]
 	var away: Dictionary = result["away_score"]
 	return {"is": what, "home": home_id, "away": away_id,
-			"score": [home["goals"], home["points"], away["goals"], away["points"]]}
+			"score": [home["goals"], home["points"], away["goals"], away["points"]],
+			"extra_time": result.get("extra_time", false), "penalties": result.get("penalties", [])}
 
 
 ## The result in a message, in the shape MatchEngine gives, or nothing if it makes no sense.
@@ -305,8 +306,19 @@ static func _result_in(message: Dictionary, text: String) -> Dictionary:
 		if not (n is float or n is int) or n < 0 or n > 200:
 			return {}
 		sums.append(int(n))
-	return {"home_score": {"goals": sums[0], "points": sums[1]},
-			"away_score": {"goals": sums[2], "points": sums[3]}, "report": report}
+	var penalties: Array[int] = []
+	var kicks: Variant = message.get("penalties")
+	if kicks is Array and kicks.size() == 2:
+		for n: Variant in kicks:
+			if not (n is float or n is int) or n < 0 or n > 200:
+				return {}
+			penalties.append(int(n))
+		if penalties[0] == penalties[1]:
+			return {}
+	var last := MatchEnding.LAST_PERIOD if message.get("extra_time") is bool and message["extra_time"] \
+			else MatchEnding.FULL_TIME
+	return MatchEnding.note({"home_score": {"goals": sums[0], "points": sums[1]},
+			"away_score": {"goals": sums[2], "points": sums[3]}, "report": report}, last, penalties)
 
 
 ## The decision in a message, without a club, or null if it makes no sense.

@@ -72,6 +72,7 @@ layout_mode = 2
 theme_type_variation = &"SmallLabel"
 
 [node name="ResultsHeading" type="Label" parent="Next"]
+text_overrun_behavior = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"

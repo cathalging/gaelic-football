@@ -81,7 +81,9 @@ func _results_heading(career: Career, last_round: int) -> String:
 	if f.away == career.managed_club:
 		margin = -margin
 	if margin == 0:
-		return "%s: you drew" % round_name
+		var outcome := LeagueRules.outcome(f, career.managed_club)
+		return "%s: you %s" % [round_name, "drew" if outcome == 0 \
+				else ("won on pens" if outcome > 0 else "lost on pens")]
 	return "%s: you %s by %d" % [round_name, "won" if margin > 0 else "lost", absi(margin)]
 
 
@@ -99,8 +101,8 @@ func _show_waiting(career: Career, fixture: FixtureData) -> void:
 	%Match.text = "Waiting for %s" % Managers.waiting_for(career)
 	%Detail.text = ""
 	if fixture != null and fixture.played:
-		%Detail.text = "%s %s %s" % [fixture.home.club_name, LeagueRules.score_text(fixture),
-				fixture.away.club_name]
+		%Detail.text = "%s %s %s%s" % [fixture.home.club_name, LeagueRules.score_text(fixture),
+				fixture.away.club_name, MatchEnding.text(fixture.result)]
 	for button: Button in [%Play, %Watch, %NextSeason, %Jobs]:
 		button.visible = false
 	%Simulate.visible = true
@@ -120,7 +122,8 @@ func _show_match(career: Career, f: FixtureData) -> void:
 		detail += " %s are %s in the table." % [opponent.club_name,
 				PlayerWords.ordinal(LeagueRules.position_of(career, opponent))]
 	if f.cup != "":
-		detail += " If it ends level, %s go through, as the home side." % f.home.club_name
+		detail += " If it ends level, there is extra time and then %s." % (
+				"a replay" if ChampionshipRules.can_be_replayed(f) else "penalties")
 	elif f.is_final:
 		detail += (" If it ends level, %s win for finishing higher." if f.division != 0 \
 				else " If it ends level, %s go through as the better seed.") % f.home.club_name
@@ -171,6 +174,11 @@ func _show_championship(career: Career, club: ClubData, matches: Array[FixtureDa
 	%Heading.text = "%s: %s" % [Calendar.date_text(career, career.current_day),
 			LeagueRules.round_name(career, career.current_round)]
 	var cup := ChampionshipRules.cup_of(career, club)
+	if career.current_round == ChampionshipRules.provincial_replay_week(career):
+		%Match.text = "\n".join(matches.map(func(f: FixtureData) -> String:
+			return "%s v %s" % [f.home.club_name, f.away.club_name]))
+		%Detail.text = "The All-Ireland series and the Tailteann Cup start next."
+		return
 	if career.current_round <= ChampionshipRules.week_of(career, ChampionshipRules.PROVINCIAL_FINAL):
 		var province := CountyWorld.province_of(club)
 		var is_out := cup == province

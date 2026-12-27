@@ -63,7 +63,7 @@ Two up and two down between the divisions of a country. The top of the table is 
 
 After the league, the **World Club Cup**: eight clubs, three knockout weeks. The five top-league
 champions qualify, with the runners-up of Ireland, Britain and North America. It is seeded, and
-a level match goes to the higher seed.
+a level match goes to the higher seed. (The county championship has extra time, penalties and replays.)
 
 ### Clubs and players
 
@@ -260,7 +260,7 @@ build the Quick Play trial.
 ### 7. Club and County — championship done
 
 - [x] Provincial championships, the All-Ireland series and the Tailteann Cup, as played in 2026 and
-  2027 (`ChampionshipRules`). Left out: New York, neutral venues, replays, weekends when only some
+  2027 (`ChampionshipRules`). Left out: New York, neutral venues, weekends when only some
   counties play, and the seeding of provincial semi-finals.
 - [ ] Invented clubs in each county, and players shared between club and county.
 - [x] Something at stake for a county manager: a county board with a league and a championship target,

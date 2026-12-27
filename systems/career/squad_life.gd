@@ -101,15 +101,15 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			var stats: PlayerMatchStats = appearances.get(p.id)
 			var started := played and i < SquadRules.STARTERS if appearances.is_empty() \
 					else stats != null and stats.came_on == 0
-			var share := float(started)   # of the match, spent on the pitch
+			var share := float(started)   # of the match, spent on the pitch: more than 1 with extra time
 			var rating := _USUAL_RATING + clampf(margin * 0.07, -1.0, 1.0)
 			if stats != null:
-				share = clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
+				share = maxf(stats.minutes / MatchRatings.FULL_MATCH, 0.0)
 				rating = stats.rating
 			if Managers.owner_of(career, p) != null:
-				Managers.as_owner_of(career, p, PlayerLife.train.bind(career, share, rating))
+				Managers.as_owner_of(career, p, PlayerLife.train.bind(career, minf(share, 1.0), rating))
 			else:
-				_train(club, manager, p, share, season_weeks, rng)
+				_train(club, manager, p, minf(share, 1.0), season_weeks, rng)
 			_tire_and_recover(club, manager, p, share, rng)
 			_mood(p, lift, started, played, rating if share > 0.0 else 0.0, margin, standard)
 			_health(career, club, manager, p, share, rng)
@@ -149,6 +149,8 @@ static func _margins(career: Career) -> Dictionary[ClubData, int]:
 	for f in career.fixtures:
 		if f.round_number == career.current_round and f.played:
 			var margin := LeagueRules.home_total(f) - LeagueRules.away_total(f)
+			if margin == 0:   # penalties
+				margin = LeagueRules.outcome(f, f.home)
 			out[f.home] = margin
 			out[f.away] = -margin
 	return out

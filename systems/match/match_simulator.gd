@@ -58,7 +58,8 @@ const MIDFIELD_PACE_W    := 0.2
 ##   {home_score:{goals,points}, away_score:{goals,points}, report:MatchReport}
 ## Matches the shape the played match reports (see match_scene._build_result), but the only
 ## things its players do are shoot and score.
-static func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
+static func simulate(home: ClubData, away: ClubData, seed: int = 0,
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 
@@ -72,15 +73,39 @@ static func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionar
 
 	# Interleave both teams' attacks across the match so the event timeline reads in
 	# chronological order. Each loop is one attack per side.
-	for i in ATTACKS_PER_TEAM:
+	var period := MatchEnding.FULL_TIME
+	var attacks := ATTACKS_PER_TEAM
+	var i := 0
+	while i < attacks:
 		_resolve_attack(home, home_str, away_str, i, home_score, recorder, players[0], rng)
 		_resolve_attack(away, away_str, home_str, i, away_score, recorder, players[1], rng)
+		i += 1
+		if i == ATTACKS_PER_TEAM \
+				and MatchEnding.next_period(period, _is_level(home_score, away_score), ending) != 0:
+			period = MatchEnding.LAST_PERIOD
+			attacks += ATTACKS_PER_TEAM * MatchEnding.EXTRA_MINUTES / MatchEnding.HALF_MINUTES
+	var report := _report(recorder, home_score, away_score, MatchEnding.minutes_before(period + 1), rng)
+	var penalties: Array[int] = []
+	if MatchEnding.needs_penalties(_is_level(home_score, away_score), ending):
+		var teams: Array[Array] = [_starters(home), _starters(away)]
+		penalties = Shootout.between(teams, rng).play_out(teams, rng)
 
-	return {
+	return MatchEnding.note({
 		"home_score": home_score,
 		"away_score": away_score,
-		"report": _report(recorder, home_score, away_score, rng),
-	}
+		"report": report,
+	}, period, penalties)
+
+
+static func _is_level(a: Dictionary, b: Dictionary) -> bool:
+	return a["goals"] * 3 + a["points"] == b["goals"] * 3 + b["points"]
+
+
+## The fifteen who line out, with null for a place nobody fills.
+static func _starters(club: ClubData) -> Array:
+	var out := club.squad.slice(0, SquadRules.STARTERS) if club != null else []
+	out.resize(SquadRules.STARTERS)
+	return out
 
 
 ## Resolve a single attack by `club` and fold any score into `score` and the report.
@@ -124,8 +149,8 @@ static func _field(recorder: MatchRecorder, team: int, club: ClubData) -> Array[
 ## The report, with ratings. Only shots are worked out here, so the rest of what a player did
 ## is a roll of the dice.
 static func _report(recorder: MatchRecorder, home_score: Dictionary, away_score: Dictionary,
-		rng: RandomNumberGenerator) -> MatchReport:
-	recorder.minute = MATCH_MINUTES
+		last_minute: int, rng: RandomNumberGenerator) -> MatchReport:
+	recorder.minute = last_minute
 	var report := recorder.up_to_date(home_score["goals"] * 3 + home_score["points"],
 			away_score["goals"] * 3 + away_score["points"])
 	for s in report.players:
