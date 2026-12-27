@@ -13,14 +13,19 @@ static func ask(career: Career) -> void:
 	var county := career.managed_club
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([career.career_seed, career.season, county.id, "autumn club"])
-	var clubs := CountyClubs.of_county(career, county)
+	var clubs: Array[ClubData] = CountyClubs.of_county(career, county).filter(func(c: ClubData) -> bool:
+		return c.goodwill >= ClubTerms.BAD)
+	if clubs.is_empty():
+		return
 	var chosen: Array[ClubData] = clubs.filter(func(c: ClubData) -> bool:
 		return c.id == career.managers[career.seat].autumn_club)
-	while chosen.size() < _OFFERS:
+	while chosen.size() < mini(_OFFERS, clubs.size()):
 		var club := clubs[rng.randi() % clubs.size()]
 		if club not in chosen:
 			chosen.append(club)
-	var text := "Three clubs want you for their championship. You would be back with %s when it is over.\n" % county.club_name
+	var text := "%s for their championship. You would be back with %s when it is over.\n" % [
+			"One club wants you" if chosen.size() == 1 else "%s clubs want you" % ["Two", "Three"][chosen.size() - 2],
+			county.club_name]
 	var choices: Array[String] = []
 	var ids: Array[int] = []
 	for club in chosen:
