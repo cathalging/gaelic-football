@@ -6,38 +6,38 @@ extends Node2D
 ## The stands are painted once (see PixelLayer). The spectators are one MultiMesh that the
 ## GPU animates (crowd.gdshader), so they cost nothing per frame here.
 
-# Pitch half-extents — single source of truth in PitchGeometry.
-const HALF_LENGTH := PitchGeometry.HALF_LENGTH
-const HALF_WIDTH  := PitchGeometry.HALF_WIDTH
-
-const STAND_GAP   := PitchGeometry.RUN_OFF   # grass between the lines and the advertising boards
-const STAND_DEPTH := 234.0  # how far the terraces run back
-# Sized from the pixel, so people stay the same size as the players and just as closely
-# packed if SPRITE_HEIGHT changes.
-const ROW_DEPTH   := 14.4 * PixelLayer.PIXEL   # from one terrace step to the next
-const ROW_RISE    := 5.0 * PixelLayer.PIXEL    # and how much higher it is. The near stand is
-											   # drawn flat, or it would climb over the pitch.
 const SEAT_STEP   := 11.6 * PixelLayer.PIXEL   # between spectators along a row
-const ROWS        := int(STAND_DEPTH / ROW_DEPTH)
 const AISLE_EVERY := 260.0  # a stairway this often along a stand …
 const AISLE_WIDTH := 14.0 * PixelLayer.PIXEL
-const EMPTY_SEATS := 0.12   # share of seats left empty
 const BOARD_HEIGHT := 13.0
 const BOARD_LENGTH := 90.0
 const WALL_HEIGHT  := 46.0  # back wall above the last row of the far and end stands
+const ROOF_DEPTH   := 74.0  # canvas px of roof seen above the back wall
+const ROOF_POST_EVERY := 130.0
 
 const CELL  := Vector2(13.0, 18.0)   # one spectator in crowd.png
 const LOOKS := 6                     # rows in the atlas, front view; the back view follows
+const POSES := 5                     # columns in the atlas, see draw_crowd.py
+const UMBRELLAS := 0.4               # share of those in the open who brought one
+const FLASHES := 0.0004              # chance of each person's camera going off, 12 times a second
 const DIM   := 0.72                  # the crowd is darkened so play stands out
 const CHEER_FADE := 0.28             # excitement lost per second
 
-const C_OUTSIDE   := Color8(26, 28, 40)
 const C_TREAD     := Color8(74, 78, 94)
 const C_TREAD_ALT := Color8(68, 72, 88)
 const C_RISER     := Color8(48, 50, 66)
 const C_AISLE     := Color8(104, 108, 122)
 const C_WALL      := Color8(40, 42, 58)
 const C_WALL_TRIM := Color8(88, 94, 116)
+const C_BANK      := Color8(48, 104, 52)
+const C_BANK_ALT  := Color8(42, 94, 48)
+const C_BANK_STEP := Color8(34, 78, 42)
+const C_FASCIA    := Color8(120, 126, 148)
+const C_TIER      := Color8(30, 40, 72)     # the front of an upper tier
+const C_ROOF      := Color8(66, 72, 92)
+const C_ROOF_RIB  := Color8(56, 61, 80)
+const C_LAMP      := Color8(226, 230, 236)
+const C_RAIL      := Color8(206, 210, 214)
 const BOARD_COLOURS: Array[Color] = [
 	Color8(36, 74, 140), Color8(222, 224, 230), Color8(28, 104, 84), Color8(214, 160, 46),
 	Color8(140, 40, 48),
@@ -49,6 +49,7 @@ const OTHER_SHIRTS: Array[Color] = [
 ]
 
 const _SHADER := preload("res://scenes/match/crowd.gdshader")
+const _OUTSIDE_LIGHT := preload("res://scenes/match/outside_light.gdshader")
 const _BODY   := preload("res://assets/sprites/stadium/crowd.png")
 const _KIT    := preload("res://assets/sprites/stadium/crowd_kit.png")
 
@@ -57,29 +58,58 @@ const _KIT    := preload("res://assets/sprites/stadium/crowd_kit.png")
 signal cued(what: StringName, args: Array)
 
 var _rng := RandomNumberGenerator.new()
+var _plan: GroundPlan = null
+var _occasion: MatchOccasion = null
+var _outside_layer: PixelLayer = null
+var _outside: GroundOutside = null   # kept until it has painted
 var _cheering := Vector2.ZERO   # home, away
 var _shader_material: ShaderMaterial = null
 var _spectators: MultiMesh = null
-var _seats: Array[Dictionary] = []
 
 
 func _ready() -> void:
 	z_index = -2   # behind the pitch surface (pitch sits at -1)
-	_rng.seed = 0xC0FFEE   # fixed so the crowd looks the same every match
-	add_child(PixelLayer.new(_stand_area(), _paint_stands))
-	add_child(_build_spectators())
 	set_process(false)
 
 
-## Put each side's supporters in their team's colours.
-func dress(home: KitData, away: KitData) -> void:
+## Build the ground for `occasion` (an ordinary county one if null) and fill it, each side's
+## supporters in their team's colours. Call once.
+func dress(home: KitData, away: KitData, occasion: MatchOccasion = null) -> void:
+	_occasion = occasion if occasion != null else MatchOccasion.new()
+	_plan = GroundPlan.of(_occasion.ground)
+	_rng.seed = 0xC0FFEE   # fixed so a ground looks the same every match
+	_outside = GroundOutside.new(_plan)
+	_outside_layer = PixelLayer.new(GroundOutside.AREA, _outside.paint)
+	add_child(_outside_layer)
+	add_child(PixelLayer.new(_stand_area(), _paint_stands))
 	var shirts: Array[Array] = []
 	for kit: KitData in [home, away]:
 		shirts.append([kit.primary, kit.primary.darkened(0.18), kit.primary.darkened(0.08), kit.secondary])
-	for i in _seats.size():
-		var side: int = _seats[i]["custom"].b
-		if side < 2:
-			_spectators.set_instance_color(i, shirts[side][_seats[i]["pick"] % 4])
+	add_child(_build_spectators(shirts))
+
+
+## Canvas positions of the floodlights.
+func lamps() -> Array[Vector2]:
+	return _plan.lamps()
+
+
+## The light on the stands and on what lies outside. Call after dress().
+func light_up(stands: Color, outside: Color, is_evening: bool) -> void:
+	modulate = stands
+	var lit := ShaderMaterial.new()
+	lit.shader = _OUTSIDE_LIGHT
+	# The whole ground is tinted already, so this is only what the outside has on top.
+	lit.set_shader_parameter("light", Vector3(outside.r / stands.r, outside.g / stands.g, outside.b / stands.b))
+	lit.set_shader_parameter("window", GroundOutside.LIT)
+	lit.set_shader_parameter("window_light", Vector3(1.0 / stands.r, 1.0 / stands.g, 1.0 / stands.b))
+	_outside_layer.material = lit
+	_outside.is_evening = is_evening
+	_shader_material.set_shader_parameter("flashes", FLASHES if is_evening or _occasion.is_final else 0.0)
+
+
+## It is raining, or not: put the umbrellas up.
+func shelter(is_raining: bool) -> void:
+	_shader_material.set_shader_parameter("umbrellas", UMBRELLAS if is_raining else 0.0)
 
 
 ## Nobody has come, as on the training ground.
@@ -103,66 +133,26 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	# Beyond the ground, however far the camera sees.
-	draw_rect(_stand_area().grow(4000.0), C_OUTSIDE)
-
-
-# ── Stand layout ──────────────────────────────────────────────────────────────
-# A stand is described by the pitch edge it faces. `edge` is where its front row starts,
-# `out` points away from the pitch and `along` runs down its length.
-
-class Stand:
-	var start: Vector2     # front corner
-	var along: Vector2
-	var out: Vector2
-	var length: float
-	var rise: float        # height gained per row
-	var from_behind := false
-
-
-func _stands() -> Array[Stand]:
-	var x := HALF_LENGTH + STAND_GAP
-	var y := HALF_WIDTH + STAND_GAP
-	var depth := ROWS * ROW_DEPTH
-	# Painted in this order: the far stand, both ends, then the near one.
-	return [
-		_stand(Vector2(-x - depth, -y), Vector2.RIGHT, Vector2.UP, (x + depth) * 2.0, ROW_RISE),
-		_stand(Vector2(-x, -y), Vector2.DOWN, Vector2.LEFT, y * 2.0, ROW_RISE),
-		_stand(Vector2(x, -y), Vector2.DOWN, Vector2.RIGHT, y * 2.0, ROW_RISE),
-		_stand(Vector2(-x - depth, y), Vector2.RIGHT, Vector2.DOWN, (x + depth) * 2.0, 0.0),
-	]
-
-
-func _stand(start: Vector2, along: Vector2, out: Vector2, length: float, rise: float) -> Stand:
-	var s := Stand.new()
-	s.start  = start
-	s.along  = along
-	s.out    = out
-	s.length = length
-	s.rise   = rise
-	s.from_behind = out == Vector2.DOWN
-	return s
-
-
-## Canvas position of a point in a stand: `row` steps back and `at` world px along it.
-func _seat(s: Stand, row: float, at: float, height_row: float) -> Vector2:
-	return PitchProjection.at_height(s.start + s.out * row * ROW_DEPTH + s.along * at,
-			height_row * s.rise)
+	draw_rect(GroundOutside.AREA.grow(4000.0), GroundOutside.BASE[_plan.outside if _plan != null else 0])
 
 
 func _stand_area() -> Rect2:
 	var area := Rect2()
-	for s in _stands():
+	for foot in _plan.pylons():
+		area = area.expand(PitchProjection.at_height(foot, GroundPlan.PYLON_HEIGHT + 30.0))
+	for s in _plan.stands:
 		for at: float in [0.0, s.length]:
-			for row: float in [0.0, float(ROWS)]:
-				area = area.expand(_seat(s, row, at, row))
-				if s.rise > 0.0:
-					area = area.expand(_seat(s, row, at, row) - Vector2(0.0, WALL_HEIGHT * 1.5))
+			for row: float in [0.0, float(s.rows)]:
+				area = area.expand(s.spot(row, at, 0.0))
+				area = area.expand(s.spot(row, at, s.height(row)) - Vector2(0.0, WALL_HEIGHT + ROOF_DEPTH))
 	return area.grow(PixelLayer.PIXEL * 2.0)
 
 
 ## Offsets along a stand where its stairways start.
-func _aisles(s: Stand) -> Array[float]:
+func _aisles(s: GroundPlan.Stand) -> Array[float]:
 	var out: Array[float] = []
+	if s.is_bank:
+		return out
 	var count := maxi(1, roundi(s.length / AISLE_EVERY))
 	for i in range(1, count):
 		out.append(s.length * i / count - AISLE_WIDTH * 0.5)
@@ -172,46 +162,103 @@ func _aisles(s: Stand) -> Array[float]:
 # ── Painting the stands ───────────────────────────────────────────────────────
 
 func _paint_stands(on: CanvasItem) -> void:
-	for s in _stands():
-		for row in ROWS:
-			_quad(on, _seat(s, row, 0.0, row), _seat(s, row, s.length, row),
-					_seat(s, row + 1, s.length, row), _seat(s, row + 1, 0.0, row),
-					C_TREAD if row % 2 == 0 else C_TREAD_ALT)
+	for s in _plan.stands:
+		var tread := C_BANK if s.is_bank else C_TREAD
+		var tread_alt := C_BANK_ALT if s.is_bank else C_TREAD_ALT
+		var riser := C_BANK_STEP if s.is_bank else C_RISER
+		for row in s.rows:
+			var high := s.height(row)
+			_quad(on, s.spot(row, 0.0, high), s.spot(row, s.length, high),
+					s.spot(row + 1, s.length, high), s.spot(row + 1, 0.0, high),
+					tread if row % 2 == 0 else tread_alt)
 			if s.rise > 0.0:
-				_quad(on, _seat(s, row, 0.0, row - 1), _seat(s, row, s.length, row - 1),
-						_seat(s, row, s.length, row), _seat(s, row, 0.0, row), C_RISER)
+				var low := s.height(row - 1)
+				_quad(on, s.spot(row, 0.0, low), s.spot(row, s.length, low),
+						s.spot(row, s.length, high), s.spot(row, 0.0, high),
+						C_TIER if row == s.upper_from else riser)
+				if row == s.upper_from:
+					PixelLayer.line(on, s.spot(row, 0.0, high), s.spot(row, s.length, high), C_FASCIA)
 			else:
-				PixelLayer.line(on, _seat(s, row, 0.0, 0.0), _seat(s, row, s.length, 0.0), C_RISER)
+				PixelLayer.line(on, s.spot(row, 0.0, 0.0), s.spot(row, s.length, 0.0),
+						C_TIER if row == s.upper_from else riser, 4 if row == s.upper_from else 1)
 			for at in _aisles(s):
-				_quad(on, _seat(s, row + 0.25, at, row), _seat(s, row + 0.25, at + AISLE_WIDTH, row),
-						_seat(s, row + 0.85, at + AISLE_WIDTH, row), _seat(s, row + 0.85, at, row), C_AISLE)
-		if s.rise > 0.0:
+				_quad(on, s.spot(row + 0.25, at, high), s.spot(row + 0.25, at + AISLE_WIDTH, high),
+						s.spot(row + 0.85, at + AISLE_WIDTH, high), s.spot(row + 0.85, at, high), C_AISLE)
+		if s.rise > 0.0 and not s.is_bank:
 			_paint_wall(on, s)
-		_paint_boards(on, s)
+		_paint_front(on, s)
+	for foot in _plan.pylons():
+		_paint_pylon(on, foot)
 
 
-func _paint_wall(on: CanvasItem, s: Stand) -> void:
+## The back wall, and the roof if there is one. The roof is seen from above, behind the last row,
+## so that it hides nobody.
+func _paint_wall(on: CanvasItem, s: GroundPlan.Stand) -> void:
 	var up := Vector2(0.0, -WALL_HEIGHT)
-	var a := _seat(s, ROWS, 0.0, ROWS - 1)
-	var b := _seat(s, ROWS, s.length, ROWS - 1)
+	var high := s.height(s.rows - 1)
+	var a := s.spot(s.rows, 0.0, high)
+	var b := s.spot(s.rows, s.length, high)
 	_quad(on, a, b, b + up, a + up, C_WALL)
-	PixelLayer.line(on, a + up, b + up, C_WALL_TRIM, 2)
+	if not s.has_roof:
+		PixelLayer.line(on, a + up, b + up, C_WALL_TRIM, 2)
+		return
+	var posts := maxi(1, roundi(s.length / ROOF_POST_EVERY))
+	for i in posts + 1:
+		var foot := a.lerp(b, float(i) / posts)
+		PixelLayer.line(on, foot, foot + up, C_WALL_TRIM, 1)
+	# Back and up the screen for the far stand; outwards for the ends.
+	var back := s.spot(s.rows + ROOF_DEPTH / GroundPlan.ROW_DEPTH, 0.0, high) - a + up * 0.35
+	_quad(on, a + up, b + up, b + up + back, a + up + back, C_ROOF)
+	for i in posts * 3:
+		var at := (a + up).lerp(b + up, float(i) / (posts * 3))
+		PixelLayer.line(on, at, at + back, C_ROOF_RIB, 1)
+	PixelLayer.line(on, a + up + back, b + up + back, C_WALL_TRIM, 1)
+	PixelLayer.line(on, a + up, b + up, C_FASCIA, 3)
 
 
-## Advertising boards along the front of a stand. The near ones are seen from behind.
-func _paint_boards(on: CanvasItem, s: Stand) -> void:
+## What is along the front of a stand: advertising boards, or a rail. The near ones are seen from
+## behind.
+func _paint_front(on: CanvasItem, s: GroundPlan.Stand) -> void:
 	var count := maxi(1, roundi(s.length / BOARD_LENGTH))
 	for i in count:
 		var a := s.start + s.along * s.length * i / count
 		var b := s.start + s.along * s.length * (i + 1) / count
+		if fposmod(i * 0.618, 1.0) >= _plan.boards:
+			_paint_rail(on, a, b)
+			continue
 		var colour := C_RISER if s.from_behind else BOARD_COLOURS[i % BOARD_COLOURS.size()]
 		_board(on, a, b, 0.0, 1.0, colour)
 		if not s.from_behind:
 			# A plain band of contrast, so they read as signs without naming anyone.
 			var ink := BOARD_COLOURS[(i + 1) % BOARD_COLOURS.size()]
 			_board(on, a.lerp(b, 0.2), a.lerp(b, 0.8), 0.38, 0.66, ink)
-	PixelLayer.line(on, PitchProjection.at_height(s.start, BOARD_HEIGHT),
-			PitchProjection.at_height(s.start + s.along * s.length, BOARD_HEIGHT), C_WALL_TRIM)
+		PixelLayer.line(on, PitchProjection.at_height(a, BOARD_HEIGHT),
+				PitchProjection.at_height(b, BOARD_HEIGHT), C_WALL_TRIM)
+
+
+func _paint_pylon(on: CanvasItem, foot: Vector2) -> void:
+	var top := PitchProjection.at_height(foot, GroundPlan.PYLON_HEIGHT)
+	var base := PitchProjection.ground(foot)
+	for side: float in [-5.0, 5.0]:
+		PixelLayer.line(on, base + Vector2(side, 0.0), top + Vector2(side * 0.4, 0.0), C_WALL_TRIM, 2)
+	var steps := int(base.distance_to(top) / 16.0)
+	for i in steps:
+		var a := base.lerp(top, float(i) / steps)
+		var b := base.lerp(top, float(i + 1) / steps)
+		var wide := lerpf(5.0, 2.0, float(i) / steps)
+		PixelLayer.line(on, a + Vector2(-wide, 0.0), b + Vector2(wide, 0.0), C_WALL_TRIM)
+	var panel := Rect2(top - Vector2(24.0, 13.0), Vector2(48.0, 26.0))
+	on.draw_rect(panel, C_WALL)
+	for i in 8:
+		on.draw_rect(Rect2(panel.position + Vector2(3.0 + (i % 4) * 11.0, 3.0 + (i / 4) * 11.0), Vector2(8.0, 8.0)), C_LAMP)
+
+
+func _paint_rail(on: CanvasItem, a: Vector2, b: Vector2) -> void:
+	for i in 3:
+		var post := a.lerp(b, i / 3.0)
+		PixelLayer.line(on, PitchProjection.ground(post), PitchProjection.at_height(post, BOARD_HEIGHT), C_RAIL)
+	PixelLayer.line(on, PitchProjection.at_height(a, BOARD_HEIGHT),
+			PitchProjection.at_height(b, BOARD_HEIGHT), C_RAIL)
 
 
 func _board(on: CanvasItem, a: Vector2, b: Vector2, low: float, high: float, colour: Color) -> void:
@@ -227,14 +274,15 @@ func _quad(on: CanvasItem, a: Vector2, b: Vector2, c: Vector2, d: Vector2, colou
 
 # ── Spectators ────────────────────────────────────────────────────────────────
 
-func _build_spectators() -> MultiMeshInstance2D:
+func _build_spectators(shirts: Array[Array]) -> MultiMeshInstance2D:
 	var seats: Array[Dictionary] = []
-	for s in _stands():
+	for s in _plan.stands:
 		var aisles := _aisles(s)
-		for row in ROWS:
+		var empty := 1.0 - _occasion.filled * s.filled
+		for row in s.rows:
 			var at := SEAT_STEP * (0.5 if row % 2 == 0 else 0.9)
 			while at < s.length - SEAT_STEP * 0.4:
-				if not _in_aisle(aisles, at) and _rng.randf() > EMPTY_SEATS:
+				if not _in_aisle(aisles, at) and _rng.randf() > empty:
 					seats.append(_spectator(s, row, at + _rng.randf_range(-2.0, 2.0)))
 				at += SEAT_STEP
 	# Furthest from the camera first, so nearer rows overlap the ones behind.
@@ -248,18 +296,19 @@ func _build_spectators() -> MultiMeshInstance2D:
 	mm.instance_count = seats.size()
 	for i in seats.size():
 		mm.set_instance_transform_2d(i, seats[i]["transform"])
-		mm.set_instance_color(i, seats[i]["shirt"])
+		var side: int = seats[i]["custom"].b
+		var pick: int = seats[i]["pick"]
+		mm.set_instance_color(i, shirts[side][pick % 4] if side < 2 else OTHER_SHIRTS[pick % OTHER_SHIRTS.size()])
 		mm.set_instance_custom_data(i, seats[i]["custom"])
 
 	_shader_material = ShaderMaterial.new()
 	_shader_material.shader = _SHADER
 	_shader_material.set_shader_parameter("kit", _KIT)
-	_shader_material.set_shader_parameter("cells", Vector2(4.0, LOOKS * 2.0))
+	_shader_material.set_shader_parameter("cells", Vector2(POSES, LOOKS * 2.0))
 	_shader_material.set_shader_parameter("dim", DIM)
 	var node := MultiMeshInstance2D.new()
 	node.multimesh = mm
 	_spectators = mm
-	_seats = seats
 	node.texture   = _BODY
 	node.material  = _shader_material
 	return node
@@ -272,23 +321,21 @@ func _in_aisle(aisles: Array[float], at: float) -> bool:
 	return false
 
 
-## One spectator. Home support fills the left of the ground and away the right, mixing in
-## the middle, with neutrals throughout.
-func _spectator(s: Stand, row: int, at: float) -> Dictionary:
-	var world := s.start + s.out * (row + 0.5) * ROW_DEPTH + s.along * at
+## One spectator. Home support fills the left of the ground and away the right, mixing where they
+## meet, with neutrals throughout. The fewer the away supporters, the further right they start.
+func _spectator(s: GroundPlan.Stand, row: int, at: float) -> Dictionary:
+	var world := s.start + s.out * (row + 0.5) * GroundPlan.ROW_DEPTH + s.along * at
 	var side := 2
 	if _rng.randf() > 0.3:
-		var lean := clampf(0.5 + world.x / HALF_LENGTH * 0.45, 0.04, 0.96)
+		var lean := clampf(_occasion.away_share + world.x / PitchGeometry.HALF_LENGTH * 0.45, 0.04, 0.96)
 		side = 1 if _rng.randf() < lean else 0
-	var pick := _rng.randi()
 	var look := _rng.randi() % LOOKS + (LOOKS if s.from_behind else 0)
 	var size := PitchProjection.scale_at(world.y) * PixelLayer.PIXEL
 	return {
 		"depth": world.y,
-		"transform": Transform2D(0.0, Vector2(size, size), 0.0, _seat(s, row + 0.5, at, row)),
-		"pick": pick,
-		"shirt": OTHER_SHIRTS[pick % OTHER_SHIRTS.size()],   # until dress()
-		"custom": Color(look, _rng.randf(), side, 0.0),
+		"transform": Transform2D(0.0, Vector2(size, size), 0.0, s.spot(row + 0.5, at, s.height(row))),
+		"pick": _rng.randi(),
+		"custom": Color(look, _rng.randf(), side, 0.0 if s.has_roof and row >= s.rows / 2 else 1.0),
 	}
 
 

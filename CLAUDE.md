@@ -62,6 +62,7 @@ res://
 │   ├── settings/          #   difficulty, display, volume
 │   ├── match_menu/        #   the menu over a paused match
 │   ├── tactics_editor/    #   formation, instructions, restart runs, saved tactics
+│   ├── break_board/       #   the scoreboard at half time and full time
 │   ├── match_report/      #   scorers, ratings and team totals of a match
 │   ├── training_menu/     #   the list of drills
 │   └── watch_bar/         #   speed controls under a watched match
@@ -167,7 +168,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
 (`match_player_slot.gd`) also live in `systems/data/`. They describe one match's
-human seats, not career state, and are not part of the save.
+human seats, not career state, and are not part of the save. Nor is a `MatchOccasion` (`match_occasion.gd`), where
+and before whom a match is played.
 
 **How scripts access data:**
 - `CareerManager.active_career` is the single live instance.
@@ -738,6 +740,20 @@ tunables, with their home file:
   `PixelLayer`, which gives them the same pixel size as the players. So changing the pitch
   size, the projection or `SPRITE_HEIGHT` needs no new art. Spectators are one MultiMesh
   animated on the GPU; `cheer(team, is_goal)` makes one side's support jump.
+- **Grounds and occasions.** `Occasions` (`systems/match/occasions.gd`) works out a `MatchOccasion` for a
+  match: the ground, how full it is, whether it is a final. It reaches the match in `MatchConfig.occasion` and is
+  for show only: nothing in a match may be decided by it, and its rolls have a generator of their own. `GroundPlan`
+  lays out each size of ground as data, `crowd.gd` builds it and `GroundOutside` paints what lies beyond. The
+  stands are empty until `crowd.dress()` is called. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
+- **Breaks.** `MatchCeremony` is all that is seen while there is no play: `BreakBoard`, both teams walking off, huddles
+  and celebrations, with a cup after a final. The players of the match stay put, hidden, while `PitchActor`s stand in, so
+  nothing there can change the match. How long a break lasts is `match_scene._hold_break()`, in steps. Everything it
+  shows is a cue for guests. Check with `godot --headless --fixed-fps 60 --path . -s tests/break_test_cli.gd`.
+- **Weather.** `WeatherRules` picks it by country and month, and `MatchWeather` shows it: the light on the grass and
+  stands, shadows (`CastShadow`), rain, fog, frost, floodlights and their sounds. It changes only how a match looks and
+  sounds. Never tint the players, ball or goals, and keep whatever is drawn over them thin. The wind that moves the
+  ball is the match's own (`_setup_wind()`).
 - **Kick preview.** `KickForecast` (`systems/match/kick_forecast.gd`) steps the ball ahead
   with `BallPhysics`, and `KickPreview` (`scenes/match/kick_preview.gd`) draws it. The kick
   comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.

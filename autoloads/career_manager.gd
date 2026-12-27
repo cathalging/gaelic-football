@@ -212,12 +212,12 @@ func play_match(seat: MatchPlayerSlot) -> void:
 		return
 	if _is_between_managers(_playing):
 		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed,
-				ChampionshipRules.ending_of(_playing))
+				ChampionshipRules.ending_of(_playing), _occasion())
 		return
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
 	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat,
-			ChampionshipRules.ending_of(_playing))
+			ChampionshipRules.ending_of(_playing), _occasion())
 
 
 ## Play the match with several people's own players in it. Each slot has its player_id, and its team
@@ -227,14 +227,14 @@ func play_match_together(slots: Array[MatchPlayerSlot]) -> void:
 		return
 	for slot in slots:
 		slot.team = int(_playing.away.squad.any(func(p: PlayerData) -> bool: return p.id == slot.player_id))
-	MatchEngine.play_as_players(_playing.home, _playing.away, _playing.match_seed, slots)
+	MatchEngine.play_as_players(_playing.home, _playing.away, _playing.match_seed, slots, _occasion())
 
 
 ## Watch the managed match from the sideline, with the AI playing for both teams.
 func watch_match() -> void:
 	if not _propose(Meetings.WATCH) and _kick_off():
 		MatchEngine.watch(_playing.home, _playing.away, _playing.match_seed, _managed_side(),
-				_is_between_managers(_playing), ChampionshipRules.ending_of(_playing))
+				_is_between_managers(_playing), ChampionshipRules.ending_of(_playing), _occasion())
 
 
 ## Get the managed match ready for the match scene. False if there isn't one to play.
@@ -244,6 +244,11 @@ func _kick_off() -> bool:
 	pause_background()
 	_playing = managed_fixture()
 	return true
+
+
+## What sort of day it is for the match about to be played.
+func _occasion() -> MatchOccasion:
+	return Occasions.for_fixture(active_career, _playing)
 
 
 func _is_between_managers(f: FixtureData) -> bool:
@@ -948,6 +953,7 @@ func _start_meeting(m: Meetings.Meeting) -> void:
 	config.away_club = m.fixture.away
 	config.match_seed = m.fixture.match_seed
 	config.ending = ChampionshipRules.ending_of(m.fixture)
+	config.occasion = Occasions.for_fixture(active_career, m.fixture)
 	config.managed_team = 0
 	config.manager_peers = [-1, -1]
 	for number in people.size():

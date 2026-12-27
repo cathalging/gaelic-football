@@ -15,9 +15,11 @@ extends Node
 const CUES: Dictionary[String, Array] = {
 	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card"],
 	"MatchAudio": [&"play"],
-	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break"],
+	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break",
+			&"react_win"],
 	"Crowd": [&"cheer"],
 	"BroadcastCamera": [&"add_shake", &"move_in", &"pull_back"],
+	"Ceremony": [&"show_half_time", &"show_huddles", &"show_ending", &"fade_out", &"go_on"],
 }
 ## Longest to wait for a computer that is still loading.
 const LOADING_SECONDS := 20.0
@@ -148,9 +150,11 @@ func _team_data_for(peer: int) -> Dictionary:
 	return (_scene._squads[team] as MatchSquad).to_data() if team != -1 else {}
 
 
-func tell_full_time(result: Dictionary) -> void:
+## `seconds` is how long there is to celebrate before the report.
+func tell_full_time(result: Dictionary, seconds: float) -> void:
 	_is_over = true
-	_line.send_all({"is": "full_time", "score": _scene._score_line() + MatchEnding.text(result)},
+	_line.send_all({"is": "full_time", "score": _scene._score_line() + MatchEnding.text(result),
+			"seconds": seconds},
 			CareerStore.pack(result["report"]))
 
 

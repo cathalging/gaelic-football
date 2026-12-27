@@ -88,6 +88,16 @@ const ANCHORS: Dictionary = {
 		Vector3(0, -12, 0), Vector3(0, -7, 0), Vector3(0, -7, 0), Vector3(0, -9, 0), Vector3(0, -14, 0), Vector3(0, -19, 0), Vector3(0, -21, 0), Vector3(0, -21, 0),
 		Vector3(5, -11, 0), Vector3(6, -6, 0), Vector3(6, -6, 0), Vector3(6, -8, 0), Vector3(5, -13, 0), Vector3(4, -18, 0), Vector3(4, -20, 0), Vector3(4, -20, 0),
 	],
+	&"lift": [
+		Vector3(1, -33, 1), Vector3(1, -34, 1), Vector3(1, -33, 1), Vector3(1, -32, 1), Vector3(1, -33, 1), Vector3(1, -34, 1), Vector3(1, -33, 1), Vector3(1, -32, 1),
+		Vector3(1, -32, 1), Vector3(1, -33, 1), Vector3(1, -32, 1), Vector3(1, -32, 1), Vector3(1, -32, 1), Vector3(1, -33, 1), Vector3(1, -32, 1), Vector3(1, -32, 1),
+		Vector3(0, -32, 1), Vector3(0, -33, 1), Vector3(0, -32, 1), Vector3(0, -31, 1), Vector3(0, -32, 1), Vector3(0, -33, 1), Vector3(0, -32, 1), Vector3(0, -31, 1),
+		Vector3(-1, -32, 1), Vector3(-1, -33, 1), Vector3(-1, -32, 1), Vector3(-1, -32, 1), Vector3(-1, -32, 1), Vector3(-1, -33, 1), Vector3(-1, -32, 1), Vector3(-1, -32, 1),
+		Vector3(-1, -33, 1), Vector3(-1, -34, 1), Vector3(-1, -33, 1), Vector3(-1, -32, 1), Vector3(-1, -33, 1), Vector3(-1, -34, 1), Vector3(-1, -33, 1), Vector3(-1, -32, 1),
+		Vector3(-1, -33, 0), Vector3(-1, -34, 0), Vector3(-1, -33, 0), Vector3(-1, -33, 0), Vector3(-1, -33, 0), Vector3(-1, -34, 0), Vector3(-1, -33, 0), Vector3(-1, -33, 0),
+		Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -33, 0), Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -34, 0), Vector3(0, -33, 0),
+		Vector3(1, -33, 0), Vector3(1, -34, 0), Vector3(1, -33, 0), Vector3(1, -33, 0), Vector3(1, -33, 0), Vector3(1, -34, 0), Vector3(1, -33, 0), Vector3(1, -33, 0),
+	],
 	&"ref_card": [
 		Vector3(3, -20, 1), Vector3(3, -20, 1), Vector3(3, -23, 1), Vector3(4, -27, 1), Vector3(4, -30, 1), Vector3(4, -30, 1), Vector3(4, -30, 1), Vector3(4, -30, 1),
 		Vector3(1, -19, 1), Vector3(1, -20, 1), Vector3(1, -22, 1), Vector3(0, -27, 1), Vector3(0, -29, 1), Vector3(0, -29, 1), Vector3(0, -29, 1), Vector3(0, -29, 1),

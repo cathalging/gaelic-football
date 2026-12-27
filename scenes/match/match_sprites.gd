@@ -1,6 +1,6 @@
 class_name MatchSprites
 extends RefCounted
-## The pixel-art textures of the match ball and the referee's cards, and the material pixel art is drawn with —
+## The pixel-art textures of the match ball, the referee's cards and the cup, and the material pixel art is drawn with —
 ## PRESENTATION ONLY.
 ##
 ## The ball is generated once per size and shared. To swap in finished art, assign a
@@ -20,9 +20,28 @@ const HELD_SIZE   := 9
 
 const _PIXEL_ART := preload("res://scenes/match/pixel_art.gdshader")
 
+# The cup for winning a competition: # outline, o silver, + highlight, - shadow, b its base.
+const _CUP: Array[String] = [
+	"  #########  ",
+	" #+++oooo--# ",
+	"###+ooooo-###",
+	"# #+ooooo-# #",
+	"# #+ooooo-# #",
+	" ###+ooo-### ",
+	"   #+oo-#    ",
+	"    #oo#     ",
+	"    #o-#     ",
+	"   #+oo-#    ",
+	"  #bbbbbb#   ",
+	"  ########   ",
+]
+const _CUP_COLOURS := {"#": OUTLINE, "o": Color8(196, 204, 220), "+": Color8(248, 250, 255),
+		"-": Color8(136, 146, 172), "b": Color8(96, 62, 40)}
+
 const _CARD_SIZE := Vector2i(7, 9)   # outline included
 
 static var _cards: Dictionary = {}   # Color → ImageTexture
+static var _cup: ImageTexture = null
 static var _balls: Dictionary = {}   # size in px → ImageTexture
 static var _material: ShaderMaterial = null
 
@@ -45,6 +64,18 @@ static func card(color: Color) -> ImageTexture:
 		img.fill_rect(Rect2i(Vector2i.ONE, _CARD_SIZE - Vector2i(2, 2)), color)
 		_cards[color] = ImageTexture.create_from_image(img)
 	return _cards[color]
+
+
+## The cup, for a captain to lift.
+static func cup() -> ImageTexture:
+	if _cup == null:
+		var img := Image.create_empty(_CUP[0].length(), _CUP.size(), false, Image.FORMAT_RGBA8)
+		for y in _CUP.size():
+			for x in _CUP[y].length():
+				if _CUP[y][x] != " ":
+					img.set_pixel(x, y, _CUP_COLOURS[_CUP[y][x]])
+		_cup = ImageTexture.create_from_image(img)
+	return _cup
 
 
 ## Shared material that keeps pixel art crisp when it is scaled or turned.
