@@ -181,6 +181,10 @@ func _on_multi_pressed() -> void:
 	_show_teams_stage()
 
 
+func _on_live_pressed() -> void:
+	GameManager.open_live_setup()
+
+
 func _on_back_pressed() -> void:
 	if _stage == Stage.TEAMS:
 		_go_back()

@@ -9,15 +9,22 @@ extends Node
 ## input actions (move_*, pass, shoot, …) are unchanged: this layer just filters
 ## them to one device, so the input map and rebinding still work.
 ##
-## Online later: a NetworkPlayerInput can extend / mirror this same surface
-## (move_vector / pressed / just_pressed / aim) fed from replicated state, and no
-## gameplay code has to change. See CLAUDE.md multiplayer rules.
+## FrameInput has the same surface but is fed from InputFrames, for somebody at another
+## computer, so no gameplay code has to know the difference.
 
 ## Joypad device this seat reads (ignored when is_keyboard). Set on spawn.
 var device: int = 0
 ## True for the keyboard + mouse seat. Aims at the mouse cursor; a joypad seat
 ## aims along its player's facing (per the design doc).
 var is_keyboard: bool = false
+## The only person at this computer: they can use any device, and change it as they go.
+var any_device: bool = false
+## The computer they are at (see MatchPlayerSlot.peer).
+var peer: int = 0
+## Whoever sits here is at another computer.
+var is_away: bool = false
+## Seconds ago that what they press was pressed, for somebody at another computer.
+var lag := 0.0
 ## 0 = home, 1 = away — the team this seat plays for.
 var team: int = 0
 ## PlayerData.id of the one player this seat may control, or 0 for anyone on the team.
@@ -65,7 +72,7 @@ func _ready() -> void:
 	# its input this physics frame. A high priority makes this _physics_process
 	# run last, so just_pressed() reads true for the whole frame regardless of the
 	# order match_scene and the AIPlayers happen to process in.
-	process_priority = 1000
+	process_physics_priority = 1000
 
 
 ## Only handle events from this seat's own device. Keyboard/mouse events all
@@ -82,6 +89,8 @@ func _owns_event(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if any_device:
+		_change_device(event)
 	if not _owns_event(event):
 		return
 	for a in _ACTIONS:
@@ -91,6 +100,23 @@ func _input(event: InputEvent) -> void:
 			_pressed[a] = true
 		elif event.is_action_released(a):
 			_pressed[a] = false
+
+
+## Take over whichever device was used last.
+func _change_device(event: InputEvent) -> void:
+	var is_pad := event is InputEventJoypadButton \
+			or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5)
+	var is_key := event is InputEventKey or event is InputEventMouseButton
+	if (is_pad and (is_keyboard or device != event.device)) or (is_key and not is_keyboard):
+		release_all()
+		is_keyboard = is_key
+		device = event.device if is_pad else 0
+
+
+## Leaving the window means missing buttons being let go.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not is_away:
+		release_all()
 
 
 ## Forget every held button, because events were missed while the game was paused or in the
@@ -150,6 +176,12 @@ func _key_axis(action: String) -> float:
 			if kc != 0 and Input.is_physical_key_pressed(kc):
 				return 1.0
 	return 0.0
+
+
+## The spot on the pitch a mouse points at, as seen by `player`. Only for a seat with a mouse.
+func aim_spot(player: CanvasItem) -> Vector2:
+	# The cursor is over the drawn, tilted pitch, so find the spot on the pitch under it.
+	return PitchProjection.unproject(player.get_global_mouse_position())
 
 
 ## Right-stick vector for a joypad seat (zero for the keyboard seat — its switch

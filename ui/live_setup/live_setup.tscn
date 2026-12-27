@@ -1,0 +1,200 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/live_setup/live_setup.gd" id="1_setup"]
+[ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2_backdrop"]
+[ext_resource type="PackedScene" path="res://ui/setting_row/setting_row.tscn" id="3_row"]
+
+[node name="LiveSetup" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_setup")
+
+[node name="MenuBackdrop" parent="." instance=ExtResource("2_backdrop")]
+layout_mode = 1
+dim = 0.6
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Root" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(1100, 0)
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="Center/Root"]
+layout_mode = 2
+theme_type_variation = &"SubtitleLabel"
+text = "FRIEND'S COMPUTER"
+horizontal_alignment = 1
+
+[node name="Choice" type="VBoxContainer" parent="Center/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="NameRow" type="HBoxContainer" parent="Center/Root/Choice"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="NameLabel" type="Label" parent="Center/Root/Choice/NameRow"]
+layout_mode = 2
+text = "Your name"
+
+[node name="Name" type="LineEdit" parent="Center/Root/Choice/NameRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 16
+
+[node name="Host" type="Button" parent="Center/Root/Choice"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+text = "Host a match"
+
+[node name="Or" type="Label" parent="Center/Root/Choice"]
+layout_mode = 2
+text = "Or join a friend who is hosting one:"
+horizontal_alignment = 1
+
+[node name="JoinRow" type="HBoxContainer" parent="Center/Root/Choice"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Address" type="LineEdit" parent="Center/Root/Choice/JoinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Address, such as 192.168.1.20"
+
+[node name="Code" type="LineEdit" parent="Center/Root/Choice/JoinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
+placeholder_text = "Code"
+max_length = 8
+
+[node name="Join" type="Button" parent="Center/Root/Choice/JoinRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 64)
+layout_mode = 2
+text = "Join"
+
+[node name="Lobby" type="VBoxContainer" parent="Center/Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Invite" type="Label" parent="Center/Root/Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+horizontal_alignment = 1
+
+[node name="Teams" type="HBoxContainer" parent="Center/Root/Lobby"]
+layout_mode = 2
+theme_override_constants/separation = 40
+alignment = 1
+
+[node name="HomePanel" type="PanelContainer" parent="Center/Root/Lobby/Teams"]
+custom_minimum_size = Vector2(460, 330)
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="Center/Root/Lobby/Teams/HomePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HomeTitle" type="Label" parent="Center/Root/Lobby/Teams/HomePanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "HOME"
+horizontal_alignment = 1
+
+[node name="HomeList" type="VBoxContainer" parent="Center/Root/Lobby/Teams/HomePanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AwayPanel" type="PanelContainer" parent="Center/Root/Lobby/Teams"]
+custom_minimum_size = Vector2(460, 330)
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="Center/Root/Lobby/Teams/AwayPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AwayTitle" type="Label" parent="Center/Root/Lobby/Teams/AwayPanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "AWAY"
+horizontal_alignment = 1
+
+[node name="AwayList" type="VBoxContainer" parent="Center/Root/Lobby/Teams/AwayPanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DifficultyPanel" type="PanelContainer" parent="Center/Root/Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="Difficulty" parent="Center/Root/Lobby/DifficultyPanel" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+title = "Difficulty"
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Root/Lobby"]
+layout_mode = 2
+theme_override_constants/separation = 40
+alignment = 1
+
+[node name="Switch" type="Button" parent="Center/Root/Lobby/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+
+[node name="Start" type="Button" parent="Center/Root/Lobby/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+text = "Start Match"
+
+[node name="Status" type="Label" parent="Center/Root"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1100, 0)
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Back" type="Button" parent="Center/Root"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Back"
+
+[connection signal="pressed" from="Center/Root/Choice/Host" to="." method="_on_host_pressed"]
+[connection signal="pressed" from="Center/Root/Choice/JoinRow/Join" to="." method="_on_join_pressed"]
+[connection signal="text_submitted" from="Center/Root/Choice/JoinRow/Address" to="." method="_on_field_submitted"]
+[connection signal="text_submitted" from="Center/Root/Choice/JoinRow/Code" to="." method="_on_field_submitted"]
+[connection signal="changed" from="Center/Root/Lobby/DifficultyPanel/Difficulty" to="." method="_on_difficulty_changed"]
+[connection signal="pressed" from="Center/Root/Lobby/Buttons/Switch" to="." method="_on_switch_pressed"]
+[connection signal="pressed" from="Center/Root/Lobby/Buttons/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="Center/Root/Back" to="." method="_on_back_pressed"]
