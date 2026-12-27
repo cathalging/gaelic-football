@@ -183,8 +183,8 @@ func _show_match(career: Career, f: FixtureData) -> void:
 
 ## The other side has a manager in this career too.
 func _add_meeting(their_name: String, can_kick_off: bool, is_here: bool) -> void:
-	if not is_here:
-		%Detail.text += " %s manages them from another computer, so it will be simulated." % their_name
+	if not is_here and can_kick_off:
+		%Detail.text += " %s manages them from another computer. Press Play or Watch to ask them to play it live." % their_name
 	elif can_kick_off:
 		%Detail.text += " %s is ready to face you." % their_name
 	else:

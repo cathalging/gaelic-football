@@ -30,7 +30,8 @@ func _ready() -> void:
 
 
 ## `heading` is the score line, or "" to leave it out. `colors` are the teams' own, or empty.
-func show_report(heading: String, report: MatchReport, colors: Array[Color] = []) -> void:
+func show_report(heading: String, report: MatchReport, colors: Array[Color] = [],
+		is_over: bool = true) -> void:
 	%Heading.text = heading
 	%Heading.visible = heading != ""
 	_show_players(%Home, report, 0)
@@ -38,7 +39,8 @@ func show_report(heading: String, report: MatchReport, colors: Array[Color] = []
 	_show_totals(report)
 	_show_events(report, colors)
 	var best := report.player_of_the_match()
-	%Best.text = "Player of the match: %s, %.1f" % [best.player_name, best.rating] \
+	%Best.text = "%s: %s, %.1f" % ["Player of the match" if is_over else "Best so far",
+			best.player_name, best.rating] \
 			if best != null and best.minutes > 0 else ""
 
 

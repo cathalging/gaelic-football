@@ -56,6 +56,8 @@ const _ACTIONS: Array[String] = [
 # for per-physics-frame "just pressed" edge detection (see end_frame).
 var _pressed: Dictionary = {}
 var _prev_pressed: Dictionary = {}
+# Pressed since the last physics frame, so that a tap shorter than a frame still counts.
+var _tapped: Dictionary = {}
 
 # Right-stick flick latch (joypad seats) — see right_stick / flick gating.
 var _rs_ready := true
@@ -65,11 +67,12 @@ func _ready() -> void:
 	for a in _ACTIONS:
 		_pressed[a] = false
 		_prev_pressed[a] = false
+		_tapped[a] = false
 	# Snapshot the held state for edge detection AFTER every other node has read
 	# its input this physics frame. A high priority makes this _physics_process
 	# run last, so just_pressed() reads true for the whole frame regardless of the
 	# order match_scene and the AIPlayers happen to process in.
-	process_priority = 1000
+	process_physics_priority = 1000
 
 
 ## Only handle events from this seat's own device. Keyboard/mouse events all
@@ -92,6 +95,8 @@ func _input(event: InputEvent) -> void:
 		return
 	for a in _ACTIONS:
 		if event.is_action_pressed(a):
+			# A trigger reports every small movement, so only the first of them is a press.
+			_tapped[a] = _tapped[a] or not _pressed[a]
 			_pressed[a] = true
 		elif event.is_action_released(a):
 			_pressed[a] = false
@@ -108,11 +113,19 @@ func _change_device(event: InputEvent) -> void:
 		device = event.device if is_pad else 0
 
 
-## Forget every held button, because events were missed while the game was paused.
+## Leaving the window means missing buttons being let go.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not is_away:
+		release_all()
+
+
+## Forget every held button, because events were missed while the game was paused or in the
+## background.
 func release_all() -> void:
 	for a in _ACTIONS:
 		_pressed[a] = false
 		_prev_pressed[a] = false
+		_tapped[a] = false
 
 
 ## Snapshot the held state at the end of each physics frame (runs last — see the
@@ -121,16 +134,18 @@ func release_all() -> void:
 func _physics_process(_delta: float) -> void:
 	for a in _ACTIONS:
 		_prev_pressed[a] = _pressed[a]
+		_tapped[a] = false
 
 
 ## True while the action is held on this seat's device.
 func pressed(action: String) -> bool:
-	return _pressed.get(action, false)
+	return _pressed.get(action, false) or _tapped.get(action, false)
 
 
 ## True on the physics frame this seat's device first pressed the action.
 func just_pressed(action: String) -> bool:
-	return _pressed.get(action, false) and not _prev_pressed.get(action, false)
+	return _tapped.get(action, false) \
+			or (_pressed.get(action, false) and not _prev_pressed.get(action, false))
 
 
 ## Normalised movement for this seat (≤1 in length, zero inside the deadzone).
