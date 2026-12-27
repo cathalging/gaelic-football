@@ -36,7 +36,9 @@ func _run() -> void:
 	for world: String in [Career.PRO, Career.COUNTY]:
 		_game.start_manager_career()
 		await _check_screen("career start")
-		current_scene._show_clubs(world)
+		current_scene._create_manager(world)
+		await _check_screen("new manager")
+		current_scene._on_manager_made()
 		await _check_screen("clubs")
 		_careers.new_career(CareerFactory.clubs_of(world)[3].club_name, 5, world)
 		saves.append(_careers.save_path)
