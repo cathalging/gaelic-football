@@ -24,7 +24,7 @@ const STRIPE_W   := 130.0   # about how wide a mowing stripe is; rounded to fit 
 const GOAL_WEAR  := 120.0   # how far the worn patch reaches out from each goal
 const LINE_PX    := 2       # line width in art pixels
 ## Grass beyond the lines, up to the front of the stands (STAND_GAP in crowd.gd).
-const MARGIN     := 48.0
+const MARGIN     := PitchGeometry.RUN_OFF
 
 const C_LINE     := Color8(238, 244, 232)
 const _GRASS     := preload("res://scenes/match/grass.gdshader")
