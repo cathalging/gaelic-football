@@ -231,8 +231,10 @@ func _play_as_guest() -> void:
 	await _picture("p-start")
 	var week := _career().current_round
 	home.get_node("%Play").pressed.emit()
+	hub.get_node("%InvitePanel/%Start").pressed.emit()
+	_check("they can play their match", await _until(func() -> bool:
+		return current_scene != null and current_scene.name == "MatchScene"))
 	await _frames(4)
-	_check("they can play their match", current_scene.name == "MatchScene")
 	root.get_node("MatchEngine").report_play_result(_big_win())
 	await _frames(3)
 	current_scene._leave()
