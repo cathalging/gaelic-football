@@ -41,6 +41,11 @@ static func league_rounds(career: Career) -> int:
 
 ## The last week with matches.
 static func last_round(career: Career) -> int:
+	return main_season_end(career) + ClubChampionship.rounds(career)
+
+
+## The last week before the clubs' championship, or of the whole season where there is none.
+static func main_season_end(career: Career) -> int:
 	return league_rounds(career) + CupRules.rounds(career) \
 			+ int(career.leagues.any(func(l: LeagueData) -> bool: return l.has_final)) \
 			+ ChampionshipRules.rounds(career) + ChampionshipRules.replay_weeks(career) + SeriesRules.rounds(career)
@@ -59,6 +64,9 @@ static func round_name(career: Career, round_number: int) -> String:
 		return SeriesRules.round_name(after - CupRules.rounds(career))
 	if CupRules.rounds(career) > 0:
 		return CupRules.ROUND_NAMES[mini(after, CupRules.ROUND_NAMES.size()) - 1]
+	var club_round := ClubChampionship.round_at(career, round_number)
+	if club_round > 0:
+		return ClubChampionship.round_name(club_round)
 	return "League finals" if after == 1 \
 			else ChampionshipRules.round_name(career, round_number)
 
@@ -115,6 +123,7 @@ static func add_fixtures_after(career: Career, round_number: int) -> void:
 				f.cup = row[2]
 				f.competition = row[3]
 				career.fixtures.append(f)
+		ClubChampionship.add_fixtures_after(career, round_number, rng)
 		return
 	for number in range(1, career.leagues.size() + 1):
 		if league(career, number).has_final:
@@ -143,10 +152,18 @@ static func week_fixtures(career: Career, round_number: int, number: int) -> Arr
 	return out if not out.is_empty() else round_fixtures(career, round_number, 0)
 
 
+## The same for the manager of one club: in the weeks of the club championship, the matches of their
+## own county's clubs.
+static func seen_fixtures(career: Career, round_number: int, club: ClubData) -> Array[FixtureData]:
+	var number := ClubChampionship.round_at(career, round_number)
+	return ClubChampionship.fixtures(career, club, number) if number > 0 \
+			else week_fixtures(career, round_number, club.division)
+
+
 ## The matches someone in charge of a club cares about in a week: those of its own championship if
-## it has a match in one, or else all of week_fixtures().
+## it has a match in one, or else all of seen_fixtures().
 static func followed_fixtures(career: Career, round_number: int, club: ClubData) -> Array[FixtureData]:
-	var out := week_fixtures(career, round_number, club.division)
+	var out := seen_fixtures(career, round_number, club)
 	var own := club_fixture(career, club, round_number)
 	if own == null or own.cup == "":
 		return out
