@@ -460,6 +460,9 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   `PlayerData`, so never add them to `Career.clubs`. Ask `SeriesRules.team_of(career)` who the player is with this
   week, and use `managed_club` only for their club. Manager Careers have no teams there, and so no series.
 - **Growth.** Good matches raise `PlayerData.potential` and training closes the gap to it.
+- **Targets.** `MatchTargets` is what the manager asks for in the next match. It follows from the week and is never stored; the player
+  picks how much to go for (`PlayerLifeData.aim`). `fill_in()` puts it on the seat, and the HUD counts it. Its amounts come
+  from measured matches, so check them if the match balance changes. Instant results only have scores, so nothing else is judged there.
 - **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
   `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
 - **Decisions** are `PlayerDecisions` kinds, sent with `CareerManager.decide_as_player()`. `DecisionRules`

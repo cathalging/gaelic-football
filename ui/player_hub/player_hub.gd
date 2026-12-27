@@ -36,6 +36,8 @@ func _ready() -> void:
 	CareerManager.turn_changed.connect(_on_turn_changed)
 	CareerManager.others_changed.connect(_on_others_changed)
 	%HomePanel.reopen_requested.connect(CareerManager.reopen_turn)
+	%HomePanel.aim_chosen.connect(func(level: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.SET_AIM, [level]))
 	%HomePanel.skip_requested.connect(CareerManager.skip_to_match)
 	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)

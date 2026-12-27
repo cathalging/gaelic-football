@@ -7,6 +7,8 @@ signal simulate_requested
 signal next_season_requested
 ## Go through the weeks that have no match for them.
 signal skip_requested
+## How much of the manager's target to go for, a MatchTargets.Level.
+signal aim_chosen(level: int)
 ## The player's contract is up, and they want to see who will have them.
 signal offers_requested
 ## Someone who has finished wants to go back to their week.
@@ -17,6 +19,11 @@ const LONGEST_TITLE := 18
 const LONGEST_SUBTITLE := 30
 
 var _is_waiting := false
+
+
+func _ready() -> void:
+	%Aim.set_options(MatchTargets.LEVEL_NAMES, true)
+	%Aim.chosen.connect(func(level: int) -> void: aim_chosen.emit(level))
 
 
 ## `can_kick_off` = the match can be played now, which in a shared career the last person in it does.
@@ -44,6 +51,7 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 		%Match.text = "No match this week"
 		%Detail.text = "%s are not involved. A week to train." % club.club_name
 
+	_show_target(career, fixture)
 	var can_go_on := not is_over and not must_choose
 	var is_shared := Managers.is_shared(career)
 	if is_shared and can_go_on and fixture != null:
@@ -82,6 +90,20 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 		%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
 
 
+## What the manager wants from them in the match, and how much of it they go for.
+func _show_target(career: Career, fixture: FixtureData) -> void:
+	var what := MatchTargets.kind(career)
+	%Target.visible = fixture != null and not fixture.played and what != MatchTargets.Kind.NONE \
+			and not career.managers[career.seat].is_ready
+	if not %Target.visible:
+		return
+	var level := career.player_life.aim
+	%Asked.text = "Your target: %s. %s" % [MatchTargets.text(what, MatchTargets.amount(career, level)).to_lower(),
+			MatchTargets.help(what)]
+	%Aim.selected = level
+	%AimHelp.text = MatchTargets.LEVEL_HELP[level]
+
+
 ## How they are, in a line. The You screen has all of it.
 func _show_standing(career: Career) -> void:
 	for child in %Facts.get_children():
@@ -90,9 +112,9 @@ func _show_standing(career: Career) -> void:
 	%Standing.visible = not PlayerLife.is_over(career)
 	var p := career.controlled_player
 	for fact: Array in [["Rated", str(SquadRules.natural_rating(p))], ["Energy", "%d%%" % p.condition],
-			["Form", PlayerWords.form(p)], ["Spirits", PlayerWords.morale(p)],
-			["Manager", PlayerLife.trust_text(p.trust)]]:
+			["Form", PlayerWords.form(p)], ["Trust", "%d of 100" % p.trust]]:
 		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", -4)
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.size_flags_stretch_ratio = 1.0 if fact[1].length() < 8 else 1.6
 		var title := Label.new()

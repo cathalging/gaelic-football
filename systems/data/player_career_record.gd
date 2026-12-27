@@ -12,5 +12,6 @@ class_name PlayerCareerRecord
 @export var points: int = 0
 @export var assists: int = 0
 @export var caps: int = 0               ## World Series matches, counted in appearances too
+@export var targets_met: int = 0        ## times they did what the manager asked
 @export var average: float = 0.0        ## match rating
 @export var honours: Array[String] = [] ## medals and awards

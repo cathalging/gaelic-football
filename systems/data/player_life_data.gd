@@ -7,6 +7,10 @@ class_name PlayerLifeData
 @export var focus: int = 0
 @export var effort: int = 1
 @export var free_time: int = 0
+## How much of the manager's target to go for: a MatchTargets.Level.
+@export var aim: int = 1
+## Targets met this season.
+@export var targets_met: int = 0
 ## How well known they are (0–100). It brings sponsors, and clubs' attention.
 @export var fame: int = 5
 ## Euro in the bank.

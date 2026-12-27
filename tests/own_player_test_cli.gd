@@ -75,6 +75,13 @@ func _check_screens() -> void:
 	hub.get_node("%TeamPanel")._buttons[3].pressed.emit()
 	hub.get_node("%TeamPanel")._buttons[20].pressed.emit()
 	_check("the team can only be looked at", career.managed_club.squad == line_up)
+	var target: Node = hub.get_node("%HomePanel/%Target")
+	_check("the manager wants something from anyone in the squad", target.visible == PlayerLife.is_in_squad(career))
+	if target.visible:
+		hub.get_node("%HomePanel/%Aim").get_child(2).pressed.emit()
+		_check("and they can aim higher", career.player_life.aim == 2
+				and hub.get_node("%HomePanel/%Asked").text.contains(MatchTargets.text(
+				MatchTargets.kind(career), MatchTargets.amount(career, MatchTargets.Level.BOLD)).to_lower()))
 	hub.get_node("%HomePanel/%Simulate").pressed.emit()
 	_check("a simulated week shows its progress", hub.get_node("%Working").visible)
 	while _careers.is_closing_round():

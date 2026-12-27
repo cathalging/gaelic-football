@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/player_hub/home_panel.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/league_table.tscn" id="2"]
+[ext_resource type="Script" path="res://ui/choice_row/choice_row.gd" id="3"]
 
 [node name="HomePanel" type="HBoxContainer"]
 theme_override_constants/separation = 28
@@ -28,6 +29,28 @@ autowrap_mode = 2
 [node name="Detail" type="Label" parent="Next"]
 unique_name_in_owner = true
 layout_mode = 2
+autowrap_mode = 2
+
+[node name="Target" type="VBoxContainer" parent="Next"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Asked" type="Label" parent="Next/Target"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="Aim" type="HBoxContainer" parent="Next/Target"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="AimHelp" type="Label" parent="Next/Target"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
 [node name="Actions" type="HBoxContainer" parent="Next"]
@@ -70,28 +93,23 @@ layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 text = "Last week"
 
-[node name="News" type="Label" parent="Next"]
+[node name="NewsScroll" type="ScrollContainer" parent="Next"]
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 2
-
-[node name="Gap" type="Control" parent="Next"]
-layout_mode = 2
+custom_minimum_size = Vector2(0, 130)
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
-[node name="Standing" type="PanelContainer" parent="Next"]
+[node name="News" type="Label" parent="Next/NewsScroll"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"WellPanel"
-
-[node name="Facts" type="HBoxContainer" parent="Next/Standing"]
-unique_name_in_owner = true
-layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 2
 
 [node name="Table" type="VBoxContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 2
 
 [node name="TableHeading" type="Label" parent="Table"]
 unique_name_in_owner = true
@@ -102,6 +120,15 @@ theme_type_variation = &"HeadingLabel"
 unique_name_in_owner = true
 layout_mode = 2
 compact = true
+
+[node name="Standing" type="PanelContainer" parent="Table"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"WellPanel"
+
+[node name="Facts" type="HBoxContainer" parent="Table/Standing"]
+unique_name_in_owner = true
+layout_mode = 2
 
 [connection signal="pressed" from="Next/Actions/Play" to="." method="_on_play_pressed"]
 [connection signal="pressed" from="Next/Actions/Simulate" to="." method="_on_simulate_pressed"]
