@@ -17,7 +17,7 @@ const _DRILLS: Array[Array] = [
 	[&"hand_pass", &"points", &"catch", &"dash", &"goals", &"tackle", &"kick_pass", &"carry"],
 	[&"dash"],
 	[&"hand_pass", &"kick_pass"],
-	[&"points", &"goals", &"free"],
+	[&"points", &"goals", &"free", &"two_points"],
 	[&"tackle", &"catch", &"contest"],
 	[&"carry", &"dash"],
 ]

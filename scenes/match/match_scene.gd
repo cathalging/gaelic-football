@@ -80,6 +80,8 @@ var _recorder := MatchRecorder.new()
 # stops for a moment (Play.WHISTLE) so the foul and the referee's signal can be seen while
 # the taker walks to the ball.
 const WHISTLE_TIME     := 1.3    # shortest stop before the free can be taken
+const FREE_KICK        := "Free kick"
+const FREE_OUT         := "Free out"
 const WHISTLE_MAX_TIME := 3.0    # longest wait for the taker to get there
 const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
 const STAND_BACK_SPEED := 135.0  # how fast the other team is moved back from the spot
@@ -93,12 +95,15 @@ var _contest_pressed: Array[PlayerInput] = []   # seats that have had their go
 var _contest_grace := 0.0     # >0 just after one is decided, when a late press isn't a tackle
 const CONTEST_GRACE := 0.25
 var _official: MatchOfficial = null
+var _whistle_go    := false        # a person has asked to solo and go before the free is set up
 var _whistle_timer := 0.0
 var _whistle_label := ""
 var _whistle_spot  := Vector2.ZERO
 
 # ── The mark (Group C) ──────────────────────────────────────────────────────────
 # A clean catch from a kickout that travels beyond the 45 m line wins a free (mark).
+var _sp_is_free := false        # a free, which can be taken as a solo and go
+var _sp_ai_goes := false        # …and an AI is about to
 var _sp_goes_long := false      # an AI kickout that will be driven to midfield
 var _restart_runs: RestartRuns = null   # the runs for the current kickout or free (see RestartRuns)
 var _kickout_pending := false   # a kickout has been taken; the first gather resolves it
@@ -130,6 +135,7 @@ var _windup_victim: AIPlayer = null
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
 const CLOCK_SPEED   := 8.0
+const SHOT_DEFENDER_NEAR := 130.0   # px within which a person could stop a shot (see _update_pace)
 const PHYSICS_RATE  := 60   # physics steps per second of match, as in project.godot
 
 var _home_goals  := 0
@@ -211,6 +217,7 @@ const RS_FLICK_OFF := 0.3       # must fall below this before another flick fire
 
 
 var _usual_zoom := 2.0
+var _shot_pace := ShotPace.new()
 
 var _full_time := false
 var _team_colors: Array[Color] = []
@@ -458,9 +465,31 @@ func _leave() -> void:
 	GameManager.leave_match()
 
 
+## Slow down a little while a shot is lined up that a person takes, or is near enough to stop. Each
+## step is shorter rather than there being fewer of them, so it stays smooth, and at other computers too.
+func _update_pace(delta: float) -> void:
+	if _watched or Engine.time_scale > 1.0:
+		return
+	_shot_pace.advance(delta / Engine.time_scale, _is_shot_on())
+	Engine.time_scale = _shot_pace.pace
+
+
+func _is_shot_on() -> bool:
+	var shooter := _current_carrier()
+	if shooter == null or _play_state != Play.LIVE or _halftime_pause or not shooter.is_shooting():
+		return false
+	if shooter.is_human_controlled:
+		return shooter.is_lining_up()
+	return _slots.any(func(s: PlayerInput) -> bool:
+		var them := s.controlled as AIPlayer
+		return them != null and them.team != shooter.team \
+				and them.global_position.distance_to(shooter.global_position) < SHOT_DEFENDER_NEAR)
+
+
 ## Run the match `speed` times as fast. The physics runs that many more times a second, so
 ## each step is as long as ever and the match plays out the same.
 func _set_speed(speed: int) -> void:
+	_shot_pace = ShotPace.new()
 	Engine.time_scale = speed
 	Engine.physics_ticks_per_second = PHYSICS_RATE * speed
 	Engine.max_physics_steps_per_frame = 8 * speed
@@ -479,6 +508,7 @@ func show_speed(speed: int) -> void:
 func _physics_process(delta: float) -> void:
 	# Per-seat switch / tackle / flick (the handlers gate themselves by play state).
 	_poll_seat_actions()
+	_update_pace(delta)
 	_tick_clock(delta)
 	_contest_grace = maxf(0.0, _contest_grace - delta)
 	if _play_state == Play.REPLAY:
@@ -503,6 +533,7 @@ func _physics_process(delta: float) -> void:
 		_update_hud_indicators()
 		return
 	_record_frame()
+	_check_kickout_out()
 	_update_high_ball()
 	_resolve_pickups()
 	_update_restart_runs(delta)
@@ -628,6 +659,7 @@ func _resolve_squad(club: ClubData, team_id: int) -> Array:
 		else:
 			var pd := PlayerData.new()
 			pd.position     = _placeholder_position(i)
+			pd.foot         = PlayerFactory.foot_of(i + 1)
 			pd.display_name = "%s %d" % ["Home" if team_id == 0 else "Away", i + 1]
 			out.append(pd)
 	return out
@@ -795,7 +827,7 @@ func _show_own_view() -> void:
 	if _watched == is_anybody_on:
 		_set_watching(not is_anybody_on)
 	if not _camera.is_close_up():
-		_camera.zoom = Vector2.ONE * _play_zoom()
+		_camera.show_play_at(_play_zoom())
 
 
 ## How close the camera is in play.
@@ -1279,7 +1311,7 @@ func _ai_tackles(delta: float) -> void:
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
-		if _rng.randf() > Referee.AI_TACKLE_CHANCE:
+		if _rng.randf() > Referee.AI_TACKLE_CHANCE * _shot_pace.pace:   # which is for a whole step
 			continue
 		if victim.is_human_controlled:
 			_windup_defender = d
@@ -1395,7 +1427,7 @@ func _begin_high_ball() -> void:
 	var teams := PackedInt32Array()
 	for t in _all_players():
 		teams.append((t as AIPlayer).team)
-	_high_ball = HighBall.begin(_ball.global_position, _ball.velocity, _ball.wind, _ball.height,
+	_high_ball = HighBall.begin(_ball.global_position, _ball.velocity, _ball.drift(), _ball.height,
 			_ball.vertical_speed, teams, _rng, _difficulty.catch_timing)
 	_contest_pressed.clear()
 	if _high_ball == null:
@@ -1529,11 +1561,17 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 		return   # not part of anyone's match
 	var player := by as AIPlayer
 	if by == _ball.shooter:
+		_ball.is_two = _is_two_from(player)
 		_recorder.shot(player.stats, player.global_position.distance_to(player._goal_centre))
 	else:
 		_recorder.passed(player.stats, kind != Ball.HAND_PASS)
 	_end_high_ball()
 	_flight_judged = false
+
+
+## True if a kick over the bar by `kicker`, from where they stand, is worth two.
+func _is_two_from(kicker: AIPlayer) -> bool:
+	return not _ball.is_45 and _ball.kickout_team == -1 and Referee.is_outside_arc(kicker.global_position, kicker._goal_centre)
 
 
 # ── Pickups ───────────────────────────────────────────────────────────────────
@@ -1706,7 +1744,7 @@ func _check_keeper_save() -> void:
 		keeper = _penalty_keeper()
 	if keeper.team == (_ball.shooter as AIPlayer).team \
 			or not Goalkeeping.is_on_target(_prev_ball_pos, _ball.velocity, _ball.height,
-					_ball.vertical_speed, _ball.wind, goal_x, false):
+					_ball.vertical_speed, _ball.drift(), goal_x, false):
 		return
 	var gap := Goalkeeping.passing_gap(keeper.global_position, _prev_ball_pos, _ball.global_position)
 	if gap == INF:
@@ -1778,10 +1816,10 @@ func _score_for_home(is_goal: bool) -> void:
 		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
 		_celebrate_goal(1)   # away keeper restarts
 	else:
-		_home_points += 1
-		_recorder.scored((_ball.shooter as AIPlayer).stats, false)
+		_home_points += 2 if _ball.is_two else 1
+		_recorder.scored((_ball.shooter as AIPlayer).stats, false, _ball.is_two)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("Point!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
+		_hud.show_event("%s  %s %d-%02d" % ["Two points!" if _ball.is_two else "Point!", _club_of(0).club_name, _home_goals, _home_points])
 		_crowd_audio.react_score(0, false)
 		_begin_settle(1)   # let it sail through before the away kickout
 
@@ -1795,10 +1833,10 @@ func _score_for_away(is_goal: bool) -> void:
 		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
 		_celebrate_goal(0)   # home keeper restarts
 	else:
-		_away_points += 1
-		_recorder.scored((_ball.shooter as AIPlayer).stats, false)
+		_away_points += 2 if _ball.is_two else 1
+		_recorder.scored((_ball.shooter as AIPlayer).stats, false, _ball.is_two)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("Point!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
+		_hud.show_event("%s  %s %d-%02d" % ["Two points!" if _ball.is_two else "Point!", _club_of(1).club_name, _away_goals, _away_points])
 		_crowd_audio.react_score(1, false)
 		_begin_settle(0)   # let it sail through before the home kickout
 
@@ -2279,9 +2317,17 @@ func _update_power_bar() -> void:
 			continue
 		var p := c.windup_power()
 		if p >= 0.0:
-			_hud.set_power(p)
+			_hud.set_power(p, _foot_words(c))
 			return
 	_hud.hide_power()
+
+
+## What to say of the shot somebody is lining up, if it is going to curl.
+func _foot_words(shooter: AIPlayer) -> String:
+	var bend: float = shooter.next_kick()["bend"] if shooter.is_lining_up() else 0.0
+	if absf(bend) < 0.25:
+		return ""
+	return "Curling, strong foot" if ShotRules.is_strong_foot(bend, shooter.data.foot) else "Curling, weak foot"
 
 
 ## Show everybody here who plays as one player where they are needed.
@@ -2310,6 +2356,7 @@ func _place_wanted(own: AIPlayer) -> Vector2:
 ## launch it, so only its random aim error is left out, and that is drawn as a spread.
 func _update_kick_preview() -> void:
 	_camera.look_at_spot = Vector2.INF
+	_camera.also_show = Vector2.INF
 	var on := _own_players_here().filter(func(s: PlayerInput) -> bool: return s.controlled != null)
 	if not on.is_empty():   # between them, if there are several
 		_camera.look_at_spot = Vector2.ZERO
@@ -2323,8 +2370,8 @@ func _update_kick_preview() -> void:
 		if Referee.is_out(_ball.global_position):
 			return   # over the line but not judged until the next tick: keep the last marks
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
-				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
-		_kick_preview.show_flight(fall, _high_ball)
+				_ball.vertical_speed, _ball.drift(), tick, _ball.shooter != null)
+		_kick_preview.show_flight(fall, _high_ball, _ball.is_two)
 		if on.is_empty():
 			_camera.look_at_spot = fall.landing
 		return
@@ -2334,10 +2381,13 @@ func _update_kick_preview() -> void:
 		return
 	var kick := kicker.next_kick()
 	var kind: StringName = kick["kind"]
-	var launch := KickForecast.launch(kind, kick["dir"], kick["power"])
-	var is_pass := kind == KickForecast.HAND_PASS or kind == KickForecast.KICK_PASS
+	var is_pass := kind == KickForecast.HAND_PASS or kind == KickForecast.KICK_PASS or kicker.is_taking_kickout()
+	var launch := KickForecast.launch(kind, kick["dir"], kick["power"]) if is_pass \
+			else ShotRules.launch(_ball.global_position, kick["dir"], kick["power"],
+					kind == KickForecast.GOAL, kick["bend"])
+	var drift: Vector2 = _ball.wind + launch.get("curl", Vector2.ZERO)
 	var forecast := KickForecast.run(_ball.global_position, launch["velocity"], launch["height"],
-			launch["vertical_speed"], _ball.wind, tick, not is_pass)
+			launch["vertical_speed"], drift, tick, not is_pass)
 	var receiver: AIPlayer = null
 	var lost := false
 	if is_pass:
@@ -2350,10 +2400,13 @@ func _update_kick_preview() -> void:
 		_kick_preview.clear()
 		return
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
-			kick["spread"], kick["committed"])
+			kick["spread"], kick["committed"], _is_two_from(kicker))
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
 	if kicker.windup_power() >= 0.0:
 		_camera.look_at_spot = forecast.landing
+	if kicker.is_lining_up():
+		_camera.look_at_spot = kicker._goal_centre
+		_camera.also_show    = kicker._goal_centre
 
 
 ## The player of either team likely to gather a pass from `kicker`, or null.
@@ -2379,7 +2432,7 @@ func _on_foul(pos: Vector2, team: int) -> void:
 	if _foul.is_open() and _foul.team == team:
 		_rule(_foul.lose_ball())
 		return
-	_blow_whistle("Steps! Free kick", "Free kick", _other_team(team), pos, Referee.Card.NONE)
+	_blow_whistle("Steps! Free kick", FREE_KICK, _other_team(team), pos, Referee.Card.NONE)
 
 
 ## Illegal tackle. The carrier is knocked over, or rides it and keeps the ball. In the large
@@ -2421,9 +2474,9 @@ func _rule(ruling: FoulAdvantage.Ruling) -> void:
 			_official.end_signal()
 			_hud.clear_status()
 		FoulAdvantage.Ruling.FREE:
-			_blow_whistle("Free kick!", "Free kick", _foul.team, _foul.spot, _foul.card)
+			_blow_whistle("Free kick!", FREE_KICK, _foul.team, _foul.spot, _foul.card)
 		FoulAdvantage.Ruling.CALL_BACK:
-			_blow_whistle("Called back! Free kick", "Free kick", _foul.team, _foul.spot, _foul.card)
+			_blow_whistle("Called back! Free kick", FREE_KICK, _foul.team, _foul.spot, _foul.card)
 
 
 ## Forget any open foul, because a score or another restart has overtaken it.
@@ -2442,6 +2495,7 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 	_kickout_pending = false
 	_play_state    = Play.WHISTLE
 	_whistle_timer = 0.0
+	_whistle_go    = false
 	_whistle_label = label
 	_whistle_spot  = _clamp_to_pitch(spot)
 	_audio.play(&"whistle_foul")
@@ -2466,14 +2520,25 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 
 func _tick_whistle(delta: float) -> void:
 	_whistle_timer += delta
+	for slot in _roaming_humans_on(_sp_taker.team):
+		_whistle_go = _whistle_go or slot.just_pressed("solo")
 	_update_hud_indicators()
 	_push_opponents_back(_sp_taker.team, _whistle_spot, STAND_BACK_SPEED * delta)
 	var there := _sp_taker.global_position.distance_to(_whistle_spot) <= WHISTLE_ARRIVED
-	if (there and _whistle_timer >= WHISTLE_TIME) or _whistle_timer >= WHISTLE_MAX_TIME:
+	var goes := _whistle_go and _whistle_label == FREE_KICK \
+			and SoloAndGo.is_allowed(_sp_taker.team, _whistle_spot)
+	if (there and (goes or _whistle_timer >= WHISTLE_TIME)) or _whistle_timer >= WHISTLE_MAX_TIME:
 		_award_set_piece(_whistle_label, _whistle_spot, _sp_taker)
+		_sp_taker.wants_to_go = goes
 
 
 # ── The mark ──────────────────────────────────────────────────────────────────--
+
+## Once a kickout is outside the arc, the team who took it can play it too.
+func _check_kickout_out() -> void:
+	if _ball.kickout_team != -1 and KickoutRules.is_out(_ball.kickout_team, _ball.global_position):
+		_ball.kickout_team = -1
+
 
 ## Resolve a mark: the first player to gather a kickout. If it's the kicking team
 ## catching beyond the 45 m line, award them a free (mark); otherwise just play on.
@@ -2486,8 +2551,7 @@ func _check_mark() -> void:
 	_kickout_pending = false
 	if catcher.team != _kickout_team or catcher.is_keeper:
 		return   # opposition broke it up, or the keeper kept it short — no mark
-	if absf(catcher.global_position.x) <= Referee.FORTY_FIVE_X + 40.0:
-		# Caught out around midfield, beyond the 45 — that's a mark.
+	if KickoutRules.is_mark(_kickout_team, catcher.global_position):
 		_hud.show_event("Mark!", 1.5)
 		_award_free(catcher.team, catcher.global_position)
 
@@ -2496,7 +2560,7 @@ func _check_mark() -> void:
 
 func _award_free(team: int, pos: Vector2) -> void:
 	var spot := _clamp_to_pitch(pos)
-	_award_set_piece("Free kick", spot, _nearest_player(team, spot))
+	_award_set_piece(FREE_KICK, spot, _nearest_player(team, spot))
 
 
 func _penalty_spot(team: int) -> Vector2:
@@ -2507,6 +2571,7 @@ func _penalty_spot(team: int) -> Vector2:
 func _award_45(team: int, end_sign: float, y: float) -> void:
 	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X, clampf(y, -HALF_WIDTH + 40.0, HALF_WIDTH - 40.0))
 	_award_set_piece("45", spot, _nearest_player(team, spot))
+	_ball.is_45 = true
 
 
 func _award_sideline(team: int, spot: Vector2) -> void:
@@ -2514,10 +2579,11 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 
 
 func _award_kickout(team: int) -> void:
-	# The conceding/defending keeper restarts from their small square.
+	# The conceding/defending keeper restarts from the 20 m line (see KickoutRules).
 	var roster: Array = _team_a if team == 0 else _team_b
 	var keeper := roster[0] as AIPlayer
-	_award_set_piece("Kickout", keeper.home_position, keeper, true)
+	_award_set_piece("Kickout", KickoutRules.spot(team), keeper, true)
+	_ball.kickout_team = team
 	# Arm the mark: the first clean catch beyond the 45 wins a free. Set after the
 	# set-piece call, which clears any previous pending mark.
 	_kickout_pending = true
@@ -2528,9 +2594,9 @@ func _award_kickout(team: int) -> void:
 func _award_square_ball(defending_team: int) -> void:
 	# Free out to the defenders from the front of their large square (20 m line).
 	var s    := signf(_defend_goal_x(defending_team))
-	var spot := Vector2(s * (HALF_LENGTH - 260.0), 0.0)   # 20 m line
+	var spot := Vector2(s * KickoutRules.SPOT_X, 0.0)   # 20 m line
 	_hud.show_event("Square ball!", 1.5)
-	_award_set_piece("Free out", spot, _nearest_player(defending_team, spot))
+	_award_set_piece(FREE_OUT, spot, _nearest_player(defending_team, spot))
 
 
 # ── Set-piece framework ─────────────────────────────────────────────────────--
@@ -2575,6 +2641,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 		ai.is_carrying        = false
 		ai.is_set_piece_taker = false
 		ai.set_piece_locked   = false
+		ai.wants_to_go        = false
 		ai.is_ball_chaser     = false
 		ai.frozen             = false
 		ai.ordered_to         = Vector2.INF
@@ -2599,6 +2666,11 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	# free — is nudged off instead of jittering against the taker's body.
 	_separate_from_taker(taker)
 
+	_sp_is_free = label in [FREE_KICK, FREE_OUT] and SoloAndGo.is_allowed(taker.team, spot)
+	_sp_ai_goes = _sp_is_free and not human_team and not taker.is_keeper \
+			and SoloAndGo.is_on(taker.team, spot, taker._enemy_positions()) and _rng.randf() < SoloAndGo.CHANCE
+	if _sp_ai_goes:
+		_sp_countdown = SoloAndGo.AI_WAIT
 	if human_team:
 		# A human team's restart — hand a seat control of the taker and arm it
 		# immediately so there is no enforced wait before they can aim and kick.
@@ -2640,7 +2712,11 @@ func _tick_set_piece(delta: float) -> void:
 
 	# Phase 2 — countdown done, play is armed.
 	if _sp_taker.is_carrying:
-		if not _sp_taker.is_human_controlled:
+		if _sp_is_free and (_sp_ai_goes or _sp_taker.wants_to_go):
+			_sp_taker.solo_and_go()
+			_hud.show_event("Solo and go!", 1.0)
+			_resume_play()
+		elif not _sp_taker.is_human_controlled:
 			_sp_taker.take_set_piece(_sp_timer >= AI_SET_PIECE_LIMIT, _sp_goes_long)
 		else:
 			_update_power_bar()          # human may be charging a shot
@@ -2690,7 +2766,7 @@ func _arm_set_piece() -> void:
 		return
 	_sp_taker.set_piece_locked = false
 	if _sp_taker.is_human_controlled:
-		_hud.set_status("%s — aim & kick" % _sp_label)
+		_hud.set_status(("%s — aim & kick, or solo and go" if _sp_is_free else "%s — aim & kick") % _sp_label)
 	else:
 		_hud.set_status(_sp_label)
 
@@ -2985,10 +3061,15 @@ func snapshot() -> MatchSnapshot:
 	out.ball_height   = _ball.height
 	out.ball_velocity = _ball.velocity
 	out.ball_climb    = _ball.vertical_speed
+	out.ball_curl     = _ball.curl
+	out.pace          = _shot_pace.pace
 	out.ball_state    = _ball.ball_state
 	out.ball_held     = _ball.replay_held if _ball.replay_frozen else _ball.ball_state == Ball.State.CARRIED
 	out.is_shot       = _ball.shooter != null
 	out.last_touch    = _ball.last_touch_team
+	out.is_two        = _ball.is_two
+	out.is_45         = _ball.is_45
+	out.is_kickout    = _ball.kickout_team != -1
 	out.is_high_ball  = _high_ball != null
 	out.official_position = _official.global_position
 	out.official_pose     = _official.pack()

@@ -184,6 +184,13 @@ func _send_nonsense() -> void:
 		link.poll()
 		await create_timer(0.005).timeout
 	_check("strangers are told nothing", heard.is_empty())
+	link.send(CareerLink.HOST, {"is": "hello", "protocol": CareerSession.PROTOCOL,
+			"version": CareerStore.VERSION, "game": "0.0", "game_label": "0.0 (abc1234)"})
+	await _until(func() -> bool:
+		link.poll()
+		return not heard.is_empty())
+	_check("another version of the game is refused, and both are named", not heard.is_empty()
+			and "0.0 (abc1234)" in str(heard[0].get("why")) and GameVersion.label() in str(heard[0].get("why")))
 	link.close()
 
 

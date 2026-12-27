@@ -21,6 +21,9 @@ func _run() -> void:
 	await _start_match()
 	await _check_hand_pass()
 	await _check_kick_pass()
+	await _check_buttons()
+	_check_shot_rules()
+	await _check_lining_up()
 	await _check_ai_charges()
 	await _check_spam()
 	print("Kick checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
@@ -42,15 +45,19 @@ func _check_stages() -> void:
 func _check_ring_speed() -> void:
 	var quicker := true
 	for degrees in range(0, 181, 5):
-		quicker = quicker and TackleRules.fill_time(degrees, true) < TackleRules.fill_time(degrees)
+		quicker = quicker and TackleRules.fill_time(degrees, TackleRules.CHARGING_RATE) < TackleRules.fill_time(degrees)
 	_check("the ring fills faster against a charging kick, from every angle", quicker)
 
 
 func _check_hand_pass() -> void:
 	var passer := await _give_ball(_match._team_a[7])
-	passer._pass_phase = 2   # tapped, and waiting to see if it is a double tap
-	_check("a hand pass doesn't bring the tackle on", not passer.is_charging_kick())
-	passer.cancel_windup()
+	_seat._pressed["pass"] = true
+	await _frames(6)
+	_check("a hand pass doesn't bring the tackle on", passer.is_winding_up() and not passer.is_charging_kick())
+	_seat._pressed["pass"] = false
+	await _frames(1)
+	_check("a tap is a hand pass, and goes at once", not passer.is_carrying and _ball.shooter == null
+			and _ball.vertical_speed <= BallPhysics.HAND_PASS_V0)
 	for gap: float in [60.0, 100.0, 140.0]:
 		passer = await _give_ball(_match._team_a[7])
 		var mate: AIPlayer = _match._team_a[8]
@@ -70,19 +77,119 @@ func _check_kick_pass() -> void:
 		for i in 12:
 			var passer := await _give_ball(_match._team_a[7])
 			var aim := passer.aim_dir
-			passer._pass_phase = 3
+			passer._pass_held = true
 			passer._pass_held_t = KickPower.charge_time(power)
 			if i == 0:
 				_check("charging a kick brings the tackle on", passer.is_charging_kick())
 				_check("the preview shows the error at power %.1f" % power,
 						is_equal_approx(passer.next_kick()["spread"], KickPower.spread(power)))
-			passer._fire_kick_pass(power)
+			passer._human_kick_pass(power)
 			widest = maxf(widest, absf(aim.angle_to(_ball.velocity)))
 		if power == 0.5:
 			_check("a kick pass in the green goes where it is aimed", widest < 0.001)
 		else:
 			_check("a kick pass in the red strays, but no more than shown",
 					widest > 0.02 and widest <= KickPower.WILD_SPREAD + 0.001)
+
+
+## Holding pass kicks it, shoot lifts it and goal keeps it low, but not straight after winning it.
+func _check_buttons() -> void:
+	for each: Array in [["pass", KickForecast.KICK_PASS], ["shoot", KickForecast.POINT], ["goal", KickForecast.GOAL]]:
+		var kicker := await _give_ball(_match._team_a[7])
+		kicker._had_ball_t = 1.0
+		_seat._pressed[each[0]] = true
+		await _frames(30)
+		_check("holding %s charges it" % each[0], kicker.is_charging_kick() and kicker.next_kick()["kind"] == each[1])
+		var launch := KickForecast.launch(each[1], Vector2.LEFT, kicker.windup_power())
+		_seat._pressed[each[0]] = false
+		await _frames(1)
+		_check("...and letting go kicks it", not kicker.is_carrying
+				and (_ball.shooter == kicker) == (each[0] != "pass")
+				and absf(_ball.vertical_speed - launch["vertical_speed"]) < 10.0)
+	var winner := await _give_ball(_match._team_a[7])
+	_seat._pressed["goal"] = true
+	await _frames(20)
+	_seat._pressed["goal"] = false
+	await _frames(2)
+	_check("a press just after winning the ball doesn't kick it away", winner.is_carrying)
+
+
+func _check_shot_rules() -> void:
+	var goal := Vector2(300.0, 0.0)
+	var down := Vector2(0.0, 140.0)
+	_check("running at goal gives a straight shot", ShotRules.curl(Vector2(140.0, 20.0), Vector2.RIGHT) == 0.0)
+	_check("standing still too", ShotRules.curl(Vector2(0.0, 5.0), Vector2.RIGHT) == 0.0)
+	_check("running to their right curls it with the right foot", ShotRules.curl(down, Vector2.RIGHT) == 1.0
+			and ShotRules.is_strong_foot(1.0, PlayerData.Foot.RIGHT)
+			and not ShotRules.is_strong_foot(1.0, PlayerData.Foot.LEFT)
+			and ShotRules.is_strong_foot(-1.0, PlayerData.Foot.LEFT))
+	var wide := Vector2(200.0, 250.0)
+	var error := func(bend: float, near: float, power: float) -> float:
+		return ShotRules.error(wide, wide.normalized(), near, bend, PlayerData.Foot.RIGHT, power)
+	_check("from out wide, the strong foot is best and the weak foot worst",
+			error.call(1.0, 500.0, 1.0) < error.call(0.0, 500.0, 1.0)
+			and error.call(0.0, 500.0, 1.0) < error.call(-1.0, 500.0, 1.0))
+	_check("pressure and hurry both cost accuracy", error.call(0.0, 20.0, 1.0) > error.call(0.0, 500.0, 1.0)
+			and error.call(0.0, 500.0, 0.1) > error.call(0.0, 500.0, 1.0))
+	var worst := 0.0
+	var sides := true
+	for is_goal: bool in [false, true]:
+		for bend: float in [-1.0, -0.4, 0.4, 1.0]:
+			for from: Vector2 in [Vector2(600.0, -240.0), Vector2(760.0, 90.0), Vector2(450.0, 0.0)]:
+				var aim := from.direction_to(Vector2(900.0, 20.0))
+				var kick := ShotRules.launch(from, aim, 0.6, is_goal, bend)
+				var f := KickForecast.run(from, kick["velocity"], kick["height"], kick["vertical_speed"], kick["curl"],
+						1.0 / 60.0, true)
+				worst = maxf(worst, absf(aim.cross(f.end - from)))
+				sides = sides and signf(aim.cross(kick["velocity"])) == signf(bend)
+	_check("a curled shot sets off to the side they run to", sides)
+	_check("a curled shot ends up where it is aimed (%.1f px off)" % worst, worst < 3.0)
+
+
+## Holding shoot: the run is kept, the stick aims, tackles come quicker and the match slows a little.
+func _check_lining_up() -> void:
+	var shooter := await _give_ball(_match._team_a[13])
+	shooter.global_position = Vector2(620.0, -200.0)
+	_stick(Vector2.DOWN)
+	await _frames(20)
+	_seat._pressed["shoot"] = true
+	await _frames(3)
+	_check("holding shoot lines it up", shooter.is_lining_up() and shooter.tackle_rate() > TackleRules.CHARGING_RATE)
+	_check("aiming at the near side when running across", shooter._aim_y == AIPlayer.AIM_REACH)
+	_stick(Vector2.UP)
+	await _frames(30)
+	_check("the stick moves the aim and not the player", shooter._aim_y < 40.0
+			and shooter.velocity.y > 50.0 and absf(shooter.velocity.x) < 5.0)
+	_check("the match slows, but only a little", is_equal_approx(Engine.time_scale, ShotPace.SLOWEST))
+	_check("and the preview curls", shooter.next_kick()["bend"] > 0.9)
+	_stick(Vector2.ZERO)
+	await _frames(60)
+	_check("not for ever", Engine.time_scale == 1.0)
+	_seat._pressed["sprint"] = true
+	await _frames(1)
+	_seat._pressed["sprint"] = false
+	_check("a dash pulls out of it", shooter.is_carrying and not shooter.is_lining_up())
+	_seat._pressed["shoot"] = false
+	await _frames(2)
+	_check("and then letting go does nothing", shooter.is_carrying)
+	var foe: AIPlayer = _match._team_b[7]
+	await _give_ball(foe)
+	_match._assign(_seat, _match._team_a[7])
+	_match._team_a[7].global_position = SPOT + Vector2(-90.0, 0.0)
+	foe._begin_ai_shot(false)
+	await _frames(12)
+	_check("a defender gets the slower pace too", Engine.time_scale < 0.95)
+	foe.cancel_windup()
+	await _frames(15)
+
+
+func _stick(way: Vector2) -> void:
+	for axis: Array in [[JOY_AXIS_LEFT_X, way.x], [JOY_AXIS_LEFT_Y, way.y]]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = axis[0]
+		e.axis_value = axis[1]
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
 
 
 ## An AI has to charge a kick too, and losing the ball stops it.
@@ -95,7 +202,7 @@ func _check_ai_charges() -> void:
 		carrier.global_position = SPOT
 		await physics_frame
 		ticks += 1
-	var wanted := KickPower.charge_time(AIBrain.point_power(SPOT.distance_to(carrier._goal_centre))) * 60.0
+	var wanted := KickPower.charge_time(ShotRules.point_power(SPOT, carrier._goal_centre)) * 60.0
 	_check("an AI takes time over a kick", absf(ticks - wanted) <= 3.0)
 	await _give_ball(carrier)
 	carrier._begin_ai_shot(false)

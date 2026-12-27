@@ -13,15 +13,16 @@ const PAD_BUTTONS := {
 }
 const PAD_AXES := {JOY_AXIS_TRIGGER_LEFT: "left trigger", JOY_AXIS_TRIGGER_RIGHT: "right trigger"}
 const _ACTIONS: Array[String] = [
-	"pass", "shoot", "sprint", "solo", "bounce", "tackle", "jockey", "switch_player", "pause",
+	"pass", "shoot", "sprint", "solo", "tackle", "jockey", "switch_player", "pause", "goal",
 ]
 
 
 ## `text` with each action in braces, such as {tackle}, replaced by its control. {move} and
-## {aim} work too. `colour` marks the controls with BBCode.
+## {aim} work too, and {line_up} for aiming a shot. `colour` marks the controls with BBCode.
 static func fill_in(text: String, is_keyboard: bool, colour := true) -> String:
 	var names := {
 		"move": "WASD" if is_keyboard else "the left stick",
+		"line_up": "Aim with the mouse" if is_keyboard else "The stick then moves your aim up and down the goal",
 		"aim": "Aim with the mouse" if is_keyboard else "Face the way you want to aim",
 	}
 	for action in _ACTIONS:

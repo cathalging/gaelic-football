@@ -21,6 +21,7 @@ static func add_match(season: int, home: ClubData, away: ClubData, report: Match
 		total.minutes += s.minutes
 		total.goals += s.goals
 		total.points += s.points
+		total.two_pointers += s.two_pointers
 		total.assists += s.assists
 		total.rating_total = roundf((total.rating_total + s.rating) * 10.0) / 10.0
 		total.best_on_pitch += int(s == best)

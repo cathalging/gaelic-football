@@ -43,7 +43,6 @@ const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockab
 const SHOT_BLOCK_RADIUS   := 14.0    # how close a body must be to the ball to charge it down
 const BLOCK_WINDOW        := 0.24    # seconds after the kick a goal shot can be charged down
 const BLOCK_ALIGN         := 0.5     # the blocker must be roughly in front of the shot line
-const MARK_MAX_X          := Referee.FORTY_FIVE_X + 40.0   # a kickout caught inside this |x| is a mark
 
 enum Play { LIVE, SET_PIECE }
 
@@ -52,6 +51,8 @@ var _recorder: MatchRecorder = null
 var _play := Play.LIVE
 var _sp_timer := 0.0
 var _sp_goes_long := false     # a kickout that will be driven to midfield
+var _sp_goes := false           # a free that will be taken as a solo and go
+var _sp_is_45 := false          # mirrors Ball.is_45
 var _sp_time := 0.0            # seconds since the set piece was given
 var _sp_taker: SimPlayer = null
 
@@ -224,6 +225,8 @@ func _tick_live(dt: float) -> void:
 	var prev := _st.ball.pos
 	var prev_h := _st.ball.height
 	_integrate_ball(dt)
+	if _st.ball.kickout_team != -1 and KickoutRules.is_out(_st.ball.kickout_team, _st.ball.pos):
+		_st.ball.kickout_team = -1
 	_update_high_ball()
 	_resolve_pickups()
 	_check_shot_block(dt)
@@ -385,7 +388,7 @@ func _ball_recovery_target() -> Vector2:
 	var b := _st.ball
 	if b.state != SimBall.State.FLYING:
 		return b.pos
-	return BallPhysics.landing_point(b.pos, b.vel, b.wind, b.height, b.vertical_speed)
+	return BallPhysics.landing_point(b.pos, b.vel, b.drift(), b.height, b.vertical_speed)
 
 
 ## Where a ball-chaser heads: the ball, or a holding spot goalside of it when an opponent
@@ -410,8 +413,9 @@ func _is_beaten_to_pass(p: SimPlayer, landing: Vector2) -> bool:
 
 
 func _process_carry(p: SimPlayer, dt: float) -> void:
-	p.steps_taken += p.vel.length() * dt / AIPlayer.STEP_DISTANCE
-	if p.steps_taken < AIPlayer.MAX_STEPS:
+	var kick_power := p.kick_time / KickPower.FULL_CHARGE_TIME if p.kick != &"" else -1.0
+	p.steps_taken += AIPlayer.steps_covered(p.vel.length(), dt, _st.ball.carried_for, kick_power)
+	if not AIPlayer.is_over_carrying(p.steps_taken):
 		return
 	_force_drop(p)   # AI overran the carry (no foul; humans give away a steps free)
 
@@ -434,7 +438,7 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 		return
 	var carrier := _enemy_carrier_of(p)
 	if carrier != null and p.pos.distance_to(carrier.pos) <= AIPlayer.TACKLE_ENGAGE_RADIUS:
-		p.engage_time += dt * TackleRules.charging_rate(carrier.kick != &"") * AIBrain.swarm_rate(_tactics(p).double_up)
+		p.engage_time += dt * TackleRules.charging_rate(carrier.kick) * AIBrain.swarm_rate(_tactics(p).double_up)
 	else:
 		p.engage_time = 0.0
 
@@ -461,7 +465,7 @@ func _run_keeper(p: SimPlayer, dt: float) -> void:
 func _go_for_shot(p: SimPlayer, dt: float) -> bool:
 	var b := _st.ball
 	if b.shooter == null or b.shooter.team == p.team or b.state != SimBall.State.FLYING \
-			or not Goalkeeping.is_on_target(b.pos, b.vel, b.height, b.vertical_speed, b.wind,
+			or not Goalkeeping.is_on_target(b.pos, b.vel, b.height, b.vertical_speed, b.drift(),
 					-p.goal_centre.x, true):
 		p.shot_seen = 0.0
 		return false
@@ -500,6 +504,10 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		_begin_shot(p, false)
 		return
 
+	if _goes_for_two(p):
+		_begin_shot(p, false)
+		return
+
 	var pressured := _nearest_enemy_distance(p) < AIBrain.pressure_range(dist_goal, AIPlayer.POINT_RANGE,
 			_tactics(p).press_trigger_distance)
 	p.pressured_for = p.pressured_for + dt if pressured else 0.0
@@ -522,11 +530,23 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	_move_dir(p, steer, _carry_speed(p), dt)
 
 
+## Mirrors AIPlayer._goes_for_two.
+func _goes_for_two(p: SimPlayer) -> bool:
+	if p.weighed_two or not ShotRules.is_two_on(p.pos, p.goal_centre, _nearest_enemy_distance(p)):
+		return false
+	p.weighed_two = true
+	return _st.rng.randf() < ShotRules.two_chance(p.pos, p.goal_centre, _nearest_enemy_distance(p),
+			_shot_accuracy(p), _tactics(p))
+
+
+## A hop and a solo in turn (mirrors AIPlayer._hop_or_solo).
 func _solo(p: SimPlayer) -> bool:
-	if p.steps_taken <= 2.5:
+	if p.steps_taken <= AIPlayer.AI_SOLO_STEPS:
 		return false
 	p.steps_taken = 0.0
-	p.solo_slow   = AIPlayer.SOLO_SLOW_DURATION
+	p.has_bounced = not p.has_bounced
+	if not p.has_bounced:
+		p.solo_slow = AIPlayer.SOLO_SLOW_DURATION
 	return true
 
 
@@ -555,7 +575,8 @@ func _charge_kick(p: SimPlayer, dt: float) -> void:
 	p.kick_time += dt
 	if p.kick_time < KickPower.charge_time(p.kick_power):
 		_solo(p)
-		var settled := p.pos.distance_to(p.goal_centre) < AIPlayer.AI_SETTLE_RANGE
+		var settled := p.pos.distance_to(p.goal_centre) < AIPlayer.AI_SETTLE_RANGE \
+				or (p.kick == KickForecast.POINT and Referee.is_outside_arc(p.pos, p.goal_centre))
 		_move_dir(p, _carry_steer_dir(p), 0.0 if settled else _carry_speed(p), dt)
 		return
 	var kind := p.kick
@@ -588,7 +609,7 @@ func _ai_shoot(p: SimPlayer, go_for_goal: bool) -> void:
 
 
 func _shot_power(p: SimPlayer, go_for_goal: bool) -> float:
-	return AIPlayer.AI_GOAL_POWER if go_for_goal else AIBrain.point_power(p.pos.distance_to(p.goal_centre))
+	return AIPlayer.AI_GOAL_POWER if go_for_goal else ShotRules.point_power(p.pos, p.goal_centre)
 
 
 ## Release a shot in `dir`, applying the accuracy spread (range + pressure + power),
@@ -596,19 +617,23 @@ func _shot_power(p: SimPlayer, go_for_goal: bool) -> float:
 func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> void:
 	_recorder.shot(p.stats, p.pos.distance_to(p.goal_centre))
 	_st.ball.shooter = p
+	_st.ball.is_two = Referee.is_outside_arc(p.pos, p.goal_centre) \
+			and not (_play == Play.SET_PIECE and _sp_is_45)
 	_st.ball.last_touch_team = p.team
-	var spread := _shot_spread(p, power)
+	var bend := ShotRules.curl(p.vel, dir)
+	var spread := _shot_spread(p, dir, power, bend)
 	var aimed := dir.rotated(_st.rng.randf_range(-spread, spread))
-	_launch_shot(aimed.normalized(), power, is_goal)
+	_launch_shot(aimed.normalized(), power, is_goal, bend)
 
 
-func _shot_spread(p: SimPlayer, power: float) -> float:
-	var dist := p.pos.distance_to(p.goal_centre)
-	var range_factor := clampf(dist / AIPlayer.POINT_RANGE, 0.0, 1.0)
-	var pressure := 1.0 - clampf(_nearest_enemy_distance(p) / AIBrain.SHOT_PRESSURE, 0.0, 1.0)
-	var difficulty := clampf(range_factor * 0.7 + pressure * 0.5, 0.0, 1.0)
-	var accuracy := _attr_mult(p.data.shooting * p.ability if p.data != null else 50.0, -AIPlayer.SHOOT_ACCURACY_SPREAD)
-	return (difficulty * AIPlayer.MAX_SHOT_SPREAD + KickPower.spread(power)) * accuracy
+func _shot_spread(p: SimPlayer, dir: Vector2, power: float, bend: float) -> float:
+	var error := ShotRules.error(p.goal_centre - p.pos, dir, _nearest_enemy_distance(p), bend,
+			p.data.foot if p.data != null else PlayerData.Foot.RIGHT, power, _play == Play.SET_PIECE)
+	return (error + KickPower.spread(power)) * _shot_accuracy(p)
+
+
+func _shot_accuracy(p: SimPlayer) -> float:
+	return _attr_mult(p.data.shooting * p.ability if p.data != null else 50.0, -AIPlayer.SHOOT_ACCURACY_SPREAD)
 
 
 func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
@@ -652,6 +677,9 @@ func _take_set_piece(p: SimPlayer, must_kick: bool) -> void:
 	if p.pos.distance_to(p.goal_centre) < AIPlayer.SHOOT_RANGE:
 		_ai_shoot(p, true)
 		return
+	if not _sp_is_45 and ShotRules.is_placed_two_on(p.pos, p.goal_centre, _shot_accuracy(p)):
+		_ai_shoot(p, false)
+		return
 	var target := _best_pass_target(p)
 	if target != null:
 		_ai_pass_to(p, target)
@@ -676,7 +704,7 @@ func _take_kickout(p: SimPlayer, must_kick: bool) -> void:
 	_recorder.passed(p.stats, true)
 	# Long and contestable. Placement varies, or identical restarts replay the same passage.
 	var dir := p.attack_dir.rotated(_st.rng.randf_range(-AIPlayer.KICKOUT_SPREAD, AIPlayer.KICKOUT_SPREAD))
-	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, 1.0), false)
+	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, AIPlayer.KICKOUT_POWER_MAX), false)
 
 
 ## A team-mate to kick out to, chosen at random from those clearly free, or null if there are
@@ -685,7 +713,11 @@ func _free_kickout_target(p: SimPlayer) -> SimPlayer:
 	var free: Array[SimPlayer] = []
 	var enemy_pos := _st.enemy_positions(p)
 	for t in _st.teammates_of(p):
-		if t != p and AIBrain.is_kickout_option(_pass_spot(p, t), p.pos, enemy_pos):
+		if t == p:
+			continue
+		var to := _pass_spot(p, t)
+		if (_st.ball.kickout_team == -1 or KickoutRules.is_out(p.team, to)) \
+				and AIBrain.is_kickout_option(to, p.pos, enemy_pos):
 			free.append(t)
 	return null if free.is_empty() else free[_st.rng.randi_range(0, free.size() - 1)]
 
@@ -699,6 +731,7 @@ func _launch_hand_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 	b.is_goal_attempt = false
 	b.shooter = null   # a pass is not a shot — it can't score
 	b.intended_receiver = receiver
+	b.curl = Vector2.ZERO
 	var launch := BallPhysics.hand_pass(dir, power)
 	b.vel = launch["velocity"]
 	b.height = launch["height"]
@@ -712,6 +745,7 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 	b.is_goal_attempt = false
 	b.shooter = null
 	b.intended_receiver = receiver
+	b.curl = Vector2.ZERO
 	var launch := BallPhysics.kick_pass(dir, power)
 	b.vel = launch["velocity"]
 	b.vertical_speed = launch["vertical_speed"]
@@ -721,14 +755,15 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 ## Charged kick. Mirrors Ball.release_kick — note it does NOT clear `shooter`, so a shot
 ## (which set the shooter in _shoot_ball) can score, while a clearance (shooter already
 ## null from the last pick-up) cannot.
-func _launch_shot(dir: Vector2, power: float, is_goal: bool) -> void:
+func _launch_shot(dir: Vector2, power: float, is_goal: bool, bend := 0.0) -> void:
 	var b := _st.ball
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = is_goal
 	b.from_set_piece = _play == Play.SET_PIECE
 	b.intended_receiver = null
-	var launch := BallPhysics.shot(dir, power, is_goal)
+	var launch := ShotRules.launch(b.pos, dir, power, is_goal, bend)
+	b.curl = launch["curl"]
 	b.vel = launch["velocity"]
 	b.vertical_speed = launch["vertical_speed"]
 	b.height = launch["height"]
@@ -1016,7 +1051,7 @@ func _integrate_ball(dt: float) -> void:
 			b.vel = BallPhysics.ground_friction_step(b.vel, dt)
 			b.pos += b.vel * dt
 		SimBall.State.FLYING:
-			b.vel += b.wind * dt
+			b.vel += b.drift() * dt
 			b.pos += b.vel * dt
 			b.vertical_speed -= BallPhysics.GRAVITY * dt
 			b.height += b.vertical_speed * dt
@@ -1027,7 +1062,7 @@ func _integrate_ball(dt: float) -> void:
 
 
 func _can_pick_up(p: SimPlayer) -> bool:
-	return not p.is_carrying and p.stun_timer <= 0.0 and p.down_time <= 0.0 and p.fumble_time <= 0.0
+	return not p.is_carrying and p.team != _st.ball.kickout_team and p.stun_timer <= 0.0 and p.down_time <= 0.0 and p.fumble_time <= 0.0
 
 
 ## The contest for a high ball (mirrors match_scene._update_high_ball).
@@ -1046,7 +1081,7 @@ func _update_high_ball() -> void:
 		var teams := PackedInt32Array()
 		for p in _st.players:
 			teams.append(p.team)
-		_high_ball = HighBall.begin(b.pos, b.vel, b.wind, b.height, b.vertical_speed, teams, _st.rng)
+		_high_ball = HighBall.begin(b.pos, b.vel, b.drift(), b.height, b.vertical_speed, teams, _st.rng)
 		if _high_ball == null:
 			return
 	var landed := b.state == SimBall.State.FREE
@@ -1123,11 +1158,13 @@ func _resolve_pickups() -> void:
 
 func _pick_up(p: SimPlayer) -> void:
 	_recorder.gathered(p.stats, p.pos.x * p.attack_dir.x)
+	_st.ball.kickout_team = -1
 	p.is_carrying      = true
 	p.steps_taken      = 0.0
 	p.has_bounced      = false
 	p.carry_timer      = 0.0
 	p.pressured_for    = 0.0
+	p.weighed_two      = false
 	p.cancel_kick()
 	p.tackle_immunity  = AIPlayer.TACKLE_IMMUNITY
 	p.stuck_timer      = 0.0
@@ -1275,7 +1312,7 @@ func _check_mark() -> bool:
 		return false
 	var team := _kickout_team
 	_kickout_team = -1
-	if catcher.team != team or catcher.is_keeper or absf(catcher.pos.x) > MARK_MAX_X:
+	if catcher.team != team or catcher.is_keeper or not KickoutRules.is_mark(team, catcher.pos):
 		return false
 	_award_free(team, catcher.pos)
 	return true
@@ -1293,7 +1330,7 @@ func _check_keeper_save(prev: Vector2) -> void:
 	var goal_x := signf(b.vel.x) * PitchGeometry.HALF_LENGTH
 	var keeper := _st.roster(0 if goal_x < 0.0 else 1)[0]
 	if keeper.team == b.shooter.team or not Goalkeeping.is_on_target(prev, b.vel, b.height,
-			b.vertical_speed, b.wind, goal_x, false):
+			b.vertical_speed, b.drift(), goal_x, false):
 		return
 	var gap := Goalkeeping.passing_gap(keeper.pos, prev, b.pos)
 	if gap == INF:
@@ -1338,13 +1375,14 @@ func _check_scoring(prev: Vector2, prev_h: float) -> bool:
 
 
 func _apply_score(attacking: int, is_goal: bool, scorer: SimPlayer) -> void:
+	var points := 2 if _st.ball.is_two else 1
 	if attacking == 0:
 		if is_goal: _st.home_goals += 1
-		else: _st.home_points += 1
+		else: _st.home_points += points
 	else:
 		if is_goal: _st.away_goals += 1
-		else: _st.away_points += 1
-	_recorder.scored(scorer.stats, is_goal)
+		else: _st.away_points += points
+	_recorder.scored(scorer.stats, is_goal, _st.ball.is_two)
 	_award_kickout(Referee.other_team(attacking))
 
 
@@ -1403,6 +1441,7 @@ func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
 func _award_free(team: int, pos: Vector2) -> void:
 	var spot := Referee.clamp_to_pitch(pos)
 	_begin_set_piece(spot, _nearest_player(team, spot), false)
+	_maybe_solo_and_go()
 
 
 func _award_penalty(team: int) -> void:
@@ -1415,6 +1454,7 @@ func _award_45(team: int, end_sign: float, y: float) -> void:
 	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X,
 			clampf(y, -PitchGeometry.HALF_WIDTH + 40.0, PitchGeometry.HALF_WIDTH - 40.0))
 	_begin_set_piece(spot, _nearest_player(team, spot), false)
+	_sp_is_45 = true
 
 
 func _award_sideline(team: int, spot: Vector2) -> void:
@@ -1423,15 +1463,26 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 
 func _award_kickout(team: int) -> void:
 	var keeper := _st.roster(team)[0]
-	_begin_set_piece(keeper.home_position, keeper, true)
+	_begin_set_piece(KickoutRules.spot(team), keeper, true)
+	_st.ball.kickout_team = team
 	_recorder.kickout(team)
 	_kickout_team = team   # after the set-piece call, which clears any pending mark
 
 
 func _award_square_ball(defending_team: int) -> void:
 	var s := signf(Referee.defend_goal_x(defending_team))
-	var spot := Vector2(s * (PitchGeometry.HALF_LENGTH - 260.0), 0.0)
+	var spot := Vector2(s * KickoutRules.SPOT_X, 0.0)
 	_begin_set_piece(spot, _nearest_player(defending_team, spot), false)
+	_maybe_solo_and_go()
+
+
+## Mirrors match_scene._award_set_piece.
+func _maybe_solo_and_go() -> void:
+	_sp_goes = not _sp_taker.is_keeper \
+			and SoloAndGo.is_on(_sp_taker.team, _sp_taker.pos, _st.enemy_positions(_sp_taker)) \
+			and _st.rng.randf() < SoloAndGo.CHANCE
+	if _sp_goes:
+		_sp_timer = SoloAndGo.AI_WAIT
 
 
 func _nearest_player(team: int, spot: Vector2) -> SimPlayer:
@@ -1455,9 +1506,12 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_play     = Play.SET_PIECE
 	_sp_timer = AI_SET_PIECE_DELAY + _st.rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_time  = 0.0
+	_sp_is_45 = false
+	_sp_goes  = false
 	_sp_goes_long = _st.rng.randf() < _st.tactics_for(taker.team).long_kickouts
 	_sp_taker = taker
 	_kickout_team = -1
+	_st.ball.kickout_team = -1
 	_recorder.ball_dead()
 	_make_changes()
 	_high_ball = null
@@ -1515,6 +1569,11 @@ func _tick_set_piece(dt: float) -> void:
 	_resolve_player_collisions()
 	_push_opponents_back(_sp_taker.team, _sp_taker.pos)
 	if _sp_timer <= 0.0:
+		if _sp_goes:
+			_sp_taker.tackle_immunity = AIPlayer.TACKLE_IMMUNITY
+			_sp_taker = null
+			_play = Play.LIVE
+			return
 		if _sp_taker.is_carrying:
 			_take_set_piece(_sp_taker, _sp_time >= AI_SET_PIECE_LIMIT)
 		if _sp_taker.is_carrying:
@@ -1575,6 +1634,7 @@ func _reset_to_centre() -> void:
 	b.shooter = null
 	b.intended_receiver = null
 	b.is_goal_attempt = false
+	b.kickout_team = -1
 	_kickout_team = -1
 	_restart_runs = null
 	_play = Play.LIVE

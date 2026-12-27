@@ -21,24 +21,27 @@ extends RefCounted
 
 # ── Match shape ────────────────────────────────────────────────────────────────--
 ## Attacks each team mounts across the match. Drives the scoreline's overall volume;
-## 64 gives even teams about 25 points each, as MatchRunner does.
-const ATTACKS_PER_TEAM := 64
+## 40 gives even teams about 21 points each, as MatchRunner does.
+const ATTACKS_PER_TEAM := 40
 ## Game-minutes the match spans, for stamping events on a timeline (two halves of 30).
 const MATCH_MINUTES := 60
 
 # ── Chance model (probabilities; *_DOM terms scale with squad dominance) ──────────
 ## Base chance an attack becomes a shot, and how much a dominant side adds/loses.
 const BASE_SHOT_CHANCE := 0.55
-const DOM_SHOT_SWING   := 0.62
+const DOM_SHOT_SWING   := 0.9
 ## Of shots taken, the share gone for goal rather than a point (the rest are points).
-const GOAL_ATTEMPT_RATE := 0.14
+const GOAL_ATTEMPT_RATE := 0.22
+## … and the share gone for two points, from outside the arc.
+const TWO_ATTEMPT_RATE := 0.08
 ## Base conversion of a point attempt / a goal attempt, plus the dominance swing.
-const POINT_CONVERSION := 0.62
-const GOAL_CONVERSION  := 0.38
-const DOM_CONVERSION_SWING := 0.50
+const POINT_CONVERSION := 0.77
+const GOAL_CONVERSION  := 0.50
+const TWO_CONVERSION   := 0.48
+const DOM_CONVERSION_SWING := 0.9
 
 ## What the rest of a player's game adds to their rating, on average, and how much it varies.
-const OTHER_PLAY := {"GK": 0.6, "DEF": 0.1, "MID": 0.35, "FWD": 0.95}
+const OTHER_PLAY := {"GK": 0.85, "DEF": 0.3, "MID": 0.47, "FWD": 0.4}
 const OTHER_PLAY_SPREAD := 0.55
 
 # ── Attribute weighting (how PlayerData rolls up into team ratings) ───────────────
@@ -126,14 +129,16 @@ static func _resolve_attack(club: ClubData, att_str: Dictionary,
 		return   # the attack broke down before a shot
 
 	recorder.minute = int(float(attack_index) / float(ATTACKS_PER_TEAM) * MATCH_MINUTES) + 1
-	var going_for_goal := rng.randf() < GOAL_ATTEMPT_RATE
+	var kind := rng.randf()
+	var going_for_goal := kind < GOAL_ATTEMPT_RATE
+	var going_for_two := not going_for_goal and kind < GOAL_ATTEMPT_RATE + TWO_ATTEMPT_RATE
 	var chance := clampf(GOAL_CONVERSION + edge * DOM_CONVERSION_SWING, 0.05, 0.95) if going_for_goal \
-			else clampf(POINT_CONVERSION + edge * DOM_CONVERSION_SWING, 0.10, 0.98)
+			else clampf((TWO_CONVERSION if going_for_two else POINT_CONVERSION) + edge * DOM_CONVERSION_SWING, 0.10, 0.98)
 	var shooter := players[_pick_shooter(club, players, rng)]
 	recorder.shot(shooter)
 	if rng.randf() < chance:
-		score["goals" if going_for_goal else "points"] += 1
-		recorder.scored(shooter, going_for_goal)
+		score["goals" if going_for_goal else "points"] += 2 if going_for_two else 1
+		recorder.scored(shooter, going_for_goal, going_for_two)
 
 
 ## Put a club's fifteen in the report.

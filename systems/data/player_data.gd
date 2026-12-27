@@ -6,6 +6,8 @@ class_name PlayerData
 ## makes save/load and (later) network sync straightforward. Keep gameplay
 ## logic out of here — systems read these values, they don't live here.
 
+enum Foot { RIGHT, LEFT, BOTH }
+
 ## Unique within a career, and never reused. 0 = not part of a career.
 @export var id: int = 0
 @export var display_name: String = ""
@@ -13,6 +15,8 @@ class_name PlayerData
 ## Where they are from: a key of PlayerFactory.NAMES. Empty in careers from before this.
 @export var nationality: String = ""
 @export_enum("GK", "DEF", "MID", "FWD") var position: String = "MID"
+## The foot they kick best with (see ShotRules).
+@export var foot: Foot = Foot.RIGHT
 ## What they look like. Appearance.assign() fills this in; null = worked out from the name.
 @export var look: LookData = null
 

@@ -83,6 +83,7 @@ res://
 │   ├── audio/             #   Python script that makes the sounds, and one that measures them
 │   ├── sprites/           #   Blender script for the players, Pillow script for the crowd
 │   ├── tactics/           #   measures what each tactical choice does
+│   ├── package/           #   makes the Windows version, as a zip to hand to a friend
 │   └── ui/                #   draws the menu controls and builds the theme
 └── icon.svg
 ```
@@ -448,7 +449,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
 - **Player quality.** 50 is neutral everywhere, and evenly matched teams play as the constants
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
-  `PACE_SPREAD`: twelve rating points are worth about five points a match.
+  `PACE_SPREAD`: twelve rating points are worth about nine points a match.
 
 Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
@@ -569,11 +570,11 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | Action      | Keyboard         | Controller                     | Notes                                      |
 |-------------|------------------|--------------------------------|--------------------------------------------|
 | `move_*`    | WASD             | Left stick + D-pad             |                                            |
-| `pass`      | Left click       | A button                       | Tap = hand pass; double-tap+hold = kick pass (power from hold). Under a high ball it punches |
-| `shoot`     | Right click      | B button                       | Hold = point attempt; double-tap+hold 2nd = goal attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
+| `pass`      | Left click       | A button                       | Tap = hand pass, struck as it is let go; hold = kick pass (power from hold). Under a high ball it punches |
+| `shoot`     | Right click      | B button                       | Hold = point attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
+| `goal`      | Space            | Right bumper                   | With the ball: hold = goal attempt. Shares its button with `tackle`, so it is ignored for `AIPlayer.GOAL_WAIT` after getting the ball |
 | `sprint`    | Shift            | Right trigger                  | Dash burst, always available to any controlled player. The bar at their feet holds two full dashes; with less than one left the burst is weaker. A player you take control of always has at least one. Numbers are in `DashRules` |
-| `solo`      | C                | X button                       | Resets carry step counter (unlimited)      |
-| `bounce`    | V                | Y button                       | Resets carry step counter (once/possession)|
+| `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. Separate from charging down a shot from the front. Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball |
@@ -655,6 +656,13 @@ tunables, with their home file:
   the end line is dead, between the posts too. The preview gets its result from the same
   `Referee` call. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/goal_test_cli.gd`.
+- **Two points.** A kick over the bar from on or outside the 40 m arc is worth two, but never from a 45.
+  `Referee.is_outside_arc()` says where, `Ball.is_two` is set as the ball is struck, and the points of a score,
+  a report or a season include both: `two_pointers` says how many there were. So count scores with `scores()`,
+  never `goals + points`. `ShotRules` (`systems/match/shot_rules.gd`) holds how much every shot strays, and when the
+  AI goes for two. It should stay worth about as much as working the ball in, for an average shooter: raise
+  `TWO_EAGERNESS` for more of them, `FAR_ERROR` to make them harder. The rules follow the GAA's Official
+  Guide for 2026.
 - **Goals are solid to players.** `PitchGeometry.outside_goals()` keeps everyone out of the
   goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
 - **The keeper has to get there.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their
@@ -665,12 +673,20 @@ tunables, with their home file:
   close to goal does. At 0.5 the scores of a match stay the same, as the goals make up for the shots blocked.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
-  passes, the HUD bar and the preview alike. `MAX_SHOT_SPREAD` is a shot's own difficulty. While
+  passes, the HUD bar and the preview alike. `ShotRules` has a shot's own difficulty. While
   a carrier charges (`AIPlayer.is_charging_kick()`), tackles come `TackleRules.CHARGING_RATE`
   times quicker, for both sides; a hand pass never triggers it. The AI charges its kicks for as
   long as a person would, and with an opponent close it favours a hand pass
   (`AIBrain.CROWDED_KICK_COST`). A person's hand pass is weighted to a team-mate in line. Check
   with `godot --headless --fixed-fps 60 --path . -s tests/kick_test_cli.gd`.
+- **Shots.** `ShotRules` (`systems/match/shot_rules.gd`) holds how far a shot strays and how it curls, for the played
+  match, the preview and `MatchRunner`. Running across the aim curls it: to the kicker's right is the right foot,
+  judged against `PlayerData.foot`. `Ball.curl` is the push that bends it, so use `Ball.drift()` and not `wind` to say
+  where a ball in the air is going. Out wide a strong-foot curler must stay the best shot, and a weak-foot one the
+  worst. While a person holds a shot in range (`AIPlayer.is_lining_up()`) their run is kept and the stick moves
+  `_aim_y`; both follow from the input alone, so that a guest's computer can foretell them. `ShotPace` slows the
+  match a little for everybody by making each step shorter, never by running fewer of them: so anything that is a
+  chance per step has to be multiplied by `pace`.
 - **Off-ball attack.** `TeamPlanner` (`systems/match/team_planner.gd`) holds forwards
   wide and outside `INSIDE_HOLD_DEPTH` / `HALF_HOLD_DEPTH`, which keeps their markers
   out of the goalmouth. They take turns to run (`PlayerBrief.run_slot`, `RUN_TIME`), timed from the
@@ -741,8 +757,9 @@ tunables, with their home file:
   keep tacklers off for ever. The bar is drawn at the player's feet (`PlayerVisual`), nowhere else.
   Check with `godot --headless --fixed-fps 60 --path . -s tests/dash_test_cli.gd`.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
-  step counter fills (lower = fills faster, forcing a solo/bounce sooner). Four steps are about
-  1.5 s of running.
+  step counter fills (lower = fills faster, forcing a solo/bounce sooner). All four of
+  `MAX_STEPS` are allowed and the next is the foul (`is_over_carrying()`), about 1.9 s of running.
+  `steps_covered()` says what counts: not jogging, the first `STEP_GRACE` seconds, or charging a kick. `_hop_or_solo()` takes turns, for people, the AI and `MatchRunner` alike.
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.
@@ -753,6 +770,12 @@ tunables, with their home file:
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
   are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.
+- **Solo and go.** `SoloAndGo` (`systems/match/solo_and_go.gd`) says which frees can be played to yourself and when an
+  AI does. The taker keeps the ball and the match goes live; the opposition's usual 13 m is the head start.
+- **Kickouts** follow `KickoutRules` (`systems/match/kickout_rules.gd`): from the 20 m line, and out of the arc before
+  the kicker's team plays it. `Ball.kickout_team` is whose it is until then, and `AIPlayer.can_pick_up()` keeps them off
+  it. A person can't break the rule by mistake: `least_power()` is the shortest they can kick, a tap included.
+  `RestartRuns` ends every kickout run outside the arc, whatever a team's own runs say.
 - **Player animation.** `PlayerAnimator` picks the frame by watching `AIPlayer`, and
   must never write to it. `PlayerFrames` holds the sheet layout (48 px pixel-art frames, 8
   frames, 8 directions, three builds, separate kit and hair layers), so new art that keeps
@@ -820,6 +843,12 @@ The menu routes to Quick Play / Manager Career / Player Career / Settings.
 
 The project opens in a resizable 1280×720 window (`display/window/size/*_override` in
 `project.godot`); the canvas is still laid out at 1920×1080 and scaled.
+
+**Packaging for Windows.** `python tools/package/package_windows.py [folder]` makes a zip that runs without Godot, from
+the last commit, on any system with Godot and its export templates. Computers only play together when `config/version`
+in `project.godot` is the same (`GameVersion`), so raise it before giving out a new package. It is on the main menu with the commit it
+was built from. A packaged game has no source files or `tests/`: find resources with `ResourceLoader`, never `DirAccess`,
+and add a plain data file the game reads to `include_filter` in `tools/package/windows_preset.cfg`.
 
 **Checking the match simulator.** Press **F9** on the main menu, or run
 `godot --headless --path . -s tests/sim_smoke_test_cli.gd`. A simulated match takes

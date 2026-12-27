@@ -224,7 +224,7 @@ func _physics_process(delta: float) -> void:
 	_sent.append(frame)
 	_line.send_fast(MatchLine.HOST, InputFrame.write_all(_sent.slice(-RESEND)))
 	_line.flush()
-	_move_own_player(slot, delta)
+	_move_own_player(slot, STEP * _snapshots[-1].pace)
 
 
 func _move_own_player(slot: FrameInput, delta: float) -> void:
@@ -269,7 +269,7 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 
 func _foretell(player: AIPlayer, slot: FrameInput, i: int) -> void:
 	slot.use(_sent[i], _sent[i - 1].buttons if i > 0 else 0)
-	player.foretell(STEP)
+	player.foretell(STEP * _snapshots[-1].pace)
 
 
 ## Give a seat the player in this place in the list of all of them.
@@ -335,7 +335,7 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 		ai.is_carrying = i == now.carrier
 		ai.show_marks(now.marks[i])
 		ai.ring_fill   = now.ring_fill
-		if ai._stun_timer > 0.0 and ai._pass_phase + ai._shoot_phase != 0:
+		if ai._stun_timer > 0.0 and ai.is_winding_up():
 			ai.cancel_windup()
 		var pose := now.poses[i] if now.poses[i] >> 7 < PlayerFrames.ANIMATIONS.size() else 0
 		if ai == _own:
@@ -366,10 +366,14 @@ func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
 	_ball.global_position = _between(now.ball_position, next.ball_position, part)
 	_ball.height          = lerpf(now.ball_height, next.ball_height, part)
 	_ball.velocity        = now.ball_velocity
+	_ball.curl            = now.ball_curl
 	_ball.vertical_speed  = lerpf(now.ball_climb, next.ball_climb, part)
 	_ball.ball_state      = now.ball_state as Ball.State
 	_ball.last_touch_team = now.last_touch
+	_ball.is_two = now.is_two
+	_ball.is_45 = now.is_45
 	_ball.carrier = _all_players()[now.carrier] if now.carrier != MatchSnapshot.NOBODY else null
+	_ball.kickout_team = _ball.carrier.team if now.is_kickout and _ball.carrier != null else -1
 	_ball.shooter = _all_players()[0] if now.is_shot else null   # who it was doesn't matter here
 	if _ball.carrier != null and not now.is_replay:
 		_ball.global_position = _ball.carrier.global_position

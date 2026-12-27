@@ -6,7 +6,7 @@ extends VBoxContainer
 const TITLES: Array[String] = ["", "", "Score", "Rating"]
 ## Name, and the numbers in PlayerMatchStats to add up for each team.
 const TOTALS: Array[Array] = [
-	["Shots", &"shots"], ["Passes", &"passes"], ["Tackles won", &"tackles"],
+	["Two-pointers", &"two_pointers"], ["Shots", &"shots"], ["Passes", &"passes"], ["Tackles won", &"tackles"],
 	["Interceptions", &"interceptions"], ["High catches", &"catches"], ["Saves", &"saves"],
 	["Fouls", &"fouls"],
 ]
@@ -114,6 +114,7 @@ func _show_events(report: MatchReport, colors: Array[Color]) -> void:
 func _describe(event: MatchEvent) -> String:
 	match event.kind:
 		MatchEvent.Kind.GOAL: return "GOAL  %s" % event.player_name
+		MatchEvent.Kind.TWO_POINTS: return "2 points  %s" % event.player_name
 		MatchEvent.Kind.POINT: return "Point  %s" % event.player_name
 	return "On %s, off %s" % [short_name(event.player_name), short_name(event.other_name)]
 

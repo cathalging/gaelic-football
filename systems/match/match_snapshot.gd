@@ -59,9 +59,16 @@ var ball_position := Vector2.ZERO
 var ball_height := 0.0
 var ball_velocity := Vector2.ZERO
 var ball_climb := 0.0
+var ball_curl := Vector2.ZERO
+## Times the usual length of this step (see ShotPace).
+var pace := 1.0
 var ball_state := 0
 var ball_held := false
 var is_shot := false
+## Worth two if it goes over, and placed for a 45 (Ball).
+var is_two := false
+var is_45 := false
+var is_kickout := false       # not outside the arc yet
 var last_touch := -1
 ## There is a contest for the ball in the air (HighBall).
 var is_high_ball := false
@@ -85,13 +92,16 @@ func to_bytes() -> PackedByteArray:
 	b.put_u8(speed)
 	b.put_u8(int(is_replay) | int(is_live) << 1 | int(ball_held) << 2 | int(is_shot) << 3
 			| int(is_high_ball) << 4 | ball_state << 5)
-	b.put_u8(half | (last_touch + 1) << 4)
+	b.put_u8(half | int(is_kickout) << 3 | (last_touch + 1) << 4 | int(is_two) << 6 | int(is_45) << 7)
 	b.put_float(clock)
 	_put_spot(b, ball_position)
 	b.put_float(ball_height)
 	b.put_float(ball_velocity.x)
 	b.put_float(ball_velocity.y)
 	b.put_float(ball_climb)
+	b.put_half(ball_curl.x)
+	b.put_half(ball_curl.y)
+	b.put_u8(roundi(pace * 100.0))
 	b.put_u8(carrier)
 	b.put_u8(roundi(clampf(ring_fill, 0.0, 1.0) * 255.0))
 	_put_spot(b, official_position)
@@ -123,7 +133,7 @@ func to_bytes() -> PackedByteArray:
 
 ## The snapshot in a packet, or null if it isn't one.
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
-	const HEAD := 39
+	const HEAD := 44
 	const EACH := 9
 	const SEAT := 47
 	var seats_at := HEAD + PLAYERS * EACH
@@ -143,13 +153,18 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	s.is_high_ball = bits >> 4 & 1 == 1
 	s.ball_state = mini(bits >> 5, Ball.State.size() - 1)
 	bits = b.get_u8()
-	s.half = bits & 15
-	s.last_touch = clampi((bits >> 4) - 1, -1, 1)
+	s.half = bits & 7
+	s.is_kickout = bits >> 3 & 1 == 1
+	s.last_touch = clampi((bits >> 4 & 3) - 1, -1, 1)
+	s.is_two = bits >> 6 & 1 == 1
+	s.is_45 = bits >> 7 & 1 == 1
 	s.clock = _number(b.get_float())
 	s.ball_position = _get_spot(b)
 	s.ball_height = _number(b.get_float())
 	s.ball_velocity = Vector2(_number(b.get_float()), _number(b.get_float()))
 	s.ball_climb = _number(b.get_float())
+	s.ball_curl = Vector2(_number(b.get_half()), _number(b.get_half()))
+	s.pace = clampf(b.get_u8() / 100.0, ShotPace.SLOWEST, 1.0)
 	s.carrier = _player_number(b.get_u8())
 	s.ring_fill = b.get_u8() / 255.0
 	s.official_position = _get_spot(b)

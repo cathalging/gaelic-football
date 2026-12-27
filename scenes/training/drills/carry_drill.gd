@@ -13,13 +13,14 @@ var _has_bounced := false
 
 func _init() -> void:
 	id = &"carry"
-	title = "Solo and bounce"
-	aim = "Run the ball to the ring, with a solo and a bounce on the way"
-	hint = "{solo} to solo, {bounce} to bounce once. Do one before the four dots fill"
+	title = "Hop and solo"
+	aim = "Run the ball to the ring, with a hop and a solo on the way"
+	hint = "{solo} to hop, and again to solo. Press it by the time the four dots fill"
 	how = [
-		"The dots over your player count your steps. After four without a solo or a bounce, it is a free to the other side.",
-		"Press {solo} to solo: as often as you like, but it slows you for a moment.",
-		"Press {bounce} to bounce: it doesn't slow you, but you only get one until you give the ball away.",
+		"The dots over your player count your steps. You are allowed four, so with all four dots red, the next step is a free to the other side.",
+		"Steps only count when you are properly running: not standing, jogging or charging a kick.",
+		"Press {solo} to play the ball back to yourself and start the count again, as often as you like.",
+		"It takes turns: first a hop, which costs nothing, then a solo, which slows you for a moment.",
 	]
 
 
@@ -40,7 +41,7 @@ func step(_delta: float) -> void:
 	if not me.is_carrying:
 		return
 	if me.steps_taken < _last_steps:
-		if me.has_bounced and not _has_bounced:
+		if me.has_bounced:
 			_has_bounced = true
 		else:
 			_has_soloed = true
@@ -50,7 +51,7 @@ func step(_delta: float) -> void:
 	if _has_soloed and _has_bounced:
 		ground.succeed("Well carried!")
 	else:
-		ground.try_again("You got there. Now use a %s too" % ("bounce" if _has_soloed else "solo"))
+		ground.try_again("You got there. Now fit in a hop and a solo: press it twice")
 
 
 func on_struck(_by: AIPlayer, _kind: StringName) -> void:

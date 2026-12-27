@@ -31,6 +31,15 @@ var ball: Node2D = null
 ## kick will land. Vector2.INF for none. match_scene sets it every frame.
 var look_at_spot := Vector2.INF
 
+## A spot that has to be in view with the ball, however far the camera must pull back: the goal, while a
+## shot is lined up. Vector2.INF for none. match_scene sets it every frame.
+var also_show := Vector2.INF
+const WIDEST     := 0.6   # times the usual zoom
+const PULL_BACK  := 0.87  # … and at least this much, to see what is around the goal
+const WIDEN_EDGE := 0.8   # share of the screen the ball and that spot may take up
+const WIDEN_LERP := 5.0
+var _widened := 1.0
+
 # While there is no play: a spot on the flat pitch to rest on, and the zoom for it.
 var _rest_spot := Vector2.INF
 var _rest_zoom := 1.0
@@ -58,7 +67,8 @@ func add_shake(mag: float) -> void:
 ## Leave the ball and settle on a spot of the flat pitch, until follow_play().
 func rest_on(spot: Vector2, zoomed: float) -> void:
 	if not _rest_spot.is_finite():
-		_play_zoom = zoom
+		_play_zoom = zoom / _widened
+		_widened = 1.0
 	_rest_spot = spot
 	_rest_zoom = zoomed
 
@@ -68,23 +78,29 @@ func follow_play() -> void:
 	if not _rest_spot.is_finite():
 		return
 	_rest_spot = Vector2.INF
-	zoom = _play_zoom
+	show_play_at(_play_zoom.x)
 	rotation = 0.0
 	global_position = PitchProjection.ground(ball.global_position) * Vector2(1.0, CAM_VERT_BIAS)
+
+
+## Show play from this close.
+func show_play_at(how_close: float) -> void:
+	_widened = 1.0
+	zoom = Vector2.ONE * how_close
 
 
 ## Go close, for a penalty, and lean towards (x, y) on the flat pitch. Numbers, because a cue can
 ## only carry those.
 func move_in(how_close: float, x: float, y: float) -> void:
 	cued.emit(&"move_in", [how_close, x, y])
-	zoom = Vector2.ONE * how_close
+	show_play_at(how_close)
 	_close_up = Vector2(x, y)
 
 
 ## Back to how play is shown.
 func pull_back(how_close: float) -> void:
 	cued.emit(&"pull_back", [how_close])
-	zoom = Vector2.ONE * how_close
+	show_play_at(how_close)
 	_close_up = Vector2.INF
 
 
@@ -114,6 +130,7 @@ func _follow(delta: float) -> void:
 	if ball == null:
 		return
 	var target := PitchProjection.ground(ball.global_position)
+	_widen(target, delta)
 	var look_ahead := Vector2.ZERO
 	var spot := _close_up if is_close_up() else look_at_spot
 	if spot.is_finite():
@@ -126,6 +143,20 @@ func _follow(delta: float) -> void:
 	# camera swings to follow the ball downfield" feel.
 	var pan := clampf(ball.global_position.x / PitchGeometry.HALF_LENGTH, -1.0, 1.0)
 	rotation = lerpf(rotation, pan * CAM_MAX_ROT, clampf(CAM_ROT_LERP * delta, 0.0, 1.0))
+
+
+## Pull back until `also_show` is in view as well as the ball at `from`, or return to the usual zoom.
+func _widen(from: Vector2, delta: float) -> void:
+	var wanted := 1.0
+	if also_show.is_finite() and not is_close_up():
+		var gap := (PitchProjection.ground(also_show) - from).abs()
+		var usual := get_viewport_rect().size / (zoom / _widened) * WIDEN_EDGE
+		wanted = clampf(minf(usual.x / maxf(gap.x, 1.0), usual.y / maxf(gap.y, 1.0)), WIDEST, PULL_BACK)
+	var now := lerpf(_widened, wanted, clampf(WIDEN_LERP * delta, 0.0, 1.0))
+	if absf(now - wanted) < 0.001:
+		now = wanted
+	zoom *= now / _widened
+	_widened = now
 
 
 ## How far to shift the view so `spot` shows too: halfway there, but never so far that the

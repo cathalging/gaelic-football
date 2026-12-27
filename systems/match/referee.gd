@@ -20,6 +20,8 @@ const SMALL_SQ_HW    := 91.0
 const LARGE_SQ_DEPTH := 170.0    # large rectangle (13 m line) — penalty area
 const LARGE_SQ_HW    := 124.0
 const FORTY_FIVE_X   := 315.0    # |x| of the 45 m line (900 − 585; see pitch.gd)
+const ARC_RADIUS     := 520.0    # the 40 m arc, from the middle of the goal: a kick from outside it is worth two
+const ARC_LINE       := 5.0      # px inside it that still counts as on the line
 const PENALTY_DIST   := 143.0    # penalty spot, 11 m out from goal
 const SET_PIECE_RETREAT := 170.0 # opposition must stand 13 m back from the ball
 
@@ -97,6 +99,11 @@ static func in_large_square(pos: Vector2, goal_sign: float) -> bool:
 			and absf(pos.y) <= LARGE_SQ_HW
 
 
+## True if a player at `pos` is on or outside the 40 m arc in front of the goal at `goal_centre`.
+static func is_outside_arc(pos: Vector2, goal_centre: Vector2) -> bool:
+	return pos.distance_to(goal_centre) >= ARC_RADIUS - ARC_LINE
+
+
 ## True if a ball crossing an end line at `y` passes between the posts.
 static func between_posts(y: float) -> bool:
 	return absf(y) <= PitchGeometry.GOAL_HW + SCORE_MARGIN
@@ -113,7 +120,9 @@ static func is_out(pos: Vector2) -> bool:
 ## so a fast or just-landed shot can't slip through. Returns one of:
 ##   {scored = false}                     — no goal-line crossing this frame, or wide
 ##   {scored = true, attacking, is_goal}  — a score: the attacking team id, and goal
-##                                          (driven under the bar) vs point (over it)
+##                                          (driven under the bar) vs point (over it).
+##                                          Whether it is worth two is up to where it was
+##                                          kicked from (is_outside_arc), and never from a 45
 ## The caller owns the "is this a shot" guards, applying the score, and the square-ball
 ## check (which needs player positions — see in_small_square). A square ball is only given
 ## for a shot straight from a set piece, with an attacker other than the taker in there.

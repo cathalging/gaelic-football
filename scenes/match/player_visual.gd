@@ -233,12 +233,14 @@ func _draw_jockey() -> void:
 	draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 6.0, a - 0.7, a + 0.7, 16, C_JOCKEY, 2.5, true)
 
 
+## One dot for each step allowed. They grow once all four are used, when the next is a foul.
 func _draw_step_dots() -> void:
 	var spacing    := 11.0
 	var total_w    := (AIPlayer.MAX_STEPS - 1.0) * spacing
 	var y_off      := DOTS_Y
 	var steps_used := int(_p.steps_taken)
+	var size       := 6.0 if steps_used >= int(AIPlayer.MAX_STEPS) else 4.5
 	for i in int(AIPlayer.MAX_STEPS):
 		var cx  := -total_w * 0.5 + i * spacing
 		var col := Color.RED if i < steps_used else Color(1.0, 1.0, 1.0, 0.45)
-		draw_circle(Vector2(cx, y_off), 4.5, col)
+		draw_circle(Vector2(cx, y_off), size, col)

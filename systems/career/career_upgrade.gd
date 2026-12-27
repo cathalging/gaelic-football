@@ -21,11 +21,14 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_6(career)
 	if from_version < 7:
 		_to_7(career)
+	if from_version < 8:
+		_to_8(career)
 
 
-## Version 7: the tactics to pick from were balanced again, so a team that had picked one gets what
-## it is now, and the two half backs of All-out attack moved in. Raise the version and do this again if TacticsChoices' values change.
-static func _to_7(career: Career) -> void:
+## Version 8: the tactics to pick from were balanced again, so a team that had picked one gets what
+## it is now, and the two half backs of All-out attack moved in.
+## Raise the version and do this again if TacticsChoices' values change.
+static func _to_8(career: Career) -> void:
 	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
 		for tactics: TacticsData in [club.tactics] + club.saved_tactics:
 			if tactics == null:
@@ -39,6 +42,13 @@ static func _to_7(career: Career) -> void:
 			before[5] = Vector2(-375, 170)
 			if tactics.positions == before:
 				tactics.positions = all_out
+
+
+## Version 7: players have a foot they kick with. A county player is in two squads, and gets the same.
+static func _to_7(career: Career) -> void:
+	for club in career.clubs + career.county_clubs:
+		for p in club.squad:
+			p.foot = PlayerFactory.foot_of(p.id)
 
 
 ## Version 6: the clubs of a managed county play when the county season is over.

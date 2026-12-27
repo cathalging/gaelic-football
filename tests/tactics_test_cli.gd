@@ -92,7 +92,13 @@ func _check_team_numbers() -> void:
 	var report: MatchReport = MatchRunner.simulate(short, long, 4)["report"]
 	var a := report.teams[0]
 	var b := report.teams[1]
-	_check("a team told to kick long does", b.long_kickouts > a.long_kickouts)
+	# There are few enough kickouts in one match for it to be down to luck.
+	var kicked_long := [a.long_kickouts, b.long_kickouts]
+	for match_seed in [5, 6]:
+		var teams: Array = MatchRunner.simulate(short, long, match_seed)["report"].teams
+		for i in 2:
+			kicked_long[i] += teams[i].long_kickouts
+	_check("a team told to kick long does", kicked_long[1] > kicked_long[0])
 	_check("a team told to kick passes does", float(b.kick_passes) / (b.kick_passes + b.hand_passes)
 			> float(a.kick_passes) / (a.kick_passes + a.hand_passes))
 	_check("pressing hard is tiring", b.energy < a.energy)
@@ -206,7 +212,7 @@ func _check_editor() -> void:
 			and "close" in editor.get_node("%Hint").text)
 	editor.get_node("%KickoutsTab").pressed.emit()
 	await _frames(2)
-	await _drag(board, Vector2(-820 + 130, -330), Vector2(-820 + 300, -420))
+	await _drag(board, Vector2(-640 + 90, -490), Vector2(-640 + 300, -420))
 	_check("the end of a run can be dragged", t.kickout_runs.size() == 9
 			and t.kickout_runs[0].run_to.distance_to(Vector2(300, -420)) < 3.0)
 	editor.get_node("%AddRun").pressed.emit()

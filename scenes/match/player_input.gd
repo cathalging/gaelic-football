@@ -51,8 +51,8 @@ const DEADZONE := 0.2
 # Gameplay action names this layer tracks. ui_* nav is left to the global Input
 # (menus), and aim is read live (mouse / stick), so neither is listed here.
 const _ACTIONS: Array[String] = [
-	"pass", "shoot", "sprint", "solo", "bounce", "tackle", "jockey",
-	"switch_player", "pause",
+	"pass", "shoot", "sprint", "solo", "tackle", "jockey",
+	"switch_player", "pause", "goal",
 ]
 
 # Held state, edge-updated from device-filtered events; previous-frame snapshot

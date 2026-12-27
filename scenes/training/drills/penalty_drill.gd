@@ -13,7 +13,7 @@ static func taking() -> PenaltyDrill:
 	d.hint = "Aim for a corner, hold {shoot} and let go before the red"
 	d.how = [
 		"{aim}, inside one of the posts. Hold {shoot} and let go.",
-		"Every kick is low and hard, so there is no need to tap first as there is in open play.",
+		"Every kick is low and hard. {goal} does the same here.",
 		"More power gives the keeper less time, but past the green the kick can stray wide.",
 	]
 	return d

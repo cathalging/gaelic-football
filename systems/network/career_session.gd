@@ -49,7 +49,7 @@ signal match_started(config: MatchConfig, with: MatchLine)
 signal ended(why: String)
 
 ## Raise this when a message changes, so that two versions of the game don't misunderstand each other.
-const PROTOCOL := 10
+const PROTOCOL := 15
 const CODE_LENGTH := 6
 const _CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # none that look alike
 const _LONGEST_LIST := 512
@@ -225,10 +225,9 @@ func _on_heard_from_guest(peer: int, message: Dictionary, text: String) -> void:
 
 
 func _welcome(peer: int, message: Dictionary) -> void:
-	var why := ""
-	if _whole(message, "protocol") != PROTOCOL or _whole(message, "version") != CareerStore.VERSION:
-		why = "You and the host have different versions of the game."
-	elif str(message.get("code", "")).to_upper().strip_edges() != code:
+	var why := GameVersion.refusal(message, _whole(message, "protocol") == PROTOCOL
+			and _whole(message, "version") == CareerStore.VERSION)
+	if why == "" and str(message.get("code", "")).to_upper().strip_edges() != code:
 		why = "That is not the host's code."
 	if why != "":
 		_send_away(peer, why)
@@ -242,8 +241,8 @@ func _welcome(peer: int, message: Dictionary) -> void:
 func join(address: String, with_code: String) -> Error:
 	_my_code = with_code
 	_link.peer_joined.connect(func(_peer: int) -> void:
-		_link.send(CareerLink.HOST, {"is": "hello", "protocol": PROTOCOL,
-				"version": CareerStore.VERSION, "code": _my_code}))
+		_link.send(CareerLink.HOST, GameVersion.introduce({"is": "hello", "protocol": PROTOCOL,
+				"version": CareerStore.VERSION, "code": _my_code})))
 	_link.received.connect(_on_heard_from_host)
 	_link.fast_received.connect(_on_fast_from_host)
 	_link.lost.connect(_end.bind("Lost the connection to the host.",

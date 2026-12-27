@@ -12,11 +12,11 @@ extends Control
 ## One control row: action name, keyboard binding, controller binding, and notes.
 const CONTROLS := [
 	["Move", "WASD", "Left stick / D-pad", "Run your player around the pitch."],
-	["Pass", "Left click", "A button", "Tap for a hand pass. Double-tap and hold for a kick pass — the longer you hold, the more power."],
-	["Shoot", "Right click", "B button", "Hold for a point attempt. Double-tap and hold the second press for a goal attempt — power comes from the hold."],
+	["Pass", "Left click", "A button", "Tap for a hand pass. Hold for a kick pass: the longer you hold, the farther it goes."],
+	["Shoot", "Right click", "B button", "Hold and let go to kick for a point. The longer you hold, the more power."],
+	["Go for goal", "Space", "Right bumper", "With the ball: hold and let go to drive a low shot at the net."],
 	["Sprint", "Shift", "Right trigger", "A dash burst. You can always dash, but it is weaker when the stamina bar at your player's feet has no green block."],
-	["Solo", "C", "X button", "Toe-tap the ball to yourself. Resets your carry-step counter — unlimited uses."],
-	["Bounce", "V", "Y button", "Bounce the ball. Also resets the carry-step counter, but only once per possession."],
+	["Hop / solo", "C", "X button", "Play the ball back to yourself and start your four steps again. It takes turns: a hop, then a solo, which slows you for a moment."],
 	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
 	["Jockey", "E (hold)", "Left trigger (hold)", "Defender only. Shadow the carrier at contain speed, staying square to set up a tackle."],
 	["Switch player", "Q", "Left bumper", "On defence, take control of the player nearest the ball."],
@@ -28,19 +28,27 @@ const CONTROLS := [
 const MECHANICS := [
 	[
 		"Carrying the ball",
-		"You can only take a few steps while holding the ball before you must release it. The carry-step counter fills as you run; [b]solo[/b] (toe-tap) or [b]bounce[/b] resets it so you can keep going. Solo is unlimited, but you only get one bounce per possession — so chain solos to travel and save the bounce. Run out of steps without releasing and you cough up the ball.",
+		"You are allowed four steps with the ball, shown by the dots over your player. With all four red, the next step is a free to the other side. They only count when you are properly running: not while standing, jogging or charging a kick, nor in the first half second after you get the ball. Press [b]hop / solo[/b] to play the ball back to yourself and start the count again, as often as you like. It takes turns: first a hop, which costs nothing, then a solo, which slows you for a moment.",
 	],
 	[
 		"Passing",
-		"A quick [b]tap[/b] of pass plays a short, quick hand pass to a teammate in the direction you are aiming. For distance, [b]double-tap and hold[/b] to wind up a kick pass — the power bar fills while you hold, and the ball travels further the longer you charge. Defenders get a tackle in faster while you charge a kick, but not for a hand pass, so use your hands under pressure. Passes can never score: the ball stops being a shot the moment it leaves your hands.",
+		"A quick [b]tap[/b] of pass plays a short, quick hand pass to a teammate in the direction you are aiming. For distance, [b]hold[/b] pass to wind up a kick — the power bar fills while you hold, and the ball travels further the longer you charge. Defenders get a tackle in faster while you charge a kick, but not for a hand pass, so use your hands under pressure. Passes can never score: the ball stops being a shot the moment it leaves your hands.",
 	],
 	[
 		"Shooting & the power bar",
-		"[b]Hold shoot[/b] for a point attempt; [b]double-tap and hold[/b] the second press for a goal attempt. The power bar fills fast. In the [color=#5CCC5C]green[/color] the kick goes where you aim. In the [color=#FFB81A]amber[/color] it starts to stray, and in the [color=#FF4040]red[/color] it can go well wide. Kick passes work the same way. Dots beside the landing ring show how far off it could go.",
+		"[b]Hold shoot[/b] to kick for a point, or [b]hold go for goal[/b] to drive it low at the net. In the [color=#5CCC5C]green[/color] the kick goes where you aim. In the [color=#FFB81A]amber[/color] it starts to stray, and in the [color=#FF4040]red[/color] it can go well wide. Kick passes work the same way. Dots beside the landing ring show how far off it could go.",
+	],
+	[
+		"Lining up a shot",
+		"Within 50 m of goal, holding either button keeps your player running the way they were going, and the camera pulls back. The stick then slides your aim up and down the goal; a mouse aims as ever. Play slows a little for everybody, for about a second. Defenders get a tackle in much faster, so find some room, or [b]dash[/b] to pull out of the shot. A kick let go at once is a wild one: the dots beside the ring close in as you take your time.",
+	],
+	[
+		"Straight or curled",
+		"Run at the posts for a straight shot. Run across them and it curls, bending back to where you aim. Running to your player's right takes the right foot, and to their left the left. On their strong foot that is the best shot there is from out wide, and it bends round defenders and the keeper. On the weak foot it can go anywhere. The words over the power bar say which it is.",
 	],
 	[
 		"Points vs goals",
-		"What you score is decided by the ball's actual arc as it crosses the goal line, not by which attempt you pressed. Over the crossbar = a [b]point[/b]; under the bar (into the net) = a [b]goal[/b]. The ball gains a ring when it is above crossbar height, and the crossbar is drawn in a warm colour, so you can read the height as it flies. There is a little leeway just outside the posts.",
+		"What you score is decided by the ball's actual arc as it crosses the goal line, not by which attempt you pressed. Over the crossbar = a [b]point[/b]; under the bar (into the net) = a [b]goal[/b]. The ball gains a ring when it is above crossbar height, and the crossbar is drawn in a warm colour, so you can read the height as it flies. There is a little leeway just outside the posts. Kick it over the bar from on or outside the [b]40 metre arc[/b], the curved line, and it is worth [b]two points[/b]: the landing ring turns orange with a 2. From out there a shot strays more, and most of all with somebody near you. A 45 is always worth one.",
 	],
 	[
 		"Tackling",
@@ -60,7 +68,7 @@ const MECHANICS := [
 	],
 	[
 		"Set pieces & kickouts",
-		"When you take a free, sideline or kickout, there is no countdown — the set piece arms immediately, so aim and go. When the AI takes one, it waits a beat before kicking to give you time to react and set up.",
+		"When you take a free, sideline or kickout, there is no countdown — the set piece arms immediately, so aim and go. At a free you can also press [b]solo[/b] to play it to yourself and run. A kickout has to leave the 40 m arc before your team can play it, so the shortest one drops just outside. When the AI takes one, it waits a beat before kicking to give you time to react and set up.",
 	],
 ]
 

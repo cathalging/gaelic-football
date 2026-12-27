@@ -27,6 +27,7 @@ func _run() -> void:
 	await _check_ai("kickouts", func() -> void: _match._award_kickout(1), 12)
 	await _check_ai("frees", func() -> void:
 		_match._award_free(1, FREE_SPOTS[randi() % 3] * Vector2(-1.0, 1.0)), 12)
+	await _check_arc()
 	print("Restart checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -42,9 +43,9 @@ func _check_saving() -> void:
 			and runs[0].run_to == Vector2(400, 100) and runs[0].start == 1.5)
 	var spots: Array[Vector2] = []
 	spots.resize(15)
-	var live := RestartRuns.begin(true, loaded.managed_club.tactics, 0, Vector2(-820, 0), spots, [1])
+	var live := RestartRuns.begin(true, loaded.managed_club.tactics, 0, KickoutRules.spot(0), spots, [1])
 	_check("…and used", live.has_run(0, 9) and not live.has_run(0, 2)
-			and live.target(9) == Vector2(-320, 0))
+			and live.target(9) == Vector2(-140, 0))
 
 
 func _check_pairs() -> void:
@@ -97,6 +98,48 @@ func _check_person_waits(what: String, award: Callable) -> void:
 	_check("%s: a person sees options" % what, open_ticks > (TICKS - 60) / 2 and most_open >= 2)
 	_check("%s: forwards don't crowd the goal" % what, crowd <= 2)
 	_check("%s: the ball stays with the taker" % what, taker.is_carrying)
+
+
+## A kickout has to leave the arc before the kicker's team can play it.
+func _check_arc() -> void:
+	var goal := Vector2(Referee.defend_goal_x(HUMAN_TEAM), 0.0)
+	var shortest := INF
+	var longest := 0.0
+	for degrees in range(-180, 180, 10):
+		var dir := KickoutRules.aim(HUMAN_TEAM, Vector2.from_angle(deg_to_rad(degrees)))
+		var from := KickoutRules.spot(HUMAN_TEAM)
+		var lands := from + dir * BallPhysics.kick_pass_distance(KickoutRules.least_power(HUMAN_TEAM, dir))
+		shortest = minf(shortest, lands.distance_to(goal))
+		longest = maxf(longest, lands.distance_to(goal))
+	_check("the shortest kickout drops just outside the arc, whichever way it goes",
+			shortest > Referee.ARC_RADIUS and longest < Referee.ARC_RADIUS + 60.0)
+	_match._award_kickout(HUMAN_TEAM)
+	var taker: AIPlayer = _match._sp_taker
+	var ball: Ball = _match._ball
+	_check("a kickout is taken from the 20 m line", taker.is_keeper
+			and taker.global_position.is_equal_approx(KickoutRules.spot(HUMAN_TEAM)))
+	var kick := taker.next_kick()
+	_check("the preview shows a tap as that kick", kick["kind"] == KickForecast.KICK_PASS
+			and kick["power"] >= KickoutRules.least_power(HUMAN_TEAM, kick["dir"]))
+	taker._human_hand_pass()
+	var mate: AIPlayer = _match._team_a[2]
+	var foe: AIPlayer = _match._team_b[2]
+	_check("a team-mate can't play it inside the arc", not mate.can_pick_up() and foe.can_pick_up())
+	var ticks := 0
+	while ball.kickout_team != -1 and ticks < 300:
+		await physics_frame
+		ticks += 1
+	_check("…but can once it is out", mate.can_pick_up() and ball.carrier == null
+			and KickoutRules.is_out(HUMAN_TEAM, ball.global_position))
+	_match._award_kickout(HUMAN_TEAM)
+	taker = _match._sp_taker
+	taker.aim_dir = Vector2.RIGHT
+	taker._human_shoot(AIPlayer.POINT_MIN_POWER, false, 1.0)
+	_check("the shoot button is a long one, not a shot", ball.shooter == null
+			and KickoutRules.is_out(HUMAN_TEAM, ball.predicted_landing_point()))
+	_check("a mark is caught on or past the 45", KickoutRules.is_mark(HUMAN_TEAM, Vector2(-315.0, 100.0))
+			and not KickoutRules.is_mark(HUMAN_TEAM, Vector2(-330.0, 100.0))
+			and KickoutRules.is_mark(1, Vector2(-50.0, 0.0)) and not KickoutRules.is_mark(1, Vector2(330.0, 0.0)))
 
 
 ## AI takers find a runner, and usually keep the ball.

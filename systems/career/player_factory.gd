@@ -80,6 +80,7 @@ static func make(career: Career, club: ClubData, role: String, age: int, potenti
 	p.nationality = nationality
 	p.display_name = _unused_name(club, nationality, rng)
 	p.age = age
+	p.foot = foot_of(p.id)
 	p.position = role
 	p.potential = clampi(potential, 1, 99)
 	var bias: Dictionary = ROLE_BIAS[role]
@@ -92,6 +93,12 @@ static func make(career: Career, club: ClubData, role: String, age: int, potenti
 	for attribute in ATTRIBUTES:
 		p.set(attribute, clampi(int(p.get(attribute)) + shift, 1, 99))
 	return p
+
+
+## The foot a player kicks with, from their id: five in twenty are left-footed and one uses either.
+static func foot_of(id: int) -> PlayerData.Foot:
+	var n := (id * 7 + 3) % 20
+	return PlayerData.Foot.LEFT if n < 5 else PlayerData.Foot.BOTH if n == 5 else PlayerData.Foot.RIGHT
 
 
 ## A first name and a surname from a country.

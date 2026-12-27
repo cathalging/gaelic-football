@@ -8,11 +8,10 @@
 | Dash         | Shift             | Right trigger               | Short burst for any player you control; weaker when their stamina bar is low |
 | Aim          | Mouse position    | Player's facing direction   | No named action — read directly              |
 | Pass (hand)  | Left click (tap)  | A (tap)                     | Quick punch pass in aim direction            |
-| Pass (kick)  | Left click (double-tap, hold 2nd) | A (double-tap, hold 2nd) | Charged kick pass; power from the second hold |
-| Shoot (point)| Right click (tap or hold) | B (tap or hold)             | Over the bar; longer hold = more power       |
-| Shoot (goal) | Right click (double-tap, hold 2nd) | B (double-tap, hold 2nd) | Drive at the goal; power from the second hold |
-| Solo         | C                 | X                           | Toe-tap — resets 4-step counter (unlimited)  |
-| Bounce       | V                 | Y                           | Bounce — resets 4-step counter (once/possession) |
+| Pass (kick)  | Left click (hold) | A (hold)                    | Charged kick pass; longer hold = farther     |
+| Shoot (point)| Right click (tap or hold) | B (tap or hold)     | Over the bar; longer hold = more power       |
+| Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
+| Hop / solo   | C                 | X                           | Starts your four steps again; a hop and a solo in turn (see below) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press as the ring closes (see below) |
 | Punch a high ball | Left click   | A                           | Same button as pass: easier to time, but only sends the ball away |
@@ -31,10 +30,34 @@ short blue arc shows who you're containing. Shepherd them away from goal and ont
 weak side, then press **Tackle** when they glow. Only a tackle from the front or side can win
 the ball cleanly. Defending is about position, not pace.
 
-### Tap, double-tap and hold
-A second press of `pass` or `shoot` within **0.28 s** of releasing the first counts as a
-double-tap. Holding the first press past 0.28 s commits to a hand pass or a point attempt.
-Power reaches full after a **0.8 s** hold.
+### Tap and hold
+Let go of `pass` within **0.18 s** and it is a hand pass, which goes at once. Hold it longer and it
+is a kick. Power reaches full after a **1.1 s** hold, for kick passes and shots.
+
+Going for goal and tackling are the same button on a controller. For the first 0.4 s after you get
+the ball it does nothing, so a late tackle press never kicks the ball away.
+
+### Lining up a shot
+Hold `shoot` or `goal` within 50 m of the end line and:
+
+- Your player keeps running the way they were going, at three quarters of their speed.
+- **Stick or D-pad:** up and down now slide your aim along the goal line. It starts from where you were
+  facing. A mouse aims at the cursor, as ever.
+- The camera pulls back, and play slows to 0.7 of its speed for up to 1.2 seconds. That is for everybody, and
+  it happens too when a computer player lines one up close to you.
+- Defenders get their tackle ready 2.1 times as fast. **Dash** to pull out of the shot (or out of a kick pass).
+
+How far a shot can stray, shown by the dots either side of the ring, depends on:
+
+| | |
+|---|---|
+| Distance | Farther is harder |
+| Pressure | An opponent within 10 m makes it harder, the nearer the worse |
+| Hurry | A kick let go at once is wild. It is steady from 40% power |
+| Angle | From out wide there is less to aim at, and a straight shot strays more |
+| Your run | At the goal is **straight**. Across it is a **curler** |
+| Foot | A curler to your player's right takes the right foot, to their left the left. The strong foot is steadier than a straight shot, and loses nothing out wide. The weak foot is a gamble |
+| Shooting | A better shooter strays less |
 
 ### Kick or hand pass?
 The power bar has three stages, for shots and kick passes:
@@ -45,7 +68,7 @@ The power bar has three stages, for shots and kick passes:
 | Amber | 70 to 88% | Starts to stray |
 | Red   | over 88%  | Can go well wide |
 
-While you charge a kick, defenders get their tackle ready 1.75 times as fast. The same is true
+While you charge a kick pass, defenders get their tackle ready 1.75 times as fast. The same is true
 of AI players, who have to charge their kicks too, so close them down when the leg goes back.
 
 A **hand pass** is short, but it is quick, always accurate and never speeds up a tackle. It
@@ -70,6 +93,31 @@ Once any ball is in the air, a white ring shows where it will come down, and the
 that spot in view. The ring is red if a shot is going wide, and dots drop from a shot's ring to the
 ground so you can see which side of the post it is. The path includes
 the wind.
+
+### Two points from outside the arc
+The curved line in front of each goal is 40 metres out. A kick over the bar from on or outside
+it is worth **two points**, from play or from a free. A 45 is always worth one.
+
+- While you charge the shot, its ring turns **orange with a 2** if it would be worth two. It is where
+  you stand when you let go that counts, so running in over the line loses it.
+- From out there a shot strays more. With room, an average player who aims well scores about half of
+  them and a very good shooter about three in four. A free is easier, with time to line it up.
+
+### Solo and go
+At a free, press **solo** instead of kicking and you play the ball to yourself and run. The other side have been
+moved back 13 metres and can't tackle you for the first few steps.
+
+- Press it as soon as the whistle goes and you are off the moment your player reaches the ball.
+- Not at a 45, a sideline ball or a kickout, and not within 20 metres of the other side's end line.
+- Computer players do it too, when the way ahead is open.
+
+### Kickouts
+A kickout is taken from the 20 metre line and has to leave the arc before your own team can play it.
+
+- **Pass**, tapped or held, is a kick pass. The shortest one drops just outside the arc whichever way you
+  aim, and holding sends it further. **Shoot** drives it long, to midfield or beyond.
+- Until it is out, only the other team can play it.
+- A team-mate who gathers it on or past the 45 has a **mark**: a free from there.
 
 ### Dash
 Any player you control can always dash, with or without the ball. The **stamina bar** at
@@ -143,10 +191,14 @@ their mind after that. Dive any sooner and they go the other way. If they don't 
 down the middle, so stay where you are. Harder difficulty levels give you less warning.
 
 ### GAA carry rules (enforced)
-- **4 steps** maximum before a foul is called (about a second and a half of running; a dash uses them up faster).
-- **Solo** resets the step counter with no limit on uses.
-- **Bounce** resets the step counter but may only be used **once per possession**.
-- Violating the 4-step rule gives away a free kick to the opposition at the spot.
+- You are allowed **four steps**, shown by the dots over your player. Once all four are red the dots
+  grow, and the **next** step gives away a free at the spot. That is about 1.9 seconds of running; a
+  dash uses them up faster.
+- Steps only count when you are **properly running**. Standing, turning and jogging are free, and so
+  are the first half second after you get the ball and the time you spend **charging a kick**. With
+  the power bar full they count again.
+- **Hop / solo** starts the count again, as often as you like. It takes turns: first a **hop**, which
+  costs nothing, then a **solo**, which slows you for a moment. Getting the ball starts with a hop.
 
 ---
 
@@ -187,7 +239,7 @@ Between two houses, see "Playing over the internet" in `docs/career-design.md`.
 
 ## Training Ground
 
-On the main menu. Seventeen drills teach the controls one at a time, from hand passing to a three on
+On the main menu. Eighteen drills teach the controls one at a time, from hand passing to a three on
 three. Do one five times (three for the small games) to finish it. Pick up a controller or the keyboard
 at any time and the words change to match. **Esc / Start** goes back to the list of drills.
 
