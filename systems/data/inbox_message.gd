@@ -8,6 +8,8 @@ class_name InboxMessage
 @export var kind: String = ""
 @export var season: int = 0
 @export var week: int = 0
+## Day of the season it came, or -1 in a message from before days were kept.
+@export var day: int = -1
 @export var title: String = ""
 @export var text: String = ""
 @export var is_read: bool = false

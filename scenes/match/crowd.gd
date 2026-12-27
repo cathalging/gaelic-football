@@ -54,6 +54,7 @@ var _occasion: MatchOccasion = null
 var _outside: GroundOutside = null   # kept until it has painted
 var _cheering := Vector2.ZERO   # home, away
 var _shader_material: ShaderMaterial = null
+var _spectators: MultiMesh = null
 
 
 func _ready() -> void:
@@ -74,6 +75,11 @@ func dress(home: KitData, away: KitData, occasion: MatchOccasion = null) -> void
 	for kit: KitData in [home, away]:
 		shirts.append([kit.primary, kit.primary.darkened(0.18), kit.primary.darkened(0.08), kit.secondary])
 	add_child(_build_spectators(shirts))
+
+
+## Nobody has come, as on the training ground.
+func empty_stands() -> void:
+	_spectators.visible_instance_count = 0
 
 
 ## `team` (0 = home, 1 = away) scored: its supporters jump up, then settle again.
@@ -245,6 +251,7 @@ func _build_spectators(shirts: Array[Array]) -> MultiMeshInstance2D:
 	_shader_material.set_shader_parameter("dim", DIM)
 	var node := MultiMeshInstance2D.new()
 	node.multimesh = mm
+	_spectators = mm
 	node.texture   = _BODY
 	node.material  = _shader_material
 	return node

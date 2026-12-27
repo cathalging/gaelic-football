@@ -141,6 +141,14 @@ func clear_status() -> void:
 		_status_label.visible = false
 
 
+## Hide what only a match needs: the score, the clock, who has the ball and whose seat is whose.
+func hide_match_info() -> void:
+	$UIRoot/ScoreBox.visible = false
+	_clock_label.visible = false
+	_poss_label.visible = false
+	setup_player_hud([])
+
+
 ## Name the teams wherever the HUD mentions them. Call it before setup_player_hud().
 func set_team_names(home: String, away: String) -> void:
 	_team_names = [home, away]
@@ -213,6 +221,8 @@ func show_event(text: String, duration: float = 2.0) -> void:
 
 ## Say where the match is, what it is and how many came, for a few seconds.
 func show_occasion(occasion: MatchOccasion) -> void:
+	if occasion.title.is_empty():
+		return
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18.0, 62.0)
 	panel.add_theme_stylebox_override("panel", _backing())
@@ -222,8 +232,6 @@ func show_occasion(occasion: MatchOccasion) -> void:
 	panel.add_child(lines)
 	for text: String in [occasion.title, occasion.place,
 			"Attendance %s" % Occasions.with_commas(occasion.attendance)]:
-		if text == "":
-			continue
 		var label := Label.new()
 		label.text = text
 		label.add_theme_font_size_override("font_size", 26 if text == occasion.title else 20)

@@ -43,6 +43,9 @@ const MAX_SEATS := 4
 ## Where it is played and who came to see it, for show only. null = an ordinary county ground.
 @export var occasion: MatchOccasion = null
 
+## What happens if it is level at full time.
+@export var ending: MatchEnding.Rule = MatchEnding.Rule.DRAW
+
 ## How sharply the AI on both teams plays (see Difficulty). Part of the config so that every
 ## peer in a networked match would use the same one.
 @export var difficulty: Difficulty.Level = Difficulty.Level.NORMAL

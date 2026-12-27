@@ -47,6 +47,8 @@ func _check_fixtures() -> void:
 			and province.ground == MatchOccasion.Ground.COUNTY and province.away_share == 0.5)
 	var quarter := Occasions.for_fixture(career, _fixture(strong, weak, "All-Ireland quarter-final", "All-Ireland"))
 	_check("a quarter-final is no final", not quarter.is_final)
+	var replay := Occasions.for_fixture(career, _fixture(strong, weak, "All-Ireland final replay", "All-Ireland"))
+	_check("but a replay of one is", replay.is_final and replay.ground == MatchOccasion.Ground.NATIONAL)
 	_check("numbers read well", Occasions.with_commas(82300) == "82,300"
 			and Occasions.with_commas(950) == "950")
 

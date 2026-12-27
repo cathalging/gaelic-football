@@ -198,11 +198,13 @@ func play_match(seat: MatchPlayerSlot) -> void:
 	if not _kick_off():
 		return
 	if _is_between_managers(_playing):
-		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed, _occasion())
+		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed,
+				ChampionshipRules.ending_of(_playing), _occasion())
 		return
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
-	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat, _occasion())
+	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat,
+			ChampionshipRules.ending_of(_playing), _occasion())
 
 
 ## Play the match with several people's own players in it. Each slot has its player_id, and its team
@@ -219,7 +221,7 @@ func play_match_together(slots: Array[MatchPlayerSlot]) -> void:
 func watch_match() -> void:
 	if _kick_off():
 		MatchEngine.watch(_playing.home, _playing.away, _playing.match_seed, _managed_side(),
-				_is_between_managers(_playing), _occasion())
+				_is_between_managers(_playing), ChampionshipRules.ending_of(_playing), _occasion())
 
 
 ## Get the managed match ready for the match scene. False if there isn't one to play.

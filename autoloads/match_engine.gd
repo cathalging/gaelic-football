@@ -23,8 +23,9 @@ signal match_finished(result: Dictionary)
 ## The older statistical MatchSimulator (systems/match/match_simulator.gd) is kept as a
 ## fallback while the shared-brain scorelines are validated; it can be retired once parity
 ## is confirmed.
-func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
-	return MatchRunner.simulate(home, away, seed)
+func simulate(home: ClubData, away: ClubData, seed: int = 0,
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW) -> Dictionary:
+	return MatchRunner.simulate(home, away, seed, ending)
 
 
 ## Hand off to the interactive match scene to be played by hand. Builds a single-
@@ -34,7 +35,7 @@ func simulate(home: ClubData, away: ClubData, seed: int = 0) -> Dictionary:
 ## the match_finished signal — the match scene calls report_play_result() at full
 ## time. `seed` makes the match's deterministic rolls reproducible across peers.
 func play(home: ClubData, away: ClubData, seed: int = 0, seat: MatchPlayerSlot = null,
-		occasion: MatchOccasion = null) -> void:
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, occasion: MatchOccasion = null) -> void:
 	var cfg := MatchConfig.single_player()
 	if seat != null:
 		cfg.slots = [seat]
@@ -42,6 +43,7 @@ func play(home: ClubData, away: ClubData, seed: int = 0, seat: MatchPlayerSlot =
 	cfg.away_club  = away
 	cfg.match_seed = seed
 	cfg.occasion = occasion
+	cfg.ending = ending
 	# A player has no say in the team.
 	cfg.managed_team = cfg.slots[0].team if cfg.slots[0].player_id == 0 else -1
 	GameManager.start_match(cfg)
@@ -63,7 +65,8 @@ func play_as_players(home: ClubData, away: ClubData, seed: int, slots: Array[Mat
 ## Hand off to the match scene with the AI playing for both teams, for the manager of
 ## `managed_team` to watch, or the managers of both. The result arrives as it does for play().
 func watch(home: ClubData, away: ClubData, seed: int, managed_team: int,
-		both_managed: bool = false, occasion: MatchOccasion = null) -> void:
+		both_managed: bool = false, ending: MatchEnding.Rule = MatchEnding.Rule.DRAW,
+		occasion: MatchOccasion = null) -> void:
 	var cfg := MatchConfig.new()
 	cfg.home_club  = home
 	cfg.away_club  = away
@@ -71,12 +74,14 @@ func watch(home: ClubData, away: ClubData, seed: int, managed_team: int,
 	cfg.occasion = occasion
 	cfg.managed_team = managed_team
 	cfg.both_managed = both_managed
+	cfg.ending = ending
 	GameManager.start_match(cfg)
 
 
 ## Hand off to the lobby for two managers' own match, where whoever is playing joins a side. A
 ## side nobody joins is played by the AI. The result arrives as it does for play().
-func play_together(home: ClubData, away: ClubData, seed: int, occasion: MatchOccasion = null) -> void:
+func play_together(home: ClubData, away: ClubData, seed: int,
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, occasion: MatchOccasion = null) -> void:
 	var cfg := MatchConfig.new()
 	cfg.home_club  = home
 	cfg.away_club  = away
@@ -84,6 +89,7 @@ func play_together(home: ClubData, away: ClubData, seed: int, occasion: MatchOcc
 	cfg.occasion = occasion
 	cfg.managed_team = 0
 	cfg.both_managed = true
+	cfg.ending = ending
 	GameManager.open_match_lobby(cfg)
 
 
@@ -101,4 +107,5 @@ func _empty_result() -> Dictionary:
 		"home_score": {"goals": 0, "points": 0},
 		"away_score": {"goals": 0, "points": 0},
 		"report": MatchReport.new(),   # who scored and what every player did
+		# and, for a match that had them (see MatchEnding), "extra_time" and "penalties"
 	}

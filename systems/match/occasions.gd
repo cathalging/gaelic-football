@@ -24,7 +24,7 @@ static func for_fixture(career: Career, f: FixtureData) -> MatchOccasion:
 	var o := MatchOccasion.new()
 	o.title = f.competition
 	# "All-Ireland semi-final" is no final, nor is a "quarter-final".
-	var words := f.competition.to_lower()
+	var words := f.competition.to_lower().trim_suffix(" replay")
 	o.is_final = words.ends_with(" final")
 	var is_late := words.ends_with("semi-final") or words.ends_with("quarter-final")
 	var is_big := f.cup in [ChampionshipRules.ALL_IRELAND, SeriesRules.NAME] \

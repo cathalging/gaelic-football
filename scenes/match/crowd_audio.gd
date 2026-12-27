@@ -67,6 +67,15 @@ func fill(occasion: MatchOccasion) -> void:
 	_away = lerpf(AWAY_LEVEL * 2.0, 0.0, clampf(occasion.away_share / 0.5, 0.0, 1.0))
 
 
+## Nobody has come, so there is nothing to hear.
+func silence() -> void:
+	set_process(false)
+	for child in get_children():
+		(child as AudioStreamPlayer).stop()
+		(child as AudioStreamPlayer).stream = null
+	_reactions.clear()
+
+
 ## `team` scored: a goal, or else a point.
 func react_score(team: int, is_goal: bool) -> void:
 	var support := 0.0 if team == 0 else _away
@@ -120,7 +129,7 @@ func _target_tension() -> float:
 
 ## Set off `sound`. Unless it is `certain`, it is skipped when they have only just reacted.
 func _react(sound: StringName, offset: float = 0.0, certain: bool = false) -> void:
-	if _rest > 0.0 and not certain:
+	if _reactions.is_empty() or (_rest > 0.0 and not certain):
 		return
 	_rest = REST_BETWEEN
 	var player: AudioStreamPlayer = _reactions[sound]
