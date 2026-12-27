@@ -297,6 +297,8 @@ var stamina := 1.0
 ## frozen, this player may still aim and pass/shoot (human) or be told to take
 ## the kick (AI) — but cannot run until play resumes.
 var is_set_piece_taker := false
+## A person taking a set piece has pressed solo, to run on with the ball. match_scene says if they can.
+var wants_to_go := false
 ## Taking a penalty in a shoot-out: every kick is for a goal, and there is no pass.
 var goals_only := false
 ## A person in goal for a penalty in a shoot-out: they keep to the line and dive when told to,
@@ -1758,7 +1760,10 @@ func _process_human_actions(delta: float) -> void:
 
 	# HOP / SOLO — resets the step counter.
 	if input != null and input.just_pressed("solo") and is_carrying:
-		_hop_or_solo(1.0)
+		if is_set_piece_taker:
+			wants_to_go = true
+		else:
+			_hop_or_solo(1.0)
 
 
 ## Play the ball back to yourself, which starts the steps again: a hop and a solo in turn.
@@ -1771,6 +1776,13 @@ func _hop_or_solo(loudness: float) -> void:
 	else:
 		_solo_slow = SOLO_SLOW_DURATION
 		ball.heard.emit(&"solo", loudness)
+
+
+## Take a free by playing it to yourself (see SoloAndGo). Off at full speed, with the steps to come.
+func solo_and_go() -> void:
+	steps_taken = 0.0
+	has_bounced = false
+	ball.heard.emit(&"solo", 1.0)
 
 
 func _human_hand_pass() -> void:

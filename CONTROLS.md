@@ -81,6 +81,14 @@ it is worth **two points**, from play or from a free. A 45 is always worth one.
 - From out there a shot strays more. With room, an average player who aims well scores about half of
   them and a very good shooter about three in four. A free is easier, with time to line it up.
 
+### Solo and go
+At a free, press **solo** instead of kicking and you play the ball to yourself and run. The other side have been
+moved back 13 metres and can't tackle you for the first few steps.
+
+- Press it as soon as the whistle goes and you are off the moment your player reaches the ball.
+- Not at a 45, a sideline ball or a kickout, and not within 20 metres of the other side's end line.
+- Computer players do it too, when the way ahead is open.
+
 ### Kickouts
 A kickout is taken from the 20 metre line and has to leave the arc before your own team can play it.
 

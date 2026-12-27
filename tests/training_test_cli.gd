@@ -182,6 +182,9 @@ func _play(d: RefCounted) -> void:
 		&"carry":
 			_steer(me.global_position.direction_to(d._ring))
 			_hold(JOY_BUTTON_X, me.steps_taken > 3.0)
+		&"solo_and_go":
+			_steer(me.global_position.direction_to(d._ring))
+			_hold(JOY_BUTTON_X, t == 20 or me.steps_taken > 3.0)
 		&"free":
 			var far := me.global_position.distance_to(Vector2(900.0, 0.0))
 			_steer(me.global_position.direction_to(Vector2(900.0, 0.0)) if t < 12 else Vector2.ZERO)

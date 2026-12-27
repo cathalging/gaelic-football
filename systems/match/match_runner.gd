@@ -51,6 +51,7 @@ var _recorder: MatchRecorder = null
 var _play := Play.LIVE
 var _sp_timer := 0.0
 var _sp_goes_long := false     # a kickout that will be driven to midfield
+var _sp_goes := false           # a free that will be taken as a solo and go
 var _sp_is_45 := false          # mirrors Ball.is_45
 var _sp_time := 0.0            # seconds since the set piece was given
 var _sp_taker: SimPlayer = null
@@ -1434,6 +1435,7 @@ func _on_tackle_foul(fouled_team: int, pos: Vector2) -> void:
 func _award_free(team: int, pos: Vector2) -> void:
 	var spot := Referee.clamp_to_pitch(pos)
 	_begin_set_piece(spot, _nearest_player(team, spot), false)
+	_maybe_solo_and_go()
 
 
 func _award_penalty(team: int) -> void:
@@ -1465,6 +1467,16 @@ func _award_square_ball(defending_team: int) -> void:
 	var s := signf(Referee.defend_goal_x(defending_team))
 	var spot := Vector2(s * KickoutRules.SPOT_X, 0.0)
 	_begin_set_piece(spot, _nearest_player(defending_team, spot), false)
+	_maybe_solo_and_go()
+
+
+## Mirrors match_scene._award_set_piece.
+func _maybe_solo_and_go() -> void:
+	_sp_goes = not _sp_taker.is_keeper \
+			and SoloAndGo.is_on(_sp_taker.team, _sp_taker.pos, _st.enemy_positions(_sp_taker)) \
+			and _st.rng.randf() < SoloAndGo.CHANCE
+	if _sp_goes:
+		_sp_timer = SoloAndGo.AI_WAIT
 
 
 func _nearest_player(team: int, spot: Vector2) -> SimPlayer:
@@ -1489,6 +1501,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_sp_timer = AI_SET_PIECE_DELAY + _st.rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_time  = 0.0
 	_sp_is_45 = false
+	_sp_goes  = false
 	_sp_goes_long = _st.rng.randf() < _st.tactics_for(taker.team).long_kickouts
 	_sp_taker = taker
 	_kickout_team = -1
@@ -1550,6 +1563,11 @@ func _tick_set_piece(dt: float) -> void:
 	_resolve_player_collisions()
 	_push_opponents_back(_sp_taker.team, _sp_taker.pos)
 	if _sp_timer <= 0.0:
+		if _sp_goes:
+			_sp_taker.tackle_immunity = AIPlayer.TACKLE_IMMUNITY
+			_sp_taker = null
+			_play = Play.LIVE
+			return
 		if _sp_taker.is_carrying:
 			_take_set_piece(_sp_taker, _sp_time >= AI_SET_PIECE_LIMIT)
 		if _sp_taker.is_carrying:

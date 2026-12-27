@@ -91,6 +91,8 @@ func _run() -> void:
 	_check("taken from the penalty spot",
 			_match._sp_taker.global_position.distance_to(_match._penalty_spot(1)) < 1.0)
 
+	await _check_solo_and_go()
+
 	# Too many steps by the person playing at home.
 	await _stage(fouler, victim, SPOT)
 	_match._on_foul(SPOT, 0)
@@ -99,6 +101,42 @@ func _run() -> void:
 
 	print("Foul checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## A free can be played to yourself, except close to goal.
+func _check_solo_and_go() -> void:
+	_match._resume_play()
+	_match._award_free(0, SPOT)
+	var taker: AIPlayer = _match._sp_taker
+	_check("a person is given a free to take", taker.is_human_controlled and _match._sp_is_free)
+	taker.wants_to_go = true
+	await _frames(1)
+	_check("solo and go: they are off with the ball", _match._play_state == LIVE and taker.is_carrying
+			and not taker.frozen and taker._tackle_immunity > 0.0)
+	var nearest := INF
+	for p: AIPlayer in _match._team_b:
+		nearest = minf(nearest, p.global_position.distance_to(taker.global_position))
+	_check("with the other side standing back", nearest > Referee.SET_PIECE_RETREAT - 10.0)
+
+	for award: Callable in [func() -> void: _match._award_free(0, Vector2(700.0, 100.0)),
+			func() -> void: _match._award_45(0, 1.0, 50.0), func() -> void: _match._award_kickout(0)]:
+		award.call()
+		_match._sp_taker.wants_to_go = true
+		await _frames(2)
+		_check("not from %s" % _match._sp_label, _match._play_state == SET_PIECE)
+
+	var gone := 0
+	for i in 12:
+		_match._award_free(1, SPOT)
+		var other: AIPlayer = _match._sp_taker
+		for p: AIPlayer in _match._team_a:
+			p.global_position = Vector2(300.0, -350.0 + p.jersey * 45.0)
+		if SoloAndGo.is_on(1, SPOT, other._enemy_positions()):
+			await _until(LIVE, 40)
+			gone += int(_match._play_state == LIVE and other.is_carrying)
+	print("      the computer went %d times of 12" % gone)
+	_check("the computer sometimes goes too", gone >= 3 and gone <= 11)
+	_match._resume_play()
 
 
 ## Fresh live play with `carrier` on the ball at `at`, `other` beside them and nobody near.

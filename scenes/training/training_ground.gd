@@ -18,7 +18,7 @@ const C_RING := Color(1.0, 0.85, 0.2)
 ## Drills in the order they are best learnt.
 var drills: Array[Drill] = [
 	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(), ShootingDrill.two_points(),
-	SetPieceDrill.free_kick(),
+	SetPieceDrill.free_kick(), SoloGoDrill.new(),
 	PenaltyDrill.taking(),
 	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
 	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
@@ -198,7 +198,7 @@ func kick_in(player: AIPlayer, direction: Vector2, distance: float) -> void:
 
 ## A free for the person at `spot`.
 func start_free(spot: Vector2) -> void:
-	_award_set_piece("Free kick", spot, trainee)
+	_award_set_piece(FREE_KICK, spot, trainee)
 
 
 ## A kickout for the person's team, from the usual places.
