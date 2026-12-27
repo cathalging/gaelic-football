@@ -1,13 +1,15 @@
 extends Tree
 ## A league table. The managed club's row is highlighted.
 
-const TITLES: Array[String] = ["", "Team", "P", "W", "D", "L", "+/-", "Pts"]
+const TITLES: Array[String] = ["", "", "P", "W", "D", "L", "+/-", "Pts"]
 const NUMBER_WIDTH := 58
 ## Columns a compact table leaves out: won, drawn, lost.
 const DETAIL_COLUMNS: Array[int] = [3, 4, 5]
 
 ## Leave some columns out, to make room for the names where the table is narrow.
 @export var compact := false
+## What stands over the names.
+@export var names_title := "Team"
 
 var _shown: Array[int] = []   # places in TITLES
 
@@ -19,7 +21,7 @@ func _ready() -> void:
 	column_titles_visible = true
 	for i in _shown.size():
 		var c := _shown[i]
-		set_column_title(i, TITLES[c])
+		set_column_title(i, TITLES[c] if c != 1 else names_title)
 		set_column_title_alignment(i, _alignment(c))
 		set_column_expand(i, c == 1)
 		set_column_custom_minimum_width(i, NUMBER_WIDTH if c != 6 else NUMBER_WIDTH + 24)
