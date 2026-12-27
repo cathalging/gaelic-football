@@ -1220,7 +1220,7 @@ func _pressure_cover_target() -> Vector2:
 	var side := signf(global_position.y - carrier.global_position.y)
 	if side == 0.0:
 		side = 1.0 if jersey % 2 == 0 else -1.0
-	return AIBrain.cover_position(carrier.global_position, own_goal, side)
+	return AIBrain.cover_position(carrier.global_position, own_goal, side, _tactics().double_up)
 
 
 ## True while our side has the ball, including while one of our passes is in the air, so

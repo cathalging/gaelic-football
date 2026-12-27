@@ -24,7 +24,7 @@ const BENCH_SIZE := 11
 const TIRING := 0.004
 const FULL_MATCH := 60.0
 # What each second of patience given up, each extra runner and each px of tracking back adds to effort().
-const PRESS_EFFORT := 0.45
+const PRESS_EFFORT := 0.15
 const RUN_EFFORT := 0.08
 const TRACK_EFFORT := 0.0006
 

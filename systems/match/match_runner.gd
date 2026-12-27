@@ -761,7 +761,7 @@ func _pressure_cover_target(p: SimPlayer) -> Vector2:
 	var side := signf(p.pos.y - carrier.pos.y)
 	if side == 0.0:
 		side = 1.0 if p.jersey % 2 == 0 else -1.0
-	return AIBrain.cover_position(carrier.pos, own_goal, side)
+	return AIBrain.cover_position(carrier.pos, own_goal, side, _tactics(p).double_up)
 
 
 func _team_in_possession() -> int:

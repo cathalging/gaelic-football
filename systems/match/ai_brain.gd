@@ -232,12 +232,15 @@ static func press_target(carrier_pos: Vector2, own_goal: Vector2, held_for: floa
 
 
 ## Where the second defender covers: goalside of the carrier and to one side (`side` ±1),
-## shutting the way through. In front of goal they step in and stand in the way.
-static func cover_position(carrier_pos: Vector2, own_goal: Vector2, side: float) -> Vector2:
+## shutting the way through. In front of goal they step in and stand in the way. `double_up` is
+## how much of the way to the ball they go instead (see TacticsData).
+static func cover_position(carrier_pos: Vector2, own_goal: Vector2, side: float,
+		double_up: float = 0.0) -> Vector2:
 	var goalside := (own_goal - carrier_pos).normalized()
 	var near := danger(carrier_pos, own_goal)
-	return carrier_pos + goalside * lerpf(COVER_DEPTH, COVER_DEPTH_NEAR_GOAL, near) \
-			+ Vector2(-goalside.y, goalside.x) * side * lerpf(COVER_WIDTH, 0.0, near)
+	var stay := 1.0 - double_up
+	return carrier_pos + goalside * lerpf(COVER_DEPTH, COVER_DEPTH_NEAR_GOAL, near) * stay \
+			+ Vector2(-goalside.y, goalside.x) * side * lerpf(COVER_WIDTH, 0.0, near) * stay
 
 
 ## The zonal slot for a player whose formation home is `home_position`, with the whole

@@ -40,6 +40,9 @@ class_name TacticsData
 @export_range(0.0, 3.0, 0.1) var press_patience: float = 1.1
 ## How far goalside of the carrier the presser waits while holding off (px).
 @export var contain_distance: float = 90.0
+## How far the second defender leaves their cover to go for the ball too: 0 stays goalside of
+## the presser, 1 goes all the way. Wins more balls, and leaves the way open if beaten.
+@export_range(0.0, 1.0, 0.05) var double_up: float = 0.0
 ## Defensive line height, −1 (sit very deep) … 0 (as drawn) … +1 (push right up).
 ## Shifts the whole defending block up or down the pitch. Reserved for the runs
 ## pass; harmless at 0.
