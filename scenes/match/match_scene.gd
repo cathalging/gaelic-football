@@ -30,7 +30,8 @@ const AI_SET_PIECE_LIMIT := 4.0  # …and the longest it waits for somebody to g
 #             the posts (the camera follows it) before the kickout is awarded, so a
 #             point isn't whisked off the line the instant it crosses.
 # WHISTLE   — a foul was just whistled: the referee signals and the taker walks to the ball.
-enum Play { LIVE, SET_PIECE, REPLAY, SETTLE, WHISTLE }
+# SHOOTOUT  — penalties after extra time (see _start_shootout).
+enum Play { LIVE, SET_PIECE, REPLAY, SETTLE, WHISTLE, SHOOTOUT }
 var _play_state := Play.LIVE
 var _sp_timer     := 0.0
 var _sp_countdown := 0.0
@@ -398,6 +399,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if _play_state == Play.SET_PIECE:
 		_tick_set_piece(delta)
+		return
+	if _play_state == Play.SHOOTOUT:
+		_tick_shootout(delta)
 		return
 	if _halftime_pause:
 		# The whole match is suspended during the interval (see _on_half_over).
@@ -1351,6 +1355,8 @@ func _end_high_ball() -> void:
 
 ## Any strike starts a new flight.
 func _on_ball_struck(by: Node2D, _kind: StringName, _direction: Vector2) -> void:
+	if _play_state == Play.SHOOTOUT:
+		return   # not part of anyone's match
 	if by == _ball.shooter:
 		_recorder.shot((by as AIPlayer).stats)
 	else:
@@ -1525,6 +1531,8 @@ func _check_keeper_save() -> void:
 		return
 	var goal_x := signf(_ball.velocity.x) * HALF_LENGTH
 	var keeper := (_team_a if goal_x < 0.0 else _team_b)[0] as AIPlayer
+	if _play_state == Play.SHOOTOUT:   # both teams kick at the same goal
+		keeper = _penalty_keeper()
 	if keeper.team == (_ball.shooter as AIPlayer).team \
 			or not Goalkeeping.is_on_target(_prev_ball_pos, _ball.velocity, _ball.height,
 					_ball.vertical_speed, _ball.wind, goal_x, false):
@@ -1535,7 +1543,8 @@ func _check_keeper_save() -> void:
 	_save_rolled = true
 	if _rng.randf() >= Goalkeeping.save_chance(gap):
 		return   # beaten — the ball runs on to _check_scoring for the goal
-	keeper.stats.saves += 1
+	if _play_state != Play.SHOOTOUT:
+		keeper.stats.saves += 1
 	var spot := _prev_ball_pos   # still in front of the line, whatever the ball's pace
 	_audio.play(&"save")
 	_crowd_audio.react_near_miss()
@@ -1805,8 +1814,132 @@ func _take_penalties() -> void:
 	_audio.play(&"whistle_half")
 	_hud.show_event("STILL LEVEL\nPenalties", 3.0)
 	await get_tree().create_timer(3.5, false).timeout
+	_start_shootout()
+
+
+# ── Shoot-out ──────────────────────────────────────────────────────────────────
+# Shootout keeps the score and says who is next. Everyone waits out the field but the taker and
+# the keeper, who play it as they would any penalty.
+
+const SHOOTOUT_END   := 1.0    # both teams kick at the goal at this end
+const PENALTY_READY  := 1.2    # seconds before the taker may kick
+const PENALTY_AI     := 2.0    # … and before an AI taker does
+const PENALTY_FLIGHT := 2.5    # a kick that has come to nothing by now is a miss
+const PENALTY_AFTER  := 1.6    # seconds to take in what happened
+
+var _shootout: Shootout = null
+var _penalty_time := 0.0
+var _penalty_struck := false
+var _penalty_judged := false
+
+
+func _start_shootout() -> void:
 	var teams: Array[Array] = [_squads[0].players, _squads[1].players]
-	_penalties = Shootout.between(teams, _rng).play_out(teams, _rng)
+	_shootout = Shootout.between(teams, _rng)
+	_halftime_pause = false
+	_play_state = Play.SHOOTOUT
+	_hud.set_clock("PENALTIES")
+	_place_penalty()
+
+
+func _penalty_keeper() -> AIPlayer:
+	return (_team_b if _shootout.next_team() == 0 else _team_a)[0]
+
+
+func _place_penalty() -> void:
+	var taker := (_team_a if _shootout.next_team() == 0 else _team_b)[_shootout.next_taker()] as AIPlayer
+	var keeper := _penalty_keeper()
+	for t in _all_players():
+		var ai := t as AIPlayer
+		var side := -1.0 if ai.team == 0 else 1.0
+		ai.cancel_windup()
+		ai.get_up()
+		ai.attack_end(SHOOTOUT_END)
+		ai.is_carrying        = false
+		ai.is_ball_chaser     = false
+		ai.is_set_piece_taker = false
+		ai.goals_only         = false
+		ai.frozen             = ai != keeper
+		ai.velocity           = Vector2.ZERO
+		ai.global_position    = Vector2(SHOOTOUT_END * 230.0, side * (24.0 + 24.0 * ai.jersey))
+	keeper.attack_end(-SHOOTOUT_END)
+	var spot := Vector2(SHOOTOUT_END * (HALF_LENGTH - Referee.PENALTY_DIST), 0.0)
+	keeper.global_position = Goalkeeping.guard_spot(spot, SHOOTOUT_END * HALF_LENGTH)
+	(_team_a if keeper.team == 1 else _team_b)[0].global_position = Vector2(
+			SHOOTOUT_END * (HALF_LENGTH - 30.0), 330.0)   # the other keeper waits by the end line
+	taker.global_position    = spot
+	taker.is_set_piece_taker = true
+	taker.set_piece_locked   = true
+	taker.goals_only         = true
+	_ball.dead = false
+	_give_ball_to(taker, spot)
+	_set_set_piece_controller(taker)
+	_save_rolled    = false
+	_penalty_time   = 0.0
+	_penalty_struck = false
+	_penalty_judged = false
+	_sp_label = "%s %d-%d %s%s\n%s to kick" % [_home_club.club_name, _shootout.goals[0], _shootout.goals[1],
+			_away_club.club_name, ", sudden death" if _shootout.is_sudden_death() else "", taker.stats.player_name]
+	if taker.is_human_controlled:
+		_sp_label += ": aim, hold shoot and let go"
+	_hud.set_status(_sp_label)
+
+
+func _tick_shootout(delta: float) -> void:
+	_penalty_time += delta
+	if _penalty_judged:
+		if _penalty_time >= PENALTY_AFTER:
+			_next_penalty()
+		return
+	var taker := (_team_a if _shootout.next_team() == 0 else _team_b)[_shootout.next_taker()] as AIPlayer
+	if taker.is_carrying:
+		if _penalty_time >= PENALTY_READY:
+			taker.set_piece_locked = false
+		if taker.is_human_controlled:
+			_update_power_bar()
+		elif _penalty_time >= PENALTY_AI:
+			taker.take_set_piece(true, false)
+		return
+	if not _penalty_struck:
+		_penalty_struck = true
+		_penalty_time   = 0.0
+		_hud.hide_power()
+	_check_keeper_save()
+	var verdict := Referee.scoring_verdict(_prev_ball_pos, _prev_ball_height, _ball.global_position,
+			_ball.height)
+	_prev_ball_pos    = _ball.global_position
+	_prev_ball_height = _ball.height
+	if _ball.shooter != null and verdict["scored"]:
+		_judge_penalty(verdict["is_goal"], "Over the bar!")
+	elif _ball.shooter == null or _ball.carrier != null:
+		_judge_penalty(false, "Saved!")
+	elif absf(_ball.global_position.x) >= HALF_LENGTH or _penalty_time >= PENALTY_FLIGHT:
+		_judge_penalty(false, "Wide!")
+
+
+func _judge_penalty(is_goal: bool, miss: String) -> void:
+	var team := _shootout.next_team()
+	_shootout.record(is_goal)
+	_penalty_judged = true
+	_penalty_time   = 0.0
+	_hud.show_event("GOAL!" if is_goal else miss, PENALTY_AFTER)
+	_hud.set_status("%s %d-%d %s" % [_home_club.club_name, _shootout.goals[0], _shootout.goals[1],
+			_away_club.club_name])
+	if is_goal:
+		_ball.in_net = true
+		_crowd.cheer(team, true)
+		_crowd_audio.react_score(team, true)
+	else:
+		_crowd_audio.react_near_miss()
+
+
+func _next_penalty() -> void:
+	if not _shootout.is_over():
+		_place_penalty()
+		return
+	_hud.clear_status()
+	_play_state = Play.LIVE
+	_penalties = _shootout.goals
 	_finish()
 
 
@@ -1877,7 +2010,7 @@ func _update_kick_preview() -> void:
 		_camera.look_at_spot = Vector2.ZERO
 		for seat: PlayerInput in on:
 			_camera.look_at_spot += (seat.controlled as AIPlayer).global_position / on.size()
-	if _halftime_pause or (_play_state != Play.LIVE and _play_state != Play.SET_PIECE):
+	if _halftime_pause or _play_state not in [Play.LIVE, Play.SET_PIECE, Play.SHOOTOUT]:
 		_kick_preview.clear()
 		return
 	var tick := 1.0 / PHYSICS_RATE

@@ -96,6 +96,15 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		_go_back()
+
+
+## From any other panel to the front page, and from there to the main menu.
+func _go_back() -> void:
+	if %Margin.visible and not %Working.visible and not %OverviewPanel.visible:
+		_open(%OverviewButton)
+		%OverviewPanel.focus_first()
+	else:
 		_on_menu_pressed()
 
 
