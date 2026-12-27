@@ -26,7 +26,7 @@ const TWO_POWER := 0.62        # carries over the bar from FREE_DEPTH outside
 ## they try for each point above it.
 const TWO_WORTH_FROM := 0.55
 const PLACED_WORTH   := 1.0   # from a free they always try it, if it is worth this
-const TWO_EAGERNESS  := 1.4
+const TWO_EAGERNESS  := 2.0
 ## How sharply the "Shooting" instruction (TacticsData.shot_range) changes that.
 const TWO_INSTRUCTION := 3.0
 
