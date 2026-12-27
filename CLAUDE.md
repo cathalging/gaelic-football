@@ -49,8 +49,10 @@ res://
 │   ├── menu_backdrop/     #   the stadium behind each menu
 │   ├── main_menu/
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
+│   ├── manager_creator/   #   create a bainisteoir, or change one
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
+│   ├── live_setup/        #   lobby for a match with friends at their own computers
 │   ├── player_start/      #   create a player, or continue a Player Career
 │   ├── player_hub/        #   a Player Career's home screen and its panels
 │   ├── player_look/       #   one player, large, for screens about them
@@ -59,6 +61,7 @@ res://
 │   ├── settings/          #   difficulty, display, volume
 │   ├── match_menu/        #   the menu over a paused match
 │   ├── tactics_editor/    #   formation, instructions, restart runs, saved tactics
+│   ├── break_board/       #   the scoreboard at half time and full time
 │   ├── match_report/      #   scorers, ratings and team totals of a match
 │   ├── training_menu/     #   the list of drills
 │   └── watch_bar/         #   speed controls under a watched match
@@ -69,7 +72,7 @@ res://
 │                          #   MatchConfig, MatchPlayerSlot
 │   ├── audio/             #   SoundTakes: loads sounds with several takes
 │   ├── training/          #   which drills are done, and what to call each control
-│   └── network/           #   careers shared between computers
+│   └── network/           #   careers and matches shared between computers
 ├── assets/                # Art, audio, fonts
 │   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
@@ -157,6 +160,7 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `ManagerDecision` | `systems/data/manager_decision.gd` | One thing a manager decided      |
 | `ScoutReport`  | `systems/data/scout_report.gd` | What scouts know about one player      |
 | `ManagerData`  | `systems/data/manager_data.gd`  | One person managing a club, their inbox and dealings |
+| `ManagerProfile` | `systems/data/manager_profile.gd` | Who a manager is, and their skills |
 | `PlayerLifeData` | `systems/data/player_life_data.gd` | A Player Career's own player: plans, fame, money |
 | `PlayerCareerRecord` | `systems/data/player_career_record.gd` | How one season of theirs went |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
@@ -345,6 +349,10 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   Run a rule about "the manager" with `Managers.each_in_turn()` or `as_manager_of()`, ask
   `Managers.is_run_by_a_person(career, club)` to know if the computer decides for a club, and tell people things
   with `Inbox.tell()` or `tell_everyone()`. A career with one manager must play exactly as if there were no others.
+- **The bainisteoir.** `ManagerData.profile` is a `ManagerProfile` (look, home, background, skills), or null for
+  somebody who hasn't said who they are. `Bainisteoir` has the rules: skills are asked about through its functions,
+  which give the ordinary value for the computer's clubs, so a skill of 0 must change nothing. `ManagerForm` is what
+  is filled in, and `ui/manager_creator/` the page, at the start of a career and in the hub.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
@@ -552,6 +560,31 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 
 ---
 
+## Live matches between computers
+
+`GameManager.open_live_setup()` opens the lobby. The host's computer runs the ordinary match scene. The others
+show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `match_scene.gd` and decides nothing.
+
+- **What is sent.** Guests send an `InputFrame` a step (what is pressed and where they aim), each packet repeating
+  the last few. The host sends a `MatchSnapshot` a step. Both may be lost. Everything that happens once (a sound, words
+  on the HUD, a score) is a *cue*, which always arrives and carries the step it belongs to.
+- **Adding to the match.** Something new to see goes in `MatchSnapshot` if it lasts, and in `MatchBroadcast.CUES` if it
+  happens once: the node emits `cued` from that method. Otherwise guests never see it. Raise `LiveSession.PROTOCOL`.
+- **Puppets.** On a guest's screen every `AIPlayer` and the `Ball` have `is_puppet` set: they are placed, and
+  animate, but never decide, strike or collide. New rules in `AIPlayer._physics_process()` must stay out of it.
+- **Hiding the delay.** Others are shown slightly late, smoothly. A guest's own player moves at once by replaying what the
+  host hasn't used yet (`AIPlayer.foretell()`), so how a steered player moves must depend only on the `PlayerInput`
+  and what a snapshot's `Seat` holds. `FrameInput.tackle_seen()` and `HighBall.press()` judge a guest's press by what
+  was on their screen.
+- **Stopping.** Anybody can hold the match (`MatchBroadcast.hold()`), and it runs when nobody does.
+- **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
+  network; `LiveSession` makes one for a match on its own. `systems/network/` must not name an autoload.
+
+Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
+the game in real time, over a connection made slow and lossy.
+
+---
+
 ## Match feel & timing
 
 The playable match (`scenes/match/`) is tuned for a few key feels. The relevant
@@ -691,6 +724,10 @@ tunables, with their home file:
   lays out each size of ground as data, `crowd.gd` builds it and `GroundOutside` paints what lies beyond. The
   stands are empty until `crowd.dress()` is called. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
+- **Breaks.** `MatchCeremony` is all that is seen while there is no play: `BreakBoard`, both teams walking off, huddles
+  and celebrations, with a cup after a final. The players of the match stay put, hidden, while `PitchActor`s stand in, so
+  nothing there can change the match. How long a break lasts is `match_scene._hold_break()`, in steps. Everything it
+  shows is a cue for guests. Check with `godot --headless --fixed-fps 60 --path . -s tests/break_test_cli.gd`.
 - **Weather.** `WeatherRules` picks it by country and month, and `MatchWeather` shows it: the light on the grass and
   stands, shadows (`CastShadow`), rain, fog, frost, floodlights and their sounds. It changes only how a match looks and
   sounds. Never tint the players, ball or goals, and keep whatever is drawn over them thin. The wind that moves the

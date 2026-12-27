@@ -70,7 +70,7 @@ func dress() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _p.replay:
+	if _p.replay or _p.is_puppet:
 		return   # match_scene shows the recorded poses
 	animator.update(_p, delta)
 	queue_redraw()

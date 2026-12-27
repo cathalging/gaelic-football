@@ -53,6 +53,10 @@ const _OUTSIDE_LIGHT := preload("res://scenes/match/outside_light.gdshader")
 const _BODY   := preload("res://assets/sprites/stadium/crowd.png")
 const _KIT    := preload("res://assets/sprites/stadium/crowd_kit.png")
 
+## The supporters did something, so that a computer that only shows the match can have them do the
+## same (see MatchBroadcast.CUES).
+signal cued(what: StringName, args: Array)
+
 var _rng := RandomNumberGenerator.new()
 var _plan: GroundPlan = null
 var _occasion: MatchOccasion = null
@@ -115,6 +119,7 @@ func empty_stands() -> void:
 
 ## `team` (0 = home, 1 = away) scored: its supporters jump up, then settle again.
 func cheer(team: int, is_goal: bool) -> void:
+	cued.emit(&"cheer", [team, is_goal])
 	_cheering[team] = 1.3 if is_goal else 0.75
 	set_process(true)
 

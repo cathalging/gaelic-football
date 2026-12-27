@@ -21,23 +21,23 @@ func set_match(names: Array[String], colours: Array[Color], occasion: MatchOccas
 	%Place.visible = %Place.text != ""
 
 
-## Put the board up. `scores` are each team's [goals, points], `note` is a line under the score or
-## "", `report` brings the scorers and numbers with it, or null, and `prompt` says how to go on.
+## Put the board up. `scores` are both teams' as text, `note` is a line under them or "", and
+## `prompt` says how to go on. `details` come from details_of(), or are empty for only the result.
 ## It is at the top of the screen, or low down to leave the main stand in view.
-func show_break(title: String, scores: Array[Array], note: String, report: MatchReport, prompt: String,
+func show_break(title: String, scores: Array, note: String, details: Array, prompt: String,
 		is_low: bool) -> void:
 	%Title.text = title
 	for team in 2:
-		([%HomeScore, %AwayScore][team] as Label).text = "%d-%02d" % scores[team]
+		([%HomeScore, %AwayScore][team] as Label).text = scores[team]
 	%Note.text = note
 	%Note.visible = note != ""
 	%Prompt.text = prompt
 	%Prompt.visible = prompt != ""
-	%Details.visible = report != null
-	if report != null:
-		%HomeScorers.text = _scorers(report, 0)
-		%AwayScorers.text = _scorers(report, 1)
-		_show_totals(report)
+	%Details.visible = not details.is_empty()
+	if not details.is_empty():
+		%HomeScorers.text = details[0]
+		%AwayScorers.text = details[1]
+		_show_totals(details.slice(2))
 	if _fade != null:
 		_fade.kill()
 	%Shade.color.a = 0.0
@@ -66,8 +66,18 @@ func close(seconds: float) -> void:
 	_fade.tween_callback(hide)
 
 
+## What the board shows of a report, as text: each team's scorers, and then for each number the home
+## team's, what it is and the away team's.
+static func details_of(report: MatchReport) -> Array:
+	var out := [_scorers(report, 0), _scorers(report, 1), "%d%%" % report.home_possession, "Possession",
+			"%d%%" % (100 - report.home_possession)]
+	for row in TOTALS:
+		out.append_array([str(report.total(0, row[1])), row[0], str(report.total(1, row[1]))])
+	return out
+
+
 ## "S. Murphy 1-02" for each of a team's best scorers, one to a line.
-func _scorers(report: MatchReport, team: int) -> String:
+static func _scorers(report: MatchReport, team: int) -> String:
 	var found := report.of_team(team).filter(func(s: PlayerMatchStats) -> bool: return s.goals + s.points > 0)
 	found.sort_custom(func(a: PlayerMatchStats, b: PlayerMatchStats) -> bool:
 		return a.goals * 3 + a.points > b.goals * 3 + b.points)
@@ -79,20 +89,14 @@ func _scorers(report: MatchReport, team: int) -> String:
 	return "\n".join(lines) if not lines.is_empty() else "No scores"
 
 
-func _show_totals(report: MatchReport) -> void:
+func _show_totals(cells: Array) -> void:
 	for child in %Totals.get_children():
 		child.free()
-	_add_total("%d%%" % report.home_possession, "Possession", "%d%%" % (100 - report.home_possession))
-	for row in TOTALS:
-		_add_total(str(report.total(0, row[1])), row[0], str(report.total(1, row[1])))
-
-
-func _add_total(home: String, title: String, away: String) -> void:
-	for text: String in [home, title, away]:
+	for i in cells.size():
 		var label := Label.new()
-		label.text = text
+		label.text = cells[i]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if text == title:
+		if i % 3 == 1:
 			label.theme_type_variation = &"SmallLabel"
 		%Totals.add_child(label)

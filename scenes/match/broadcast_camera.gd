@@ -19,6 +19,10 @@ const LOOK_AHEAD_LIMIT := 0.7  # share of the half-screen the view may shift for
 const REST_LERP   := 1.8    # how quickly it settles on a spot during a break
 const SHAKE_DECAY   := 34.0   # px/sec the shake magnitude bleeds off
 
+## This was shown or heard, so that a computer that only shows the match can do the same (see
+## MatchBroadcast.CUES).
+signal cued(what: StringName, args: Array)
+
 ## The ball the camera tracks. Set by match_scene right after the scene spawns; the
 ## camera does nothing until it is wired (guards on null).
 var ball: Node2D = null
@@ -44,6 +48,7 @@ func _ready() -> void:
 
 ## Request a shake of at least `mag` pixels (the strongest pending request wins).
 func add_shake(mag: float) -> void:
+	cued.emit(&"add_shake", [mag])
 	_shake_mag = maxf(_shake_mag, mag)
 
 

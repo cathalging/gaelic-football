@@ -22,6 +22,10 @@ const ANSWER := "answer"
 ## 1 when the manager has finished with this week, or 0 to go back to it. The week is played, or
 ## the next season started, once everyone has.
 const READY := "ready"
+## Who the manager is: a ManagerForm.
+const SET_PROFILE := "set_profile"
+## A place in Bainisteoir.SKILLS, to spend a point on.
+const LEARN := "learn"
 # TacticsEdits.KINDS are kinds too: changes to the club's tactics.
 
 const MAX_SAVED := 8
@@ -79,6 +83,12 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 				return false
 			career.can_be_sacked = d.numbers[0] == 1
 			return true
+		SET_PROFILE:
+			return club == career.managed_club \
+					and Bainisteoir.set_profile(career, ManagerForm.from_decision(d))
+		LEARN:
+			return d.numbers.size() == 1 and club == career.managed_club \
+					and Bainisteoir.learn(career, d.numbers[0])
 		READY:
 			return d.numbers.size() == 1 and set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)

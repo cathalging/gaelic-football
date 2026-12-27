@@ -1,10 +1,11 @@
 class_name MatchCeremony
 extends Node2D
-## MatchCeremony — what everyone does while there is no play: walking off at half time, huddles
-## before extra time, and joy and despair at the end, with a cup after a final. PRESENTATION ONLY.
+## MatchCeremony — all that is seen while there is no play: the board, players walking off at half
+## time, huddles before extra time, and joy and despair at the end, with a cup after a final.
+## PRESENTATION ONLY. The match scene says when each starts and ends.
 ##
 ## The players of the match stay where they are, hidden, and PitchActors who look like them take
-## their places until clear(). So nothing here can reach the match.
+## their places until go_on(). So nothing here can reach the match.
 
 const JOG := 150.0
 const DASH := 190.0
@@ -20,7 +21,24 @@ const CONFETTI := 420
 const CONFETTI_AREA := Vector2(260.0, 16.0)
 const CONFETTI_HEIGHT := 210.0
 
+const VIEW := Vector2(0.0, -110.0)   # what the camera looks at in a break, and how closely
+const VIEW_ZOOM := 1.0
+const WIN_ZOOM  := 2.3
+const CUP_ZOOM  := 3.2
+const FADE := 0.4
+
+## This was shown, so that a computer that only shows the match can do the same (see
+## MatchBroadcast.CUES).
+signal cued(what: StringName, args: Array)
+
+## How to go on, for whoever plays at this computer, or "".
+var prompt := ""
+
+var _players: Array = []
 var _crowd: Node2D
+var _camera: BroadcastCamera
+var _hud: HUD
+var _board: BreakBoard
 var _rng := RandomNumberGenerator.new()   # its own, so that the match's is left alone
 var _hidden: Array = []
 var _actors: Array[Array] = [[], []]      # PitchActors, home and away
@@ -30,19 +48,71 @@ var _cup_in := INF
 var _confetti: CPUParticles2D = null
 
 
-func _init(crowd: Node2D) -> void:
-	_crowd = crowd
-	_rng.randomize()
-
-
 func _ready() -> void:
-	y_sort_enabled = true
+	_rng.randomize()
 	set_process(false)
 
 
+## `players` are everyone in the match.
+func set_up(players: Array, crowd: Node2D, camera: BroadcastCamera, hud: HUD, board: BreakBoard) -> void:
+	_players = players
+	_crowd = crowd
+	_camera = camera
+	_hud = hud
+	_board = board
+
+
+## Half time: both teams walk off, and the board has the numbers so far. Arguments are as for
+## BreakBoard.show_break().
+func show_half_time(title: String, scores: Array, details: Array) -> void:
+	cued.emit(&"show_half_time", [title, scores, details])
+	_start_break(VIEW, VIEW_ZOOM)
+	_board.show_break(title, scores, "", details, prompt, true)
+	_walk_off()
+
+
+## A short break in which the teams stay on the pitch.
+func show_huddles(title: String, scores: Array, note: String) -> void:
+	cued.emit(&"show_huddles", [title, scores, note])
+	_start_break(VIEW, VIEW_ZOOM)
+	_board.show_break(title, scores, note, [], prompt, false)
+	_huddle()
+
+
+## It is over. `winner` is 0, 1, or -1 for a draw; `has_cup` if they have won a competition.
+func show_ending(title: String, scores: Array, note: String, winner: int, has_cup: bool) -> void:
+	cued.emit(&"show_ending", [title, scores, note, winner, has_cup])
+	_board.show_break(title, scores, note, [], prompt if has_cup else "", has_cup)
+	var spot := _finish(winner, has_cup)
+	if spot.is_finite():
+		_start_break(spot, CUP_ZOOM if has_cup else WIN_ZOOM)
+	else:
+		_start_break(VIEW, VIEW_ZOOM)
+
+
+## Go dark, FADE seconds before go_on().
+func fade_out() -> void:
+	cued.emit(&"fade_out", [])
+	_board.fade_out(FADE)
+
+
+## Play goes on, with everyone where they are in the match.
+func go_on() -> void:
+	cued.emit(&"go_on", [])
+	_clear()
+	_camera.follow_play()
+	_hud.set_break(false)
+	_board.close(FADE)
+
+
+func _start_break(spot: Vector2, zoomed: float) -> void:
+	_hud.set_break(true)
+	_camera.rest_on(spot, zoomed)
+
+
 ## Both teams jog off to the dressing rooms.
-func walk_off(players: Array) -> void:
-	_take_places(players)
+func _walk_off() -> void:
+	_take_places()
 	for team in 2:
 		for actor: PitchActor in _actors[team]:
 			var door := Vector2(TUNNEL.x * (-1.0 if team == 0 else 1.0), TUNNEL.y)
@@ -50,8 +120,8 @@ func walk_off(players: Array) -> void:
 
 
 ## Each team comes together to talk before play goes on.
-func huddle(players: Array) -> void:
-	_take_places(players)
+func _huddle() -> void:
+	_take_places()
 	for team in 2:
 		var middle := Vector2(HUDDLE_AT * (-1.0 if team == 0 else 1.0), 0.0)
 		var group := _actors[team]
@@ -62,10 +132,9 @@ func huddle(players: Array) -> void:
 			(group[i] as PitchActor).go_to(at, DASH, &"idle", middle, _rng.randf_range(0.2, 0.7))
 
 
-## It is over. `winner` is 0, 1, or -1 for a draw; `has_cup` if they have won a competition.
 ## Returns the spot where the winners gather, for the camera.
-func finish(players: Array, winner: int, has_cup: bool) -> Vector2:
-	_take_places(players)
+func _finish(winner: int, has_cup: bool) -> Vector2:
+	_take_places()
 	_winner = winner
 	if winner == -1:
 		for actor: PitchActor in _actors[0] + _actors[1]:
@@ -88,13 +157,12 @@ func finish(players: Array, winner: int, has_cup: bool) -> Vector2:
 			actor.perform(&"dejected")
 	if has_cup:
 		_cup_in = CUP_AFTER
-		_confetti = _make_confetti(middle, _kit_of(players, winner))
+		_confetti = _make_confetti(middle, _kit_of(winner))
 		add_child(_confetti)
 	return middle
 
 
-## The match goes on: everyone is where they were.
-func clear() -> void:
+func _clear() -> void:
 	set_process(false)
 	for team in 2:
 		for actor: PitchActor in _actors[team]:
@@ -119,9 +187,9 @@ func _process(delta: float) -> void:
 		_confetti.emitting = true
 
 
-func _take_places(players: Array) -> void:
-	clear()
-	for t in players:
+func _take_places() -> void:
+	_clear()
+	for t in _players:
 		var p := t as AIPlayer
 		var actor := PitchActor.new(p.look, p.kit, p.shirt, p.global_position, p.facing, _rng.randf())
 		add_child(actor)
@@ -146,8 +214,8 @@ func _gather(team: Array, middle: Vector2) -> void:
 	(team[CAPTAIN] as PitchActor).go_to(middle, DASH, &"celebrate", middle + Vector2(0.0, 100.0), 0.1)
 
 
-func _kit_of(players: Array, team: int) -> KitData:
-	for t in players:
+func _kit_of(team: int) -> KitData:
+	for t in _players:
 		if (t as AIPlayer).team == team and not (t as AIPlayer).is_keeper:
 			return (t as AIPlayer).kit
 	return KitData.new()
