@@ -8,7 +8,7 @@ signal sacking_chosen(allowed: bool)
 func show_career(career: Career) -> void:
 	if career.world != Career.COUNTY:
 		return
-	var club := career.managed_club
+	var club := CountyClubs.own_county(career)
 	%League.text = "In %s: %s.\nYou are %s." % [LeagueRules.league_of(career, club).league_name,
 			Finance.aim_text(club).to_lower(),
 			PlayerWords.ordinal(LeagueRules.position_of(career, club))]
