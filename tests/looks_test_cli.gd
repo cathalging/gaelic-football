@@ -25,7 +25,7 @@ func _check_match_kits() -> void:
 	clubs.append_array(CareerFactory.create("Kerry", 1).clubs)
 	for i in CLUBS:
 		clubs.append(_club("Club %d" % i, i))
-	var worst := {"teams": INF, "keepers": INF, "referee": INF, "HUD": INF}
+	var worst := {"teams": INF, "outfits": INF, "keepers": INF, "referee": INF, "HUD": INF}
 	var changed := 0
 	var pairs := 0
 	for home in clubs:
@@ -34,6 +34,7 @@ func _check_match_kits() -> void:
 			pairs += 1
 			changed += int(k.away != away.home_kit)
 			worst["teams"] = minf(worst["teams"], KitRules.kit_gap(k.home, k.away))
+			worst["outfits"] = minf(worst["outfits"], KitRules.outfit_gap(k.home, k.away))
 			for keeper: KitData in [k.home_keeper, k.away_keeper]:
 				for team: KitData in [k.home, k.away]:
 					worst["keepers"] = minf(worst["keepers"], KitRules.kit_gap(keeper, team))
@@ -42,6 +43,7 @@ func _check_match_kits() -> void:
 			worst["HUD"] = minf(worst["HUD"], KitRules.color_gap(k.home_label, k.away_label))
 	print("%d pairings, the away team changed in %d. Closest: %s" % [pairs, changed, worst])
 	_check("teams never look alike", worst["teams"] >= KitRules.CLASH)
+	_check("teams differ from head to toe", worst["outfits"] >= KitRules.OUTFIT_CLASH)
 	_check("keepers stand out from both teams", worst["keepers"] >= 0.15)
 	_check("the referee stands out", worst["referee"] >= 0.15)
 	_check("team colours in the HUD differ", worst["HUD"] >= KitRules.LABEL_CLASH)

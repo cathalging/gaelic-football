@@ -3,8 +3,11 @@ extends RefCounted
 ## KitRules — who wears what in one match, so that the two teams, their goalkeepers and the
 ## referee can all be told apart. The home team always wears its home kit.
 
-## Two kits closer than this (see kit_gap) look alike.
+## Two jerseys closer than this (see kit_gap) look alike.
 const CLASH := 0.2
+## Two teams closer than this from head to toe (see outfit_gap) are hard to tell apart at
+## match size, even when their jerseys differ.
+const OUTFIT_CLASH := 0.3
 ## Team colours in the HUD must be at least this far apart.
 const LABEL_CLASH := 0.16
 
@@ -37,11 +40,7 @@ var away_label: Color
 static func choose(home_club: ClubData, away_club: ClubData) -> KitRules:
 	var kits := KitRules.new()
 	kits.home = Appearance.home_kit_of(home_club)
-	kits.away = Appearance.home_kit_of(away_club)
-	if kit_gap(kits.home, kits.away) < CLASH:
-		kits.away = Appearance.away_kit_of(away_club)
-	if kit_gap(kits.home, kits.away) < CLASH:
-		kits.away = _plain(_standout(_SPARE, [kits.home]))
+	kits.away = _away_choice(kits.home, away_club)
 	kits.home_keeper = _keeper_kit([kits.home, kits.away])
 	kits.away_keeper = _keeper_kit([kits.home, kits.away, kits.home_keeper])
 	var players: Array[KitData] = [kits.home, kits.away, kits.home_keeper, kits.away_keeper]
@@ -51,15 +50,46 @@ static func choose(home_club: ClubData, away_club: ClubData) -> KitRules:
 	return kits
 
 
-## How different two kits look, 0 = the same. Both kits' colours are matched up as well as
+## The away team's own kit, their second one, or a spare: the first that can't be mistaken for
+## `against`, or else the one most unlike it.
+static func _away_choice(against: KitData, club: ClubData) -> KitData:
+	var options: Array[KitData] = [Appearance.home_kit_of(club), Appearance.away_kit_of(club)]
+	for color in _SPARE:
+		options.append(_plain(color))
+	var best := options[0]
+	var best_gap := -1.0
+	for kit in options:
+		if kit_gap(against, kit) < CLASH:
+			continue
+		var gap := outfit_gap(against, kit)
+		if gap >= OUTFIT_CLASH:
+			return kit
+		if gap > best_gap:
+			best = kit
+			best_gap = gap
+	return best
+
+
+## How different two teams look from head to toe, 0 = the same: jersey against jersey, shorts
+## against shorts and socks against socks, by roughly how much of a player each covers.
+static func outfit_gap(a: KitData, b: KitData) -> float:
+	return 0.6 * _jersey_gap(a, b, _hue_gap) + 0.28 * _hue_gap(a.shorts, b.shorts) \
+			+ 0.12 * _hue_gap(a.socks, b.socks)
+
+
+## How different two jerseys look, 0 = the same. Both kits' colours are matched up as well as
 ## they can be, in proportion, so white with blue hoops is close to blue with white hoops.
 static func kit_gap(a: KitData, b: KitData) -> float:
+	return _jersey_gap(a, b, color_gap)
+
+
+static func _jersey_gap(a: KitData, b: KitData, gap: Callable) -> float:
 	var a2 := SECONDARY_SHARE[a.pattern]
 	var b2 := SECONDARY_SHARE[b.pattern]
-	var pp := color_gap(a.primary, b.primary)
-	var ps := color_gap(a.primary, b.secondary)
-	var sp := color_gap(a.secondary, b.primary)
-	var ss := color_gap(a.secondary, b.secondary)
+	var pp: float = gap.call(a.primary, b.primary)
+	var ps: float = gap.call(a.primary, b.secondary)
+	var sp: float = gap.call(a.secondary, b.primary)
+	var ss: float = gap.call(a.secondary, b.secondary)
 	var best := INF
 	# The best match is at one end or the other of how much main colour is paired up.
 	for both: float in [maxf(0.0, 1.0 - a2 - b2), minf(1.0 - a2, 1.0 - b2)]:
@@ -72,6 +102,13 @@ static func kit_gap(a: KitData, b: KitData) -> float:
 static func color_gap(a: Color, b: Color) -> float:
 	var d := _oklab(a) - _oklab(b)
 	return Vector3(d.x, d.y * 0.5, d.z).length()
+
+
+## Like color_gap, but hue counts for more and shade for less, as it does for small figures
+## seen side by side: red and blue are far apart, navy and sky blue are not.
+static func _hue_gap(a: Color, b: Color) -> float:
+	var d := _oklab(a) - _oklab(b)
+	return Vector3(d.x, d.y, d.z * 1.75).length()
 
 
 static func _oklab(color: Color) -> Vector3:
