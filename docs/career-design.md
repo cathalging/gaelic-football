@@ -266,8 +266,10 @@ build the Quick Play trial.
   county's. The manager calls players up and lets them go, with a panel of 24 to 32. The other counties
   have no clubs, which keeps saves small.
 - [x] A club championship in the autumn (`ClubChampionship`): two groups of four, semi-finals and a final.
-- [ ] Taking charge of a club for the autumn.
-- [ ] Provincial and All-Ireland club championships.
+- [x] Taking charge of a club for the autumn (`AutumnClub`): three clubs ask, and the manager can say no
+  and skip to next year.
+- [x] Provincial and All-Ireland club championships (`ProvincialClubs`), played only while the manager's
+  club is in them. Four champions in each province, to keep the winter short.
 - [ ] The pull between club and county during the county season.
 - [x] Something at stake for a county manager: a county board with a league and a championship target,
   the sack and offers from other counties (`CountyBoard`). The sack can be turned off.

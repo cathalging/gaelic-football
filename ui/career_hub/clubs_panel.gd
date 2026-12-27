@@ -63,11 +63,16 @@ func _fill_clubs() -> void:
 
 
 func _own_clubs() -> Array[ClubData]:
-	return CountyClubs.of_county(_career, _career.managed_club)
+	return CountyClubs.of_county(_career, _county())
+
+
+## The manager's county, also while they are at one of its clubs.
+func _county() -> ClubData:
+	return CountyClubs.own_county(_career)
 
 
 func _fill_players() -> void:
-	var county := _career.managed_club
+	var county := _county()
 	_clubs.clear()
 	var found: Array[PlayerData] = []
 	var clubs := _own_clubs()
@@ -101,7 +106,7 @@ func _on_player_selected(player_id: int) -> void:
 	%Why.text = ""
 	if _shown == null:
 		return
-	var county := _career.managed_club
+	var county := _county()
 	var is_in := _shown in county.squad
 	%Change.text = "Let go" if is_in else "Call up"
 	%Why.text = CountyClubs.drop_problem(_career, county, _shown) if is_in \
@@ -110,7 +115,7 @@ func _on_player_selected(player_id: int) -> void:
 
 
 func _fill_championship() -> void:
-	var county := _career.managed_club
+	var county := _county()
 	var fixtures := ClubChampionship.fixtures(_career, county)
 	%Groups.visible = not fixtures.is_empty()
 	var champion := ClubChampionship.winner(_career, county)
@@ -124,9 +129,10 @@ func _fill_championship() -> void:
 				county.club_name, "\nLast year's champions: %s." % last if last != "" else ""]
 	if fixtures.is_empty():
 		return
-	%FirstGroup.show_rows(ClubChampionship.table(_career, county, 0), null)
-	%SecondGroup.show_rows(ClubChampionship.table(_career, county, 1), null)
-	%Matches.show_club_rounds(_career, fixtures, null)
+	%FirstGroup.show_rows(ClubChampionship.table(_career, county, 0), _career.managed_club)
+	%SecondGroup.show_rows(ClubChampionship.table(_career, county, 1), _career.managed_club)
+	fixtures.append_array(ProvincialClubs.fixtures(_career))
+	%Matches.show_club_rounds(_career, fixtures, _career.managed_club)
 
 
 func _on_filter_changed(_value: int) -> void:
@@ -134,4 +140,4 @@ func _on_filter_changed(_value: int) -> void:
 
 
 func _on_change_pressed() -> void:
-	(dropped if _shown in _career.managed_club.squad else called_up).emit(_shown.id)
+	(dropped if _shown in _county().squad else called_up).emit(_shown.id)

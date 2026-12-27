@@ -135,7 +135,7 @@ static func summary(path: String) -> SaveSummary:
 
 static func _is_usable(career: Career) -> bool:
 	return career != null and career.managed_club != null and not career.fixtures.is_empty() \
-			and career.managed_club in career.clubs
+			and career.managed_club in career.clubs + career.county_clubs
 
 
 static func _write_value(value: Variant, objects: Array[Resource], index: Dictionary) -> Variant:
