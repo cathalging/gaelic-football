@@ -201,9 +201,9 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
       match together when they meet or are team-mates.
 - [x] The same from several computers, by sharing a career as managers do (step 6). A friend joins with a
   player of their own, at the host's club if they like. The last person in a match to finish the week plays
-  it, and the computer plays for those who are elsewhere.
+  it, and the others in it are asked to play too. The computer plays for those who don't.
 
-### 6. Multiplayer careers — done, but for live matches
+### 6. Multiplayer careers — done
 
 Friends manage different clubs in one world, a host keeps the save.
 
@@ -216,7 +216,7 @@ Friends manage different clubs in one world, a host keeps the save.
   A manager whose computer isn't connected is played at the host's until they join again.
 - [x] Head-to-head matches between managers at different computers, played live. The second to finish their week asks,
   and the other plays, manages from the sideline, or would rather have it simulated.
-- [ ] The same in Player Careers, where the computer still plays for people who are at another computer.
+- [x] The same in Player Careers, for up to four people in one match. Nobody has to join in, or be waited for.
 - [x] Several people with a player each (Player Career), at one computer or several.
 
 **Playing over the internet.** The game connects straight to an address, over UDP port 24642. On one home

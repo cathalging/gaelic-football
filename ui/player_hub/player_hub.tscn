@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://ui/player_hub/people_panel.tscn" id="people"]
 [ext_resource type="PackedScene" path="res://ui/player_hub/match_seats.tscn" id="seats"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
+[ext_resource type="PackedScene" path="res://ui/invite_panel/invite_panel.tscn" id="invite"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
 [node name="PlayerHub" type="Control"]
@@ -268,6 +269,11 @@ visible = false
 layout_mode = 1
 
 [node name="MatchSeats" parent="." instance=ExtResource("seats")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="InvitePanel" parent="." instance=ExtResource("invite")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

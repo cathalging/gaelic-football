@@ -246,6 +246,11 @@ func hide_power() -> void:
 ## Flash a short event message (score, foul, wide, etc.) then auto-hide.
 func show_event(text: String, duration: float = 2.0) -> void:
 	cued.emit(&"show_event", [text, duration])
+	show_words(text, duration)
+
+
+## The same, for this computer only.
+func show_words(text: String, duration: float) -> void:
 	_event_label.text    = text
 	_event_label.visible = true
 	_event_count += 1

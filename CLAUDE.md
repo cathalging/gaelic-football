@@ -627,12 +627,14 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
   somebody in the match is at another computer. `MatchConfig.manager_peers` says whose computer changes which team:
   a guest's orders go to the host's `MatchSquad`, and come back with `take_data()`. The match runs at the host's if anybody
   there is in it, and otherwise at a guest's, with `CareerSession` passing on what is said. The week waits for it.
+  In a Player Career anybody can sit it out (`Meeting.can_sit_out`), so it never needs everybody's yes. `_own_players_here()`
+  is who the camera, the intro and `PlaceGuide` are for; `_own_player_seats()` is all of them, at every computer.
 - **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
   network; `LiveSession` makes one for a match on its own, and `CareerSession` for one in a career. `systems/network/` must not name an autoload.
 
 Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
-the game in real time, over a connection made slow and lossy. `tests/live_career_test_cli.gd` does the same for careers,
-with three. Run them on their own, as a busy computer upsets their timing.
+the game in real time, over a connection made slow and lossy. `tests/live_career_test_cli.gd` and
+`tests/live_player_career_test_cli.gd` do the same for careers, with three. Run them on their own, as a busy computer upsets their timing.
 
 ---
 
