@@ -767,6 +767,9 @@ tunables, with their home file:
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
   are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/restart_test_cli.gd`.
+- **Throw-in and advanced mark.** `ThrowIn` (`systems/match/throw_in.gd`) starts each half as a `HighBall` between two
+  players, with everyone held in place (`_throwing_in`) until it is won. Letting them move sets bodies bumping, which
+  the physics engine doesn't repeat exactly. `AdvancedMark` watches each kick for a mark near goal; an AI always takes the point.
 - **Three in each half.** `HalfwayRule` (`systems/match/halfway_rule.gd`) gives AI players a `half_order`, so that their
   team keeps three outfielders in each half whatever a person does. It only bends `_off_ball_target()`, and nobody is
   ever penalised. The usual formation never needs it.
