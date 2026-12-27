@@ -132,8 +132,10 @@ const KICKOUT_POWER_MIN  := 0.8    # long kickouts vary from this to full power
 const JOCKEY_SPEED := 116.0
 
 # Human input timing
-const TAP_THRESHOLD    := 0.20  # seconds — tap vs hold for pass and shoot
-const SHOOT_DOUBLE_TAP := 0.28  # window to register a 2nd shoot tap (goal attempt)
+const TAP_THRESHOLD := 0.18  # seconds pass is held before it is a kick and not a hand pass
+# The goal and tackle controls share a button on a controller, so it does nothing this soon after
+# getting the ball: somebody still trying to win it must not kick it away.
+const GOAL_WAIT     := 0.4
 
 # Shooting skill (Group B). A shot drifts more the harder it is — long range and
 # tight marking spray it wide — so picking the right moment to shoot is the skill.
@@ -145,8 +147,8 @@ const AI_SETTLE_RANGE  := 200.0  # an AI this close to goal stands still to char
 # is made and when it is previewed.
 const HAND_PASS_POWER      := 1.0   # a tap has no hold to charge it; less to a near team-mate
 const KICK_PASS_MIN_POWER  := 0.2
-const SHOT_MIN_POWER       := 0.3
-const QUICK_POINT_POWER    := 0.4   # a single tap of shoot
+const POINT_MIN_POWER      := 0.4
+const GOAL_MIN_POWER       := 0.3
 const FISTED_POWER         := 0.5   # a hand pass at goal from close in
 const FIST_RANGE       := 150.0  # within this, a hand pass at goal is a fisted finish
 const FIRST_TIME_RANGE := 46.0   # strike a loose / incoming ball first-time within this
@@ -364,17 +366,9 @@ var ring_fill := 0.0
 var _pass_held_t  := 0.0
 var _shoot_held_t := 0.0
 
-# Pass gesture machine (human), mirroring the shoot gesture: 0 idle, 1 first press
-# held, 2 awaiting a 2nd tap, 3 second press held (kick-pass charging). A single
-# tap is a hand pass; a double-tap-and-hold is a kicked pass (power from the hold).
-var _pass_phase  := 0
-var _pass_wait_t := 0.0
-
-# Shoot state machine (human): 0 idle, 1 first press held, 2 awaiting 2nd tap,
-# 3 second press held (goal attempt charging).
-var _shoot_phase       := 0
-var _shoot_wait_t      := 0.0   # time since the first quick tap was released
-var _shoot_tap_power   := 0.0   # power captured from a single quick tap
+var _pass_held    := false   # pass was pressed with the ball, and is still down
+var _shot: StringName = &""  # the action being held to charge a shot, empty for none
+var _had_ball_t   := 0.0     # seconds a person has had the ball (see GOAL_WAIT)
 
 # The kick an AI carrier is charging: its kind (see KickForecast), empty for none, who a pass
 # is for, the power it is charging to and the seconds spent on it so far.
@@ -706,8 +700,8 @@ func is_legal_tackle_angle(victim: AIPlayer) -> bool:
 ## Stun this player in place for `t` seconds (clears any carry/wind-up).
 func apply_stun(t: float) -> void:
 	_stun_timer = maxf(_stun_timer, t)
-	_pass_phase  = 0
-	_shoot_phase = 0
+	_pass_held   = false
+	_shot        = &""
 	_ai_kick     = &""
 
 
@@ -851,8 +845,8 @@ func _drop_carry() -> void:
 	is_carrying  = false
 	_carry_timer = 0.0
 	steps_taken  = 0.0
-	_pass_phase  = 0
-	_shoot_phase = 0
+	_pass_held   = false
+	_shot        = &""
 	_ai_kick     = &""
 
 
@@ -1725,11 +1719,10 @@ func _contain_facing(fallback: Vector2) -> Vector2:
 
 
 func _process_human_actions(delta: float) -> void:
-	# PASS — tap = hand pass; double-tap and hold = kick pass (see _process_pass).
+	# PASS — tap = hand pass; hold = kick pass (see _process_pass).
 	_process_pass(delta)
 
-	# SHOOT — hold = point attempt (over the bar); double-tap and hold the
-	# second press = goal attempt, charging power while held.
+	# SHOOT and GOAL — hold for power (see _process_shoot).
 	_process_shoot(delta)
 
 	# First-time strike — pressing shoot with no ball but one right beside you
@@ -1839,100 +1832,65 @@ func _try_first_time_shot() -> void:
 	_shoot_ball(dir, 0.85, false)
 
 
-## Passing gesture machine (phases): 0 idle, 1 first press held, 2 first tap
-## released — waiting for a 2nd tap, 3 second press held (kick pass charging).
-##  • Single tap → hand pass (short, flat).
-##  • Double-tap, holding the second press → kick pass, power from that hold.
+## The pass button. Let go of within TAP_THRESHOLD it is a hand pass, which goes at once. Held any
+## longer it is a kick pass, with power from how long it is held.
 func _process_pass(delta: float) -> void:
 	if not is_carrying or input == null or goals_only:
-		_pass_phase = 0
+		_pass_held = false
 		return
-	var pressed := input.pressed("pass")
-	match _pass_phase:
-		0:
-			if input.just_pressed("pass"):
-				_pass_phase  = 1
-				_pass_held_t = 0.0
-		1:
-			_pass_held_t += delta
-			if not pressed:
-				# Quick first tap — could be the first half of a double tap.
-				_pass_phase  = 2
-				_pass_wait_t = 0.0
-			elif _pass_held_t >= SHOOT_DOUBLE_TAP:
-				# Held with no second tap → just a hand pass.
-				_fire_hand_pass()
-		2:
-			_pass_wait_t += delta
-			if input.just_pressed("pass"):
-				_pass_phase  = 3   # second press → kick pass
-				_pass_held_t = 0.0
-			elif _pass_wait_t >= SHOOT_DOUBLE_TAP:
-				_fire_hand_pass()  # single quick tap → hand pass
-		3:
-			_pass_held_t += delta
-			if not pressed:
-				_fire_kick_pass(_held_power(_pass_held_t, KICK_PASS_MIN_POWER))
+	if not _pass_held:
+		if input.just_pressed("pass"):
+			_pass_held   = true
+			_pass_held_t = 0.0
+		return
+	_pass_held_t += delta
+	if not input.pressed("pass"):
+		var is_kick := _is_charging_pass()
+		_pass_held = false
+		if is_puppet:
+			return
+		if is_kick:
+			_human_kick_pass(_held_power(_pass_held_t, KICK_PASS_MIN_POWER))
+		else:
+			_human_hand_pass()
 
 
-func _fire_hand_pass() -> void:
-	_pass_phase = 0
-	if is_carrying and not is_puppet:
-		_human_hand_pass()
+## Holding pass for long enough that it will be a kick.
+func _is_charging_pass() -> bool:
+	return _pass_held and _pass_held_t > TAP_THRESHOLD
 
 
-func _fire_kick_pass(power: float) -> void:
-	_pass_phase = 0
-	if is_carrying and not is_puppet:
-		_human_kick_pass(power)
-
-
-## Shooting gesture machine (phases): 0 idle, 1 first press held (undecided),
-## 2 first tap released — waiting for a 2nd tap, 3 second press held (goal
-## attempt charging), 4 single hold (point attempt charging).
-##  • Hold the button once → point attempt (over the bar), power from hold time.
-##  • Double-tap, holding the second press → goal attempt, power from that hold.
+## The two shot buttons: "shoot" for a point and "goal" for a goal, with power from how long it is
+## held. In a shoot-out both go for goal.
 func _process_shoot(delta: float) -> void:
 	if not is_carrying or input == null:
-		_shoot_phase = 0
+		_shot = &""
+		_had_ball_t = 0.0
 		return
-	var pressed := input.pressed("shoot")
-	match _shoot_phase:
-		0:
-			if input.just_pressed("shoot"):
-				_shoot_phase  = 3 if goals_only else 1
-				_shoot_held_t = 0.0
-		1:
-			_shoot_held_t += delta
-			if not pressed:
-				# Quick first tap — could be the first half of a double tap.
-				_shoot_tap_power = _held_power(_shoot_held_t, QUICK_POINT_POWER)
-				_shoot_phase  = 2
-				_shoot_wait_t = 0.0
-			elif _shoot_held_t >= SHOOT_DOUBLE_TAP:
-				# Held past the double-tap window → committed point attempt.
-				_shoot_phase = 4
-		2:
-			_shoot_wait_t += delta
-			if input.just_pressed("shoot"):
-				_shoot_phase  = 3   # second press → goal attempt
-				_shoot_held_t = 0.0
-			elif _shoot_wait_t >= SHOOT_DOUBLE_TAP:
-				_fire_shoot(_shoot_tap_power, false)   # single quick point
-		3:
-			_shoot_held_t += delta
-			if not pressed:
-				_fire_shoot(_held_power(_shoot_held_t, SHOT_MIN_POWER), true)
-		4:
-			_shoot_held_t += delta
-			if not pressed:
-				_fire_shoot(_held_power(_shoot_held_t, SHOT_MIN_POWER), false)
+	_had_ball_t += delta
+	if _shot == &"":
+		if input.just_pressed("shoot"):
+			_shot = &"shoot"
+		elif input.just_pressed("goal") and _had_ball_t > GOAL_WAIT:
+			_shot = &"goal"
+		_shoot_held_t = 0.0
+		return
+	_shoot_held_t += delta
+	if not input.pressed(_shot):
+		var power := _shot_power()
+		var is_goal := _is_going_for_goal()
+		_shot = &""
+		if not is_puppet:
+			_human_shoot(power, is_goal)
 
 
-func _fire_shoot(power: float, is_goal: bool) -> void:
-	_shoot_phase = 0
-	if is_carrying and not is_puppet:
-		_human_shoot(power, is_goal)
+func _is_going_for_goal() -> bool:
+	return _shot == &"goal" or goals_only
+
+
+## The power of the shot being charged.
+func _shot_power() -> float:
+	return _held_power(_shoot_held_t, GOAL_MIN_POWER if _is_going_for_goal() else POINT_MIN_POWER)
 
 
 ## Kick power for a button held `seconds`, never less than `least`.
@@ -1945,18 +1903,22 @@ func _held_power(seconds: float, least: float) -> float:
 func windup_power() -> float:
 	if _ai_kick != &"":
 		return _held_power(_ai_kick_t, 0.0)
-	if _pass_phase == 3:
+	if _is_charging_pass():
 		return _held_power(_pass_held_t, 0.0)
-	if _shoot_phase == 3 or _shoot_phase == 4:
+	if _shot != &"":
 		return _held_power(_shoot_held_t, 0.0)
 	return -1.0
 
 
 ## True while committed to a kick pass or a shot that hasn't left the boot, when tackles come
-## quicker (TackleRules.CHARGING_RATE). A tap of pass doesn't count: it is a hand pass until
-## the second press.
+## quicker (TackleRules.CHARGING_RATE). A tap of pass doesn't count, as it is a hand pass.
 func is_charging_kick() -> bool:
-	return _pass_phase == 3 or _shoot_phase != 0 or _ai_kick != &""
+	return _is_charging_pass() or _shot != &"" or _ai_kick != &""
+
+
+## True while a person holds any button that will send the ball away.
+func is_winding_up() -> bool:
+	return _pass_held or _shot != &""
 
 
 ## The kick this carrier would make if the button were let go now (or, with no button down,
@@ -1965,15 +1927,12 @@ func is_charging_kick() -> bool:
 ## committed: bool}. `spread` is the kick's aim error in radians either way; `committed` is
 ## false while no button is down.
 func next_kick() -> Dictionary:
-	if _pass_phase == 3:
+	if _is_charging_pass():
 		return _kick(KickForecast.KICK_PASS, _held_power(_pass_held_t, KICK_PASS_MIN_POWER))
-	match _shoot_phase:
-		1: return _kick(KickForecast.POINT, _held_power(_shoot_held_t, QUICK_POINT_POWER))
-		2: return _kick(KickForecast.POINT, _shoot_tap_power)
-		3: return _kick(KickForecast.GOAL, _held_power(_shoot_held_t, SHOT_MIN_POWER))
-		4: return _kick(KickForecast.POINT, _held_power(_shoot_held_t, SHOT_MIN_POWER))
+	if _shot != &"":
+		return _kick(KickForecast.GOAL if _is_going_for_goal() else KickForecast.POINT, _shot_power())
 	if goals_only:
-		return _kick(KickForecast.GOAL, SHOT_MIN_POWER)
+		return _kick(KickForecast.GOAL, GOAL_MIN_POWER)
 	if _is_fisted_finish():
 		return _kick(KickForecast.GOAL, FISTED_POWER)
 	return _kick(KickForecast.HAND_PASS, _hand_pass_power())
@@ -1989,19 +1948,18 @@ func _kick(kind: StringName, power: float) -> Dictionary:
 		"dir":       aim_dir.normalized(),
 		"power":     power,
 		"spread":    spread,
-		"committed": _pass_phase != 0 or _shoot_phase != 0,
+		"committed": is_winding_up(),
 	}
 
 
 ## Cancel any active wind-up — called by match_scene when switching away.
 func cancel_windup() -> void:
 	_ai_kick      = &""
-	_pass_phase   = 0
-	_pass_wait_t  = 0.0
+	_pass_held    = false
 	_pass_held_t  = 0.0
+	_shot         = &""
 	_shoot_held_t = 0.0
-	_shoot_phase  = 0
-	_shoot_wait_t = 0.0
+	_had_ball_t   = 0.0
 	_jockeying    = false
 
 
@@ -2131,7 +2089,8 @@ func _force_drop() -> void:
 	_carry_timer = 0.0
 	steps_taken  = 0.0
 	has_bounced  = false
-	_pass_phase  = 0
+	_pass_held   = false
+	_shot        = &""
 	if ball:
 		ball.carrier    = null
 		ball.ball_state = Ball.State.FREE

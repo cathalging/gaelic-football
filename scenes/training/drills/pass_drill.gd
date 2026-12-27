@@ -29,7 +29,7 @@ static func kick_pass() -> PassDrill:
 	d.title = "Kick pass"
 	d.aim = "Kick pass to the team-mate in the ring"
 	d.how = [
-		"{aim}. Tap {pass}, then press it again straight away and hold.",
+		"{aim} and hold {pass}. A quick tap would be a hand pass.",
 		"The longer you hold, the farther it goes. Let go when the landing ring is on your team-mate.",
 		"In the green the kick goes where you aim. Amber strays, and red can go anywhere.",
 	]
@@ -62,9 +62,9 @@ func on_struck(by: AIPlayer, kind: StringName) -> void:
 	if ground.is_shot():
 		ground.fail("That was a shot. Use {pass}")
 	elif _is_kick and kind == Ball.HAND_PASS:
-		ground.fail("That was a hand pass. Tap, then press again and hold")
+		ground.fail("That was a hand pass. Hold {pass} for a kick")
 	elif not _is_kick and kind == Ball.KICK:
-		ground.fail("That was a kick. Tap just once")
+		ground.fail("That was a kick. Just tap {pass}")
 	else:
 		_struck_at = elapsed
 		ground.release(_mate)   # they go to meet it, as in a match
