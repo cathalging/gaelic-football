@@ -12,8 +12,9 @@ static func league(career: Career, number: int) -> LeagueData:
 	return career.leagues[number - 1]
 
 
+## The league a club plays in, or for a club inside a county, its county.
 static func league_of(career: Career, club: ClubData) -> LeagueData:
-	return league(career, club.division)
+	return league(career, CountyClubs.county_of(career, club).division if club.county_id != 0 else club.division)
 
 
 static func clubs_in(career: Career, number: int) -> Array[ClubData]:

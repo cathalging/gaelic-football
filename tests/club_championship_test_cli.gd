@@ -329,6 +329,20 @@ func _check_autumn_screens() -> void:
 		await process_frame
 	await _frames(4)
 	_check("a week goes by at the club", career.managed_club == club)
+	var fixture: FixtureData = careers.managed_fixture()
+	careers.watch_match()
+	await _frames(4)
+	current_scene._half = 2
+	current_scene._match_time = 1795.0
+	current_scene._set_speed(4)
+	while not current_scene._full_time:
+		await physics_frame
+	current_scene._set_speed(1)
+	_check("a club match can be watched, and counts", fixture.played and fixture.report != null)
+	game.open_career_hub()
+	while career.current_round == fixture.round_number:
+		await process_frame
+	await _frames(4)
 	careers.delete_save(careers.save_path)
 	_finished += 1
 
