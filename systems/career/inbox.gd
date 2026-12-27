@@ -39,6 +39,7 @@ static func post(career: Career, kind: String, title: String, text: String) -> I
 	m.kind = kind
 	m.season = career.season
 	m.week = career.current_round
+	m.day = career.current_day
 	m.title = title
 	m.text = text
 	career.inbox.push_front(m)

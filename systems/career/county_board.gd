@@ -81,11 +81,10 @@ static func after_week(career: Career) -> void:
 	for f in career.fixtures:
 		if f.round_number != career.current_round:
 			continue
-		var gap := LeagueRules.home_total(f) - LeagueRules.away_total(f)
 		for side in 2:
 			var club: ClubData = [f.home, f.away][side]
 			var other: ClubData = [f.away, f.home][side]
-			var change := signi(gap) * (1 if side == 0 else -1) * _PER_MATCH
+			var change := LeagueRules.outcome(f, club) * _PER_MATCH
 			if change < 0 and other.reputation > club.reputation + _MUCH_BIGGER:
 				change = -1
 			club.board_confidence = clampi(club.board_confidence + change, 0, 100)
@@ -122,6 +121,7 @@ static func reached(career: Career, club: ClubData) -> int:
 		var stage: int = Reached.SERIES if is_series else Reached.NOWHERE
 		var won := LeagueRules.winner(f) == club
 		var to_final := ChampionshipRules.week_of(career, ChampionshipRules.FINAL) - f.round_number
+		to_final = maxi(to_final, 0)   # a replay of the final
 		if to_final <= 2:   # a quarter-final or later
 			stage += 4 - to_final + int(won)
 		elif won:

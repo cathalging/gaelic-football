@@ -69,7 +69,7 @@ func _work() -> void:
 		if _runner == null:
 			var f := _queue[_results.size()]
 			_runner = MatchRunner.new()
-			_runner.begin(f.home, f.away, f.match_seed)
+			_runner.begin(f.home, f.away, f.match_seed, ChampionshipRules.ending_of(f))
 		if _runner.step(TICKS_PER_SLICE):
 			var result := _runner.result()
 			_runner = null
