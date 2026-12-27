@@ -61,6 +61,8 @@ var _next_progress := 0
 var _meetings: Meetings = null
 ## What the match being played here is sent over, if it is live with other computers.
 var _line: MatchLine = null
+## In a Player Career, the seats of those at this computer who said what they play with, if there are several.
+var _seats_here: Array[MatchPlayerSlot] = []
 ## For a guest while the host plays the round.
 var _host_progress := 0.0
 ## Why a shared career ended, for the next screen to show once.
@@ -180,6 +182,15 @@ func managed_fixture() -> FixtureData:
 			active_career.current_round)
 
 
+## The team somebody is with this week.
+func _team_of(person: ManagerData) -> ClubData:
+	var turn := active_career.seat
+	active_career.seat = active_career.managers.find(person)
+	var team := SeriesRules.team_of(active_career)
+	active_career.seat = turn
+	return team
+
+
 ## The same for somebody else.
 func _fixture_of(person: ManagerData) -> FixtureData:
 	var turn := active_career.seat
@@ -196,8 +207,7 @@ func can_kick_off() -> bool:
 	var fixture := managed_fixture()
 	if fixture == null or fixture.played or _closing or _must_choose_club():
 		return false
-	if active_career.is_player_career():   # the last of the people in it to finish starts it,
-		# and the computer plays for those who are elsewhere
+	if active_career.is_player_career():   # the last of the people in it to finish starts it
 		return Managers.playing_in(active_career, fixture).all(func(seat: int) -> bool:
 			return seat == active_career.seat or active_career.managers[seat].is_ready)
 	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
@@ -208,6 +218,7 @@ func can_kick_off() -> bool:
 ## the one player it controls. Two managers who meet go to the lobby instead, to say who plays
 ## with what.
 func play_match(seat: MatchPlayerSlot) -> void:
+	_seats_here.clear()
 	if _propose(Meetings.PLAY) or not _kick_off():
 		return
 	if _is_between_managers(_playing):
@@ -223,7 +234,10 @@ func play_match(seat: MatchPlayerSlot) -> void:
 ## Play the match with several people's own players in it. Each slot has its player_id, and its team
 ## is filled in here.
 func play_match_together(slots: Array[MatchPlayerSlot]) -> void:
-	if slots.is_empty() or not _kick_off():
+	if slots.is_empty():
+		return
+	_seats_here = slots
+	if _propose(Meetings.PLAY) or not _kick_off():
 		return
 	for slot in slots:
 		slot.team = int(_playing.away.squad.any(func(p: PlayerData) -> bool: return p.id == slot.player_id))
@@ -816,7 +830,7 @@ func parting_words() -> String:
 ## Returns false if they are all at this computer.
 func _propose(how: String) -> bool:
 	var fixture := managed_fixture()
-	if _session == null or active_career.is_player_career() or fixture == null or not can_kick_off() \
+	if _session == null or fixture == null or not can_kick_off() \
 			or _others_in(fixture, active_career.seat).all(is_here):
 		return false
 	_invite(MatchInvite.waiting(active_career.managers[active_career.seat]))
@@ -828,19 +842,35 @@ func _propose(how: String) -> bool:
 
 
 ## Say how the person who was asked will take part: one of the things in Meetings. NO also
-## takes back a proposal.
-func answer_invite(how: String) -> void:
+## takes back a proposal. When several here were asked at once, `slots` has a seat for each who plays.
+func answer_invite(how: String, slots: Array[MatchPlayerSlot] = []) -> void:
 	if invite == null:
 		return   # it was called off as they pressed
 	var whom := invite.whom
+	var and_whom := invite.and_whom
 	var was_open := invite.kind != MatchInvite.Kind.OFF
+	if invite.kind == MatchInvite.Kind.ASKED:
+		_seats_here = slots
 	_invite(null)
 	if not was_open:
 		return
 	if is_guest():
 		_session.say_to_meet(how)
 	elif _meetings != null:
-		_meetings.answer(whom, how)
+		for person: ManagerData in [whom] + and_whom:
+			_meetings.answer(person, how if and_whom.is_empty() or how != Meetings.PLAY else _how_here(person))
+
+
+## Whether somebody at this computer has a seat, when several share it.
+func _how_here(person: ManagerData) -> String:
+	return Meetings.PLAY if _seat_here(person) != null else Meetings.NO
+
+
+func _seat_here(person: ManagerData) -> MatchPlayerSlot:
+	for slot in _seats_here:
+		if person.player != null and slot.player_id == person.player.id:
+			return slot
+	return null
 
 
 ## A match at another computer is over before its time, and why.
@@ -857,6 +887,11 @@ func _invite(to: MatchInvite) -> void:
 ## The other people in a match, whichever computer they are at.
 func _others_in(fixture: FixtureData, seat: int) -> Array[ManagerData]:
 	var out: Array[ManagerData] = []
+	if active_career.is_player_career():
+		for other in Managers.playing_in(active_career, fixture):
+			if other != seat:
+				out.append(active_career.managers[other])
+		return out
 	for person in active_career.managers:
 		if person != active_career.managers[seat] and not person.is_sacked \
 				and person.club in [fixture.home, fixture.away]:
@@ -876,6 +911,7 @@ func _meetings_on(fixture: FixtureData) -> Array[Meetings.Meeting]:
 
 func _on_match_started(config: MatchConfig, line: MatchLine) -> void:
 	_invite(null)
+	_line = line
 	if line.is_host():
 		_playing = managed_fixture()
 	GameManager.start_shared_match(config, line)
@@ -897,17 +933,31 @@ func _on_meeting_said(person: ManagerData, how: String) -> void:
 	if fixture == null or fixture.played or _closing or others.is_empty() \
 			or not others.all(func(m: ManagerData) -> bool: return m.is_ready):
 		_on_called_off(person, "That match can't be played live now.")
+	elif _meetings.about(fixture) != null:
+		_on_called_off(person, Meetings.WAIT_FOR_THEM)
 	elif _playing != null and others.any(is_here):
-		_on_called_off(person, "%s is in another match. Try again when it is over." % others[0].manager_name)
+		_on_called_off(person, "%s is in another match. Try again when it is over." % Managers.called(others[0]))
 	else:
-		_meetings.propose(person, how, fixture, others)
+		var known: Dictionary[ManagerData, String] = {}
+		if is_here(person):   # those who share this computer have said already
+			for other: ManagerData in others.filter(is_here):
+				known[other] = _how_here(other)
+			if not _seats_here.is_empty() and _seat_here(person) == null:
+				how = Meetings.WATCH
+		_meetings.propose(person, how, fixture, others, active_career.is_player_career(), known)
 
 
 func _on_asked(whom: ManagerData, by: ManagerData, how: String) -> void:
-	if is_here(whom):
-		_invite(MatchInvite.question(whom, by.manager_name, how))
+	if not is_here(whom):
+		_session.ask_to_meet(whom, Managers.called(by), how)
+	elif invite != null and invite.kind == MatchInvite.Kind.ASKED:
+		if _meetings.of(invite.whom) == _meetings.of(whom):
+			invite.and_whom.append(whom)
+			invite_changed.emit()
+		else:
+			_meetings.answer(whom, Meetings.NO)   # this computer can only be in one match
 	else:
-		_session.ask_to_meet(whom, by.manager_name, how)
+		_invite(MatchInvite.question(whom, Managers.called(by), how))
 
 
 func _on_called_off(whom: ManagerData, why: String) -> void:
@@ -925,26 +975,37 @@ func _start_meeting(m: Meetings.Meeting) -> void:
 	var people: Array[ManagerData] = m.hows.keys().filter(is_here)
 	people.append_array(m.hows.keys().filter(func(p: ManagerData) -> bool: return not is_here(p)))
 	for person in people:
-		peers.append(_session.peer_of(person))
-		names.append(person.manager_name)
+		var at := peers.find(_session.peer_of(person))
+		if at == -1:
+			peers.append(_session.peer_of(person))
+			names.append(Managers.called(person))
+		else:
+			names[at] += " and " + Managers.called(person)
 	var config := MatchConfig.new()
 	config.mode = MatchConfig.Mode.MULTI
 	config.home_club = m.fixture.home
 	config.away_club = m.fixture.away
 	config.match_seed = m.fixture.match_seed
 	config.ending = ChampionshipRules.ending_of(m.fixture)
-	config.managed_team = 0
-	config.manager_peers = [-1, -1]
-	for number in people.size():
-		var team := int(people[number].club == m.fixture.away)
-		config.manager_peers[team] = number
-		if m.hows[people[number]] == Meetings.PLAY:
-			var seat := MatchPlayerSlot.new()
+	if not active_career.is_player_career():
+		config.managed_team = 0
+		config.manager_peers = [-1, -1]
+	for person in people:
+		var number := peers.find(_session.peer_of(person))
+		var team := int(_team_of(person) == m.fixture.away)
+		if not active_career.is_player_career():
+			config.manager_peers[team] = number
+		# Anybody there is no seat for watches.
+		if m.hows[person] == Meetings.PLAY and config.slots.size() < MatchConfig.MAX_SEATS:
+			var seat := _seat_here(person) if is_here(person) else null
+			if seat == null:
+				seat = MatchPlayerSlot.new()
+				seat.is_keyboard = true
+				seat.any_device = true
 			seat.peer = number
-			seat.person = names[number]
+			seat.person = Managers.called(person)
 			seat.team = team
-			seat.is_keyboard = true
-			seat.any_device = true
+			seat.player_id = person.player.id if person.player != null else 0
 			config.slots.append(seat)
 	_invite(null)
 	var line := _session.start_match(config, peers, names)
@@ -956,11 +1017,13 @@ func _start_meeting(m: Meetings.Meeting) -> void:
 	_session.tell_start(config, peers, names)
 
 
-## Back in the menus at the computer that ran a live match.
+## Back in the menus after a live match, at any computer that was in it.
 func _leave_meeting() -> void:
 	if _line == null:
 		return
-	if _session != null:
+	if is_guest():
+		_session.leave_match()
+	elif _session != null:
 		_session.close_match(_line)
 	_line = null
 	for person in active_career.managers:
@@ -1054,11 +1117,11 @@ func _on_result_sent(manager: ManagerData, home_id: int, away_id: int, result: D
 	var f := _fixture_of(manager)
 	if _closing or f == null or f.played or f.home.id != home_id or f.away.id != away_id:
 		return
-	var m := _meetings.of(manager)
-	if _is_between_managers(f):
-		if m == null or not m.is_on or m.by != manager:
-			return
+	var m := _meetings.about(f)
+	if m != null and m.is_on and m.by == manager:
 		_meetings.end(m)
+	elif m != null or _is_between_managers(f):
+		return
 	_file_result(f, result, manager)
 	if Managers.everyone_is_ready(active_career):
 		_after_turn()

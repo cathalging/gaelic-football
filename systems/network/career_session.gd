@@ -49,7 +49,7 @@ signal match_started(config: MatchConfig, with: MatchLine)
 signal ended(why: String)
 
 ## Raise this when a message changes, so that two versions of the game don't misunderstand each other.
-const PROTOCOL := 7
+const PROTOCOL := 8
 const CODE_LENGTH := 6
 const _CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # none that look alike
 const _LONGEST_LIST := 512
@@ -328,6 +328,12 @@ func _end(why: String, why_not: String) -> void:
 
 func say_to_meet(how: String) -> void:
 	_link.send(CareerLink.HOST, {"is": "meet", "how": how})
+
+
+## A guest is out of the live match they were in, whether they ran it or not.
+func leave_match() -> void:
+	_line = null
+	_link.send(CareerLink.HOST, {"is": "leave"})
 
 
 func _join_match(message: Dictionary, text: String) -> void:

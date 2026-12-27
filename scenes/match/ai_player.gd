@@ -227,6 +227,7 @@ var is_human_controlled := false
 ## In a Player Career: the person's own player, who is all they control. Team-mates pass to them,
 ## and they find their own place when left alone (see _follow_play). Set by match_scene.
 var is_own_player := false
+var _finds_own_way := false   # nobody steers them just now, so they follow the play
 ## >0 while they call for the ball.
 var calling := 0.0
 ## A team-mate has the ball and could find them with it now, so a call would bring it.
@@ -574,7 +575,7 @@ func _physics_process(delta: float) -> void:
 func is_steered() -> bool:
 	return is_human_controlled and not frozen and not replay and not is_down() and _stun_timer <= 0.0 \
 			and _lunge_time <= 0.0 and not ordered_to.is_finite() and not running_onto_ball \
-			and not is_keeper and not (is_own_player and _left_alone >= LEFT_ALONE_TIME)
+			and not is_keeper and not (is_own_player and _finds_own_way)
 
 
 ## For a puppet that is steered from this computer: move on by `delta` as _physics_process()
@@ -1598,6 +1599,11 @@ func _aim_in_place() -> void:
 ## team and makes their runs as the AI would, and meets a pass meant for them. They never tackle
 ## or go for a loose ball by themselves. Returns false when the person is steering.
 func _follow_play(delta: float) -> bool:
+	_finds_own_way = _follow_by_themselves(delta)
+	return _finds_own_way
+
+
+func _follow_by_themselves(delta: float) -> bool:
 	calling = maxf(0.0, calling - delta)
 	_gave_it = maxf(0.0, _gave_it - delta)
 	is_open = false

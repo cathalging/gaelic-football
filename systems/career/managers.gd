@@ -39,10 +39,13 @@ static func is_shared(career: Career) -> bool:
 
 ## What to call a manager in front of the others.
 static func name_of(career: Career, seat: int) -> String:
-	if career.managers[seat].player != null:
-		return career.managers[seat].player.display_name
-	var given := career.managers[seat].manager_name
+	var given := called(career.managers[seat])
 	return given if given != "" else "Manager %d" % (seat + 1)
+
+
+## The name of a person, which one who is alone in their career may not have given.
+static func called(m: ManagerData) -> String:
+	return m.player.display_name if m.player != null else m.manager_name
 
 
 ## The manager a club meets in a match, if a person runs the other side too. null if not.

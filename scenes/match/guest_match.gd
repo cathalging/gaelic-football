@@ -273,6 +273,7 @@ func _control(slot: PlayerInput, number: int) -> void:
 		return
 	_release(slot)
 	_assign(slot, player)
+	_show_own_view()
 
 
 # ── Every frame: show the match as it was a moment ago ────────────────────────

@@ -10,6 +10,7 @@ const LEAVE_TEXT := "Cut friends off?"
 var _seat := MatchPlayerSlot.new()
 ## They asked the manager something, and the answer hasn't come yet. It may be on another computer.
 var _is_asking := false
+var _is_answering := false   # several people are choosing seats for a match they were asked to
 
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
@@ -40,8 +41,10 @@ func _ready() -> void:
 	%Handover.taken.connect(_on_turn_taken)
 	%PeoplePanel.join_requested.connect(GameManager.open_player_join)
 	%PeoplePanel.removed.connect(CareerManager.remove_manager)
-	%MatchSeats.chosen.connect(CareerManager.play_match_together)
-	%MatchSeats.cancelled.connect(_on_turn_taken)
+	%MatchSeats.chosen.connect(_on_seats_chosen)
+	%MatchSeats.cancelled.connect(_on_seats_cancelled)
+	CareerManager.invite_changed.connect(_show_invite)
+	%InvitePanel.answered.connect(_on_invite_answered)
 	%InboxButton.pressed.connect(%InboxPanel.open_latest)
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
@@ -60,6 +63,7 @@ func _ready() -> void:
 		_show_working()
 	else:
 		_start_turn()
+	_show_invite()
 
 
 func _process(_delta: float) -> void:
@@ -77,7 +81,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not %Margin.visible:
+	if not %Margin.visible or %InvitePanel.visible:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		if not %Working.visible and not %HomePanel.visible:
@@ -209,6 +213,49 @@ func _on_play_requested() -> void:
 	var players: Array[PlayerData] = []
 	for seat in seats:
 		players.append(career.managers[seat].player)
+	%Margin.visible = false
+	%MatchSeats.ask(players)
+
+
+func _on_seats_chosen(slots: Array[MatchPlayerSlot]) -> void:
+	_on_turn_taken()
+	if _is_answering:
+		_is_answering = false
+		CareerManager.answer_invite(Meetings.PLAY, slots)
+	else:
+		CareerManager.play_match_together(slots)
+
+
+func _on_seats_cancelled() -> void:
+	if _is_answering:
+		_show_invite()
+	else:
+		_on_turn_taken()
+
+
+## Ask about a live match with somebody at another computer, over whatever is open.
+func _show_invite() -> void:
+	if _is_answering:   # it isn't as it was when they answered
+		_is_answering = false
+		%MatchSeats.visible = false
+		%Margin.visible = not %Handover.visible
+	var was_open: bool = %InvitePanel.visible
+	%InvitePanel.show_invite(CareerManager.invite)
+	if was_open and not %InvitePanel.visible and %HomePanel.is_visible_in_tree():
+		%HomePanel.focus_first()
+
+
+## When several people here are asked, find out who plays with what.
+func _on_invite_answered(how: String) -> void:
+	var asked := CareerManager.invite.everyone() if CareerManager.invite != null else []
+	if how != Meetings.PLAY or asked.size() < 2:
+		CareerManager.answer_invite(how)
+		return
+	var players: Array[PlayerData] = []
+	for person: ManagerData in asked:
+		players.append(person.player)
+	_is_answering = true
+	%InvitePanel.visible = false
 	%Margin.visible = false
 	%MatchSeats.ask(players)
 

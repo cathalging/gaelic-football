@@ -95,7 +95,8 @@ func _be_host() -> void:
 	_check("with the guest's result", played[0].result["home_score"] == {"goals": 9, "points": 9})
 	await _compare("new-week", "both have the new week")
 
-	# This time Ben finishes first, so the host starts the match, with the computer playing for him.
+	# This time Ben finishes first, so the host starts the match. He doesn't answer, and the computer
+	# plays for him. live_player_career_test_cli.gd has him play.
 	_put_in_team(career)
 	_careers._session.send_career(career, false)
 	_leave_note("your-turn", "")
@@ -103,6 +104,7 @@ func _be_host() -> void:
 	await _frames(2)
 	_check("so the host can start it", home.get_node("%Play").visible and career.seat == 0)
 	home.get_node("%Play").pressed.emit()
+	hub.get_node("%InvitePanel/%Start").pressed.emit()
 	await _frames(4)
 	_check("without a seat for the guest", current_scene.name == "MatchScene"
 			and _careers.active_career == career and _game.match_config.slots.size() == 1)
