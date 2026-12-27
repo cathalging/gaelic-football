@@ -302,7 +302,7 @@ func _start_attempt() -> void:
 
 ## Put back what a penalty changes about the players and the view.
 func _leave_penalty() -> void:
-	_camera.zoom = Vector2.ONE * _play_zoom()
+	_camera.pull_back(_play_zoom())
 	for p in _all_players():
 		var ai := p as AIPlayer
 		ai.goals_only = false

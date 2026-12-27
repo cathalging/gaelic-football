@@ -1935,7 +1935,7 @@ func _place_penalty() -> void:
 		ai.velocity           = Vector2.ZERO
 		ai.global_position    = Vector2(SHOOTOUT_END * 230.0, side * (24.0 + 24.0 * ai.jersey))
 	keeper.attack_end(-SHOOTOUT_END)
-	_camera.zoom = Vector2.ONE * PENALTY_ZOOM
+	_camera.move_in(PENALTY_ZOOM, SHOOTOUT_END * HALF_LENGTH, PENALTY_VIEW)
 	var spot := Vector2(SHOOTOUT_END * (HALF_LENGTH - Referee.PENALTY_DIST), 0.0)
 	keeper.global_position = Goalkeeping.guard_spot(spot, SHOOTOUT_END * HALF_LENGTH)
 	(_team_a if keeper.team == 1 else _team_b)[0].global_position = Vector2(
@@ -2036,7 +2036,7 @@ func _next_penalty() -> void:
 		return
 	_hud.clear_status()
 	_play_state = Play.LIVE
-	_camera.zoom = Vector2.ONE * _play_zoom()
+	_camera.pull_back(_play_zoom())
 	_penalties = _shootout.goals
 	_finish()
 
@@ -2115,8 +2115,6 @@ func _update_kick_preview() -> void:
 		_camera.look_at_spot = Vector2.ZERO
 		for seat: PlayerInput in on:
 			_camera.look_at_spot += (seat.controlled as AIPlayer).global_position / on.size()
-	if _play_state == Play.SHOOTOUT:   # the taker, the keeper and the goal
-		_camera.look_at_spot = Vector2(SHOOTOUT_END * HALF_LENGTH, PENALTY_VIEW)
 	if _halftime_pause or _play_state not in [Play.LIVE, Play.SET_PIECE, Play.SHOOTOUT]:
 		_kick_preview.clear()
 		return
@@ -2127,7 +2125,7 @@ func _update_kick_preview() -> void:
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.wind, tick, _ball.shooter != null)
 		_kick_preview.show_flight(fall, _high_ball)
-		if on.is_empty() and _play_state != Play.SHOOTOUT:
+		if on.is_empty():
 			_camera.look_at_spot = fall.landing
 		return
 	var kicker := _current_carrier()
@@ -2154,7 +2152,7 @@ func _update_kick_preview() -> void:
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
 			kick["spread"], kick["committed"])
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
-	if kicker.windup_power() >= 0.0 and _play_state != Play.SHOOTOUT:
+	if kicker.windup_power() >= 0.0:
 		_camera.look_at_spot = forecast.landing
 
 
