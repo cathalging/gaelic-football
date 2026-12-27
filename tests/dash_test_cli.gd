@@ -23,9 +23,9 @@ func _run() -> void:
 	var player: AIPlayer = _match._team_a[7]
 
 	var walk := await _distance(player, 1.0, 20, 0)
-	var full := await _distance(player, 1.0, 20, 1)
-	var second := await _distance(player, DashRules.COST, 20, 1)
-	var tired := await _distance(player, 0.0, 20, 1)
+	var full := await _distance(player, 1.0, 20, 20)
+	var second := await _distance(player, DashRules.COST, 20, 20)
+	var tired := await _distance(player, 0.0, 20, 20)
 	print("20 frames: walk %.0f px, tired dash %.0f, full dash %.0f" % [walk, tired, full])
 	_check("the bar holds two full dashes", absf(full - second) < 1.0)
 	_check("a tired player can still dash", tired > walk + 4.0)
@@ -64,6 +64,8 @@ func _run() -> void:
 ## How far `player` runs up the pitch in `frames`. `press_every`: 0 never dashes, -1 dashes
 ## whenever there is a full one, anything else presses dash that often.
 func _distance(player: AIPlayer, stamina: float, frames: int, press_every: int) -> float:
+	Input.flush_buffered_events()
+	_seat.release_all()   # the last press of the run before
 	_match._cancel_tackles()
 	_match._play_state = 0   # LIVE
 	for p: AIPlayer in _match._all_players():
