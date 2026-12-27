@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/career_start/save_list.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://ui/career_start/join_view.tscn" id="join"]
 [ext_resource type="PackedScene" path="res://ui/manager_creator/manager_creator.tscn" id="creator"]
+[ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
 [node name="CareerStart" type="Control"]
 layout_mode = 3
@@ -137,6 +138,9 @@ layout_mode = 2
 size_flags_horizontal = 4
 custom_minimum_size = Vector2(280, 64)
 text = "Back"
+
+[node name="FocusKeeper" type="Node" parent="."]
+script = ExtResource("keeper")
 
 [connection signal="pressed" from="Margin/Page/SavesView/New/NewPro" to="." method="_on_new_pro_pressed"]
 [connection signal="pressed" from="Margin/Page/SavesView/New/NewCounty" to="." method="_on_new_county_pressed"]

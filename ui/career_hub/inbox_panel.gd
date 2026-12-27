@@ -67,7 +67,7 @@ func _row(m: InboxMessage) -> Button:
 	var button := Button.new()
 	button.theme_type_variation = &"SmallButton"
 	button.toggle_mode = true
-	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.set_meta("id", m.id)
 	button.focus_entered.connect(_show_message.bind(m.id))
