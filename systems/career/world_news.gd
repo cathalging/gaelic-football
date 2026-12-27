@@ -16,7 +16,7 @@ static func after_week(career: Career) -> void:
 	elif career.world == Career.PRO and career.current_round in _ROUND_UPS:
 		Inbox.post(career, Inbox.NEWS, "Around the leagues after round %d" % career.current_round,
 				"%s\n\n%s" % [_leaders(career), _scorers(career)])
-	elif career.current_round == LeagueRules.last_round(career):
+	elif career.current_round == LeagueRules.main_season_end(career):
 		Inbox.post(career, Inbox.NEWS, "How the %d season ended" % career.season, _ending(career))
 
 

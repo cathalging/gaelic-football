@@ -16,7 +16,7 @@ func show_career(career: Career) -> void:
 func _refresh() -> void:
 	%RoundName.text = LeagueRules.round_name(_career, _shown)
 	var club := _career.managed_club
-	%RoundList.show_fixtures(LeagueRules.week_fixtures(_career, _shown, club.division),
+	%RoundList.show_fixtures(LeagueRules.seen_fixtures(_career, _shown, club),
 			SeriesRules.team_of(_career) if _shown == _career.current_round else club)
 
 

@@ -13,6 +13,7 @@ const COMPLETE := 100
 const _OWN_LEAGUE := 45
 const _FREE_AGENT := 35
 const _ELSEWHERE := 20
+const _OWN_COUNTY := 60   ## a county manager, about the clubs of the county
 const _LEARNT_PER_WEEK := 30
 const _FORGOTTEN_PER_SEASON := 40
 ## Width of a range when nothing at all is known.
@@ -41,6 +42,8 @@ static func knowledge(career: Career, p: PlayerData, home: ClubData) -> int:
 		return COMPLETE
 	var known := _FREE_AGENT if home == null \
 			else (_OWN_LEAGUE if home.division == club.division else _ELSEWHERE)
+	if home != null and home.county_id == club.id:
+		known = _OWN_COUNTY
 	var report := report_on(club, p.id)
 	return maxi(known, report.knowledge) if report != null else known
 
