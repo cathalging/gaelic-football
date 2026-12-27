@@ -60,7 +60,7 @@ const MECHANICS := [
 	],
 	[
 		"Set pieces & kickouts",
-		"When you take a free, sideline or kickout, there is no countdown — the set piece arms immediately, so aim and go. When the AI takes one, it waits a beat before kicking to give you time to react and set up.",
+		"When you take a free, sideline or kickout, there is no countdown — the set piece arms immediately, so aim and go. A kickout has to leave the 40 m arc before your team can play it, so the shortest one drops just outside. When the AI takes one, it waits a beat before kicking to give you time to react and set up.",
 	],
 ]
 

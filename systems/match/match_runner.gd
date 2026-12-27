@@ -43,7 +43,6 @@ const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockab
 const SHOT_BLOCK_RADIUS   := 14.0    # how close a body must be to the ball to charge it down
 const BLOCK_WINDOW        := 0.24    # seconds after the kick a goal shot can be charged down
 const BLOCK_ALIGN         := 0.5     # the blocker must be roughly in front of the shot line
-const MARK_MAX_X          := Referee.FORTY_FIVE_X + 40.0   # a kickout caught inside this |x| is a mark
 
 enum Play { LIVE, SET_PIECE }
 
@@ -225,6 +224,8 @@ func _tick_live(dt: float) -> void:
 	var prev := _st.ball.pos
 	var prev_h := _st.ball.height
 	_integrate_ball(dt)
+	if _st.ball.kickout_team != -1 and KickoutRules.is_out(_st.ball.kickout_team, _st.ball.pos):
+		_st.ball.kickout_team = -1
 	_update_high_ball()
 	_resolve_pickups()
 	_check_shot_block(dt)
@@ -699,7 +700,7 @@ func _take_kickout(p: SimPlayer, must_kick: bool) -> void:
 	_recorder.passed(p.stats, true)
 	# Long and contestable. Placement varies, or identical restarts replay the same passage.
 	var dir := p.attack_dir.rotated(_st.rng.randf_range(-AIPlayer.KICKOUT_SPREAD, AIPlayer.KICKOUT_SPREAD))
-	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, 1.0), false)
+	_launch_shot(dir, _st.rng.randf_range(AIPlayer.KICKOUT_POWER_MIN, AIPlayer.KICKOUT_POWER_MAX), false)
 
 
 ## A team-mate to kick out to, chosen at random from those clearly free, or null if there are
@@ -708,7 +709,11 @@ func _free_kickout_target(p: SimPlayer) -> SimPlayer:
 	var free: Array[SimPlayer] = []
 	var enemy_pos := _st.enemy_positions(p)
 	for t in _st.teammates_of(p):
-		if t != p and AIBrain.is_kickout_option(_pass_spot(p, t), p.pos, enemy_pos):
+		if t == p:
+			continue
+		var to := _pass_spot(p, t)
+		if (_st.ball.kickout_team == -1 or KickoutRules.is_out(p.team, to)) \
+				and AIBrain.is_kickout_option(to, p.pos, enemy_pos):
 			free.append(t)
 	return null if free.is_empty() else free[_st.rng.randi_range(0, free.size() - 1)]
 
@@ -1050,7 +1055,7 @@ func _integrate_ball(dt: float) -> void:
 
 
 func _can_pick_up(p: SimPlayer) -> bool:
-	return not p.is_carrying and p.stun_timer <= 0.0 and p.down_time <= 0.0 and p.fumble_time <= 0.0
+	return not p.is_carrying and p.team != _st.ball.kickout_team and p.stun_timer <= 0.0 and p.down_time <= 0.0 and p.fumble_time <= 0.0
 
 
 ## The contest for a high ball (mirrors match_scene._update_high_ball).
@@ -1146,6 +1151,7 @@ func _resolve_pickups() -> void:
 
 func _pick_up(p: SimPlayer) -> void:
 	_recorder.gathered(p.stats, p.pos.x * p.attack_dir.x)
+	_st.ball.kickout_team = -1
 	p.is_carrying      = true
 	p.steps_taken      = 0.0
 	p.has_bounced      = false
@@ -1299,7 +1305,7 @@ func _check_mark() -> bool:
 		return false
 	var team := _kickout_team
 	_kickout_team = -1
-	if catcher.team != team or catcher.is_keeper or absf(catcher.pos.x) > MARK_MAX_X:
+	if catcher.team != team or catcher.is_keeper or not KickoutRules.is_mark(team, catcher.pos):
 		return false
 	_award_free(team, catcher.pos)
 	return true
@@ -1449,14 +1455,15 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 
 func _award_kickout(team: int) -> void:
 	var keeper := _st.roster(team)[0]
-	_begin_set_piece(keeper.home_position, keeper, true)
+	_begin_set_piece(KickoutRules.spot(team), keeper, true)
+	_st.ball.kickout_team = team
 	_recorder.kickout(team)
 	_kickout_team = team   # after the set-piece call, which clears any pending mark
 
 
 func _award_square_ball(defending_team: int) -> void:
 	var s := signf(Referee.defend_goal_x(defending_team))
-	var spot := Vector2(s * (PitchGeometry.HALF_LENGTH - 260.0), 0.0)
+	var spot := Vector2(s * KickoutRules.SPOT_X, 0.0)
 	_begin_set_piece(spot, _nearest_player(defending_team, spot), false)
 
 
@@ -1485,6 +1492,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_sp_goes_long = _st.rng.randf() < _st.tactics_for(taker.team).long_kickouts
 	_sp_taker = taker
 	_kickout_team = -1
+	_st.ball.kickout_team = -1
 	_recorder.ball_dead()
 	_make_changes()
 	_high_ball = null
@@ -1602,6 +1610,7 @@ func _reset_to_centre() -> void:
 	b.shooter = null
 	b.intended_receiver = null
 	b.is_goal_attempt = false
+	b.kickout_team = -1
 	_kickout_team = -1
 	_restart_runs = null
 	_play = Play.LIVE

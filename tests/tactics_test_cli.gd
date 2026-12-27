@@ -206,7 +206,7 @@ func _check_editor() -> void:
 			and "close" in editor.get_node("%Hint").text)
 	editor.get_node("%KickoutsTab").pressed.emit()
 	await _frames(2)
-	await _drag(board, Vector2(-820 + 130, -330), Vector2(-820 + 300, -420))
+	await _drag(board, Vector2(-640 + 90, -490), Vector2(-640 + 300, -420))
 	_check("the end of a run can be dragged", t.kickout_runs.size() == 9
 			and t.kickout_runs[0].run_to.distance_to(Vector2(300, -420)) < 3.0)
 	editor.get_node("%AddRun").pressed.emit()

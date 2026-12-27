@@ -53,6 +53,9 @@ var shooter: Node2D = null
 var is_two := false
 ## Placed for a 45, which is only ever worth one. Set by match_scene, and cleared on pick-up.
 var is_45 := false
+## The team whose kickout this is until it has gone outside the arc, or -1. They can't gather it
+## before then (see KickoutRules). Set by match_scene, and cleared on pick-up.
+var kickout_team := -1
 ## The AI teammate a pass is intended for. Transient scene state only: the
 ## receiving player uses the projected landing point to run onto the ball instead
 ## of everyone reacting to the ball's old position. Cleared as soon as it is gathered.
@@ -190,6 +193,7 @@ func pick_up(new_carrier: Node2D, placed: bool = false) -> void:
 	shooter      = null   # a fresh carry — clear any stale shooter credit
 	is_two       = false
 	is_45        = false
+	kickout_team = -1
 	intended_receiver = null
 	height       = 0.0
 	vertical_speed = 0.0

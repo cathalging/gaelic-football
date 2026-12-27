@@ -81,6 +81,14 @@ it is worth **two points**, from play or from a free. A 45 is always worth one.
 - From out there a shot strays more. With room, an average player who aims well scores about half of
   them and a very good shooter about three in four. A free is easier, with time to line it up.
 
+### Kickouts
+A kickout is taken from the 20 metre line and has to leave the arc before your own team can play it.
+
+- **Pass**, tapped or held, is a kick pass. The shortest one drops just outside the arc whichever way you
+  aim, and holding sends it further. **Shoot** drives it long, to midfield or beyond.
+- Until it is out, only the other team can play it.
+- A team-mate who gathers it on or past the 45 has a **mark**: a free from there.
+
 ### Dash
 Any player you control can always dash, with or without the ball. The **stamina bar** at
 their feet has two blocks, and a dash uses one. A **green** block is a full dash and an

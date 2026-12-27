@@ -503,6 +503,7 @@ func _physics_process(delta: float) -> void:
 		_update_hud_indicators()
 		return
 	_record_frame()
+	_check_kickout_out()
 	_update_high_ball()
 	_resolve_pickups()
 	_update_restart_runs(delta)
@@ -1539,7 +1540,7 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 
 ## True if a kick over the bar by `kicker`, from where they stand, is worth two.
 func _is_two_from(kicker: AIPlayer) -> bool:
-	return not _ball.is_45 and Referee.is_outside_arc(kicker.global_position, kicker._goal_centre)
+	return not _ball.is_45 and _ball.kickout_team == -1 and Referee.is_outside_arc(kicker.global_position, kicker._goal_centre)
 
 
 # ── Pickups ───────────────────────────────────────────────────────────────────
@@ -2341,7 +2342,7 @@ func _update_kick_preview() -> void:
 	var kick := kicker.next_kick()
 	var kind: StringName = kick["kind"]
 	var launch := KickForecast.launch(kind, kick["dir"], kick["power"])
-	var is_pass := kind == KickForecast.HAND_PASS or kind == KickForecast.KICK_PASS
+	var is_pass := kind == KickForecast.HAND_PASS or kind == KickForecast.KICK_PASS or kicker.is_taking_kickout()
 	var forecast := KickForecast.run(_ball.global_position, launch["velocity"], launch["height"],
 			launch["vertical_speed"], _ball.wind, tick, not is_pass)
 	var receiver: AIPlayer = null
@@ -2481,6 +2482,12 @@ func _tick_whistle(delta: float) -> void:
 
 # ── The mark ──────────────────────────────────────────────────────────────────--
 
+## Once a kickout is outside the arc, the team who took it can play it too.
+func _check_kickout_out() -> void:
+	if _ball.kickout_team != -1 and KickoutRules.is_out(_ball.kickout_team, _ball.global_position):
+		_ball.kickout_team = -1
+
+
 ## Resolve a mark: the first player to gather a kickout. If it's the kicking team
 ## catching beyond the 45 m line, award them a free (mark); otherwise just play on.
 func _check_mark() -> void:
@@ -2492,8 +2499,7 @@ func _check_mark() -> void:
 	_kickout_pending = false
 	if catcher.team != _kickout_team or catcher.is_keeper:
 		return   # opposition broke it up, or the keeper kept it short — no mark
-	if absf(catcher.global_position.x) <= Referee.FORTY_FIVE_X + 40.0:
-		# Caught out around midfield, beyond the 45 — that's a mark.
+	if KickoutRules.is_mark(_kickout_team, catcher.global_position):
 		_hud.show_event("Mark!", 1.5)
 		_award_free(catcher.team, catcher.global_position)
 
@@ -2521,10 +2527,11 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 
 
 func _award_kickout(team: int) -> void:
-	# The conceding/defending keeper restarts from their small square.
+	# The conceding/defending keeper restarts from the 20 m line (see KickoutRules).
 	var roster: Array = _team_a if team == 0 else _team_b
 	var keeper := roster[0] as AIPlayer
-	_award_set_piece("Kickout", keeper.home_position, keeper, true)
+	_award_set_piece("Kickout", KickoutRules.spot(team), keeper, true)
+	_ball.kickout_team = team
 	# Arm the mark: the first clean catch beyond the 45 wins a free. Set after the
 	# set-piece call, which clears any previous pending mark.
 	_kickout_pending = true
@@ -2535,7 +2542,7 @@ func _award_kickout(team: int) -> void:
 func _award_square_ball(defending_team: int) -> void:
 	# Free out to the defenders from the front of their large square (20 m line).
 	var s    := signf(_defend_goal_x(defending_team))
-	var spot := Vector2(s * (HALF_LENGTH - 260.0), 0.0)   # 20 m line
+	var spot := Vector2(s * KickoutRules.SPOT_X, 0.0)   # 20 m line
 	_hud.show_event("Square ball!", 1.5)
 	_award_set_piece("Free out", spot, _nearest_player(defending_team, spot))
 
@@ -2998,6 +3005,7 @@ func snapshot() -> MatchSnapshot:
 	out.last_touch    = _ball.last_touch_team
 	out.is_two        = _ball.is_two
 	out.is_45         = _ball.is_45
+	out.is_kickout    = _ball.kickout_team != -1
 	out.is_high_ball  = _high_ball != null
 	out.official_position = _official.global_position
 	out.official_pose     = _official.pack()

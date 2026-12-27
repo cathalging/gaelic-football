@@ -129,7 +129,8 @@ const KEEPER_CLAIM_DIST := 120.0   # rush out to gather a loose ball this close
 const STUCK_WINDOW     := 0.6     # window over which carry progress is measured
 const STUCK_DISTANCE   := 18.0    # less ground than this made in the window = stuck
 const KICKOUT_SPREAD     := 0.35   # radians either side a long kickout is aimed
-const KICKOUT_POWER_MIN  := 0.8    # long kickouts vary from this to full power
+const KICKOUT_POWER_MIN  := 0.62   # long kickouts vary from this, which drops just past halfway …
+const KICKOUT_POWER_MAX  := 0.84   # … to this
 
 # Jockey / contain — a defender (without the ball) holds `jockey` to shadow the
 # carrier at a controlled, slower speed, staying square to them to line up a clean
@@ -1510,7 +1511,7 @@ func _take_kickout(must_kick: bool, goes_long: bool) -> void:
 	_carry_timer = 0.0
 	# Long and contestable. Placement varies, or identical restarts replay the same passage.
 	var dir := _attack_dir.rotated(_shot_rng.randf_range(-KICKOUT_SPREAD, KICKOUT_SPREAD))
-	ball.release_kick(dir, _shot_rng.randf_range(KICKOUT_POWER_MIN, 1.0), false)
+	ball.release_kick(dir, _shot_rng.randf_range(KICKOUT_POWER_MIN, KICKOUT_POWER_MAX), false)
 
 
 ## A team-mate to kick out to, or null if nobody is clearly free. Any free one will do: kickouts
@@ -1520,7 +1521,11 @@ func _free_kickout_target() -> AIPlayer:
 	var enemy_pos := _enemy_positions()
 	for t in teammates:
 		var tm := t as AIPlayer
-		if tm != self and AIBrain.is_kickout_option(_pass_spot(tm), global_position, enemy_pos):
+		if tm == self:
+			continue
+		var to := _pass_spot(tm)
+		if (not is_taking_kickout() or KickoutRules.is_out(team, to)) \
+				and AIBrain.is_kickout_option(to, global_position, enemy_pos):
 			free.append(tm)
 	return null if free.is_empty() else free[_shot_rng.randi_range(0, free.size() - 1)]
 
@@ -1769,6 +1774,9 @@ func _hop_or_solo(loudness: float) -> void:
 
 
 func _human_hand_pass() -> void:
+	if is_taking_kickout():
+		_human_kick_pass(0.0)   # it has to be kicked: the shortest there is
+		return
 	is_carrying = false
 	if _is_fisted_finish():
 		_shoot_ball(aim_dir, FISTED_POWER, true)
@@ -1808,6 +1816,9 @@ func _is_fisted_finish() -> bool:
 
 
 func _human_kick_pass(power: float) -> void:
+	if is_taking_kickout():
+		aim_dir = KickoutRules.aim(team, aim_dir)
+		power   = _kickout_power(power)
 	is_carrying = false
 	var launch := BallPhysics.kick_pass(aim_dir, power)
 	_kick_pass_ball(aim_dir, power, _likely_receiver(launch))
@@ -1836,6 +1847,10 @@ func _likely_receiver(launch: Dictionary) -> AIPlayer:
 
 
 func _human_shoot(power: float, is_goal: bool) -> void:
+	if is_taking_kickout():
+		is_carrying = false
+		ball.release_kick(KickoutRules.aim(team, aim_dir), power, false)   # long, and nobody's shot
+		return
 	is_carrying = false
 	_shoot_ball(aim_dir, power, is_goal)
 
@@ -1909,7 +1924,17 @@ func _process_shoot(delta: float) -> void:
 
 
 func _is_going_for_goal() -> bool:
-	return _shot == &"goal" or goals_only
+	return (_shot == &"goal" and not is_taking_kickout()) or goals_only
+
+
+## True while this player has the ball on the ground for a kickout.
+func is_taking_kickout() -> bool:
+	return is_carrying and ball != null and ball.kickout_team == team
+
+
+## A kickout charged to `power`, or what it takes to get outside the arc if that is more.
+func _kickout_power(power: float) -> float:
+	return maxf(power, KickoutRules.least_power(team, KickoutRules.aim(team, aim_dir)))
 
 
 ## The power of the shot being charged.
@@ -1951,6 +1976,8 @@ func is_winding_up() -> bool:
 ## committed: bool}. `spread` is the kick's aim error in radians either way; `committed` is
 ## false while no button is down.
 func next_kick() -> Dictionary:
+	if is_taking_kickout() and _shot == &"":
+		return _kick(KickForecast.KICK_PASS, _kickout_power(_held_power(_pass_held_t, 0.0) if _is_charging_pass() else 0.0))
 	if _is_charging_pass():
 		return _kick(KickForecast.KICK_PASS, _held_power(_pass_held_t, KICK_PASS_MIN_POWER))
 	if _shot != &"":
@@ -1969,7 +1996,7 @@ func _kick(kind: StringName, power: float) -> Dictionary:
 		KickForecast.POINT, KickForecast.GOAL: spread = _shot_spread(power)
 	return {
 		"kind":      kind,
-		"dir":       aim_dir.normalized(),
+		"dir":       KickoutRules.aim(team, aim_dir) if is_taking_kickout() else aim_dir.normalized(),
 		"power":     power,
 		"spread":    spread,
 		"committed": is_winding_up(),
@@ -2082,7 +2109,7 @@ func reset_for_restart(pos: Vector2) -> void:
 ## decided once for both teams in match_scene._resolve_pickups.
 func can_pick_up() -> bool:
 	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 \
-			and _fumble_time <= 0.0 and not ball.dead and ball.skid_time <= 0.0
+			and _fumble_time <= 0.0 and ball.kickout_team != team and not ball.dead and ball.skid_time <= 0.0
 
 
 ## Take possession of the ball.

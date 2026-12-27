@@ -19,6 +19,7 @@ const _SQUAD := 15
 var team := -1
 var spot := Vector2.ZERO
 
+var _is_kickout := false
 var _runs: Array[RestartRun] = []   # by jersey - 1; null for a player with no run
 var _attack_x := 1.0                # which way the team attacks along x
 var _open_y := 1.0                  # which way along y has more room
@@ -26,18 +27,19 @@ var _clock := 0.0
 var _kicked_for := 0.0
 
 
-## Short to either corner, a half back checking back, and midfield moving for the long one.
+## Out to either corner, a half back checking back, and midfield moving for the long one. Every run
+## ends outside the arc, where the ball can be played.
 static func standard_kickout() -> Array[RestartRun]:
 	return [
-		RestartRun.make(2,  Vector2(200, -200), Vector2(130, -330), 0.2),
-		RestartRun.make(3,  Vector2(220, 0),    Vector2(150, 110),  1.9),
-		RestartRun.make(4,  Vector2(200, 200),  Vector2(130, 330),  1.3),
-		RestartRun.make(5,  Vector2(450, -260), Vector2(300, -390), 0.8),
-		RestartRun.make(6,  Vector2(460, 0),    Vector2(320, 60),   1.6),
-		RestartRun.make(7,  Vector2(450, 260),  Vector2(340, 400),  0.4),
-		RestartRun.make(8,  Vector2(700, -120), Vector2(530, -220), 0.6),
-		RestartRun.make(9,  Vector2(700, 140),  Vector2(860, 260),  1.0),
-		RestartRun.make(11, Vector2(1000, 0),   Vector2(780, 30),   0.5),
+		RestartRun.make(2,  Vector2(230, -330), Vector2(90, -490),  0.2),
+		RestartRun.make(3,  Vector2(400, 0),    Vector2(310, 130),  1.9),
+		RestartRun.make(4,  Vector2(230, 330),  Vector2(90, 490),   1.3),
+		RestartRun.make(5,  Vector2(430, -240), Vector2(280, -380), 0.8),
+		RestartRun.make(6,  Vector2(480, 0),    Vector2(320, -60),  1.6),
+		RestartRun.make(7,  Vector2(430, 240),  Vector2(290, 390),  0.4),
+		RestartRun.make(8,  Vector2(600, -120), Vector2(450, -220), 0.6),
+		RestartRun.make(9,  Vector2(560, 140),  Vector2(700, 260),  1.0),
+		RestartRun.make(11, Vector2(820, 0),    Vector2(600, 30),   0.5),
 	]
 
 
@@ -59,6 +61,7 @@ static func begin(is_kickout: bool, tactics: TacticsData, taking_team: int, ball
 	var out := RestartRuns.new()
 	out.team = taking_team
 	out.spot = ball_spot
+	out._is_kickout = is_kickout
 	out._attack_x = signf(Referee.attack_goal_x(taking_team))
 	out._open_y = -1.0 if ball_spot.y > 0.0 else 1.0
 	out._runs.resize(_SQUAD)
@@ -124,14 +127,16 @@ func meeting_point(jersey: int, pos: Vector2, speed: float) -> Vector2:
 	return meet
 
 
-## A place in a RestartRun's terms as a spot on the pitch, kept in play and out of the goalmouth.
+## A place in a RestartRun's terms as a spot on the pitch, kept in play and out of the goalmouth,
+## and for a kickout, where the ball can be played.
 func _place(offset: Vector2) -> Vector2:
 	var progress := spot.x * _attack_x + offset.x
-	return Vector2(
+	var place := Vector2(
 		clampf(progress, PITCH_INSET - PitchGeometry.HALF_LENGTH,
 				PitchGeometry.HALF_LENGTH - GOAL_DEPTH) * _attack_x,
 		clampf(spot.y + offset.y * _open_y, PITCH_INSET - PitchGeometry.HALF_WIDTH,
 				PitchGeometry.HALF_WIDTH - PITCH_INSET))
+	return KickoutRules.outside(team, place) if _is_kickout else place
 
 
 ## Index of the nearest outfielder with no run yet, or -1.
