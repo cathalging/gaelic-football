@@ -52,6 +52,7 @@ res://
 │   ├── manager_creator/   #   create a bainisteoir, or change one
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
+│   ├── live_setup/        #   lobby for a match with friends at their own computers
 │   ├── player_start/      #   create a player, or continue a Player Career
 │   ├── player_hub/        #   a Player Career's home screen and its panels
 │   ├── player_look/       #   one player, large, for screens about them
@@ -70,7 +71,7 @@ res://
 │                          #   MatchConfig, MatchPlayerSlot
 │   ├── audio/             #   SoundTakes: loads sounds with several takes
 │   ├── training/          #   which drills are done, and what to call each control
-│   └── network/           #   careers shared between computers
+│   └── network/           #   careers and matches shared between computers
 ├── assets/                # Art, audio, fonts
 │   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
 │   ├── fonts/             #   the pixel fonts (Jersey 10 and 15, open licence)
@@ -390,6 +391,12 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **County board.** `CountyBoard` sets each county's league and championship targets (`ClubData.aim_position` and
   `aim_championship`, a `CountyBoard.Reached`) and moves its `board_confidence`; `JobRules` acts on it. In `PRO`
   careers `Finance` does the same work.
+- **Clubs in a county.** `CountyClubs`: each county a person manages has eight invented clubs in `Career.county_clubs`
+  (never in `Career.clubs`), and a county player is the same `PlayerData` in both squads (`PlayerData.home_club`). So
+  anything done to every player must not reach them twice. `ClubChampionship` is their autumn, after
+  `LeagueRules.main_season_end()`, which is the end of the season for anything about counties; `last_round()` is the
+  end of the year. Ask `LeagueRules.seen_fixtures()` for a week's matches to show. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/club_championship_test_cli.gd`.
 - **Early deals.** `EarlyDeals`: once the last window has closed, a player in the last season of their contract can
   agree to join another club next season (`PlayerData.next_club`). `ProSeason.turn_over()` moves them.
 - **Loans.** A borrowed player is in the squad they play for, with the owner in `PlayerData.loan_from`. Move them
@@ -563,6 +570,31 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
   know which device pressed them, and join/leave have no named action.
 - **Control.** A human always takes over their team's ball carrier. With two or
   more on a team, a pass hands the receiver to a different human.
+
+---
+
+## Live matches between computers
+
+`GameManager.open_live_setup()` opens the lobby. The host's computer runs the ordinary match scene. The others
+show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `match_scene.gd` and decides nothing.
+
+- **What is sent.** Guests send an `InputFrame` a step (what is pressed and where they aim), each packet repeating
+  the last few. The host sends a `MatchSnapshot` a step. Both may be lost. Everything that happens once (a sound, words
+  on the HUD, a score) is a *cue*, which always arrives and carries the step it belongs to.
+- **Adding to the match.** Something new to see goes in `MatchSnapshot` if it lasts, and in `MatchBroadcast.CUES` if it
+  happens once: the node emits `cued` from that method. Otherwise guests never see it. Raise `LiveSession.PROTOCOL`.
+- **Puppets.** On a guest's screen every `AIPlayer` and the `Ball` have `is_puppet` set: they are placed, and
+  animate, but never decide, strike or collide. New rules in `AIPlayer._physics_process()` must stay out of it.
+- **Hiding the delay.** Others are shown slightly late, smoothly. A guest's own player moves at once by replaying what the
+  host hasn't used yet (`AIPlayer.foretell()`), so how a steered player moves must depend only on the `PlayerInput`
+  and what a snapshot's `Seat` holds. `FrameInput.tackle_seen()` and `HighBall.press()` judge a guest's press by what
+  was on their screen.
+- **Stopping.** Anybody can hold the match (`MatchBroadcast.hold()`), and it runs when nobody does.
+- **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
+  network; `LiveSession` makes one for a match on its own. `systems/network/` must not name an autoload.
+
+Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
+the game in real time, over a connection made slow and lossy.
 
 ---
 

@@ -10,11 +10,14 @@ extends RefCounted
 signal peer_joined(peer: int)
 signal peer_left(peer: int)
 signal received(peer: int, message: Dictionary, text: String)
+## Bytes sent with send_fast(), in order but with some missing. They can be anything at all.
+signal fast_received(peer: int, data: PackedByteArray)
 ## A guest's connection failed or was cut.
 signal lost
 
 const PORT := 24642
 const HOST := 1   ## the host's peer number, for a guest
+const FAST_LIMIT := 1200   ## bytes that go in one piece over any network
 const _CONNECT_SECONDS := 10.0
 ## Most bytes a message can unpack to. A guest has little to say; the host sends whole careers.
 const _MOST_FROM_GUEST := 4 << 20
@@ -23,6 +26,7 @@ const _MOST_FROM_HOST := 64 << 20
 var _peer := ENetMultiplayerPeer.new()
 var _is_host := false
 var _is_connected := false
+var _there: Dictionary[int, bool] = {}   # the guests, for the host
 var _give_up_at := 0
 
 
@@ -31,8 +35,12 @@ func host(most_guests: int, port: int = PORT) -> Error:
 	_is_host = true
 	var err := _peer.create_server(port, most_guests)
 	if err == OK:
-		_peer.peer_connected.connect(func(peer: int) -> void: peer_joined.emit(peer))
-		_peer.peer_disconnected.connect(func(peer: int) -> void: peer_left.emit(peer))
+		_peer.peer_connected.connect(func(peer: int) -> void:
+			_there[peer] = true
+			peer_joined.emit(peer))
+		_peer.peer_disconnected.connect(func(peer: int) -> void:
+			_there.erase(peer)
+			peer_left.emit(peer))
 	return err
 
 
@@ -66,7 +74,12 @@ func poll() -> void:
 	while _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED \
 			and _peer.get_available_packet_count() > 0:
 		var from := _peer.get_packet_peer()
-		_unpack(from, _peer.get_packet())
+		var is_fast := _peer.get_packet_mode() != MultiplayerPeer.TRANSFER_MODE_RELIABLE
+		var packet := _peer.get_packet()
+		if is_fast:
+			fast_received.emit(from, packet)
+		else:
+			_unpack(from, packet)
 	if not _is_host:
 		status = _peer.get_connection_status()
 		if status == MultiplayerPeer.CONNECTION_DISCONNECTED \
@@ -77,7 +90,7 @@ func poll() -> void:
 
 ## Send a message to one peer.
 func send(peer: int, message: Dictionary, text: String = "") -> void:
-	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+	if not _can_send_to(peer):
 		return
 	var plain := ("%s\n%s" % [JSON.stringify(message), text]).to_utf8_buffer()
 	var packet := PackedByteArray()
@@ -87,6 +100,27 @@ func send(peer: int, message: Dictionary, text: String = "") -> void:
 	_peer.set_target_peer(peer)
 	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE
 	_peer.put_packet(packet)
+
+
+## Send bytes that are only worth having now, such as where everybody is in a match. What is lost
+## on the way isn't sent again. Keep them under FAST_LIMIT.
+func send_fast(peer: int, data: PackedByteArray) -> void:
+	if not _can_send_to(peer):
+		return
+	_peer.set_target_peer(peer)
+	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
+	_peer.put_packet(data)
+
+
+func _can_send_to(peer: int) -> bool:
+	return _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED \
+			and (not _is_host or _there.has(peer))
+
+
+## Send what is waiting to go now, and not at the next poll().
+func flush() -> void:
+	if _peer.host != null:
+		_peer.host.flush()
 
 
 ## Send a guest away once what was sent to them has arrived.

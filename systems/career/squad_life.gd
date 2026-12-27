@@ -88,9 +88,13 @@ static func is_available(p: PlayerData) -> bool:
 static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchStats] = {}) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([career.career_seed, career.season, career.current_round, "squad life"])
+	var counties_rng := rng
 	var season_weeks := LeagueRules.last_round(career)
 	var margins := _margins(career)
-	for club in career.clubs:
+	for club: ClubData in career.clubs + career.county_clubs:
+		var county := CountyClubs.county_of(career, club) if club.county_id != 0 else null
+		if county != null:
+			rng = _club_rng(career, club)   # so that a county's week is the same whatever its clubs do
 		var played := margins.has(club)
 		var margin: int = margins.get(club, 0)
 		var standard := _starting_standard(club)
@@ -98,6 +102,8 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 		var lift := Bainisteoir.extra_morale(manager, career.current_round)
 		for i in club.squad.size():
 			var p := club.squad[i]
+			if county != null and p in county.squad:
+				continue   # their week was the county's
 			var stats: PlayerMatchStats = appearances.get(p.id)
 			var started := played and i < SquadRules.STARTERS if appearances.is_empty() \
 					else stats != null and stats.came_on == 0
@@ -114,7 +120,13 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			_mood(p, lift, started, played, rating if share > 0.0 else 0.0, margin, standard)
 			_health(career, club, manager, p, share, rng)
 	if not career.is_player_career():
-		Managers.each_in_turn(career, _hear_from_players.bind(career, rng))
+		Managers.each_in_turn(career, _hear_from_players.bind(career, counties_rng))
+
+
+static func _club_rng(career: Career, club: ClubData) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([career.career_seed, career.season, career.current_round, club.id, "squad life"])
+	return rng
 
 
 ## Get everyone ready for a new season: rested, mostly healed, and wiping the slate clean.
@@ -128,8 +140,9 @@ static func new_season(p: PlayerData) -> void:
 	p.weeks_out = 0
 	p.promised_starts = 0
 	p.promise_weeks = 0
-	if p.seasons.size() > SEASONS_KEPT:
-		p.seasons = p.seasons.slice(-SEASONS_KEPT)
+	if not p.seasons.is_empty():
+		var oldest := p.seasons[-1].season - SEASONS_KEPT
+		p.seasons = p.seasons.filter(func(s: PlayerSeasonStats) -> bool: return s.season > oldest)
 	p.season_start_rating = SquadRules.natural_rating(p)
 
 
@@ -255,6 +268,8 @@ static func _starting_standard(club: ClubData) -> int:
 
 ## One unhappy player at a time comes to the manager.
 static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> void:
+	if ClubChampionship.is_on(career):
+		return   # the county plays no matches until next season
 	var asked := {}   # who has asked lately, answered or not
 	for m in career.inbox:
 		if m.kind != Inbox.WANTS_GAMES:
