@@ -162,8 +162,11 @@ down the middle, so stay where you are. Harder difficulty levels give you less w
 
 ### GAA carry rules (enforced)
 - You are allowed **four steps**, shown by the dots over your player. Once all four are red the dots
-  grow, and the **next** step gives away a free at the spot. That is about 1.6 seconds of running in
-  all; a dash uses them up faster.
+  grow, and the **next** step gives away a free at the spot. That is about 1.9 seconds of running; a
+  dash uses them up faster.
+- Steps only count when you are **properly running**. Standing, turning and jogging are free, and so
+  are the first half second after you get the ball and the time you spend **charging a kick**. With
+  the power bar full they count again.
 - **Hop / solo** starts the count again, as often as you like. It takes turns: first a **hop**, which
   costs nothing, then a **solo**, which slows you for a moment. Getting the ball starts with a hop.
 

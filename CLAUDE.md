@@ -747,8 +747,8 @@ tunables, with their home file:
   Check with `godot --headless --fixed-fps 60 --path . -s tests/dash_test_cli.gd`.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
   step counter fills (lower = fills faster, forcing a solo/bounce sooner). All four of
-  `MAX_STEPS` are allowed and the next is the foul (`is_over_carrying()`), about 1.6 s of running in
-  all. `_hop_or_solo()` takes turns, for people, the AI and `MatchRunner` alike.
+  `MAX_STEPS` are allowed and the next is the foul (`is_over_carrying()`), about 1.9 s of running.
+  `steps_covered()` says what counts: not jogging, the first `STEP_GRACE` seconds, or charging a kick. `_hop_or_solo()` takes turns, for people, the AI and `MatchRunner` alike.
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.
