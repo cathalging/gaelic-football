@@ -17,6 +17,9 @@ const ROOF_POST_EVERY := 130.0
 
 const CELL  := Vector2(13.0, 18.0)   # one spectator in crowd.png
 const LOOKS := 6                     # rows in the atlas, front view; the back view follows
+const POSES := 5                     # columns in the atlas, see draw_crowd.py
+const UMBRELLAS := 0.4               # share of those in the open who brought one
+const FLASHES := 0.0004              # chance of each person's camera going off, 12 times a second
 const DIM   := 0.72                  # the crowd is darkened so play stands out
 const CHEER_FADE := 0.28             # excitement lost per second
 
@@ -33,6 +36,7 @@ const C_FASCIA    := Color8(120, 126, 148)
 const C_TIER      := Color8(30, 40, 72)     # the front of an upper tier
 const C_ROOF      := Color8(66, 72, 92)
 const C_ROOF_RIB  := Color8(56, 61, 80)
+const C_LAMP      := Color8(226, 230, 236)
 const C_RAIL      := Color8(206, 210, 214)
 const BOARD_COLOURS: Array[Color] = [
 	Color8(36, 74, 140), Color8(222, 224, 230), Color8(28, 104, 84), Color8(214, 160, 46),
@@ -45,12 +49,14 @@ const OTHER_SHIRTS: Array[Color] = [
 ]
 
 const _SHADER := preload("res://scenes/match/crowd.gdshader")
+const _OUTSIDE_LIGHT := preload("res://scenes/match/outside_light.gdshader")
 const _BODY   := preload("res://assets/sprites/stadium/crowd.png")
 const _KIT    := preload("res://assets/sprites/stadium/crowd_kit.png")
 
 var _rng := RandomNumberGenerator.new()
 var _plan: GroundPlan = null
 var _occasion: MatchOccasion = null
+var _outside_layer: PixelLayer = null
 var _outside: GroundOutside = null   # kept until it has painted
 var _cheering := Vector2.ZERO   # home, away
 var _shader_material: ShaderMaterial = null
@@ -69,12 +75,37 @@ func dress(home: KitData, away: KitData, occasion: MatchOccasion = null) -> void
 	_plan = GroundPlan.of(_occasion.ground)
 	_rng.seed = 0xC0FFEE   # fixed so a ground looks the same every match
 	_outside = GroundOutside.new(_plan)
-	add_child(PixelLayer.new(GroundOutside.AREA, _outside.paint))
+	_outside_layer = PixelLayer.new(GroundOutside.AREA, _outside.paint)
+	add_child(_outside_layer)
 	add_child(PixelLayer.new(_stand_area(), _paint_stands))
 	var shirts: Array[Array] = []
 	for kit: KitData in [home, away]:
 		shirts.append([kit.primary, kit.primary.darkened(0.18), kit.primary.darkened(0.08), kit.secondary])
 	add_child(_build_spectators(shirts))
+
+
+## Canvas positions of the floodlights.
+func lamps() -> Array[Vector2]:
+	return _plan.lamps()
+
+
+## The light on the stands and on what lies outside. Call after dress().
+func light_up(stands: Color, outside: Color, is_evening: bool) -> void:
+	modulate = stands
+	var lit := ShaderMaterial.new()
+	lit.shader = _OUTSIDE_LIGHT
+	# The whole ground is tinted already, so this is only what the outside has on top.
+	lit.set_shader_parameter("light", Vector3(outside.r / stands.r, outside.g / stands.g, outside.b / stands.b))
+	lit.set_shader_parameter("window", GroundOutside.LIT)
+	lit.set_shader_parameter("window_light", Vector3(1.0 / stands.r, 1.0 / stands.g, 1.0 / stands.b))
+	_outside_layer.material = lit
+	_outside.is_evening = is_evening
+	_shader_material.set_shader_parameter("flashes", FLASHES if is_evening or _occasion.is_final else 0.0)
+
+
+## It is raining, or not: put the umbrellas up.
+func shelter(is_raining: bool) -> void:
+	_shader_material.set_shader_parameter("umbrellas", UMBRELLAS if is_raining else 0.0)
 
 
 ## Nobody has come, as on the training ground.
@@ -102,6 +133,8 @@ func _draw() -> void:
 
 func _stand_area() -> Rect2:
 	var area := Rect2()
+	for foot in _plan.pylons():
+		area = area.expand(PitchProjection.at_height(foot, GroundPlan.PYLON_HEIGHT + 30.0))
 	for s in _plan.stands:
 		for at: float in [0.0, s.length]:
 			for row: float in [0.0, float(s.rows)]:
@@ -149,6 +182,8 @@ func _paint_stands(on: CanvasItem) -> void:
 		if s.rise > 0.0 and not s.is_bank:
 			_paint_wall(on, s)
 		_paint_front(on, s)
+	for foot in _plan.pylons():
+		_paint_pylon(on, foot)
 
 
 ## The back wall, and the roof if there is one. The roof is seen from above, behind the last row,
@@ -194,6 +229,23 @@ func _paint_front(on: CanvasItem, s: GroundPlan.Stand) -> void:
 			_board(on, a.lerp(b, 0.2), a.lerp(b, 0.8), 0.38, 0.66, ink)
 		PixelLayer.line(on, PitchProjection.at_height(a, BOARD_HEIGHT),
 				PitchProjection.at_height(b, BOARD_HEIGHT), C_WALL_TRIM)
+
+
+func _paint_pylon(on: CanvasItem, foot: Vector2) -> void:
+	var top := PitchProjection.at_height(foot, GroundPlan.PYLON_HEIGHT)
+	var base := PitchProjection.ground(foot)
+	for side: float in [-5.0, 5.0]:
+		PixelLayer.line(on, base + Vector2(side, 0.0), top + Vector2(side * 0.4, 0.0), C_WALL_TRIM, 2)
+	var steps := int(base.distance_to(top) / 16.0)
+	for i in steps:
+		var a := base.lerp(top, float(i) / steps)
+		var b := base.lerp(top, float(i + 1) / steps)
+		var wide := lerpf(5.0, 2.0, float(i) / steps)
+		PixelLayer.line(on, a + Vector2(-wide, 0.0), b + Vector2(wide, 0.0), C_WALL_TRIM)
+	var panel := Rect2(top - Vector2(24.0, 13.0), Vector2(48.0, 26.0))
+	on.draw_rect(panel, C_WALL)
+	for i in 8:
+		on.draw_rect(Rect2(panel.position + Vector2(3.0 + (i % 4) * 11.0, 3.0 + (i / 4) * 11.0), Vector2(8.0, 8.0)), C_LAMP)
 
 
 func _paint_rail(on: CanvasItem, a: Vector2, b: Vector2) -> void:
@@ -247,7 +299,7 @@ func _build_spectators(shirts: Array[Array]) -> MultiMeshInstance2D:
 	_shader_material = ShaderMaterial.new()
 	_shader_material.shader = _SHADER
 	_shader_material.set_shader_parameter("kit", _KIT)
-	_shader_material.set_shader_parameter("cells", Vector2(4.0, LOOKS * 2.0))
+	_shader_material.set_shader_parameter("cells", Vector2(POSES, LOOKS * 2.0))
 	_shader_material.set_shader_parameter("dim", DIM)
 	var node := MultiMeshInstance2D.new()
 	node.multimesh = mm
@@ -278,7 +330,7 @@ func _spectator(s: GroundPlan.Stand, row: int, at: float) -> Dictionary:
 		"depth": world.y,
 		"transform": Transform2D(0.0, Vector2(size, size), 0.0, s.spot(row + 0.5, at, s.height(row))),
 		"pick": _rng.randi(),
-		"custom": Color(look, _rng.randf(), side, 0.0),
+		"custom": Color(look, _rng.randf(), side, 0.0 if s.has_roof and row >= s.rows / 2 else 1.0),
 	}
 
 

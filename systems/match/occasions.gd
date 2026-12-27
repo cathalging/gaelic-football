@@ -1,7 +1,7 @@
 class_name Occasions
 extends RefCounted
-## Occasions — works out the MatchOccasion of a match: which ground, how full it is, and what the
-## day is called. Always the same for the same match, on every computer.
+## Occasions — works out the MatchOccasion of a match: which ground, how full it is, the
+## weather and what the day is called. Always the same for the same match, on every computer.
 
 const CAPACITY := {
 	MatchOccasion.Ground.PARISH: 1800,
@@ -43,6 +43,7 @@ static func for_fixture(career: Career, f: FixtureData) -> MatchOccasion:
 	if f.cup != "" or is_late:
 		fill += 0.12
 	_fill(o, 0.98 if o.is_final else fill, rng)
+	WeatherRules.settle(o, f.home.country, Calendar.month_of(career, f.day), rng)
 	return o
 
 
@@ -55,6 +56,7 @@ static func exhibition(home: ClubData, seed_value: int) -> MatchOccasion:
 	o.place = NATIONAL_PLACE if o.ground == MatchOccasion.Ground.NATIONAL else place_of(home)
 	o.away_share = 0.5 if o.ground == MatchOccasion.Ground.NATIONAL else 0.32
 	_fill(o, rng.randf_range(0.55, 0.95), rng)
+	WeatherRules.settle(o, home.country, rng.randi_range(1, 12), rng)
 	return o
 
 

@@ -27,7 +27,7 @@ const _WALLS: Array[Color] = [Color8(196, 188, 170), Color8(168, 108, 84), Color
 const _SLATES: Array[Color] = [Color8(62, 66, 82), Color8(76, 74, 84), Color8(104, 66, 58)]
 const _BLOCKS: Array[Color] = [Color8(58, 64, 84), Color8(70, 72, 90), Color8(50, 56, 74), Color8(82, 78, 88)]
 const _WINDOW := Color8(44, 52, 70)
-const _LIT := Color8(236, 204, 124)
+const LIT := Color8(236, 204, 124)
 const _CARS: Array[Color] = [Color8(176, 44, 48), Color8(208, 210, 216), Color8(44, 66, 120),
 		Color8(52, 54, 62), Color8(120, 126, 136), Color8(40, 96, 78)]
 const _GLASS := Color8(36, 44, 60)
@@ -36,6 +36,9 @@ const _FIELD := Vector2(560.0, 420.0)
 const _HOUSE := 92.0
 const _REACH := Vector2(3400.0, 2900.0)   # how far out things are put, in world px …
 const _NEAREST := 1250.0                  # … and towards the camera, where they'd be huge
+
+## After dark most windows are lit. Set it before the first frame.
+var is_evening := false
 
 var _plan: GroundPlan
 var _rng := RandomNumberGenerator.new()
@@ -190,7 +193,7 @@ func _house(on: CanvasItem, at: Vector2, wide: float, high: float, wall: Color, 
 			on.draw_rect(Rect2(x - 3.0 * s, foot.y - 16.0 * s, 7.0 * s, 16.0 * s), slate.darkened(0.3))
 		else:
 			on.draw_rect(Rect2(x - 4.0 * s, foot.y - h * 0.75, 8.0 * s, 9.0 * s),
-					_LIT if _rng.randf() < 0.12 else _WINDOW)
+					LIT if _rng.randf() < (0.6 if is_evening else 0.05) else _WINDOW)
 
 
 ## A city building: flat roof, rows of windows.
@@ -209,7 +212,7 @@ func _block(on: CanvasItem, at: Vector2, wide: float, high: float) -> void:
 	while y < foot.y - 8.0 * s:
 		var x := foot.x - w + 6.0 * s
 		while x < foot.x + w - 9.0 * s:
-			on.draw_rect(Rect2(x, y, 6.0 * s, 7.0 * s), _LIT.darkened(0.25) if _rng.randf() < 0.2 else _WINDOW)
+			on.draw_rect(Rect2(x, y, 6.0 * s, 7.0 * s), LIT if _rng.randf() < (0.35 if is_evening else 0.06) else _WINDOW)
 			x += 13.0 * s
 		y += 15.0 * s
 

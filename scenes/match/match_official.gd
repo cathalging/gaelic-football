@@ -53,12 +53,15 @@ var _frame := 0
 var _phase := 0.0
 var _look := LookData.new()
 var _figure: PlayerFigure = null
+var _shadow: CastShadow = null
 
 
 func _ready() -> void:
 	_look.hair  = LookData.Hair.CROPPED
 	_figure = PlayerFigure.new(_look, kit)
 	add_child(_figure)
+	_shadow = CastShadow.new(_look)
+	add_child(_shadow)
 
 
 # ── Signals ───────────────────────────────────────────────────────────────────
@@ -185,6 +188,8 @@ func _draw() -> void:
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
 	_figure.transform = Transform2D(0.0, Vector2(s, s), 0.0, base)
+	_shadow.transform = _figure.transform
+	_shadow.show_frame(_anim, _direction, _frame)
 	var holds_card := _anim == &"ref_card" and _card != Referee.Card.NONE
 	_figure.show_frame(_anim, _direction, _frame,
 			MatchSprites.card(CARD_COLORS[_card]) if holds_card else null)

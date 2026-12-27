@@ -230,7 +230,7 @@ func show_occasion(occasion: MatchOccasion) -> void:
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 0)
 	panel.add_child(lines)
-	for text: String in [occasion.title, occasion.place,
+	for text: String in [occasion.title, occasion.place, WeatherRules.name_of(occasion),
 			"Attendance %s" % Occasions.with_commas(occasion.attendance)]:
 		var label := Label.new()
 		label.text = text

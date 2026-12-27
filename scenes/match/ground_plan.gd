@@ -10,6 +10,8 @@ const GAP := 48.0   # grass between the lines and the front of the stands
 const ROW_DEPTH   := 14.4 * PixelLayer.PIXEL   # from one terrace step to the next
 const ROW_RISE    := 5.0 * PixelLayer.PIXEL    # and how much higher it is. The near stand is
 											   # drawn flat, or it would climb over the pitch.
+const PYLON_HEIGHT := 250.0
+const ROOF_LAMP_EVERY := 210.0
 const TIER_STEP := 30.0     # how much higher an upper tier starts
 
 enum Outside { COUNTRY, TOWN, CITY }
@@ -44,7 +46,7 @@ class Stand:
 
 var stands: Array[Stand] = []   # in the order to paint them, the furthest from the camera first
 var outside := Outside.TOWN
-var pylons := 0                 # floodlights along each side
+var has_pylons := false         # floodlights on a pole at each far corner; else along the roof
 var boards := 1.0               # share of the front that has advertising boards; a rail elsewhere
 
 
@@ -60,13 +62,13 @@ static func of(ground: MatchOccasion.Ground) -> GroundPlan:
 			# It stands in the bank, which was painted first: paint it straight after.
 			plan.stands.insert(1, plan.stands.pop_back())
 		MatchOccasion.Ground.TOWN:
-			plan.pylons = 2
+			plan.has_pylons = true
 			plan.boards = 0.7
 			plan._ring(7, 4, 5, 0.75, false)
 			plan.stands[0].has_roof = true
 			plan.stands[0].filled = 1.0
 		MatchOccasion.Ground.COUNTY:
-			plan.pylons = 2
+			plan.has_pylons = true
 			plan._ring(14, 14, 14, 1.0, false)
 			plan.stands[0].has_roof = true
 		MatchOccasion.Ground.NATIONAL:
@@ -109,6 +111,30 @@ func _add(start: Vector2, along: Vector2, out: Vector2, length: float, rows: int
 ## Half-extents of the grass inside the stands.
 static func _edge() -> Vector2:
 	return Vector2(PitchGeometry.HALF_LENGTH, PitchGeometry.HALF_WIDTH) + Vector2.ONE * GAP
+
+
+## Where the floodlight pylons stand, on the flat plane.
+func pylons() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if has_pylons:
+		var corner := outer() + Vector2(40.0, 30.0)
+		out = [Vector2(-corner.x, -corner.y), Vector2(corner.x, -corner.y),
+				Vector2(-corner.x, corner.y * 0.35), Vector2(corner.x, corner.y * 0.35)]
+	return out
+
+
+## Canvas positions of the lamps.
+func lamps() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for foot in pylons():
+		out.append(PitchProjection.at_height(foot, PYLON_HEIGHT))
+	if out.is_empty():
+		for s in stands:
+			if s.has_roof and outside == Outside.CITY:
+				var count := roundi(s.length / ROOF_LAMP_EVERY)
+				for i in count:
+					out.append(s.spot(s.rows, s.length * (i + 0.5) / count, s.height(s.rows - 1)) - Vector2(0.0, 46.0))
+	return out
 
 
 ## Half-extents of everything inside the outer walls.

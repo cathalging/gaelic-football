@@ -45,6 +45,7 @@ var animator := PlayerAnimator.new()
 
 var _glow: PlayerGlow = null
 var _figure: PlayerFigure = null
+var _shadow: CastShadow = null
 
 
 func _ready() -> void:
@@ -57,9 +58,11 @@ func _ready() -> void:
 
 ## Draw whoever the player is now.
 func dress() -> void:
-	for old: Node in [_glow, _figure]:
+	for old: Node in [_shadow, _glow, _figure]:
 		if old != null:
 			old.queue_free()
+	_shadow = CastShadow.new(_p.look)
+	add_child(_shadow)
 	_glow = PlayerGlow.new(_p.look)
 	add_child(_glow)
 	_figure = PlayerFigure.new(_p.look, _p.kit, _p.shirt)
@@ -117,6 +120,8 @@ func _draw() -> void:
 	# ── Upright billboard ───────────────────────────────────────────────────────
 	var leap := LEAP_HEIGHT * s * sin(PI * _p.leap_left / AIPlayer.LEAP_TIME) if not _p.replay else 0.0
 	var standing := Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base - Vector2(0.0, leap))
+	_shadow.transform = Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base)
+	_shadow.show_frame(animator.anim, animator.direction, animator.frame)
 	_glow.transform = standing
 	_glow.show_frame(glow, GLOW_WIDTH, animator.anim, animator.direction, animator.frame)
 	_figure.transform = standing

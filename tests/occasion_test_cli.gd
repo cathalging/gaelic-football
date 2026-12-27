@@ -18,6 +18,7 @@ func _run() -> void:
 	_game = root.get_node("GameManager")
 	_check_fixtures()
 	_check_exhibitions()
+	_check_weather()
 	await _check_changes_nothing()
 	print("Occasion checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -64,16 +65,53 @@ func _check_exhibitions() -> void:
 	_check("Quick Play visits every ground", seen.size() == MatchOccasion.Ground.size())
 
 
-## The same match in every ground must play out the same.
+func _check_weather() -> void:
+	var kerry := _club("Kerry", 78)
+	kerry.country = "Ireland"
+	var rng := RandomNumberGenerator.new()
+	var winter := {}
+	var summer := {}
+	var evenings := 0
+	for i in 400:
+		for month: int in [1, 7]:
+			var o := MatchOccasion.new()
+			WeatherRules.settle(o, "Ireland", month, rng)
+			var seen: Dictionary = winter if month == 1 else summer
+			seen[o.weather] = seen.get(o.weather, 0) + 1
+			evenings += int(o.is_evening)
+	_check("every weather in an Irish winter (%s)" % [winter], winter.size() == MatchOccasion.Weather.size())
+	_check("a better summer (%s)" % [summer], summer[MatchOccasion.Weather.CLEAR] > winter[MatchOccasion.Weather.CLEAR]
+			and not summer.has(MatchOccasion.Weather.FROST))
+	_check("some matches under lights (%d%%)" % (evenings / 8), evenings > 160 and evenings < 320)
+	for month in range(1, 13):
+		for country: String in ["Ireland", "Britain", "Europe", "North America", "Australia", "Mars"]:
+			var sum: float = WeatherRules._chances(country, month).reduce(func(a: float, b: float) -> float: return a + b)
+			if not is_equal_approx(sum, 1.0):
+				_check("chances in %s in month %d add up (%f)" % [country, month, sum], false)
+	var final := MatchOccasion.new()
+	final.is_final = true
+	var parish := MatchOccasion.new()
+	parish.ground = MatchOccasion.Ground.PARISH
+	var ever := false
+	for i in 50:
+		for o: MatchOccasion in [final, parish]:
+			WeatherRules.settle(o, "Ireland", 2, rng)
+			ever = ever or o.is_evening
+	_check("never a final or a parish match in the dark", not ever)
+
+
+## The same match in every ground and weather must play out the same.
 func _check_changes_nothing() -> void:
 	var places: Array[PackedVector2Array] = []
-	for ground: int in MatchOccasion.Ground.values():
+	for weather: int in MatchOccasion.Weather.values():
 		var config := MatchConfig.new()
 		config.home_club = Appearance.exhibition_club(0)
 		config.away_club = Appearance.exhibition_club(1)
 		config.match_seed = SEED
 		config.occasion = MatchOccasion.new()
-		config.occasion.ground = ground as MatchOccasion.Ground
+		config.occasion.ground = weather % MatchOccasion.Ground.size() as MatchOccasion.Ground
+		config.occasion.weather = weather as MatchOccasion.Weather
+		config.occasion.is_evening = weather % 2 == 1
 		_game.start_match(config)
 		await process_frame
 		await process_frame
@@ -83,7 +121,7 @@ func _check_changes_nothing() -> void:
 		for p in current_scene._all_players():
 			where.append(p.global_position)
 		places.append(where)
-	_check("a match is the same in every ground", places.all(
+	_check("a match is the same in every ground and weather", places.all(
 			func(where: PackedVector2Array) -> bool: return where == places[0]))
 
 

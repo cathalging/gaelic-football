@@ -56,6 +56,7 @@ const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 @onready var _crowd_audio: CrowdAudio = $CrowdAudio
 @onready var _audio: MatchAudio = $MatchAudio
 @onready var _crowd: Node2D = $Crowd
+@onready var _pitch: Node2D = $Pitch
 var _kick_preview := KickPreview.new()
 var _place_guides: Array[PlaceGuide] = []   # one for each of _own_player_seats()
 
@@ -272,6 +273,7 @@ func _ready() -> void:
 	_crowd_audio.follow(_ball)
 	if cfg.occasion != null:
 		_crowd_audio.fill(cfg.occasion)
+		_pitch.add_sibling(MatchWeather.new(cfg.occasion, _pitch, _crowd))
 		_hud.show_occasion(cfg.occasion)
 
 	_usual_zoom = _camera.zoom.x

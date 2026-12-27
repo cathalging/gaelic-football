@@ -688,6 +688,10 @@ tunables, with their home file:
   lays out each size of ground as data, `crowd.gd` builds it and `GroundOutside` paints what lies beyond. The
   stands are empty until `crowd.dress()` is called. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
+- **Weather.** `WeatherRules` picks it by country and month, and `MatchWeather` shows it: the light on the grass and
+  stands, shadows (`CastShadow`), rain, fog, frost, floodlights and their sounds. It changes only how a match looks and
+  sounds. Never tint the players, ball or goals, and keep whatever is drawn over them thin. The wind that moves the
+  ball is the match's own (`_setup_wind()`).
 - **Kick preview.** `KickForecast` (`systems/match/kick_forecast.gd`) steps the ball ahead
   with `BallPhysics`, and `KickPreview` (`scenes/match/kick_preview.gd`) draws it. The kick
   comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.
