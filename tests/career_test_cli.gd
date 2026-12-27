@@ -66,6 +66,10 @@ func _test_old_saves() -> void:
 	_check(career != null and career.current_round == 13 and career.managed_club.aim_championship > 0
 			and career.managed_club.board_confidence == Finance.START_CONFIDENCE
 			and career.managed_club.reputation > 0, "a version 4 county gets a board")
+	var left := 0
+	for club in career.clubs:
+		left += club.squad.filter(func(p: PlayerData) -> bool: return p.foot == PlayerData.Foot.LEFT).size()
+	_check(left > 0, "players in an old save get a stronger foot")
 	_play_season(career)
 
 

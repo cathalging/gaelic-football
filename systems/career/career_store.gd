@@ -12,7 +12,7 @@ extends RefCounted
 ## has the field names of each type once, and then the values of every object in that order.
 
 ## Raise this, and add a step to CareerUpgrade, when old saves need changing.
-const VERSION := 6
+const VERSION := 7
 const _REF := "$ref"
 const _NATIVE := "$native"
 

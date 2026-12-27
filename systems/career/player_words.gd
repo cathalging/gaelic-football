@@ -36,10 +36,14 @@ static func status(p: PlayerData) -> String:
 	return ""
 
 
+static func foot(p: PlayerData) -> String:
+	return ["right-footed", "left-footed", "two-footed"][p.foot]
+
+
 ## A few lines about a player, for beside a list.
 static func summary(p: PlayerData, season: int) -> String:
 	var lines: Array[String] = [
-		"%s, age %d, %s" % [ROLE_NAMES[p.position], p.age, p.nationality],
+		"%s, age %d, %s, %s" % [ROLE_NAMES[p.position], p.age, p.nationality, foot(p)],
 		"Pace %d   Passing %d   Shooting %d" % [p.pace, p.passing, p.shooting],
 		"Tackling %d   Stamina %d   %s" % [p.tackling, p.stamina, promise(p)],
 	]
@@ -96,8 +100,8 @@ static func scouted_summary(career: Career, p: PlayerData, home: ClubData) -> St
 			if p.wage > 0 else ("Plays for %s" % home.club_name if home != null else "Without a club")
 	if p.injury_weeks > 0:
 		last += ", out %d wk" % p.injury_weeks
-	return "%s, age %d, %s\n%s   %s\n%s   %s\n%s   %s\n%s" % ([ROLE_NAMES[p.position], p.age,
-			p.nationality] + words + [last])
+	return "%s, age %d, %s, %s\n%s   %s\n%s   %s\n%s   %s\n%s" % ([ROLE_NAMES[p.position], p.age,
+			p.nationality, foot(p)] + words + [last])
 
 
 ## How much better they could get. Never say the number.

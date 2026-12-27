@@ -17,8 +17,8 @@ const C_RING := Color(1.0, 0.85, 0.2)
 
 ## Drills in the order they are best learnt.
 var drills: Array[Drill] = [
-	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.goals(), ShootingDrill.two_points(),
-	SetPieceDrill.free_kick(), SoloGoDrill.new(),
+	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.curler(), ShootingDrill.goals(),
+	ShootingDrill.two_points(), SetPieceDrill.free_kick(), SoloGoDrill.new(),
 	PenaltyDrill.taking(),
 	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
 	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
