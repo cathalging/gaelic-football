@@ -153,7 +153,7 @@ func _check_playing() -> void:
 			team_gets[0] += 1)
 	var only_own := true
 	var held := 0.0
-	for i in 60 * 100:
+	for i in 60 * 240:   # any shorter and it is down to luck
 		await physics_frame
 		only_own = only_own and seat.controlled == own and scene._all_players().filter(
 				func(p: AIPlayer) -> bool: return p.is_human_controlled).size() == 1
