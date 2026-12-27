@@ -8,9 +8,9 @@
 | Dash         | Shift             | Right trigger               | Short burst for any player you control; weaker when their stamina bar is low |
 | Aim          | Mouse position    | Player's facing direction   | No named action — read directly              |
 | Pass (hand)  | Left click (tap)  | A (tap)                     | Quick punch pass in aim direction            |
-| Pass (kick)  | Left click (double-tap, hold 2nd) | A (double-tap, hold 2nd) | Charged kick pass; power from the second hold |
-| Shoot (point)| Right click (tap or hold) | B (tap or hold)             | Over the bar; longer hold = more power       |
-| Shoot (goal) | Right click (double-tap, hold 2nd) | B (double-tap, hold 2nd) | Drive at the goal; power from the second hold |
+| Pass (kick)  | Left click (hold) | A (hold)                    | Charged kick pass; longer hold = farther     |
+| Shoot (point)| Right click (tap or hold) | B (tap or hold)     | Over the bar; longer hold = more power       |
+| Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
 | Solo         | C                 | X                           | Toe-tap — resets 4-step counter (unlimited)  |
 | Bounce       | V                 | Y                           | Bounce — resets 4-step counter (once/possession) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
@@ -31,10 +31,12 @@ short blue arc shows who you're containing. Shepherd them away from goal and ont
 weak side, then press **Tackle** when they glow. Only a tackle from the front or side can win
 the ball cleanly. Defending is about position, not pace.
 
-### Tap, double-tap and hold
-A second press of `pass` or `shoot` within **0.28 s** of releasing the first counts as a
-double-tap. Holding the first press past 0.28 s commits to a hand pass or a point attempt.
-Power reaches full after a **0.8 s** hold.
+### Tap and hold
+Let go of `pass` within **0.18 s** and it is a hand pass, which goes at once. Hold it longer and it
+is a kick. Power reaches full after a **1.1 s** hold, for kick passes and shots.
+
+Going for goal and tackling are the same button on a controller. For the first 0.4 s after you get
+the ball it does nothing, so a late tackle press never kicks the ball away.
 
 ### Kick or hand pass?
 The power bar has three stages, for shots and kick passes:

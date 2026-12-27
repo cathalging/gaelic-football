@@ -106,7 +106,7 @@ func _check_mistakes() -> void:
 	_check("running with no solo gives too many steps", await _attempt(&"carry", func(_d: RefCounted) -> void:
 		_steer(Vector2.RIGHT)) == 0)
 	_check("a kick isn't a hand pass", await _attempt(&"hand_pass", func(_d: RefCounted) -> void:
-		_double_hold(JOY_BUTTON_A, 0.5)) == 0)
+		_hold_for(JOY_BUTTON_A, 0.5)) == 0)
 	_check("a hand pass isn't a kick", await _attempt(&"kick_pass", func(_d: RefCounted) -> void:
 		_hold(JOY_BUTTON_A, _frame > 5 and _frame < 9)) == 0)
 	_check("the match goes on as usual", Engine.time_scale == 1.0 and _ground._play_state == 0)
@@ -173,22 +173,22 @@ func _play(d: RefCounted) -> void:
 			var far := me.global_position.distance_to(target)
 			_steer(me.global_position.direction_to(target) if t < 6 else Vector2.ZERO)
 			if d.id == &"two_points":
-				_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(48 * ShotRules.TWO_POWER))
+				_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(66 * ShotRules.TWO_POWER))
 			elif d.id == &"points":
-				_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(48 * AIBrain.point_power(far)))
+				_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(66 * AIBrain.point_power(far)))
 			else:
 				var power := BallPhysics.kick_pass_power_for_distance(far) if d.id == &"kick_pass" else 0.68
-				_double_hold(JOY_BUTTON_A if d.id == &"kick_pass" else JOY_BUTTON_B, power, t)
+				_hold_for(JOY_BUTTON_A if d.id == &"kick_pass" else JOY_BUTTON_RIGHT_SHOULDER, power, t)
 		&"carry":
 			_steer(me.global_position.direction_to(d._ring))
 			_hold(JOY_BUTTON_X if me.has_bounced else JOY_BUTTON_Y, me.steps_taken > 3.0)
 		&"free":
 			var far := me.global_position.distance_to(Vector2(900.0, 0.0))
 			_steer(me.global_position.direction_to(Vector2(900.0, 0.0)) if t < 12 else Vector2.ZERO)
-			_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(48 * AIBrain.point_power(far)))
+			_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(66 * AIBrain.point_power(far)))
 		&"penalty":
 			_steer(me.global_position.direction_to(Vector2(900.0, 42.0)) if t < 60 else Vector2.ZERO)
-			_hold(JOY_BUTTON_B, t > 80 and t < 80 + 33)
+			_hold(JOY_BUTTON_B, t > 80 and t < 80 + 45)
 		&"save":
 			# Somebody who sees the taker turn, a quarter of a second late.
 			var duel: PenaltyDuel = _ground._penalty_duel
@@ -222,7 +222,7 @@ func _play(d: RefCounted) -> void:
 			var on: AIPlayer = _ground._slots[0].controlled
 			var goal := Vector2(900.0, 0.0)
 			_steer(on.global_position.direction_to(goal))
-			_hold(JOY_BUTTON_B, on.is_carrying and t % 60 < int(48 * AIBrain.point_power(on.global_position.distance_to(goal))))
+			_hold(JOY_BUTTON_B, on.is_carrying and t % 60 < int(66 * AIBrain.point_power(on.global_position.distance_to(goal))))
 		&"defend":
 			var on: AIPlayer = _ground._slots[0].controlled
 			var foe: AIPlayer = ball.carrier
@@ -251,14 +251,14 @@ func _play_kickout(keeper: AIPlayer, ball: Ball) -> void:
 		return
 	var spot := keeper._pass_spot(_target)
 	_steer(keeper.global_position.direction_to(spot))
-	_double_hold(JOY_BUTTON_A, BallPhysics.kick_pass_power_for_distance(keeper.global_position.distance_to(spot)),
+	_hold_for(JOY_BUTTON_A, BallPhysics.kick_pass_power_for_distance(keeper.global_position.distance_to(spot)),
 			_frame - _kick_from + 18)
 
 
-## Tap `button`, then press it again and hold it for `power`.
-func _double_hold(button: JoyButton, power: float, t := _frame) -> void:
+## Hold `button` for `power`.
+func _hold_for(button: JoyButton, power: float, t := _frame) -> void:
 	var from := 30
-	_hold(button, (t > 20 and t < 24) or (t >= from and t < from + int(ceilf(48.0 * power))))
+	_hold(button, t >= from and t < from + ceili(66.0 * power))
 
 
 func _steer(way: Vector2) -> void:

@@ -335,7 +335,7 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 		ai.is_carrying = i == now.carrier
 		ai.show_marks(now.marks[i])
 		ai.ring_fill   = now.ring_fill
-		if ai._stun_timer > 0.0 and ai._pass_phase + ai._shoot_phase != 0:
+		if ai._stun_timer > 0.0 and ai.is_winding_up():
 			ai.cancel_windup()
 		var pose := now.poses[i] if now.poses[i] >> 7 < PlayerFrames.ANIMATIONS.size() else 0
 		if ai == _own:

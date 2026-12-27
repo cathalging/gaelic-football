@@ -9,8 +9,9 @@ extends RefCounted
 
 enum Stage { SAFE, RISKY, WILD }
 
-## Seconds the button is held for full power. The AI takes the same time over its kicks.
-const FULL_CHARGE_TIME := 0.8
+## Seconds the button is held for full power. The AI takes the same time over its kicks. Slow
+## enough that a kick with somebody close is a risk, which a hand pass isn't.
+const FULL_CHARGE_TIME := 1.1
 
 ## Power (0..1) at which the amber and the red begin.
 const RISKY_FROM := 0.70

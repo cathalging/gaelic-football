@@ -44,7 +44,7 @@ static func goals() -> ShootingDrill:
 	d.title = "Score a goal"
 	d.aim = "Beat the keeper"
 	d.how = [
-		"Tap {shoot}, then press it again straight away and hold. That keeps the ball low.",
+		"Hold {goal} to go for a goal. It keeps the ball low, where {shoot} lifts it over the bar.",
 		"Aim for the corner the keeper is farther from. They can only save what they can reach.",
 		"More power gives them less time, but stay out of the red.",
 	]
@@ -83,9 +83,9 @@ func on_score(by_us: bool, is_goal: bool) -> void:
 	elif is_goal == _for_goal:
 		ground.succeed("Goal!" if is_goal else "Two points!" if _for_two else "Over the bar!")
 	elif is_goal:
-		ground.try_again("A goal! Now one over the bar: hold {shoot} once")
+		ground.try_again("A goal! Now one over the bar: use {shoot}")
 	else:
-		ground.try_again("Over the bar. For a goal, tap {shoot}, then press and hold")
+		ground.try_again("Over the bar. For a goal, use {goal}")
 
 
 func on_gathered(by: AIPlayer) -> void:
