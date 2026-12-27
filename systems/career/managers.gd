@@ -9,7 +9,7 @@ extends RefCounted
 ## is_run_by_a_person(), never a comparison with Career.managed_club.
 
 const MOST := 8
-const LONGEST_NAME := 16
+const LONGEST_NAME := 24
 
 
 ## The manager of a club, or null if the computer runs it. Safe to ask about no club at all,

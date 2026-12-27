@@ -41,6 +41,7 @@ static func finish_week(career: Career) -> void:
 		CountyBoard.after_week(career)
 	if is_managed:
 		Managers.each_in_turn(career, func() -> void:
+			Bainisteoir.after_week(career)
 			JobRules.after_week(career, confidence[career.seat]))
 	else:
 		Managers.each_playing(career, PlayerLife.after_week.bind(career, appearances))

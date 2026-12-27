@@ -45,7 +45,8 @@ func _row(save: SaveSummary) -> Control:
 	elif save.player != "":
 		open.text = "%s\n%s, %s" % [save.player, save.club, save.progress]
 	else:
-		open.text = "%s\n%s, %s" % [save.club, WORLD_NAMES.get(save.world, ""), save.progress]
+		open.text = "%s\n%s, %s" % [save.club if save.manager == "" else "%s, %s" % [save.manager, save.club],
+				WORLD_NAMES.get(save.world, ""), save.progress]
 	open.pressed.connect(_on_open_pressed.bind(save.path, open))
 	row.add_child(open)
 	var delete := Button.new()

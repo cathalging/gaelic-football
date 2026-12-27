@@ -27,6 +27,7 @@ var _shown_career: Career = null
 	%TableButton: %TablePanel,
 	%ClubButton: %ClubPanel,
 	%FixturesButton: %FixturesPanel,
+	%BainisteoirButton: %BainisteoirPanel,
 	%ManagersButton: %ManagersPanel,
 	%StatsButton: %StatsPanel,
 }
@@ -50,6 +51,8 @@ func _ready() -> void:
 	%ManagersPanel.added.connect(CareerManager.add_manager)
 	%ManagersPanel.removed.connect(CareerManager.remove_manager)
 	%ManagersPanel.name_changed.connect(CareerManager.rename_manager)
+	%BainisteoirPanel.profile_saved.connect(CareerManager.set_profile)
+	%BainisteoirPanel.skill_chosen.connect(CareerManager.learn_skill)
 	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
 	%TacticsPanel.edited.connect(CareerManager.change_tactics)
@@ -125,7 +128,14 @@ func _refresh() -> void:
 
 func _show_heading(career: Career) -> void:
 	%ClubName.text = career.managed_club.club_name
-	var whose := "%s   " % Managers.name_of(career, career.seat) if CareerManager.is_shared() else ""
+	var profile := career.managers[career.seat].profile
+	%Portrait.visible = profile != null
+	if profile != null:
+		%Portrait.show_look(profile.look, Bainisteoir.kit(profile, career.managed_club))
+	var points := profile.points if profile != null else 0
+	%BainisteoirButton.text = "Bainisteoir (%d)" % points if points > 0 else "Bainisteoir"
+	var whose := "%s   " % Managers.name_of(career, career.seat) \
+			if CareerManager.is_shared() or profile != null else ""
 	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day), career.season,
 			LeagueRules.league_of(career, career.managed_club).league_name]
 
@@ -211,6 +221,7 @@ func _show_team(career: Career) -> void:
 	%ClubsPanel.show_career(career)
 	%ClubPanel.show_career(career)
 	_show_managers(career)
+	%BainisteoirPanel.show_career(career)
 	%BoardPanel.show_career(career)
 	_show_unread()
 

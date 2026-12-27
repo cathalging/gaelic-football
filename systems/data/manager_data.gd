@@ -5,6 +5,8 @@ class_name ManagerData
 
 ## What the others call them. "" in a career with one manager.
 @export var manager_name: String = ""
+## Who they are and what they are good at (see Bainisteoir). null until they have said.
+@export var profile: ManagerProfile = null
 ## In a Player Career, their own player and what is kept about them. null for a manager.
 @export var player: PlayerData = null
 @export var life: PlayerLifeData = null
@@ -24,3 +26,7 @@ class_name ManagerData
 @export var is_ready: bool = false
 ## What they have won, oldest first, e.g. "2027 Ireland Premier Division".
 @export var honours: Array[String] = []
+## Their matches, at every club.
+@export var won: int = 0
+@export var drawn: int = 0
+@export var lost: int = 0

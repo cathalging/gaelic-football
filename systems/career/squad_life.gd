@@ -98,6 +98,8 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 		var played := margins.has(club)
 		var margin: int = margins.get(club, 0)
 		var standard := _starting_standard(club)
+		var manager := Managers.of(career, club)
+		var lift := Bainisteoir.extra_morale(manager, career.current_round)
 		for i in club.squad.size():
 			var p := club.squad[i]
 			if county != null and p in county.squad:
@@ -113,10 +115,10 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			if Managers.owner_of(career, p) != null:
 				Managers.as_owner_of(career, p, PlayerLife.train.bind(career, minf(share, 1.0), rating))
 			else:
-				_train(club, p, minf(share, 1.0), season_weeks, rng)
-			_tire_and_recover(club, p, share, rng)
-			_mood(p, started, played, rating if share > 0.0 else 0.0, margin, standard)
-			_health(career, club, p, share, rng)
+				_train(club, manager, p, minf(share, 1.0), season_weeks, rng)
+			_tire_and_recover(club, manager, p, share, rng)
+			_mood(p, lift, started, played, rating if share > 0.0 else 0.0, margin, standard)
+			_health(career, club, manager, p, share, rng)
 	if not career.is_player_career():
 		Managers.each_in_turn(career, _hear_from_players.bind(career, counties_rng))
 
@@ -167,11 +169,12 @@ static func _margins(career: Career) -> Dictionary[ClubData, int]:
 	return out
 
 
-static func _train(club: ClubData, p: PlayerData, share: float, season_weeks: int,
-		rng: RandomNumberGenerator) -> void:
+static func _train(club: ClubData, manager: ManagerData, p: PlayerData, share: float,
+		season_weeks: int, rng: RandomNumberGenerator) -> void:
 	if p.injury_weeks > 0:
 		return
-	var rate := _IMPROVEMENT[club.training_intensity] * lerpf(0.88, 1.12, share)
+	var rate := _IMPROVEMENT[club.training_intensity] * lerpf(0.88, 1.12, share) \
+			* Bainisteoir.training_rate(manager, p)
 	var focus: Array = FOCUS_ATTRIBUTES[club.training_focus]
 	for attribute in PlayerFactory.ATTRIBUTES:
 		var weight := 1.0
@@ -180,23 +183,24 @@ static func _train(club: ClubData, p: PlayerData, share: float, season_weeks: in
 		PlayerGrowth.a_week_on(p, attribute, season_weeks, rate * weight, rng)
 
 
-static func _tire_and_recover(club: ClubData, p: PlayerData, share: float,
-		rng: RandomNumberGenerator) -> void:
+static func _tire_and_recover(club: ClubData, manager: ManagerData, p: PlayerData,
+		share: float, rng: RandomNumberGenerator) -> void:
 	var condition := p.condition - share * rng.randf_range(0.85, 1.15) \
 			* match_drain(p)
-	var recovery := _RECOVERY[club.training_intensity] - maxi(p.age - 30, 0) * 0.02
+	var recovery := _RECOVERY[club.training_intensity] - maxi(p.age - 30, 0) * 0.02 \
+			+ Bainisteoir.extra_recovery(manager)
 	p.condition = clampi(roundi(condition + (100.0 - condition) * recovery), 1, 100)
 
 
-## `rating` is how they played, out of ten, or 0 if they didn't.
-static func _mood(p: PlayerData, started: bool, played: bool, rating: float, margin: int,
-		standard: int) -> void:
+## `lift` is what their manager adds, and `rating` is how they played, out of ten, or 0 if they didn't.
+static func _mood(p: PlayerData, lift: int, started: bool, played: bool, rating: float,
+		margin: int, standard: int) -> void:
 	var target := float(_NEUTRAL)
 	if rating > 0.0:
 		target = clampf(_NEUTRAL + (rating - _USUAL_RATING) * _FORM_PER_MARK, 0.0, 100.0)
 	p.form = clampi(roundi(lerpf(p.form, target, 0.3)), 0, 100)
 
-	var morale := lerpf(p.morale, _NEUTRAL, 0.06)
+	var morale := lerpf(p.morale, _NEUTRAL, 0.06) + lift
 	if played:
 		morale += _WIN_MORALE if margin > 0 else (_LOSS_MORALE if margin < 0 else 0)
 	if started or p.injury_weeks > 0:
@@ -215,8 +219,8 @@ static func _mood(p: PlayerData, started: bool, played: bool, rating: float, mar
 	p.morale = clampi(roundi(morale), 0, 100)
 
 
-static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
-		rng: RandomNumberGenerator) -> void:
+static func _health(career: Career, club: ClubData, manager: ManagerData, p: PlayerData,
+		share: float, rng: RandomNumberGenerator) -> void:
 	if p.injury_weeks > 0:
 		p.injury_weeks -= 1
 		if p.injury_weeks == 0:
@@ -226,7 +230,8 @@ static func _health(career: Career, club: ClubData, p: PlayerData, share: float,
 		return
 	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
 	var chance := _MATCH_INJURY * share + _TRAINING_INJURY
-	if rng.randf() >= chance * tired * _INJURY_RATE[club.training_intensity]:
+	if rng.randf() >= chance * tired * _INJURY_RATE[club.training_intensity] \
+			* Bainisteoir.injury_rate(manager):
 		return
 	var injury := _pick_injury(rng)
 	p.injury = injury[0]
