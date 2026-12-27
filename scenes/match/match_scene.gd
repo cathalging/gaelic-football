@@ -239,6 +239,11 @@ func _ready() -> void:
 		_squads[_managed_team].has_assistant = false
 		if _both_managed:
 			_squads[1 - _managed_team].has_assistant = false
+	if not cfg.manager_peers.is_empty():   # each at their own computer
+		_both_managed = false
+		_managed_team = cfg.manager_peers.find(GameManager.match_line.me)
+		for squad in _squads:
+			squad.has_assistant = cfg.manager_peers[squad.team] == -1 or not cfg.slots_for_team(squad.team).is_empty()
 	_tactics_a = _difficulty.adjusted(_squads[0].tactics)
 	_tactics_b = _difficulty.adjusted(_squads[1].tactics)
 
@@ -400,6 +405,16 @@ func _set_speed(speed: int) -> void:
 	Engine.time_scale = speed
 	Engine.physics_ticks_per_second = PHYSICS_RATE * speed
 	Engine.max_physics_steps_per_frame = 8 * speed
+
+
+func _on_speed_chosen(speed: int) -> void:
+	_set_speed(speed)
+
+
+## The same when the speed was chosen at another computer.
+func show_speed(speed: int) -> void:
+	_set_speed(speed)
+	%WatchBar.show_speed(speed)
 
 
 func _physics_process(delta: float) -> void:
@@ -585,12 +600,18 @@ func _take_up_tactics() -> void:
 
 ## An order from the manager in the match menu (see MatchSquad).
 func _on_order_given(kind: String, numbers: Array[int]) -> void:
-	var squad := _squads[_managed_team]
-	var d := ManagerDecision.make(kind, _club_of(_managed_team), numbers)
+	give_order(_managed_team, kind, numbers)
+	_show_managed_team()
+
+
+## The same from the manager of either team, who may be at another computer.
+func give_order(team: int, kind: String, numbers: Array[int]) -> void:
+	var squad := _squads[team]
+	var d := ManagerDecision.make(kind, _club_of(team), numbers)
 	if not squad.order(d, _recorder.minute):
 		return
 	_recorder.report.orders.append(d)
-	if _managed_team == 0:
+	if team == 0:
 		_tactics_a = _difficulty.adjusted(squad.tactics)
 	else:
 		_tactics_b = _difficulty.adjusted(squad.tactics)
@@ -600,7 +621,6 @@ func _on_order_given(kind: String, numbers: Array[int]) -> void:
 	if _play_state == Play.SET_PIECE:
 		_make_changes()
 		_report()   # gives the new players a rating
-	_show_managed_team()
 
 
 ## The ball is dead: each team makes its changes.

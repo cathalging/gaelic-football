@@ -7,8 +7,13 @@ extends RefCounted
 ## It changes no career itself: CareerManager listens to the signals and does that.
 ##
 ## What is said, by the "is" of the message:
-##   guest to host: hello, take, decide, result, read, resync
-##   host to guest: lobby, no, career, decided, played, closing, progress
+##   guest to host: hello, take, decide, result, read, resync, meet, leave
+##   host to guest: lobby, no, career, decided, played, closing, progress, asked, off, start, gone
+##
+## A match played live (see Meetings) goes over the same connection. Everybody in it has a number:
+## 0 for the computer that runs it, then one for each of the others. When a guest runs it, the host
+## passes on what they say to each other, with the number of who said it or who it is for. What is
+## said is in MatchBroadcast.
 
 # For the host.
 signal guests_changed
@@ -22,6 +27,10 @@ signal result_sent(manager: ManagerData, home_id: int, away_id: int, result: Dic
 signal message_read(manager: ManagerData, message_id: int)
 signal career_wanted(peer: int)
 signal guest_left(manager: ManagerData)
+## A guest proposes a live match, or answers. `how` is what Meetings has them say.
+signal meeting_said(manager: ManagerData, how: String)
+## A live match that a guest was running is over, with or without a result.
+signal match_left(runner: ManagerData)
 
 # For a guest.
 signal lobby_opened(lobby: SessionLobby)
@@ -32,11 +41,15 @@ signal decided(seat: int, decision: ManagerDecision)
 signal match_played(seat: int, home_id: int, away_id: int, result: Dictionary)
 signal round_closing
 signal progress_made(progress: float)
+signal asked_to_meet(by: String, how: String)
+signal meeting_off(why: String)
+## A live match starts, which the line says whether to run or to show.
+signal match_started(config: MatchConfig, with: MatchLine)
 ## The connection is gone, and why.
 signal ended(why: String)
 
 ## Raise this when a message changes, so that two versions of the game don't misunderstand each other.
-const PROTOCOL := 4
+const PROTOCOL := 5
 const CODE_LENGTH := 6
 const _CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # none that look alike
 const _LONGEST_LIST := 512
@@ -51,6 +64,16 @@ var _link := CareerLink.new()
 var _my_code := ""
 var _players: Dictionary[int, ManagerData] = {}   # by peer; null = still choosing
 var _is_over := false
+var _tables: Array[Table] = []
+## For a guest in a live match.
+var _line: MatchLine = null
+
+
+## The computers in one live match, for the host: its peers by their number in the match. This
+## computer is peer 0.
+class Table:
+	var peers: Array[int] = []
+	var line: MatchLine = null   # if this computer is in it
 
 
 # ── Host ───────────────────────────────────────────────────────────────────────
@@ -60,6 +83,7 @@ func host(port: int = CareerLink.PORT) -> Error:
 	code = make_code()
 	_link.peer_left.connect(_on_guest_left)
 	_link.received.connect(_on_heard_from_guest)
+	_link.fast_received.connect(_on_fast_from_guest)
 	return _link.host(Managers.MOST, port)
 
 
@@ -154,6 +178,7 @@ func _tell_everyone(message: Dictionary, text: String = "") -> void:
 
 
 func _on_guest_left(peer: int) -> void:
+	_leave_table(peer)
 	var manager: ManagerData = _players.get(peer)
 	_players.erase(peer)
 	if manager != null:
@@ -191,6 +216,12 @@ func _on_heard_from_guest(peer: int, message: Dictionary, text: String) -> void:
 			message_read.emit(manager, _whole(message, "id"))
 		"resync":
 			career_wanted.emit(peer)
+		"meet":
+			meeting_said.emit(manager, str(message.get("how", "")))
+		"leave":
+			_leave_table(peer)
+		_:
+			_pass_on(peer, message, text)
 
 
 func _welcome(peer: int, message: Dictionary) -> void:
@@ -214,6 +245,7 @@ func join(address: String, with_code: String) -> Error:
 		_link.send(CareerLink.HOST, {"is": "hello", "protocol": PROTOCOL,
 				"version": CareerStore.VERSION, "code": _my_code}))
 	_link.received.connect(_on_heard_from_host)
+	_link.fast_received.connect(_on_fast_from_host)
 	_link.lost.connect(_end.bind("Lost the connection to the host.",
 			"Nobody answered at that address. Is the host sharing the career, and is the address right?"))
 	return _link.join(address)
@@ -273,6 +305,18 @@ func _on_heard_from_host(_peer: int, message: Dictionary, text: String) -> void:
 			round_closing.emit()
 		"progress":
 			progress_made.emit(float(str(message.get("progress", 0.0))))
+		"asked":
+			asked_to_meet.emit(str(message.get("by", "")), str(message.get("how", "")))
+		"off":
+			meeting_off.emit(str(message.get("why", "")))
+		"start":
+			_join_match(message, text)
+		"gone":
+			if _line != null:
+				_line.drop(_whole(message, "from"))
+		_:
+			if _line != null:
+				_line.heard.emit(maxi(_whole(message, "from"), MatchLine.HOST), message, text)
 
 
 ## `why_not` is for when there never was a connection.
@@ -280,6 +324,173 @@ func _end(why: String, why_not: String) -> void:
 	if not _is_over:
 		_is_over = true
 		ended.emit(why if _link.was_connected() else why_not)
+
+
+func say_to_meet(how: String) -> void:
+	_link.send(CareerLink.HOST, {"is": "meet", "how": how})
+
+
+func _join_match(message: Dictionary, text: String) -> void:
+	var config := CareerStore.unpack(text) as MatchConfig
+	var names: Variant = message.get("names")
+	var me := _whole(message, "me")
+	if config == null or not names is Array or me < 0 or me >= names.size():
+		return
+	var line: MatchLine
+	if me == MatchLine.HOST:   # what is said to one of the others goes by way of the host
+		line = MatchLine.new(func(number: int, what: Dictionary, long: String) -> void:
+				var addressed := what.duplicate()
+				addressed["to"] = number
+				_link.send(CareerLink.HOST, addressed, long),
+			func(number: int, data: PackedByteArray) -> void:
+				_link.send_fast(CareerLink.HOST, _numbered(data, number)),
+			_link.flush)
+		for i in range(1, names.size()):
+			line.others[i] = str(names[i])
+	else:
+		line = MatchLine.new(func(_number: int, what: Dictionary, long: String) -> void:
+				_link.send(CareerLink.HOST, what, long),
+			func(_number: int, data: PackedByteArray) -> void: _link.send_fast(CareerLink.HOST, data),
+			_link.flush)
+	line.me = me
+	line.my_name = str(names[me])
+	_line = line
+	match_started.emit(config, line)
+
+
+func _on_fast_from_host(_peer: int, data: PackedByteArray) -> void:
+	if _line == null:
+		return
+	if _line.is_host():
+		if not data.is_empty():
+			_line.fast_heard.emit(data[-1], data.slice(0, -1))
+	else:
+		_line.fast_heard.emit(MatchLine.HOST, data)
+
+
+# ── Live matches, for the host ─────────────────────────────────────────────────
+
+func ask_to_meet(manager: ManagerData, by: String, how: String) -> void:
+	_link.send(peer_of(manager), {"is": "asked", "by": by, "how": how})
+
+
+func tell_off(manager: ManagerData, why: String) -> void:
+	_link.send(peer_of(manager), {"is": "off", "why": why})
+
+
+## The computer a manager is at: 0 for this one, and otherwise a peer.
+func peer_of(manager: ManagerData) -> int:
+	var peer: Variant = _players.find_key(manager)
+	return peer if peer != null else 0
+
+
+## Start a live match between the computers of `peers`, the first of which runs it. The seats in
+## `config` have places in `peers` as their numbers. Returns the line for this computer if it is one of
+## them, else null.
+func start_match(config: MatchConfig, peers: Array[int], names: Array[String]) -> MatchLine:
+	var table := Table.new()
+	table.peers = peers.duplicate()
+	_tables = _tables.filter(func(t: Table) -> bool:   # what they were in before is over
+		return not t.peers.any(func(p: int) -> bool: return p in peers))
+	for number in peers.size():
+		if peers[number] != 0:
+			continue
+		table.line = MatchLine.new(func(to: int, what: Dictionary, long: String) -> void:
+				_link.send(table.peers[to], what, long),
+			func(to: int, data: PackedByteArray) -> void: _link.send_fast(table.peers[to], data),
+			_link.flush)
+		table.line.me = number
+		table.line.my_name = names[number]
+	if peers[0] == 0:
+		for number in range(1, peers.size()):
+			table.line.others[number] = names[number]
+	_tables.append(table)
+	return table.line
+
+
+## Send everybody else in a match that start_match() made to it.
+func tell_start(config: MatchConfig, peers: Array[int], names: Array[String]) -> void:
+	var text := CareerStore.pack(config)
+	for number in peers.size():
+		if peers[number] != 0:
+			_link.send(peers[number], {"is": "start", "me": number, "names": names}, text)
+
+
+## The match this computer was in is over, or was left.
+func close_match(line: MatchLine) -> void:
+	_tables = _tables.filter(func(t: Table) -> bool: return t.line != line)
+
+
+func _table_of(peer: int) -> Table:
+	for t in _tables:
+		if peer in t.peers:
+			return t
+	return null
+
+
+## Something said in a match goes to the scene here, or to the other computers in it.
+func _pass_on(peer: int, message: Dictionary, text: String) -> void:
+	var table := _table_of(peer)
+	if table == null:
+		return
+	var number := table.peers.find(peer)
+	if table.peers[0] == 0:
+		table.line.heard.emit(number, message, text)
+	elif number != 0:
+		message["from"] = number
+		_link.send(table.peers[0], message, text)
+	else:
+		var to := _whole(message, "to")
+		message.erase("to")
+		if to > 0 and to < table.peers.size() and table.peers[to] > 0:
+			_link.send(table.peers[to], message, text)
+		if message.get("is") == "over":
+			_close_table(table)
+
+
+func _on_fast_from_guest(peer: int, data: PackedByteArray) -> void:
+	var table := _table_of(peer)
+	if table == null or data.is_empty():
+		return
+	var number := table.peers.find(peer)
+	if table.peers[0] == 0:
+		table.line.fast_heard.emit(number, data)
+		return
+	if number != 0:
+		_link.send_fast(table.peers[0], _numbered(data, number))
+	elif data[-1] > 0 and data[-1] < table.peers.size() and table.peers[data[-1]] > 0:
+		_link.send_fast(table.peers[data[-1]], data.slice(0, -1))
+	_link.flush()
+
+
+## Somebody has left a match, or their computer has gone.
+func _leave_table(peer: int) -> void:
+	var table := _table_of(peer)
+	if table == null:
+		return
+	var number := table.peers.find(peer)
+	if number == 0:
+		for other in table.peers.slice(1):
+			if other > 0:
+				_link.send(other, {"is": "over"})
+		_close_table(table)
+		return
+	table.peers[number] = -1
+	if table.peers[0] == 0:
+		table.line.drop(number)
+	else:
+		_link.send(table.peers[0], {"is": "gone", "from": number})
+
+
+func _close_table(table: Table) -> void:
+	_tables.erase(table)
+	match_left.emit(_players.get(table.peers[0]))
+
+
+static func _numbered(data: PackedByteArray, number: int) -> PackedByteArray:
+	var out := data.duplicate()
+	out.append(number)
+	return out
 
 
 # ── Both ───────────────────────────────────────────────────────────────────────

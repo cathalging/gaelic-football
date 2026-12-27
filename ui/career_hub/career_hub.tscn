@@ -18,6 +18,7 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/bainisteoir_panel.tscn" id="bainisteoir"]
 [ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="look"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
+[ext_resource type="PackedScene" path="res://ui/invite_panel/invite_panel.tscn" id="invite"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
 [node name="CareerHub" type="Control"]
@@ -348,6 +349,11 @@ step = 0.001
 show_percentage = false
 
 [node name="Handover" parent="." instance=ExtResource("handover")]
+unique_name_in_owner = true
+layout_mode = 1
+visible = false
+
+[node name="InvitePanel" parent="." instance=ExtResource("invite")]
 unique_name_in_owner = true
 layout_mode = 1
 visible = false
