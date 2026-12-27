@@ -29,7 +29,7 @@ static func of(career: Career) -> SaveSummary:
 			return m.manager_name))
 	s.world = career.world
 	s.progress = "%d, %s, %s" % [career.season,
-			LeagueRules.league_of(career, career.managed_club).league_name,
+			LeagueRules.competition_name(career, career.managed_club),
 			"season over" if LeagueRules.is_season_over(career) \
 			else LeagueRules.round_name_in_text(career, career.current_round)]
 	return s
