@@ -49,13 +49,19 @@ static func rivalry_text(career: Career) -> String:
 			else "In matches you both played, it is %d all." % life.rival_won
 
 
+## Say goodbye to a friend who has left, and find somebody for each empty place. Call when squads have changed.
+static func catch_up(career: Career) -> void:
+	_say_goodbye(career)
+	settle(career)
+
+
 ## Find somebody for each place that is empty. Changes nothing if both are still at the club.
 static func settle(career: Career) -> void:
 	var life := career.player_life
 	if friend(career) == null:
 		var me := career.controlled_player
 		life.friend_id = _nearest(career, func(p: PlayerData) -> int:
-			return absi(p.age - me.age) * 100 + p.id % 100)
+			return absi(p.age - me.age) * 100 + p.id % 100 if p.id != life.rival_id else -1)
 		life.friendship = _START_FRIENDSHIP
 	if rival(career) == null:
 		_find_rival(career)
@@ -77,8 +83,7 @@ static func start_season(career: Career) -> void:
 ## What the week did for both. `appearances` has what everyone who played did, by player id.
 static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchStats],
 		rng: RandomNumberGenerator) -> void:
-	_say_goodbye(career)
-	settle(career)
+	catch_up(career)
 	var life := career.player_life
 	var p := career.controlled_player
 	if life.free_time == PlayerLife.FreeTime.TEAM:
@@ -136,7 +141,8 @@ static func _say_goodbye(career: Career) -> void:
 		var club := TransferRules.club_of(career, life.friend_id)
 		if them != null and club != null:
 			Inbox.post(career, Inbox.NEWS, "You and %s are at different clubs" % them.display_name,
-					"The two of you were inseparable, and now they are at %s. You will keep in touch, and there will be no favours when you meet on the pitch." % club.club_name)
+					"The two of you were inseparable, and now they are at %s and you are at %s. You will keep in touch, and there will be no favours when you meet on the pitch." % [
+					club.club_name, career.managed_club.club_name])
 		else:
 			Inbox.post(career, Inbox.NEWS, "Your best friend at the club is gone",
 					"The two of you were inseparable. The dressing room is quieter without them.")

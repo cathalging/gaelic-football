@@ -205,7 +205,7 @@ static func train(career: Career, share: float, rating: float) -> void:
 			closes = step[1]
 			break
 	var rate := _EFFORT_RATE[life.effort] * (1.0 + _COACH_RATE * life.helpers[Helper.COACH]) \
-			* PlayerBelongings.training_rate(life) \
+			* PlayerBelongings.training_rate(life) * PlayerSession.rate(career) \
 			* lerpf(0.7, 1.15, share)
 	for attribute in PlayerFactory.ATTRIBUTES:
 		var weight := 1.0

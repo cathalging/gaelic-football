@@ -474,6 +474,12 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
 - **Targets.** `MatchTargets` is what the manager asks for in the next match. It follows from the week and is never stored; the player
   picks how much to go for (`PlayerLifeData.aim`). `fill_in()` puts it on the seat, and the HUD counts it. Its amounts come
   from measured matches, so check them if the match balance changes. Instant results only have scores, so nothing else is judged there.
+- **People.** `PlayerCircle` gives them a friend and a rival at the club, who stay until somebody moves; call `catch_up()` when
+  squads have changed. Things that happen (`PlayerEvents.EVENTS`) are about those two, and `FROM` says who writes. A reporter's
+  question is one of those too: `Press` and its interviews are for managers.
+- **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
+- **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
+  tries and leaves `TrainingProgress` alone. Not offered while a career is shared between computers.
 - **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
   `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
 - **Decisions** are `PlayerDecisions` kinds, sent with `CareerManager.decide_as_player()`. `DecisionRules`

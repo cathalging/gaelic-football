@@ -12,6 +12,8 @@ const SET_HELPER := "set_helper"
 const SET_AIM := "set_aim"
 ## A PlayerBelongings.Thing.
 const BUY := "buy"
+## A training session is over, with this many good tries.
+const TRAIN := "train"
 ## Nothing with these.
 const ASK_FOR_GAMES := "ask_for_games"
 const ASK_FOR_LOAN := "ask_for_loan"
@@ -41,6 +43,8 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 				return false
 			life.aim = d.numbers[0]
 			return true
+		TRAIN:
+			return d.numbers.size() == 1 and PlayerSession.finish(career, d.numbers[0])
 		BUY:
 			return d.numbers.size() == 1 and PlayerBelongings.buy(life, d.numbers[0])
 		SET_HELPER:
@@ -109,19 +113,19 @@ static func _ask_for_games(career: Career) -> bool:
 	if career.managed_club.squad.find(p) < SquadRules.STARTERS:
 		p.trust = mini(p.trust + 1, 100)
 		Inbox.post(career, Inbox.NEWS, "A word with the manager",
-				"\"You're in the team. Keep doing what you're doing.\"")
+				"\"You're in the team. Keep doing what you're doing.\"", People.MANAGER)
 	elif short_by <= 3 and p.trust >= 40:
 		p.trust = mini(p.trust + 12, 100)
 		p.morale = mini(p.morale + 5, 100)
 		SquadRules.pick_best(career.managed_club)
 		Inbox.post(career, Inbox.NEWS, "The manager agrees",
-				"\"Fair enough. You'll get your chance. Take it.\"\n\n%s" % PlayerLife.selection_text(career))
+				"\"Fair enough. You'll get your chance. Take it.\"\n\n%s" % PlayerLife.selection_text(career), People.MANAGER)
 	else:
 		p.trust = maxi(p.trust - 4, 0)
 		p.morale = maxi(p.morale - 4, 0)
 		Inbox.post(career, Inbox.NEWS, "The manager says no", "\"%s\"" % (
 				"You're not ready yet. The others in your position are better than you are today." \
-				if short_by > 3 else "I need to see more from you first."))
+				if short_by > 3 else "I need to see more from you first."), People.MANAGER)
 	return true
 
 

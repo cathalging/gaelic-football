@@ -39,6 +39,7 @@ func _ready() -> void:
 	%HomePanel.reopen_requested.connect(CareerManager.reopen_turn)
 	%HomePanel.aim_chosen.connect(func(level: int) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.SET_AIM, [level]))
+	%HomePanel.session_requested.connect(CareerManager.start_session)
 	%HomePanel.skip_requested.connect(CareerManager.skip_to_match)
 	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
@@ -99,7 +100,8 @@ func _refresh() -> void:
 			Calendar.date_text(career, career.current_day), career.season]
 	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
 			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
-				return not m.is_ready and m != career.managers[career.seat]))
+				return not m.is_ready and m != career.managers[career.seat]),
+			not CareerManager.is_sharing() and not CareerManager.is_guest())
 	%TeamPanel.own_player = career.controlled_player
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
 	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %LifePanel, %HistoryPanel, %TablePanel,

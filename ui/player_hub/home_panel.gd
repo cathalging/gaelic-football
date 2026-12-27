@@ -9,6 +9,8 @@ signal next_season_requested
 signal skip_requested
 ## How much of the manager's target to go for, a MatchTargets.Level.
 signal aim_chosen(level: int)
+## This week's training session.
+signal session_requested
 ## The player's contract is up, and they want to see who will have them.
 signal offers_requested
 ## Someone who has finished wants to go back to their week.
@@ -27,9 +29,10 @@ func _ready() -> void:
 
 
 ## `can_kick_off` = the match can be played now, which in a shared career the last person in it does.
+## `can_practise` = the training ground can be opened from here.
 ## `can_hand_over` = somebody else at this computer still has something to do.
 func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
-		can_hand_over: bool = false) -> void:
+		can_hand_over: bool = false, can_practise: bool = false) -> void:
 	var club := SeriesRules.team_of(career)
 	var is_over := PlayerLife.is_over(career)
 	var must_choose := PlayerDeals.must_choose(career)
@@ -61,6 +64,11 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 	%Simulate.visible = can_go_on and not between_seasons
 	%Simulate.text = "Finish my week" if is_shared and not can_kick_off \
 			else "Simulate" if fixture != null else "Next week"
+	%Practise.visible = can_go_on and can_practise \
+			and (PlayerSession.can_train(career) or PlayerSession.has_trained(career))
+	%Practise.disabled = PlayerSession.has_trained(career)
+	%Practise.text = "Trained: %d of %d" % [career.player_life.session_score, PlayerSession.TRIES] \
+			if %Practise.disabled else "Go to training"
 	%NextSeason.visible = (can_go_on and between_seasons) or (is_over and Managers.is_shared(career) \
 			and (can_hand_over or not PlayerLife.is_everyone_over(career)))
 	%NextSeason.text = "Let the others play on" if is_over \
@@ -136,7 +144,7 @@ func _show_waiting(career: Career, fixture: FixtureData) -> void:
 		%Match.text = "Waiting for %s" % Managers.waiting_for(career)
 		%Detail.text = "" if fixture == null or not fixture.played else "%s %s %s" % [
 				fixture.home.club_name, LeagueRules.score_text(fixture), fixture.away.club_name]
-	for button: Button in [%Play, %NextSeason, %Choose, %Skip]:
+	for button: Button in [%Play, %NextSeason, %Choose, %Skip, %Practise]:
 		button.visible = false
 	%Simulate.visible = not is_retired
 	%Simulate.text = "Go back to my week"
@@ -259,6 +267,10 @@ func _on_simulate_pressed() -> void:
 
 func _on_skip_pressed() -> void:
 	skip_requested.emit()
+
+
+func _on_practise_pressed() -> void:
+	session_requested.emit()
 
 
 func _on_next_season_pressed() -> void:

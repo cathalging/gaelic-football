@@ -268,6 +268,21 @@ func _managed_side() -> int:
 	return 0 if _playing.home == SeriesRules.team_of(active_career) else 1
 
 
+## Go to the training ground for this week's session in a Player Career.
+func start_session() -> void:
+	if PlayerSession.can_train(active_career):
+		pause_background()
+		GameManager.open_session(PlayerSession.drill(active_career), active_career.controlled_player,
+				active_career.managed_club)
+
+
+## Back from the training ground, with this many good tries, or -1 if they never started.
+func finish_session(score: int) -> void:
+	if score >= 0:
+		decide_as_player(PlayerDecisions.TRAIN, [score])
+	GameManager.open_career_hub()
+
+
 ## In a Player Career with one person, go through weeks without a match for them, until there is
 ## one, they are asked something, or the season is over.
 func skip_to_match() -> void:

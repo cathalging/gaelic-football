@@ -98,7 +98,7 @@ static func _settle(career: Career, p: PlayerData, province: String) -> void:
 	PlayerCircle.settle(career)
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,
 			"You have signed your first contract: %s a week until %d.\n\n%s Play well and the manager will trust you with more. Good matches also raise how good you can become, and training gets you there.\n\nPlan how you train and rest on the Your week screen. It carries on from week to week until you change it." % [
-			PlayerMarket.money_text(p.wage), p.contract_until, PlayerLife.selection_text(career)])
+			PlayerMarket.money_text(p.wage), p.contract_until, PlayerLife.selection_text(career)], People.MANAGER)
 
 
 ## The player alone, with no club.

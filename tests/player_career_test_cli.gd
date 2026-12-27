@@ -38,6 +38,9 @@ func _play_career(plan: Array, career_seed: int, seasons: int) -> void:
 	_check(not _decide(career, DecisionRules.PICK_BEST), "a player can't pick the team")
 	_check(not _decide(career, PlayerDecisions.PLAN_WEEK, [9, 0, 0]), "nonsense is refused")
 	_check(_decide(career, PlayerDecisions.PLAN_WEEK, [0, plan[3], 0]), "a week can be planned")
+	_check(not _decide(career, PlayerDecisions.TRAIN, [PlayerSession.TRIES + 1])
+			and _decide(career, PlayerDecisions.TRAIN, [PlayerSession.TRIES])
+			and not _decide(career, PlayerDecisions.TRAIN, [1]), "one training session a week")
 	var answers := {}
 	while true:
 		while not LeagueRules.is_season_over(career):
@@ -61,6 +64,7 @@ func _play_career(plan: Array, career_seed: int, seasons: int) -> void:
 	for r in career.player_life.records:
 		matches += r.appearances
 	_check(PlayerLife.totals(career).appearances == matches, "every match counts towards the totals")
+	print("owns %s, best friends with %s" % [career.player_life.owned, PlayerCircle.friendship_text(career.player_life.friendship)])
 	print("messages answered: %s" % answers)
 
 
@@ -74,6 +78,7 @@ func _decide_things(career: Career, plan: Array, answers: Dictionary) -> void:
 		if not Inbox.can_answer(m):
 			continue
 		var choice := (m.id * 7) % m.choices.size()
+		_check(m.sender != "" or m.kind != Inbox.LIFE or m.event not in PlayerEvents.FROM, "%s is signed" % m.event)
 		if m.kind == Inbox.OWN_CONTRACT:
 			choice = m.id % 2
 		elif m.kind == Inbox.TRANSFER_OFFER:
@@ -84,6 +89,12 @@ func _decide_things(career: Career, plan: Array, answers: Dictionary) -> void:
 		answers[m.kind] = answers.get(m.kind, 0) + 1
 	_check(not PlayerDeals.must_choose(career), "nothing left to choose")
 	var life := career.player_life
+	_decide(career, PlayerDecisions.SET_AIM, [career.current_round % 3])
+	for thing in PlayerBelongings.PRICES.size():
+		var before := life.savings
+		if before > PlayerBelongings.PRICES[thing] * 1.5 and thing not in life.owned:
+			_check(_decide(career, PlayerDecisions.BUY, [thing]) and life.savings < before
+					and not _decide(career, PlayerDecisions.BUY, [thing]), "a thing is bought once, for money")
 	for helper in 3:
 		var next := life.helpers[helper] + 1
 		if next < PlayerLife.HELPER_COST.size() \
@@ -105,6 +116,10 @@ func _check_player(career: Career) -> void:
 	_check(p in career.managed_club.squad, "the player is at the club the career follows")
 	var clubs := career.clubs.filter(func(c: ClubData) -> bool: return p in c.squad)
 	_check(clubs.size() == 1 and p not in career.free_agents, "and at no other")
+	var life := career.player_life
+	if career.current_round > 1:
+		_check(PlayerCircle.friend(career) != null and PlayerCircle.rival(career) != null
+				and life.friend_id != life.rival_id, "and a friend and a rival there")
 	_check(p.contract_until >= career.season and p.wage > 0, "and has a contract")
 	_check(career.managed_club.squad.size() <= TransferRules.MOST_PLAYERS + 1, "in a squad of ordinary size")
 	_check(p.injury_weeks == 0 or career.managed_club.squad.find(p) >= SquadRules.STARTERS,
@@ -137,10 +152,10 @@ func _check_series(career: Career) -> void:
 func _report(career: Career) -> void:
 	var r: PlayerCareerRecord = career.player_life.records[-1]
 	var p := career.controlled_player
-	print("%d age %d rated %d (could be %d), %s %s: %d apps %d-%02d %.2f, caps %d, trust %d fame %d, %s a week, %s saved. %s" % [
+	print("%d age %d rated %d (could be %d), %s %s: %d apps %d-%02d %.2f, caps %d, trust %d fame %d, %d targets met, rival %d-%d, %s a week, %s saved. %s" % [
 			r.season, p.age, r.rating, p.potential, r.club_name, PlayerWords.ordinal(r.league_position),
 			r.appearances, r.goals, r.points, r.average, r.caps, p.trust, career.player_life.fame,
-			PlayerMarket.money_text(p.wage), PlayerMarket.money_text(career.player_life.savings),
+			r.targets_met, career.player_life.rival_won, career.player_life.rival_lost, PlayerMarket.money_text(p.wage), PlayerMarket.money_text(career.player_life.savings),
 			", ".join(r.honours)])
 
 

@@ -109,7 +109,7 @@ static func _look_for_bids(career: Career, tick: String) -> void:
 	if p.trust >= _WONT_SELL and not life.wants_move and rng.randf() < 0.6:
 		Inbox.post(career, Inbox.NEWS, "%s bid for you" % buyer.club_name,
 				"%s offered %s for you, and %s turned it down. The manager won't hear of losing you.\n\nIf you want to go, you can ask to leave on the You screen." % [
-				buyer.club_name, PlayerMarket.money_text(price), own.club_name])
+				buyer.club_name, PlayerMarket.money_text(price), own.club_name], People.CHAIR)
 		life.fame = mini(life.fame + 1, 100)
 		return
 	var wage := _wage_at(career, buyer, 3)
@@ -118,7 +118,7 @@ static func _look_for_bids(career: Career, tick: String) -> void:
 			"%s have agreed a fee of %s with %s, so it is up to you.\n\n%s\n\nYou are on %s a week until %d now. The offer stands until the next match." % [
 			buyer.club_name, PlayerMarket.money_text(price), own.club_name,
 			_describe(career, buyer, wage, until), PlayerMarket.money_text(p.wage), p.contract_until],
-			["Join %s" % buyer.club_name, "Ask for more", "Stay at %s" % own.club_name], 1)
+			["Join %s" % buyer.club_name, "Ask for more", "Stay at %s" % own.club_name], 1, People.CHAIR)
 	m.club_id = buyer.id
 	m.amount = wage
 	m.until = until
@@ -177,14 +177,14 @@ static func _offer_new_contract(career: Career) -> void:
 	if p.trust < _KEEPS_FROM:
 		if week == _RENEWAL_WEEKS[-1]:
 			Inbox.post(career, Inbox.NEWS, "No new contract",
-					"%s won't be keeping you when your contract runs out. Other clubs will be in touch at the end of the season." % club.club_name)
+					"%s won't be keeping you when your contract runs out. Other clubs will be in touch at the end of the season." % club.club_name, People.CHAIR)
 		return
 	var until := career.season + (3 if p.age < 30 else 2)
 	var wage := maxi(_wage_at(career, club, until - career.season), PlayerMarket.rounded(p.wage * 0.8))
 	var m := Inbox.ask(career, Inbox.OWN_CONTRACT, "%s offer you a new contract" % club.club_name,
 			"The club offers %s a week until %d. You are on %s until %d now.\n\nYou could hold out for more, but clubs don't always come back." % [
 			PlayerMarket.money_text(wage), until, PlayerMarket.money_text(p.wage), p.contract_until],
-			["Sign it", "Ask for more", "Turn it down"], 3)
+			["Sign it", "Ask for more", "Turn it down"], 3, People.CHAIR)
 	m.player_id = p.id
 	m.club_id = club.id
 	m.amount = wage
@@ -318,13 +318,14 @@ static func _sign(career: Career, club: ClubData, wage: int, until: int, fee: in
 		Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,
 				"You have signed until %d for %s a week. %s\n\nThe club aims to %s." % [until,
 				PlayerMarket.money_text(wage), PlayerLife.selection_text(career),
-				Finance.aim_text(club).to_lower()])
+				Finance.aim_text(club).to_lower()], People.MANAGER)
 
 
 ## Settle in at another club: the manager there has no opinion of them yet.
 static func _arrive(career: Career, club: ClubData) -> void:
 	career.managed_club = club
 	career.controlled_player.trust = 50
+	PlayerCircle.catch_up(career)
 	career.player_life.talk_wait = 0
 	for m in career.inbox:   # matters for the old club
 		if Inbox.can_answer(m):
@@ -352,7 +353,7 @@ static func go_on_loan(career: Career) -> bool:
 	SquadRules.pick_best(club)
 	Inbox.post(career, Inbox.NEWS, "On loan at %s" % club.club_name,
 			"You will play for %s until the end of the season, and then go back to %s. %s" % [
-			club.club_name, old.club_name, PlayerLife.selection_text(career)])
+			club.club_name, old.club_name, PlayerLife.selection_text(career)], People.MANAGER)
 	return true
 
 
