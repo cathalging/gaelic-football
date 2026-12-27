@@ -99,6 +99,9 @@ func _check_settings_screen() -> void:
 	_check("the slider follows the mouse", volume.selected in [4, 5, 6])
 	await _pad(JOY_BUTTON_B)
 	_check("B goes back to the main menu", current_scene.name == "MainMenu")
+	var dead := current_scene.get_node("%PlayerCareerButton").get_parent().get_children().filter(
+			func(n: Node) -> bool: return n is Button and (n.disabled or n.focus_mode == Control.FOCUS_NONE))
+	_check("every main menu button works", dead.is_empty())
 	_finished += 1
 
 
