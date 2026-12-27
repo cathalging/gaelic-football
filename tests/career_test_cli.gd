@@ -120,8 +120,20 @@ func _test_squad_life() -> void:
 			and p.promised_starts > 0 and p.morale > 50, "a promise lifts a player")
 	_check(not DecisionRules.apply(career, ManagerDecision.make(DecisionRules.ANSWER, club, [m.id, 1])),
 			"a message is answered once")
+	var weeks := p.promise_weeks
+	SquadLife.after_week(career)
+	_check(p.promise_weeks == weeks, "a week without a match doesn't count against a promise")
+	for f in career.fixtures:
+		if f.round_number == career.current_round:
+			f.played = true
+			f.result = {"home_score": {"goals": 0, "points": 9}, "away_score": {"goals": 0, "points": 9}}
+	p.injury_weeks = 2
+	SquadLife.after_week(career)
+	_check(p.promise_weeks == weeks, "nor does a week they are injured")
+	p.injury_weeks = 0
 	for _week in SquadLife.PROMISE_WEEKS:
 		SquadLife.after_week(career)
+		p.injury_weeks = 0
 	_check(p.morale < 50 and p.promise_weeks == 0, "a broken promise hurts")
 
 	_check(_growth(SquadLife.Intensity.HARD) > _growth(SquadLife.Intensity.LIGHT),

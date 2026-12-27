@@ -9,8 +9,8 @@ extends RefCounted
 signal heard(peer: int, message: Dictionary, text: String)
 ## Only worth having now; see CareerLink.send_fast().
 signal fast_heard(peer: int, data: PackedByteArray)
-## Somebody's computer has gone from the match.
-signal dropped(peer: int)
+## Somebody's computer, and their name, has gone from the match.
+signal dropped(peer: int, called: String)
 ## The host has gone, and why.
 signal lost(why: String)
 
@@ -19,6 +19,8 @@ const HOST := 0
 
 ## Which one this computer is, as in MatchPlayerSlot.peer.
 var me := HOST
+## The name of the person here, where it is known.
+var my_name := ""
 ## The names of the people at the other computers, by peer. Only the host has it.
 var others: Dictionary[int, String] = {}
 
@@ -63,5 +65,7 @@ func flush() -> void:
 
 ## For the session: a guest has gone.
 func drop(peer: int) -> void:
-	if others.erase(peer):
-		dropped.emit(peer)
+	if others.has(peer):
+		var called := others[peer]
+		others.erase(peer)
+		dropped.emit(peer, called)

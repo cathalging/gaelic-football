@@ -96,6 +96,7 @@ func make_match() -> MatchConfig:
 		seat.any_device = true
 		config.slots.append(seat)
 	line = _make_line(MatchLine.HOST)
+	line.my_name = people[me].called
 	for p in people:
 		if p.peer != MatchLine.HOST:
 			line.others[p.peer] = p.called
