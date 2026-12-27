@@ -17,6 +17,7 @@ func _init() -> void:
 	_check_problems()
 	_check_duties()
 	_check_saving()
+	_check_halves()
 	print("Formation checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -56,6 +57,24 @@ func _check_presets() -> void:
 			_check("%s v %d: everyone has their own opponent" % [name, b],
 					used.size() == 14 and both_ways)
 		_check_plays(name, t)
+
+
+## Three outfielders stay in each half, whoever leaves them short.
+func _check_halves() -> void:
+	var progress := PackedFloat32Array([-850.0, -500.0, -500.0, -500.0, -300.0, -300.0, -300.0, -90.0, -20.0,
+			-60.0, -200.0, 200.0, 300.0, 400.0, -50.0])
+	var is_busy := PackedByteArray()
+	is_busy.resize(15)
+	var orders := HalfwayRule.orders(progress, is_busy)
+	_check("the last three up the pitch stay there", orders[11] == 1 and orders[12] == 1 and orders[13] == 1
+			and orders.count(0) == 12)
+	progress[12] = -10.0   # a person has brought them back over halfway
+	is_busy[12] = 1
+	orders = HalfwayRule.orders(progress, is_busy)
+	_check("if one leaves, the nearest goes up instead", orders[8] == 1 and orders[12] == 0 and orders.count(1) == 3)
+	var goes := HalfwayRule.keep(Vector2(120.0, 50.0), 1, -1.0)
+	_check("and is sent just over halfway", goes == Vector2(-HalfwayRule.MARGIN, 50.0)
+			and HalfwayRule.keep(Vector2(-120.0, 50.0), 1, -1.0) == Vector2(-120.0, 50.0))
 
 
 ## Players stay on the pitch and the match goes on.
