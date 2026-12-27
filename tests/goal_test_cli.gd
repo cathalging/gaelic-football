@@ -31,8 +31,19 @@ func _run() -> void:
 	await _check_two_points()
 	await _check_keeper()
 	await _check_closed_down()
+	_check_goals_in_a_match()
 	print("Goal checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## Computer teams go for goal often enough. Four or five a match is usual, and a change to passing or
+## tackling once left hardly any without a check failing.
+func _check_goals_in_a_match() -> void:
+	var goals := 0
+	for number in 4:
+		var result := MatchRunner.simulate(ClubData.new(), ClubData.new(), 1 + number)
+		goals += result["home_score"]["goals"] + result["away_score"]["goals"]
+	_check("computer teams score goals (%d in 4 matches)" % goals, goals >= 8 and goals <= 40)
 
 
 ## The goals are depth-sorted with everything that moves, and a ball changes sides of a post

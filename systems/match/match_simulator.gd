@@ -21,8 +21,8 @@ extends RefCounted
 
 # ── Match shape ────────────────────────────────────────────────────────────────--
 ## Attacks each team mounts across the match. Drives the scoreline's overall volume;
-## 40 gives even teams about 21 points each, as MatchRunner does.
-const ATTACKS_PER_TEAM := 40
+## 30 gives even teams about 16 points each, as MatchRunner does.
+const ATTACKS_PER_TEAM := 30
 ## Game-minutes the match spans, for stamping events on a timeline (two halves of 30).
 const MATCH_MINUTES := 60
 
@@ -31,7 +31,7 @@ const MATCH_MINUTES := 60
 const BASE_SHOT_CHANCE := 0.55
 const DOM_SHOT_SWING   := 0.9
 ## Of shots taken, the share gone for goal rather than a point (the rest are points).
-const GOAL_ATTEMPT_RATE := 0.22
+const GOAL_ATTEMPT_RATE := 0.29
 ## … and the share gone for two points, from outside the arc.
 const TWO_ATTEMPT_RATE := 0.08
 ## Base conversion of a point attempt / a goal attempt, plus the dominance swing.

@@ -292,6 +292,7 @@ func _test_jobs() -> void:
 	while not LeagueRules.is_season_over(career):
 		career.managed_club.board_confidence = 70
 		WeekRules.finish_week(career)
+	career.managed_club.board_confidence = 95   # enough even if the club missed its aim
 	career.manager_standing = 95
 	CareerFactory.start_next_season(career)
 	_check(career.history[-1].managed_club == career.managed_club, "the club is in the record")

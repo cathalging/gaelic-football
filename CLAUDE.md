@@ -671,6 +671,9 @@ tunables, with their home file:
   difficulty settings for goals. A square ball is only given from a set piece.
 - **Charge-downs** need shots that go low with somebody in the way: `AIBrain.BRAVE_SHOT_CHANCE` is how often an AI
   close to goal does. At 0.5 the scores of a match stay the same, as the goals make up for the shots blocked.
+- **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
+  difficulty, and settles for longer (`SHOT_SETTLE`). Without that, anything that makes AI players release the ball
+  sooner leaves them tapping over every chance of a goal. Four or five goals a match is usual.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
   passes, the HUD bar and the preview alike. `ShotRules` has a shot's own difficulty. While

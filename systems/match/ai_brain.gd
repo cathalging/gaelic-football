@@ -44,6 +44,8 @@ const DANGER_FULL  := 380.0   # …and inside which they press at once
 
 # Shot geometry.
 const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close rushes the shot
+const SHOT_COMPOSURE      := 0.4   # … but stand up to it for at least this many seconds before taking a point
+const SHOT_SETTLE         := 1.6   # … and take this many times longer to settle on the ball
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 const BRAVE_SHOT_CHANCE := 0.5     # how often a shooter goes low at goal with somebody in the way
@@ -240,6 +242,17 @@ static func patience_at(carrier_pos: Vector2, own_goal: Vector2, patience: float
 ## In scoring range they react sooner, and take the point rather than carry on to the goal.
 static func pressure_range(dist_goal: float, point_range: float, trigger: float) -> float:
 	return maxf(trigger, SHOT_PRESSURE) if dist_goal < point_range else trigger
+
+
+## How long a carrier `dist_goal` from goal stays under pressure before giving the ball up. With goal in
+## reach nobody hurries, at any difficulty, or they would tap over every chance of a goal.
+static func composure_at(dist_goal: float, composure: float) -> float:
+	return maxf(composure, SHOT_COMPOSURE) if dist_goal < AIPlayer.POINT_RANGE else composure
+
+
+## How long a player who has just got the ball `dist_goal` from goal takes to settle on it, for the same reason.
+static func settle_time(dist_goal: float) -> float:
+	return AIPlayer.DECISION_DELAY * (SHOT_SETTLE if dist_goal < AIPlayer.POINT_RANGE else 1.0)
 
 
 ## Where the presser goes: holding off goalside of the carrier at first, then onto the ball
