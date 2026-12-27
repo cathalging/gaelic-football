@@ -12,7 +12,7 @@ extends RefCounted
 ## has the field names of each type once, and then the values of every object in that order.
 
 ## Raise this, and add a step to CareerUpgrade, when old saves need changing.
-const VERSION := 5
+const VERSION := 6
 const _REF := "$ref"
 const _NATIVE := "$native"
 
@@ -135,7 +135,7 @@ static func summary(path: String) -> SaveSummary:
 
 static func _is_usable(career: Career) -> bool:
 	return career != null and career.managed_club != null and not career.fixtures.is_empty() \
-			and career.managed_club in career.clubs
+			and career.managed_club in career.clubs + career.county_clubs
 
 
 static func _write_value(value: Variant, objects: Array[Resource], index: Dictionary) -> Variant:

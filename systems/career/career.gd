@@ -37,6 +37,9 @@ const PRO := "pro"
 ## The teams of the World Series (see SeriesRules), whose players are at clubs too. Empty in a
 ## Manager Career.
 @export var series_teams: Array[ClubData] = []
+## The clubs inside the counties that people manage (see CountyClubs), whose best players are in the
+## county's squad too. Empty in a professional career.
+@export var county_clubs: Array[ClubData] = []
 ## Seasons already finished, oldest first.
 @export var history: Array[SeasonRecord] = []
 ## What the manager has decided this season, oldest first.

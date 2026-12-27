@@ -211,8 +211,9 @@ Friends manage different clubs in one world, a host keeps the save.
 - [x] Sharing it between computers: one hosts from the Managers screen, the others use Join a friend with
   the host's address and a code. Everyone does their week at the same time. The host keeps the only save.
   A manager whose computer isn't connected is played at the host's until they join again.
-- [ ] Head-to-head matches played live between computers. A separate, larger job; until then they are
-  simulated. What it would take is under "Live matches between computers" below. Matches against the computer's clubs are played or watched as usual.
+- [x] Head-to-head matches between managers at different computers, played live. The second to finish their week asks,
+  and the other plays, manages from the sideline, or would rather have it simulated.
+- [ ] The same in Player Careers, where the computer still plays for people who are at another computer.
 - [x] Several people with a player each (Player Career), at one computer or several.
 
 **Playing over the internet.** The game connects straight to an address, over UDP port 24642. On one home
@@ -230,7 +231,7 @@ Recommended: a private network app now, and Steam if the game is ever released t
 not encrypted by the game, which is one more reason to prefer the first over an open port.
 
 **Live matches between computers.** A match on its own is built (Quick Play, *Friend's Computer*), with the delay
-hidden. How it works is in CLAUDE.md. Next are the meetings in shared careers. It has been tried with two copies of
+hidden, and so are managers' meetings in shared careers. How it works is in CLAUDE.md. It has been tried with two copies of
 the game on one computer over a connection made slow, never between two real ones. The plan it was built from:
 
 *How it would work.* The host's computer runs the match as it does now. Guests send what they press, and get
@@ -251,12 +252,21 @@ different matches.
 them. On one home network it should hardly show. Between houses it depends on their broadband. It needs no
 outside servers, and friends join by the same address as now.
 
-### 7. Club and County — championship done
+### 7. Club and County — done
 
 - [x] Provincial championships, the All-Ireland series and the Tailteann Cup, as played in 2026 and
   2027 (`ChampionshipRules`). Left out: New York, neutral venues, weekends when only some
   counties play, and the seeding of provincial semi-finals.
-- [ ] Invented clubs in each county, and players shared between club and county.
+- [x] Eight invented clubs in each county a person manages (`CountyClubs`), whose best players are the
+  county's. The manager calls players up and lets them go, with a panel of 24 to 32. The other counties
+  have no clubs, which keeps saves small.
+- [x] A club championship in the autumn (`ClubChampionship`): two groups of four, semi-finals and a final.
+- [x] Taking charge of a club for the autumn (`AutumnClub`): three clubs ask, and the manager can say no
+  and skip to next year.
+- [x] Provincial and All-Ireland club championships (`ProvincialClubs`), played only while the manager's
+  club is in them. Four champions in each province, to keep the winter short.
+- [x] The pull between club and county during the county season (`ClubTerms`): clubs ask for their players
+  back for a match, which tires the player or sours the club.
 - [x] Something at stake for a county manager: a county board with a league and a championship target,
   the sack and offers from other counties (`CountyBoard`). The sack can be turned off.
 

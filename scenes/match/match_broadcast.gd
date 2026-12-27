@@ -17,7 +17,7 @@ const CUES: Dictionary[String, Array] = {
 	"MatchAudio": [&"play"],
 	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break"],
 	"Crowd": [&"cheer"],
-	"BroadcastCamera": [&"add_shake"],
+	"BroadcastCamera": [&"add_shake", &"move_in", &"pull_back"],
 }
 ## Longest to wait for a computer that is still loading.
 const LOADING_SECONDS := 20.0

@@ -272,6 +272,18 @@ func simulate_round() -> void:
 	_close_round()
 
 
+## Finish the rounds of the club championship that have no match for the manager, all at once. Not for
+## shared careers, where the others may have matches.
+func skip_autumn() -> void:
+	if _closing or is_shared() or not ClubChampionship.can_skip(active_career):
+		return
+	pause_background()
+	while ClubChampionship.can_skip(active_career):
+		WeekRules.finish_week(active_career)
+	_prepare_round()
+	_start_week()
+
+
 ## True while the round's last results are being worked out.
 func is_closing_round() -> bool:
 	return _closing
@@ -523,6 +535,15 @@ func scout_player(player_id: int, watch: bool) -> void:
 ## Whether the managed club's board may sack the manager.
 func allow_sacking(allowed: bool) -> void:
 	_deal(DecisionRules.SET_SACKING, [int(allowed)])
+
+
+## Call a club player up to the managed county's panel, or let one go back to their club.
+func call_up(player_id: int) -> void:
+	_deal(DecisionRules.CALL_UP, [player_id])
+
+
+func drop_player(player_id: int) -> void:
+	_deal(DecisionRules.DROP_PLAYER, [player_id])
 
 
 func build_academy() -> void:

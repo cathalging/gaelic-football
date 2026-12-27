@@ -45,6 +45,10 @@ const SCOUT := "scout"                ## and 1 to have them watched, or 0 to sto
 ## Nothing with it: build the academy up a level.
 const BUILD_ACADEMY := "build_academy"
 
+# In county careers. Each has a player id (see CountyClubs).
+const CALL_UP := "call_up"
+const DROP_PLAYER := "drop_player"
+
 
 ## Carry out the decision, as the manager of the club it is for. Returns false, with the career
 ## unchanged, if it isn't allowed.
@@ -83,6 +87,10 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 				return false
 			career.can_be_sacked = d.numbers[0] == 1
 			return true
+		CALL_UP:
+			return d.numbers.size() == 1 and CountyClubs.call_up(career, CountyClubs.own_county(career), d.numbers[0])
+		DROP_PLAYER:
+			return d.numbers.size() == 1 and CountyClubs.drop(career, CountyClubs.own_county(career), d.numbers[0])
 		SET_PROFILE:
 			return club == career.managed_club \
 					and Bainisteoir.set_profile(career, ManagerForm.from_decision(d))
@@ -134,9 +142,10 @@ static func _deal(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 
 
 static func club_by_id(career: Career, id: int) -> ClubData:
-	for club in career.clubs:
-		if club.id == id:
-			return club
+	for clubs: Array[ClubData] in [career.clubs, career.county_clubs]:
+		for club in clubs:
+			if club.id == id:
+				return club
 	return null
 
 

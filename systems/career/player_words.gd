@@ -59,7 +59,7 @@ static func scouted_summary(career: Career, p: PlayerData, home: ClubData) -> St
 				Scouting.estimate(career, p, known, attribute, p.get(attribute)))])
 	words.append(promise(p) if Scouting.knows_potential(known) else "Promise unknown")
 	var last := "Paid %s a week until %d" % [PlayerMarket.money_text(p.wage), p.contract_until] \
-			if p.wage > 0 else "Without a club"
+			if p.wage > 0 else ("Plays for %s" % home.club_name if home != null else "Without a club")
 	if p.injury_weeks > 0:
 		last += ", out %d wk" % p.injury_weeks
 	return "%s, age %d, %s\n%s   %s\n%s   %s\n%s   %s\n%s" % ([ROLE_NAMES[p.position], p.age,

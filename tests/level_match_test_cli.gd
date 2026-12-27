@@ -118,7 +118,7 @@ func _check_season_of_replays() -> void:
 				f.played = true
 		WeekRules.finish_week(_career)
 		weeks += 1
-	_check("two weeks longer (%d)" % weeks, weeks == 20 and ChampionshipRules.replay_weeks(_career) == 2)
+	_check("two weeks longer (%d)" % weeks, weeks == 20 + ClubChampionship.rounds(_career) and ChampionshipRules.replay_weeks(_career) == 2)
 	var replays := _career.fixtures.filter(func(f: FixtureData) -> bool: return f.is_replay)
 	_check("five replays", replays.size() == 5)
 	var last_day := -1
@@ -177,15 +177,18 @@ func _check_taking_penalties() -> void:
 	var scene := current_scene
 	var seat: PlayerInput = scene._slots[0]
 	seat.is_keyboard = false   # a controller aims where the player faces, not at the mouse
+	seat.device = 0
 	scene._half = 4
 	scene._match_time = 599.0
 	var passed := false
+	var in_goal := 0
 	while not scene._full_time:
 		if scene._shootout == null:
 			scene._home_goals = scene._away_goals
 			scene._home_points = scene._away_points
 		elif scene._shootout.next_team() == 0 and not scene._penalty_judged:
 			var taker: AIPlayer = seat.controlled
+			_steer(0.0)
 			taker.facing = taker.global_position.direction_to(Vector2(PitchGeometry.HALF_LENGTH, 46.0))
 			if taker.is_carrying and not taker.set_piece_locked:
 				if not passed:   # a press of pass comes to nothing
@@ -195,7 +198,17 @@ func _check_taking_penalties() -> void:
 					seat._pressed["shoot"] = taker.windup_power() < 0.65
 			elif scene._penalty_struck:
 				seat._pressed["shoot"] = false
+		elif scene._shootout.next_team() == 1 and not scene._penalty_judged:
+			var keeper: AIPlayer = seat.controlled
+			in_goal += int(keeper.is_keeper and keeper.keeps_line and scene._penalty_duel != null)
+			var reads: bool = scene._penalty_duel.has_turned
+			_steer(scene._penalty_duel.side if reads else 0.0)
+			seat._pressed["tackle"] = reads
 		await physics_frame
+	_check("the camera goes back afterwards", not scene._camera.is_close_up() and scene._camera.zoom.x == scene._usual_zoom)
+	var against: Array = scene._shootout.kicks[1]
+	_check("…and is in goal for the others (saved %d of %d)" % [against.count(false), against.size()],
+			in_goal > 60 and against.count(false) * 2 > against.size())
 	var shots: Array = scene._shootout.kicks[0]
 	_check("a person takes the penalties (%d of %d went in)" % [shots.count(true), shots.size()],
 			passed and shots.size() >= 3 and shots.count(true) > 0)
@@ -203,6 +216,14 @@ func _check_taking_penalties() -> void:
 	_check("penalties are not in the scorers' numbers", report.total(0, &"goals") == 0
 			and report.total(0, &"shots") < 2)
 	_finished += 1
+
+
+## Push the controller's stick up (-1) or down (1).
+func _steer(across: float) -> void:
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = across
+	Input.parse_input_event(stick)
 
 
 func _is_level(result: Dictionary) -> bool:

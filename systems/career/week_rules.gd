@@ -46,9 +46,14 @@ static func finish_week(career: Career) -> void:
 	else:
 		Managers.each_playing(career, PlayerLife.after_week.bind(career, appearances))
 	LeagueRules.add_fixtures_after(career, career.current_round)
-	Managers.each_in_turn(career, WorldNews.after_week.bind(career))
+	Managers.each_in_turn(career, func() -> void:
+		WorldNews.after_week(career)
+		ClubChampionship.after_week(career)
+		ClubTerms.after_week(career))
 	_pick_teams(career)
 	SeriesRules.after_week(career)
+	if career.current_round == LeagueRules.last_round(career):
+		Managers.each_in_turn(career, AutumnClub.go_home.bind(career))
 	Managers.new_week(career)
 	career.current_round += 1
 	career.current_day = Calendar.day_of(career, career.current_round)
@@ -71,10 +76,15 @@ static func file_report(career: Career, f: FixtureData) -> void:
 ## Other clubs pick their best team for next week. A person's own is left alone, except
 ## that someone has to stand in for an injured player.
 static func _pick_teams(career: Career) -> void:
-	for club in career.clubs:
+	var clubs_play := ClubChampionship.round_at(career, career.current_round + 1) > 0
+	for club in career.clubs + career.county_clubs:
+		if club.county_id != 0 and not clubs_play:
+			continue
 		if not Managers.is_run_by_a_person(career, club):
 			SquadRules.pick_best(club)
 			continue
+		if ClubChampionship.is_on(career) and club.county_id == 0:
+			continue   # no matches to be ready for
 		for change in SquadRules.replace_unavailable(club):
 			Inbox.team_news(career, club, "%s comes in" % change[1].display_name,
 					"%s takes the place of %s in the team. You can change that on the Line-up screen." % [

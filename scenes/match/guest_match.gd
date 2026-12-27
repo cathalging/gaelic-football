@@ -232,6 +232,7 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 	if player == null or _snapshots[-1].is_replay or not seat.is_steered:
 		_own = null
 		if player != null and seat.is_taker and not _snapshots[-1].is_replay:
+			player.goals_only = _camera.is_close_up()   # a shoot-out
 			player._aim_in_place()
 			player._update_aim()
 			if seat.can_kick:

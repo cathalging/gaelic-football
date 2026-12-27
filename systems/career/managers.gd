@@ -12,14 +12,21 @@ const MOST := 8
 const LONGEST_NAME := 24
 
 
-## The manager of a club, or null if the computer runs it. Safe to ask about no club at all,
+## The manager of a club, or null if the computer runs it. A county stays theirs during an autumn with
+## one of its clubs. Safe to ask about no club at all,
 ## which is where free agents are. In a Player Career the computer runs them all.
 static func of(career: Career, club: ClubData) -> ManagerData:
 	if club != null and not career.is_player_career():
 		for m in career.managers:
-			if m.club == club:
+			if m.club == club or m.county == club:
 				return m
 	return null
+
+
+## The county a manager runs, also while they are at one of its clubs. In a professional career, their
+## club.
+static func county_of(m: ManagerData) -> ClubData:
+	return m.county if m.county != null else m.club
 
 
 static func is_run_by_a_person(career: Career, club: ClubData) -> bool:
@@ -136,6 +143,7 @@ static func join(career: Career, manager_name: String, club: ClubData) -> int:
 	m.club = club
 	career.managers.append(m)
 	club.board_confidence = Finance.START_CONFIDENCE
+	CountyClubs.ensure(career)
 	var seat := career.managers.size() - 1
 	as_manager_of(career, club, func() -> void:
 		Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, JobRules.welcome(career, club)))

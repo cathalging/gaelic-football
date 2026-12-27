@@ -37,6 +37,7 @@ func _ready() -> void:
 	_seat.is_keyboard = true
 	if CareerManager.active_career.world == Career.COUNTY:
 		_panels[%ClubButton as Button] = %BoardPanel
+		_panels[%TransfersButton as Button] = %ClubsPanel
 	for button in _panels:
 		button.pressed.connect(_open.bind(button))
 	CareerManager.round_closing.connect(_show_working)
@@ -66,13 +67,16 @@ func _ready() -> void:
 		pane.borrowed.connect(CareerManager.borrow_player)
 		pane.lent.connect(CareerManager.lend_player)
 		pane.scouted.connect(CareerManager.scout_player)
+	%ClubsPanel.called_up.connect(CareerManager.call_up)
+	%ClubsPanel.dropped.connect(CareerManager.drop_player)
 	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
 	%ClubPanel.sacking_chosen.connect(CareerManager.allow_sacking)
 	%BoardPanel.sacking_chosen.connect(CareerManager.allow_sacking)
 	%OverviewPanel.jobs_requested.connect(_on_jobs_requested)
+	%OverviewPanel.skip_requested.connect(CareerManager.skip_autumn)
 	var is_pro := CareerManager.active_career.world == Career.PRO
-	%TransfersButton.visible = is_pro
-	if not is_pro:   # a county has a board but no money
+	if not is_pro:   # a county has a board but no money, and clubs in place of a market
+		%TransfersButton.text = "Clubs"
 		%ClubButton.text = "Board"
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
@@ -136,8 +140,9 @@ func _show_heading(career: Career) -> void:
 	%BainisteoirButton.text = "Bainisteoir (%d)" % points if points > 0 else "Bainisteoir"
 	var whose := "%s   " % Managers.name_of(career, career.seat) \
 			if CareerManager.is_shared() or profile != null else ""
-	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day), career.season,
-			LeagueRules.league_of(career, career.managed_club).league_name]
+	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day),
+			Calendar.year_of(career, career.current_day),
+			LeagueRules.competition_name(career, career.managed_club)]
 
 
 func _on_team_changed() -> void:
@@ -226,6 +231,7 @@ func _show_team(career: Career) -> void:
 	%TrainingPanel.show_club(career.managed_club)
 	%InboxPanel.show_career(career)
 	%TransfersPanel.show_career(career)
+	%ClubsPanel.show_career(career)
 	%ClubPanel.show_career(career)
 	_show_managers(career)
 	%BainisteoirPanel.show_career(career)

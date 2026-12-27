@@ -722,7 +722,15 @@ func _seat_own_players() -> void:
 		return
 	if (on == 0) != (was_on == 0) or _match_time == 0.0:
 		_set_watching(on == 0)
-	_camera.zoom = Vector2.ONE * (_usual_zoom if on == 0 else OWN_PLAYER_ZOOM if on == 1 else OWN_PLAYERS_ZOOM)
+	_camera.zoom = Vector2.ONE * _play_zoom()
+
+
+## How close the camera is in play.
+func _play_zoom() -> float:
+	match _own_players_on():
+		0: return _usual_zoom
+		1: return OWN_PLAYER_ZOOM
+	return OWN_PLAYERS_ZOOM
 
 
 ## How many people who play as one player are on the pitch.
@@ -1905,12 +1913,15 @@ const SHOOTOUT_END   := 1.0    # both teams kick at the goal at this end
 const PENALTY_READY  := 1.2    # seconds before the taker may kick
 const PENALTY_AI     := 2.0    # … and before an AI taker does
 const PENALTY_FLIGHT := 2.5    # a kick that has come to nothing by now is a miss
+const PENALTY_ZOOM   := 3.2    # close enough to see which way the taker turns
+const PENALTY_VIEW   := -260.0 # the camera leans this far up the pitch, so the goal clears the words on screen
 const PENALTY_AFTER  := 1.6    # seconds to take in what happened
 
 var _shootout: Shootout = null
 var _penalty_time := 0.0
 var _penalty_struck := false
 var _penalty_judged := false
+var _penalty_duel: PenaltyDuel = null   # when a person is in goal and the taker is an AI
 
 
 func _start_shootout() -> void:
@@ -1939,10 +1950,12 @@ func _place_penalty() -> void:
 		ai.is_ball_chaser     = false
 		ai.is_set_piece_taker = false
 		ai.goals_only         = false
+		ai.keeps_line         = false
 		ai.frozen             = ai != keeper
 		ai.velocity           = Vector2.ZERO
 		ai.global_position    = Vector2(SHOOTOUT_END * 230.0, side * (24.0 + 24.0 * ai.jersey))
 	keeper.attack_end(-SHOOTOUT_END)
+	_camera.move_in(PENALTY_ZOOM, SHOOTOUT_END * HALF_LENGTH, PENALTY_VIEW)
 	var spot := Vector2(SHOOTOUT_END * (HALF_LENGTH - Referee.PENALTY_DIST), 0.0)
 	keeper.global_position = Goalkeeping.guard_spot(spot, SHOOTOUT_END * HALF_LENGTH)
 	(_team_a if keeper.team == 1 else _team_b)[0].global_position = Vector2(
@@ -1954,6 +1967,12 @@ func _place_penalty() -> void:
 	_ball.dead = false
 	_give_ball_to(taker, spot)
 	_set_set_piece_controller(taker)
+	_set_set_piece_controller(keeper)
+	keeper.keeps_line = keeper.is_human_controlled
+	if keeper.keeps_line:   # on the line, where there is time to see it
+		keeper.global_position = Vector2(SHOOTOUT_END * (HALF_LENGTH - Goalkeeping.GUARD_MIN_X), 0.0)
+	_penalty_duel = PenaltyDuel.new(_rng, keeper.difficulty) \
+			if keeper.keeps_line and not taker.is_human_controlled else null
 	_save_rolled    = false
 	_penalty_time   = 0.0
 	_penalty_struck = false
@@ -1962,6 +1981,9 @@ func _place_penalty() -> void:
 			_away_club.club_name, ", sudden death" if _shootout.is_sudden_death() else "", taker.stats.player_name]
 	if taker.is_human_controlled:
 		_sp_label += ": aim, hold shoot and let go"
+	if keeper.keeps_line:
+		_sp_label += "\nIn goal: " + ControlNames.fill_in("up or down, and {tackle} to dive",
+				keeper.input.is_keyboard, false)
 	_hud.set_status(_sp_label)
 
 
@@ -1977,6 +1999,8 @@ func _tick_shootout(delta: float) -> void:
 			taker.set_piece_locked = false
 		if taker.is_human_controlled:
 			_update_power_bar()
+		elif _penalty_duel != null:
+			_tick_penalty_duel(taker)
 		elif _penalty_time >= PENALTY_AI:
 			taker.take_set_piece(true, false)
 		return
@@ -1995,6 +2019,19 @@ func _tick_shootout(delta: float) -> void:
 		_judge_penalty(false, "Saved!")
 	elif absf(_ball.global_position.x) >= HALF_LENGTH or _penalty_time >= PENALTY_FLIGHT:
 		_judge_penalty(false, "Wide!")
+
+
+## An AI's run-up against a person in goal.
+func _tick_penalty_duel(taker: AIPlayer) -> void:
+	var keeper := _penalty_keeper()
+	var dive := signf(keeper.velocity.y) if keeper.is_diving() else 0.0
+	if _penalty_duel.turns(_penalty_time, keeper.global_position.y, dive):
+		taker.facing = _penalty_duel.look(SHOOTOUT_END)
+	var charged := _penalty_time - _penalty_duel.kick_at + KickPower.charge_time(AIPlayer.AI_GOAL_POWER)
+	if _penalty_time >= _penalty_duel.kick_at:
+		taker.strike(_penalty_duel.target(SHOOTOUT_END * HALF_LENGTH))
+	elif charged > 0.0:
+		taker.wind_up(charged)
 
 
 func _judge_penalty(is_goal: bool, miss: String) -> void:
@@ -2019,6 +2056,7 @@ func _next_penalty() -> void:
 		return
 	_hud.clear_status()
 	_play_state = Play.LIVE
+	_camera.pull_back(_play_zoom())
 	_penalties = _shootout.goals
 	_finish()
 
