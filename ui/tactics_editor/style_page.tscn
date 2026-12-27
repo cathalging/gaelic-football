@@ -58,10 +58,9 @@ custom_minimum_size = Vector2(600, 58)
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="Effects" type="GridContainer" parent="Side"]
+[node name="Effects" type="VBoxContainer" parent="Side"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
-custom_minimum_size = Vector2(0, 64)
-theme_override_constants/h_separation = 28
-columns = 2
+theme_override_constants/separation = 0
 script = ExtResource("3")

@@ -94,4 +94,5 @@ func _look_at(choice: int, option: int) -> void:
 	var data := TacticsChoices.CHOICES[choice]
 	%About.text = "%s: %s" % [data["name"], data["options"][option]]
 	%Does.text = data["does"][option]
-	%Effects.show_effects(TacticsEffects.of_choice(choice, option))
+	%Effects.show_effects(TacticsEffects.of_choice(choice, option),
+			"" if option == TacticsChoices.MIDDLE else TacticsEffects.NO_DIFFERENCE)

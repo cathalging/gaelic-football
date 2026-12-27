@@ -133,7 +133,8 @@ func _refresh_formation() -> void:
 		var is_this: bool = Formation.PRESETS[i]["name"] == name
 		%Presets.get_child(i).set_pressed_no_signal(is_this)
 		if is_this:
-			%ShapeEffects.show_effects(TacticsEffects.of_formation(i))
+			%ShapeEffects.show_effects(TacticsEffects.of_formation(i),
+					"" if i == 0 else TacticsEffects.NO_DIFFERENCE)
 			%ShapeHelp.text = Formation.PRESETS[i]["help"]
 	_refresh_player()
 
@@ -165,7 +166,8 @@ func _refresh_player() -> void:
 	%DutyHelp.text = "" if i == 0 else Formation.duty_help(Formation.line_of(i, place),
 			Formation.duty_of(_tactics, i))
 	%DutyEffects.show_effects(TacticsEffects.of_duty(Formation.line_of(i, place),
-			Formation.duty_of(_tactics, i)))
+			Formation.duty_of(_tactics, i)), "" if Formation.duty_of(_tactics, i) == Formation.Duty.BALANCED \
+			else TacticsEffects.NO_DIFFERENCE)
 	%Marks.text = "" if i == 0 or not _briefs[i].marks else "Marks their number %d." % _briefs[i].opponent \
 			if _briefs[i].opponent > 0 else ""
 

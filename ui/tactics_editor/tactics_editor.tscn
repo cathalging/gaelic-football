@@ -91,12 +91,14 @@ layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="ShapeEffects" type="GridContainer" parent="BoardPage/Side/FormationSide"]
+[node name="ShapeEffects" type="VBoxContainer" parent="BoardPage/Side/FormationSide"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/h_separation = 20
-columns = 2
+theme_override_constants/separation = 0
 script = ExtResource("effects")
+heading = "In test matches:"
+most = 3
+columns = 1
 
 [node name="Player" type="Label" parent="BoardPage/Side/FormationSide"]
 unique_name_in_owner = true
@@ -119,12 +121,14 @@ layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="DutyEffects" type="GridContainer" parent="BoardPage/Side/FormationSide"]
+[node name="DutyEffects" type="VBoxContainer" parent="BoardPage/Side/FormationSide"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/h_separation = 20
-columns = 2
+theme_override_constants/separation = 0
 script = ExtResource("effects")
+heading = "In test matches, with the whole line doing it:"
+most = 3
+columns = 1
 
 [node name="Marks" type="Label" parent="BoardPage/Side/FormationSide"]
 unique_name_in_owner = true

@@ -125,12 +125,12 @@ const CHOICES: Array[Dictionary] = [
 		"group": 0,
 		"options": ["Short", "Mixed", "Long"],
 		"does": [
-			"Your goalkeeper looks for a free player close by and only goes long if there is none.",
+			"Most kickouts go to a free player close by. If there is none, they still go long.",
 			"Half your kickouts go long and half go to a free player.",
-			"Your goalkeeper drives nearly every kickout to midfield, for whoever wins it.",
+			"Most kickouts are driven to midfield, for whoever wins them.",
 		],
 		"values": {
-			"long_kickouts": [0.1, 0.5, 0.9],
+			"long_kickouts": [0.3, 0.5, 0.7],
 		},
 	},
 ]

@@ -84,7 +84,7 @@ const MIN_FORWARDS := 4
 # ball only moves forwards, who drop back to help.
 const _ATTACK_PUSH := {Line.FULL_BACK: 160.0, Line.HALF_BACK: 200.0, Line.MIDFIELD: 240.0}
 const _HOLD_BACK := {
-	Line.HALF_BACK: 90.0, Line.MIDFIELD: 140.0, Line.HALF_FORWARD: 150.0, Line.FULL_FORWARD: 100.0,
+	Line.FULL_BACK: 120.0, Line.HALF_BACK: 90.0, Line.MIDFIELD: 140.0, Line.HALF_FORWARD: 150.0, Line.FULL_FORWARD: 100.0,
 }
 const _HOLD_HELP := {Line.HALF_FORWARD: 200.0, Line.FULL_FORWARD: 170.0}
 
@@ -166,7 +166,7 @@ static func duty_help(line: Line, duty: Duty) -> String:
 	var attacks := duty == Duty.ATTACK
 	if line <= Line.HALF_BACK:
 		return "Comes up the pitch when you have the ball, and has to get back to mark." if attacks \
-				else "Never goes forward, even on a quick break."
+				else "Stays deeper when you have the ball, and never goes forward on a quick break."
 	if line == Line.MIDFIELD:
 		return "Plays as another forward when you have the ball." if attacks \
 				else "Stays behind the ball to protect the backs."
