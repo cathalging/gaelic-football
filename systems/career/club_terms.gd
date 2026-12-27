@@ -32,6 +32,10 @@ const _REQUESTS: Array[Array] = [
 	["A big day for %s's club", "%s are opening their new pitch with a match against the neighbours, and want %s to lead them out. There will be sandwiches."],
 	["%s wanted at home", "Half of the %s team is at a wedding, and they have asked for %s this week."],
 	["A cup final for %s", "%s have reached a cup final for the first time in thirty years. %s grew up with everyone on the team."],
+	["%s and the old rivals", "%s play the parish next door this week. Nobody there has spoken to the neighbours since the last match, and they want %s for this one."],
+	["%s's club is short of players", "%s have four players injured and two at college exams. With %s they would have fifteen."],
+	["An invitation for %s", "%s are playing a match to raise money for new dressing rooms, and it will sell more tickets with %s on the poster."],
+	["%s wanted for one night", "%s have a league match under lights on Friday. %s would be home by eleven, they promise."],
 ]
 
 
@@ -85,10 +89,11 @@ static func _ask(career: Career, county: ClubData, rng: RandomNumberGenerator) -
 			best = p
 	if best == null:
 		return
-	var request: Array = _REQUESTS[rng.randi() % _REQUESTS.size()]
+	var request: Array = _REQUESTS[(career.current_round + career.season * 4) % _REQUESTS.size()]   # none twice in a row
 	var m := Inbox.ask(career, Inbox.CLUB_REQUEST, request[0] % best.display_name,
-			"%s\n\nIt would leave them tired for your next match. Your terms with %s: %s." % [
-			request[1] % [club.club_name, best.display_name], club.club_name, words(club).to_lower()],
+			"%s\n\n%s has %d%% energy now, and would have about %d%% after it. Your terms with %s: %s." % [
+			request[1] % [club.club_name, best.display_name], best.display_name, best.condition,
+			maxi(best.condition - _ENERGY, 1), club.club_name, words(club).to_lower()],
 			["Let them play for the club", "Keep them with the county"], 1)
 	m.player_id = best.id
 	m.club_id = club.id
