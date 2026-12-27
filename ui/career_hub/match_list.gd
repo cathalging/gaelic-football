@@ -20,6 +20,7 @@ func show_fixtures(fixtures: Array[FixtureData], managed: ClubData) -> void:
 	for f in fixtures:
 		cups[f.cup] = true
 	var cup := ""
+	_fit_scores(fixtures)
 	for f in fixtures:
 		if cups.size() > 1 and f.cup != cup:
 			cup = f.cup
@@ -27,11 +28,19 @@ func show_fixtures(fixtures: Array[FixtureData], managed: ClubData) -> void:
 		var item := create_item()
 		item.set_text(1, f.home.club_name)
 		item.set_text_alignment(1, HORIZONTAL_ALIGNMENT_RIGHT)
-		item.set_text(2, LeagueRules.score_text(f))
+		item.set_text(2, LeagueRules.score_text(f) + MatchEnding.short_text(f.result))
 		item.set_text_alignment(2, HORIZONTAL_ALIGNMENT_CENTER)
 		item.set_text(3, f.away.club_name)
 		if f.home == managed or f.away == managed:
 			item.select(0)
+
+
+## Leave room for how the matches ended, if any went past full time.
+func _fit_scores(fixtures: Array[FixtureData]) -> void:
+	var longest := 0
+	for f in fixtures:
+		longest = maxi(longest, MatchEnding.short_text(f.result).length())
+	set_column_custom_minimum_width(2, 176 + longest * 12)
 
 
 func _add_heading(text: String) -> void:
@@ -50,10 +59,11 @@ func show_season(fixtures: Array[FixtureData], club: ClubData) -> void:
 	set_column_custom_minimum_width(0, 88)
 	set_column_expand(3, false)
 	set_column_custom_minimum_width(3, 100)
+	_fit_scores(fixtures)
 	for f in fixtures:
 		var item := create_item()
 		item.set_text(0, LeagueRules.short_round(f))
 		item.set_text(1, f.away.club_name if f.home == club else f.home.club_name)
-		item.set_text(2, LeagueRules.score_text(f))
+		item.set_text(2, LeagueRules.score_text(f) + MatchEnding.short_text(f.result))
 		item.set_text_alignment(2, HORIZONTAL_ALIGNMENT_CENTER)
 		item.set_text(3, "Home" if f.home == club else "Away")

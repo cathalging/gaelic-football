@@ -40,6 +40,9 @@ const MAX_SEATS := 4
 ## see CLAUDE.md "Deterministic simulation". 0 is the default Quick Play seed.
 @export var match_seed: int = 0
 
+## What happens if it is level at full time.
+@export var ending: MatchEnding.Rule = MatchEnding.Rule.DRAW
+
 ## How sharply the AI on both teams plays (see Difficulty). Part of the config so that every
 ## peer in a networked match would use the same one.
 @export var difficulty: Difficulty.Level = Difficulty.Level.NORMAL

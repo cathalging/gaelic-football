@@ -19,6 +19,7 @@ enum State {
 	MATCH_SETUP,
 	SETTINGS,
 	TUTORIAL,
+	TRAINING,
 }
 
 ## Which career the user chose on the main menu. CareerManager uses this to
@@ -32,6 +33,7 @@ enum CareerMode {
 const SCENE_MAIN_MENU   := "res://ui/main_menu/main_menu.tscn"
 const SCENE_SETTINGS    := "res://ui/settings/settings.tscn"
 const SCENE_TUTORIAL    := "res://ui/tutorial/tutorial.tscn"
+const SCENE_TRAINING    := "res://scenes/training/training_ground.tscn"
 const SCENE_MATCH       := "res://scenes/match/MatchScene.tscn"
 const SCENE_MATCH_SETUP := "res://ui/match_setup/match_setup.tscn"
 const SCENE_CAREER_START := "res://ui/career_start/career_start.tscn"
@@ -157,6 +159,17 @@ func open_settings() -> void:
 func open_tutorial() -> void:
 	_set_state(State.TUTORIAL)
 	change_scene(SCENE_TUTORIAL)
+
+
+## The training ground is a match with drills in place of the game, so it is set up like one:
+## one person, at the difficulty in the settings.
+func open_training() -> void:
+	career_mode = CareerMode.NONE
+	match_config = MatchConfig.single_player()
+	match_config.difficulty = settings.difficulty
+	_pick_exhibition_sides()
+	_set_state(State.TRAINING)
+	change_scene(SCENE_TRAINING)
 
 
 func return_to_main_menu() -> void:

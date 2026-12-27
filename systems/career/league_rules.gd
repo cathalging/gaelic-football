@@ -43,7 +43,7 @@ static func league_rounds(career: Career) -> int:
 static func last_round(career: Career) -> int:
 	return league_rounds(career) + CupRules.rounds(career) \
 			+ int(career.leagues.any(func(l: LeagueData) -> bool: return l.has_final)) \
-			+ ChampionshipRules.rounds(career) + SeriesRules.rounds(career)
+			+ ChampionshipRules.rounds(career) + ChampionshipRules.replay_weeks(career) + SeriesRules.rounds(career)
 
 
 static func is_season_over(career: Career) -> bool:
@@ -60,7 +60,7 @@ static func round_name(career: Career, round_number: int) -> String:
 	if CupRules.rounds(career) > 0:
 		return CupRules.ROUND_NAMES[mini(after, CupRules.ROUND_NAMES.size()) - 1]
 	return "League finals" if after == 1 \
-			else ChampionshipRules.ROUND_NAMES[mini(after - 2, ChampionshipRules.FINAL)]
+			else ChampionshipRules.round_name(career, round_number)
 
 
 ## The same for the middle of a sentence: "round 3", "All-Ireland finals".
@@ -76,7 +76,7 @@ static func short_round(f: FixtureData) -> String:
 		return "G"
 	if not f.is_final:
 		return str(f.round_number)
-	var name := f.competition.to_lower()
+	var name := f.competition.to_lower().trim_suffix(" replay")
 	for pair: Array in [["quarter-final", "QF"], ["semi-final", "SF"], ["final", "F"], ["first round", "R1"]]:
 		if name.ends_with(pair[0]):
 			return pair[1]
@@ -105,7 +105,9 @@ static func add_fixtures_after(career: Career, round_number: int) -> void:
 			f.competition = "%s %s" % [CupRules.CUP_NAME, CupRules.ROUND_NAMES[after]]
 			career.fixtures.append(f)
 	if after > 0:
-		var cup_round := after - 1
+		if ChampionshipRules.add_replays(career, round_number, rng):
+			return
+		var cup_round := ChampionshipRules.round_at(career, round_number) + 1
 		if cup_round < ChampionshipRules.rounds(career):
 			for row in ChampionshipRules.draw(career, cup_round, rng):
 				var f := make_fixture(career, row[0], row[1], round_number + 1, 0, rng)
@@ -196,15 +198,28 @@ static func position_of(career: Career, club: ClubData) -> int:
 	return 0
 
 
-## The club that won, or null for a draw or an unplayed match. A level knockout match goes to
-## the home team, who earned that by finishing higher.
+## The club that won, or null for a draw or an unplayed match. A level knockout match is decided on
+## penalties or by a replay, if it had extra time. Otherwise it goes to the home team, who earned
+## that by finishing higher.
 static func winner(f: FixtureData) -> ClubData:
 	if not f.played:
 		return null
 	var gap := home_total(f) - away_total(f)
+	if gap == 0 and f.result.has("penalties"):
+		gap = f.result["penalties"][0] - f.result["penalties"][1]
+	elif gap == 0 and f.result.get("extra_time", false) and ChampionshipRules.can_be_replayed(f):
+		return null
 	if gap == 0:
 		return f.home if f.is_final else null
 	return f.home if gap > 0 else f.away
+
+
+## 1 if a club won a match, -1 if it lost, or 0 if it ended level. Penalties count, but going through
+## as the home side after a draw doesn't.
+static func outcome(f: FixtureData, club: ClubData) -> int:
+	if not f.played or (home_total(f) == away_total(f) and not f.result.has("penalties")):
+		return 0
+	return 1 if winner(f) == club else -1
 
 
 ## The league's champion, or null if that isn't settled yet.
@@ -244,7 +259,7 @@ static func away_total(f: FixtureData) -> int:
 	return _total(f.result.get("away_score", {}))
 
 
-## "1-12 : 0-14", or "v" if it has not been played.
+## "1-12 : 0-14", or "v" if it has not been played. MatchEnding.text() says how it ended.
 static func score_text(f: FixtureData) -> String:
 	if not f.played:
 		return "v"
@@ -315,7 +330,7 @@ static func make_fixture(career: Career, home: ClubData, away: ClubData, round_n
 	f.home = home
 	f.away = away
 	f.round_number = round_number
-	f.day = Calendar.day_of_round(career.world, round_number)
+	f.day = Calendar.day_of(career, round_number)
 	f.division = number
 	f.match_seed = rng.randi() & 0x7FFFFFFF
 	return f
