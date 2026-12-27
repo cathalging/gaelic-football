@@ -440,7 +440,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   new fields need no work. Renaming a field or class loses it from existing saves. If old saves need
   changing, raise `CareerStore.VERSION` and add a step to `CareerUpgrade`; `tests/saves/` keeps a save
   from each version to test with. Careers are saved after every round and every change, each in its own
-  file in `user://careers/`.
+  file in `user://careers/`. The hubs say so when `CareerManager.can_save` is false. Call `pause_background()` before changing
+  `save_path`, so that a change waiting to be saved goes to the career it was made in. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/saving_test_cli.gd`.
 - **A round.** A simulated managed match uses `MatchRunner`, on one background thread, in menus only:
   GDScript on two threads runs at well under half speed. Every other match uses the instant
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
@@ -478,6 +480,15 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   `PlayerData`, so never add them to `Career.clubs`. Ask `SeriesRules.team_of(career)` who the player is with this
   week, and use `managed_club` only for their club. Manager Careers have no teams there, and so no series.
 - **Growth.** Good matches raise `PlayerData.potential` and training closes the gap to it.
+- **Targets.** `MatchTargets` is what the manager asks for in the next match. It follows from the week and is never stored; the player
+  picks how much to go for (`PlayerLifeData.aim`). `fill_in()` puts it on the seat, and the HUD counts it. Its amounts come
+  from measured matches, so check them if the match balance changes. Instant results only have scores, so nothing else is judged there.
+- **People.** `PlayerCircle` gives them a friend and a rival at the club, who stay until somebody moves; call `catch_up()` when
+  squads have changed. Things that happen (`PlayerEvents.EVENTS`) are about those two, and `FROM` says who writes. A reporter's
+  question is one of those too: `Press` and its interviews are for managers.
+- **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
+- **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
+  tries and leaves `TrainingProgress` alone. Not offered while a career is shared between computers.
 - **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
   `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
 - **Decisions** are `PlayerDecisions` kinds, sent with `CareerManager.decide_as_player()`. `DecisionRules`
@@ -616,12 +627,14 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
   somebody in the match is at another computer. `MatchConfig.manager_peers` says whose computer changes which team:
   a guest's orders go to the host's `MatchSquad`, and come back with `take_data()`. The match runs at the host's if anybody
   there is in it, and otherwise at a guest's, with `CareerSession` passing on what is said. The week waits for it.
+  In a Player Career anybody can sit it out (`Meeting.can_sit_out`), so it never needs everybody's yes. `_own_players_here()`
+  is who the camera, the intro and `PlaceGuide` are for; `_own_player_seats()` is all of them, at every computer.
 - **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
   network; `LiveSession` makes one for a match on its own, and `CareerSession` for one in a career. `systems/network/` must not name an autoload.
 
 Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
-the game in real time, over a connection made slow and lossy. `tests/live_career_test_cli.gd` does the same for careers,
-with three. Run them on their own, as a busy computer upsets their timing.
+the game in real time, over a connection made slow and lossy. `tests/live_career_test_cli.gd` and
+`tests/live_player_career_test_cli.gd` do the same for careers, with three. Run them on their own, as a busy computer upsets their timing.
 
 ---
 

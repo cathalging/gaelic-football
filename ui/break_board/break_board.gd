@@ -4,8 +4,12 @@ extends CanvasLayer
 ## numbers so far, and at the end with just the result. The match scene shows and hides it.
 
 const EDGE := 36       # px from the edge of the screen
+const GAP := 12        # px above `stay_above`
 const SCORERS := 5   # the most named for each team
 const TOTALS: Array[Array] = [["Shots", &"shots"], ["Tackles won", &"tackles"], ["Passes", &"passes"]]
+
+## Something at the foot of the screen to stay above while it is showing, such as the speed controls.
+var stay_above: Control = null
 
 var _fade: Tween = null
 
@@ -45,8 +49,11 @@ func show_break(title: String, scores: Array, note: String, details: Array, prom
 	%Shade.color.a = 0.0
 	visible = true
 	%Panel.modulate.a = 0.0
+	var edge := EDGE
+	if is_low and stay_above != null and stay_above.is_visible_in_tree():
+		edge = ceili(get_viewport().get_visible_rect().size.y - stay_above.get_global_rect().position.y) + GAP
 	%Panel.set_anchors_and_offsets_preset(
-			Control.PRESET_CENTER_BOTTOM if is_low else Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, EDGE)
+			Control.PRESET_CENTER_BOTTOM if is_low else Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, edge)
 	_fade = create_tween()
 	_fade.tween_property(%Panel, "modulate:a", 1.0, 0.25)
 

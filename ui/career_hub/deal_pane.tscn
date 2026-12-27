@@ -9,7 +9,7 @@ script = ExtResource("1")
 
 [node name="About" type="VBoxContainer" parent="."]
 layout_mode = 2
-custom_minimum_size = Vector2(470, 0)
+custom_minimum_size = Vector2(440, 0)
 theme_override_constants/separation = 4
 
 [node name="PlayerName" type="Label" parent="About"]
@@ -22,6 +22,7 @@ clip_text = true
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
 
 [node name="Actions" type="VBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -43,7 +44,9 @@ theme_override_constants/separation = 10
 [node name="FeeDown" type="Button" parent="Actions/BidRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 56)
+focus_neighbor_bottom = NodePath("../../ContractRow/WageDown")
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(52, 56)
 text = "-"
 
 [node name="Fee" type="Label" parent="Actions/BidRow"]
@@ -55,18 +58,21 @@ horizontal_alignment = 1
 [node name="FeeUp" type="Button" parent="Actions/BidRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 56)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(52, 56)
 text = "+"
 
 [node name="Bid" type="Button" parent="Actions/BidRow"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(220, 56)
 text = "Make bid"
 
 [node name="Borrow" type="Button" parent="Actions/BidRow"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(220, 56)
 text = "Take on loan"
 tooltip_text = "Until the end of the season, for no fee. You pay the wages"
@@ -79,7 +85,9 @@ theme_override_constants/separation = 10
 [node name="WageDown" type="Button" parent="Actions/ContractRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 56)
+focus_neighbor_bottom = NodePath("../../OwnRow/List")
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(52, 56)
 text = "-"
 
 [node name="Wage" type="Label" parent="Actions/ContractRow"]
@@ -91,13 +99,15 @@ horizontal_alignment = 1
 [node name="WageUp" type="Button" parent="Actions/ContractRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 56)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(52, 56)
 text = "+"
 
 [node name="UntilDown" type="Button" parent="Actions/ContractRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 56)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(52, 56)
 text = "-"
 
 [node name="Until" type="Label" parent="Actions/ContractRow"]
@@ -109,12 +119,14 @@ horizontal_alignment = 1
 [node name="UntilUp" type="Button" parent="Actions/ContractRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 56)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(52, 56)
 text = "+"
 
 [node name="Offer" type="Button" parent="Actions/ContractRow"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(220, 56)
 text = "Offer contract"
 
@@ -126,13 +138,16 @@ theme_override_constants/separation = 10
 [node name="List" type="Button" parent="Actions/OwnRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(300, 56)
+focus_neighbor_bottom = NodePath("../../ScoutRow/Scout")
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(260, 56)
 text = "Put up for sale"
 
 [node name="Release" type="Button" parent="Actions/OwnRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(300, 56)
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(220, 56)
 text = "Release"
 
 [node name="ScoutRow" type="HBoxContainer" parent="Actions"]
@@ -143,6 +158,7 @@ theme_override_constants/separation = 20
 [node name="Scout" type="Button" parent="Actions/ScoutRow"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(300, 56)
 text = "Send a scout"
 
@@ -154,6 +170,7 @@ theme_type_variation = &"SmallLabel"
 [node name="Lend" type="Button" parent="Actions/OwnRow"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(230, 56)
 text = "Send on loan"
 

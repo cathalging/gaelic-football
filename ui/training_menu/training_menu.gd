@@ -52,6 +52,15 @@ func open(drills: Array[Drill], current: Drill, progress: TrainingProgress, is_k
 		(%List.get_child(next) as Button).grab_focus()
 
 
+## This is a session in a Player Career, with one drill and this many tries left.
+func show_session(tries_left: int) -> void:
+	%Best.text = "You have %d tries. The more of them go right, the more you improve this week." % tries_left
+	%Note.text = "Leaving ends the session" if _can_resume else ""
+	%LeaveButton.text = "End the session" if _can_resume else "Back"
+	(%List.get_child(0) as Button).text = "Start"
+	(%List.get_child(0) as Button).visible = not _can_resume
+
+
 ## The controls in the text are for this device.
 func set_device(is_keyboard: bool) -> void:
 	_is_keyboard = is_keyboard

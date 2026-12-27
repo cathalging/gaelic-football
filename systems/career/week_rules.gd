@@ -54,6 +54,8 @@ static func finish_week(career: Career) -> void:
 	SeriesRules.after_week(career)
 	if career.current_round == LeagueRules.last_round(career):
 		Managers.each_in_turn(career, AutumnClub.go_home.bind(career))
+	if not is_managed:   # other clubs have done their business
+		Managers.each_playing(career, PlayerCircle.catch_up.bind(career))
 	Managers.new_week(career)
 	career.current_round += 1
 	career.current_day = Calendar.day_of(career, career.current_round)

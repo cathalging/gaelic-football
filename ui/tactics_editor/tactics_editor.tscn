@@ -169,6 +169,7 @@ layout_mode = 2
 title = "Starts at"
 
 [node name="RemoveRun" type="Button" parent="BoardPage/Side/RunsSide"]
+focus_neighbor_bottom = NodePath("../AddRun")
 unique_name_in_owner = true
 layout_mode = 2
 text = "Remove this run"
@@ -178,6 +179,8 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 20)
 
 [node name="AddRun" type="Button" parent="BoardPage/Side/RunsSide"]
+focus_neighbor_top = NodePath("../RemoveRun")
+focus_neighbor_bottom = NodePath("../StandardRuns")
 unique_name_in_owner = true
 layout_mode = 2
 text = "Add a run"

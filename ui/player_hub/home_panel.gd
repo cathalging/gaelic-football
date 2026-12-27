@@ -7,6 +7,10 @@ signal simulate_requested
 signal next_season_requested
 ## Go through the weeks that have no match for them.
 signal skip_requested
+## How much of the manager's target to go for, a MatchTargets.Level.
+signal aim_chosen(level: int)
+## This week's training session.
+signal session_requested
 ## The player's contract is up, and they want to see who will have them.
 signal offers_requested
 ## Someone who has finished wants to go back to their week.
@@ -19,10 +23,16 @@ const LONGEST_SUBTITLE := 30
 var _is_waiting := false
 
 
+func _ready() -> void:
+	%Aim.set_options(MatchTargets.LEVEL_NAMES, true)
+	%Aim.chosen.connect(func(level: int) -> void: aim_chosen.emit(level))
+
+
 ## `can_kick_off` = the match can be played now, which in a shared career the last person in it does.
+## `can_practise` = the training ground can be opened from here.
 ## `can_hand_over` = somebody else at this computer still has something to do.
 func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
-		can_hand_over: bool = false) -> void:
+		can_hand_over: bool = false, can_practise: bool = false) -> void:
 	var club := SeriesRules.team_of(career)
 	var is_over := PlayerLife.is_over(career)
 	var must_choose := PlayerDeals.must_choose(career)
@@ -44,6 +54,7 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 		%Match.text = "No match this week"
 		%Detail.text = "%s are not involved. A week to train." % club.club_name
 
+	_show_target(career, fixture)
 	var can_go_on := not is_over and not must_choose
 	var is_shared := Managers.is_shared(career)
 	if is_shared and can_go_on and fixture != null:
@@ -53,6 +64,11 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 	%Simulate.visible = can_go_on and not between_seasons
 	%Simulate.text = "Finish my week" if is_shared and not can_kick_off \
 			else "Simulate" if fixture != null else "Next week"
+	%Practise.visible = can_go_on and can_practise \
+			and (PlayerSession.can_train(career) or PlayerSession.has_trained(career))
+	%Practise.disabled = PlayerSession.has_trained(career)
+	%Practise.text = "Trained: %d of %d" % [career.player_life.session_score, PlayerSession.TRIES] \
+			if %Practise.disabled else "Go to training"
 	%NextSeason.visible = (can_go_on and between_seasons) or (is_over and Managers.is_shared(career) \
 			and (can_hand_over or not PlayerLife.is_everyone_over(career)))
 	%NextSeason.text = "Let the others play on" if is_over \
@@ -82,6 +98,20 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 		%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
 
 
+## What the manager wants from them in the match, and how much of it they go for.
+func _show_target(career: Career, fixture: FixtureData) -> void:
+	var what := MatchTargets.kind(career)
+	%Target.visible = fixture != null and not fixture.played and what != MatchTargets.Kind.NONE \
+			and not career.managers[career.seat].is_ready
+	if not %Target.visible:
+		return
+	var level := career.player_life.aim
+	%Asked.text = "Your target: %s. %s" % [MatchTargets.text(what, MatchTargets.amount(career, level)).to_lower(),
+			MatchTargets.help(what)]
+	%Aim.selected = level
+	%AimHelp.text = MatchTargets.LEVEL_HELP[level]
+
+
 ## How they are, in a line. The You screen has all of it.
 func _show_standing(career: Career) -> void:
 	for child in %Facts.get_children():
@@ -90,9 +120,9 @@ func _show_standing(career: Career) -> void:
 	%Standing.visible = not PlayerLife.is_over(career)
 	var p := career.controlled_player
 	for fact: Array in [["Rated", str(SquadRules.natural_rating(p))], ["Energy", "%d%%" % p.condition],
-			["Form", PlayerWords.form(p)], ["Spirits", PlayerWords.morale(p)],
-			["Manager", PlayerLife.trust_text(p.trust)]]:
+			["Form", PlayerWords.form(p)], ["Trust", "%d of 100" % p.trust]]:
 		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", -4)
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.size_flags_stretch_ratio = 1.0 if fact[1].length() < 8 else 1.6
 		var title := Label.new()
@@ -114,7 +144,7 @@ func _show_waiting(career: Career, fixture: FixtureData) -> void:
 		%Match.text = "Waiting for %s" % Managers.waiting_for(career)
 		%Detail.text = "" if fixture == null or not fixture.played else "%s %s %s" % [
 				fixture.home.club_name, LeagueRules.score_text(fixture), fixture.away.club_name]
-	for button: Button in [%Play, %NextSeason, %Choose, %Skip]:
+	for button: Button in [%Play, %NextSeason, %Choose, %Skip, %Practise]:
 		button.visible = false
 	%Simulate.visible = not is_retired
 	%Simulate.text = "Go back to my week"
@@ -196,8 +226,9 @@ func _show_season_over(career: Career) -> void:
 	if record.appearances == 0:
 		lines.append("You didn't get a game. You are rated %d." % record.rating)
 	else:
-		lines.append("You played %d times, scored %d-%02d and had %d assists. Your average was %.1f, and you are rated %d." % [
-				record.appearances, record.goals, record.points, record.assists, record.average, record.rating])
+		lines.append("You played %s, scored %d-%02d and had %s. Your average was %.1f, and you are rated %d." % [
+				"once" if record.appearances == 1 else "%d times" % record.appearances, record.goals, record.points,
+				"1 assist" if record.assists == 1 else "%d assists" % record.assists, record.average, record.rating])
 	if not record.honours.is_empty():
 		lines.append("Won: %s." % ", ".join(record.honours))
 	if PlayerDecisions.can_retire(career):
@@ -237,6 +268,10 @@ func _on_simulate_pressed() -> void:
 
 func _on_skip_pressed() -> void:
 	skip_requested.emit()
+
+
+func _on_practise_pressed() -> void:
+	session_requested.emit()
 
 
 func _on_next_season_pressed() -> void:

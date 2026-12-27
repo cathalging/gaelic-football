@@ -42,6 +42,8 @@ class Seat:
 	var solo_slow := 0.0
 	## Where the team needs them (Player Career), or Vector2.INF.
 	var place := Vector2.INF
+	## How much they have done of what the manager asked for (MatchTargets).
+	var target_done := 0
 
 
 var step := 0
@@ -115,6 +117,7 @@ func to_bytes() -> PackedByteArray:
 		b.put_half(s.dash_speed)
 		b.put_half(s.solo_slow)
 		_put_spot(b, s.place if s.place.is_finite() else Vector2.ZERO)
+		b.put_u8(mini(s.target_done, 255))
 	return b.data_array
 
 
@@ -122,7 +125,7 @@ func to_bytes() -> PackedByteArray:
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	const HEAD := 39
 	const EACH := 9
-	const SEAT := 46
+	const SEAT := 47
 	var seats_at := HEAD + PLAYERS * EACH
 	if data.size() <= seats_at or data[seats_at] > MatchConfig.MAX_SEATS \
 			or data.size() != seats_at + 1 + data[seats_at] * SEAT:
@@ -176,6 +179,7 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 		seat.solo_slow = _number(b.get_half())
 		var place := _get_spot(b)
 		seat.place = place if bits >> 3 & 1 == 1 else Vector2.INF
+		seat.target_done = b.get_u8()
 		s.seats.append(seat)
 	return s
 

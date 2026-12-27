@@ -29,3 +29,6 @@ class_name MatchPlayerSlot
 ## In a Player Career, PlayerData.id of the one player this seat controls, and nobody else. They
 ## may be on the bench or not in the squad at all. 0 = whoever on the team is on the ball.
 @export var player_id: int = 0
+## What they are to do in the match: a MatchTargets.Kind, and how much of it.
+@export var target: int = -1
+@export var target_amount: int = 0

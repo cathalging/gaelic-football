@@ -13,7 +13,7 @@ const MOST := 5
 const SKILLS: Array[Array] = [
 	["Coaching", "Players improve %d%% faster in training.", 4],
 	["Youth", "Players of 21 and under improve %d%% faster still.", 6],
-	["Motivation", "You lift everyone's morale in %d weeks out of five.", 1],
+	["Motivation", "You lift everyone's morale in %d of every five weeks.", 1],
 	["Fitness", "%d%% fewer injuries, and players get their energy back sooner.", 6],
 	["Media", "The good of your interviews counts %d%% more, and the bad that much less.", 10],
 ]

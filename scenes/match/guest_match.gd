@@ -67,7 +67,7 @@ func _connect_computers() -> void:
 
 ## The host says when it starts and ends.
 func _wait_for_parade(_occasion: MatchOccasion) -> void:
-	pass
+	_parade_note = "to come"
 
 
 ## Every seat is driven by frames: this computer's from its own device, by way of _device, and the
@@ -279,6 +279,7 @@ func _control(slot: PlayerInput, number: int) -> void:
 		return
 	_release(slot)
 	_assign(slot, player)
+	_show_own_view()
 
 
 # ── Every frame: show the match as it was a moment ago ────────────────────────
@@ -404,6 +405,9 @@ func _act_on(message: Dictionary) -> void:
 	var on := str(message.get("of", ""))
 	if message.get("with") is Array and what in MatchBroadcast.CUES.get(on, []):
 		get_node(on).callv(what, message["with"])
+		if what == &"go_on" and _parade_note != "":
+			_parade_note = ""
+			_say_first_words()
 
 
 ## Dress whoever has come on.
@@ -427,6 +431,11 @@ func _place_wanted(own: AIPlayer) -> Vector2:
 		if _slots[i].controlled == own:
 			return _snapshots[0].seats[i].place
 	return Vector2.INF
+
+
+func _target_done(seat: PlayerInput) -> int:
+	var i := _slots.find(seat)
+	return _snapshots[0].seats[i].target_done if i < _snapshots[0].seats.size() else 0
 
 
 func _update_power_bar_shown(shot: MatchSnapshot) -> void:

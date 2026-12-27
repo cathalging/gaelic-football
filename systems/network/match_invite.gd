@@ -12,11 +12,25 @@ enum Kind {
 var kind := Kind.ASKED
 ## The person here it is for, as two can share a computer.
 var whom: ManagerData = null
+## Others at this computer who are asked the same, in a Player Career.
+var and_whom: Array[ManagerData] = []
 ## For ASKED, who proposes it, and one of the things Meetings has them say.
 var by := ""
 var how := ""
 ## For OFF.
 var why := ""
+
+
+## Everybody here it is for.
+func everyone() -> Array[ManagerData]:
+	var out: Array[ManagerData] = [whom]
+	out.append_array(and_whom)
+	return out
+
+
+## In a Player Career nobody has to be in it: the computer plays for those who aren't.
+func can_sit_out() -> bool:
+	return whom.player != null
 
 
 static func question(for_whom: ManagerData, from: String, their_how: String) -> MatchInvite:

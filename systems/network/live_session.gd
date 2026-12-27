@@ -16,7 +16,7 @@ signal ended(why: String)
 signal match_started(config: MatchConfig, with: MatchLine)
 
 ## Raise this when a message, MatchSnapshot or InputFrame changes.
-const PROTOCOL := 4
+const PROTOCOL := 5
 const NAME_LENGTH := 16
 
 

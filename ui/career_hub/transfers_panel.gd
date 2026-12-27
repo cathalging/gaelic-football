@@ -21,6 +21,7 @@ func _ready() -> void:
 		for option: String in pair[1]:
 			pair[0].add_item(option)
 	visibility_changed.connect(_refill_if_shown)
+	%Players.item_activated.connect(%Deal.focus_first)   # Enter, A or a double click
 
 
 ## Take a changed career. The list is only worked out once it is on screen.

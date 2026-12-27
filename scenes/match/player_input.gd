@@ -29,6 +29,9 @@ var lag := 0.0
 var team: int = 0
 ## PlayerData.id of the one player this seat may control, or 0 for anyone on the team.
 var player_id: int = 0
+## What their own player is to do: a MatchTargets.Kind, and how much of it.
+var target: int = -1
+var target_amount: int = 0
 ## This seat's selection-marker colour, applied to whichever player it controls so
 ## seats can be told apart on screen (and matched to their HUD panel). Set on spawn.
 var marker_color: Color = Color(1.0, 0.88, 0.1)

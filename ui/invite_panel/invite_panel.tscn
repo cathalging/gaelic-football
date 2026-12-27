@@ -57,6 +57,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(320, 72)
 text = "Manage"
 
+[node name="Start" type="Button" parent="Center/Panel/Lines/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 72)
+text = "Start without them"
+
 [node name="Close" type="Button" parent="Center/Panel/Lines/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -65,4 +71,5 @@ text = "Not live"
 
 [connection signal="pressed" from="Center/Panel/Lines/Buttons/Play" to="." method="_on_play_pressed"]
 [connection signal="pressed" from="Center/Panel/Lines/Buttons/Watch" to="." method="_on_watch_pressed"]
+[connection signal="pressed" from="Center/Panel/Lines/Buttons/Start" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="Center/Panel/Lines/Buttons/Close" to="." method="_on_close_pressed"]
