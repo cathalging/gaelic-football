@@ -411,7 +411,8 @@ func _is_beaten_to_pass(p: SimPlayer, landing: Vector2) -> bool:
 
 
 func _process_carry(p: SimPlayer, dt: float) -> void:
-	p.steps_taken += p.vel.length() * dt / AIPlayer.STEP_DISTANCE
+	var kick_power := p.kick_time / KickPower.FULL_CHARGE_TIME if p.kick != &"" else -1.0
+	p.steps_taken += AIPlayer.steps_covered(p.vel.length(), dt, _st.ball.carried_for, kick_power)
 	if not AIPlayer.is_over_carrying(p.steps_taken):
 		return
 	_force_drop(p)   # AI overran the carry (no foul; humans give away a steps free)

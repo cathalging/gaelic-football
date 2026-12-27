@@ -30,7 +30,11 @@ const DECEL         := 10.0
 const PICK_RADIUS   := 32.0
 const PLAYER_RADIUS := 9.0
 const MAX_STEPS     := 4.0     # steps allowed; starting to finish one more is the foul
-const STEP_DISTANCE := 46.0   # px of carry per "step" — lower = counter fills faster
+const STEP_DISTANCE := 55.0   # px of carry per "step" — lower = counter fills faster
+
+# Steps are only counted when properly running with the ball (see steps_covered).
+const STEP_MIN_SPEED := WALK_SPEED * 0.6   # jogging, turning and the check of a solo are free
+const STEP_GRACE     := 0.5                # seconds after getting the ball before they count
 
 # One button plays the ball back to yourself: first a hop, then a solo, and so on in turn. A hop
 # costs nothing. A solo (toe-to-hand) momentarily checks your stride, dropping you to a slow speed
@@ -2096,13 +2100,22 @@ func pick_up_ball() -> void:
 	ball.pick_up(self)
 
 
+## Steps used by carrying the ball at `speed` for `delta`, `held_for` seconds after getting it. None
+## while a kick is charging, so one begun in time is never a foul. `kick_power` is how far it has
+## charged, or -1 for no kick: once it is full they count again, or holding it would be a free run.
+static func steps_covered(speed: float, delta: float, held_for: float, kick_power: float) -> float:
+	if speed < STEP_MIN_SPEED or held_for < STEP_GRACE or (kick_power >= 0.0 and kick_power < 1.0):
+		return 0.0
+	return speed * delta / STEP_DISTANCE
+
+
 ## True once `steps` is a foul. All four are allowed: it is the next one that isn't.
 static func is_over_carrying(steps: float) -> bool:
 	return steps >= MAX_STEPS + 1.0
 
 
 func _process_carry(delta: float) -> void:
-	steps_taken += velocity.length() * delta / STEP_DISTANCE
+	steps_taken += steps_covered(velocity.length(), delta, ball.carried_for, windup_power())
 	if not is_over_carrying(steps_taken):
 		return
 	if is_human_controlled:

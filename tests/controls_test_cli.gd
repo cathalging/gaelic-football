@@ -95,6 +95,8 @@ func _check_carrying() -> void:
 		_check("press %d starts the steps again" % (i + 1), me.steps_taken < 1.0)
 		me._solo_slow = 0.0
 	_check("a hop and a solo in turn %s" % [kinds], kinds == ["hop", "solo", "hop", "solo"])
+	await _check_time_to_kick(me)
+	me.pick_up_ball()
 	me.steps_taken = 4.6
 	me._process_carry(0.0)
 	_check("the fourth step isn't a foul", fouls[0] == 0 and me.is_carrying)
@@ -105,6 +107,32 @@ func _check_carrying() -> void:
 	_check("the fifth is", fouls[0] == 1 and not me.is_carrying)
 	await _frames(2)
 	_finished += 1
+
+
+## Running flat out, there is time to look up and charge a kick without hopping first.
+func _check_time_to_kick(me: AIPlayer) -> void:
+	var run := AIPlayer.WALK_SPEED
+	_check("jogging is free", AIPlayer.steps_covered(run * 0.5, 1.0, 9.0, -1.0) == 0.0)
+	_check("so is just getting the ball", AIPlayer.steps_covered(run, 1.0, 0.2, -1.0) == 0.0)
+	_check("so is charging a kick", AIPlayer.steps_covered(run, 1.0, 9.0, 0.6) == 0.0)
+	_check("but not holding it when it is full", AIPlayer.steps_covered(run, 1.0, 9.0, 1.0) > 0.0)
+	me.global_position = Vector2(-300.0, 0.0)
+	me.pick_up_ball()
+	for foe: AIPlayer in _match._team_b:
+		foe.global_position.y = 560.0   # nobody to tackle them
+	_send_key(KEY_D, true)
+	await _frames(90)   # a second and a half to look up
+	_check("a second and a half of running is within the steps (%.1f)" % me.steps_taken,
+			me.is_carrying and me.steps_taken < 4.0)
+	var before := me.steps_taken
+	_send_key(KEY_SPACE, true)
+	await _frames(int(KickPower.FULL_CHARGE_TIME * 60.0) - 6)
+	_check("a long charge adds none", me.is_carrying and me.is_charging_kick() and me.steps_taken - before < 0.2)
+	_send_key(KEY_SPACE, false)
+	await _frames(3)
+	_check("and the kick goes", not me.is_carrying)
+	_send_key(KEY_D, false)
+	await _frames(2)
 
 
 func _press_solo() -> void:

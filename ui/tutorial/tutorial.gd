@@ -28,7 +28,7 @@ const CONTROLS := [
 const MECHANICS := [
 	[
 		"Carrying the ball",
-		"You are allowed four steps with the ball, shown by the dots over your player. With all four red, the next step is a free to the other side. Press [b]hop / solo[/b] to play the ball back to yourself and start the count again, as often as you like. It takes turns: first a hop, which costs nothing, then a solo, which slows you for a moment.",
+		"You are allowed four steps with the ball, shown by the dots over your player. With all four red, the next step is a free to the other side. They only count when you are properly running: not while standing, jogging or charging a kick, nor in the first half second after you get the ball. Press [b]hop / solo[/b] to play the ball back to yourself and start the count again, as often as you like. It takes turns: first a hop, which costs nothing, then a solo, which slows you for a moment.",
 	],
 	[
 		"Passing",
