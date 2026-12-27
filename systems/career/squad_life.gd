@@ -273,5 +273,5 @@ static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> vo
 					"%s has not started for %d weeks and thinks they are good enough to.\n\nIf you promise games, they will expect to start %d of the next %d matches." % [
 					p.display_name, p.weeks_out, PROMISE_STARTS, PROMISE_WEEKS],
 					["Promise games", "Tell them to earn it"], 2)
-			m.player_id = p.id
+			Inbox.sign_as_player(career, m, p)
 			return

@@ -30,3 +30,14 @@ class_name ManagerData
 @export var won: int = 0
 @export var drawn: int = 0
 @export var lost: int = 0
+
+# The press (see Press).
+## An interview they have been asked for and haven't finished. null = none.
+@export var interview: PressInterview = null
+## What the press thinks of them (0–100).
+@export var press: int = 50
+## They have said they will win the next match.
+@export var has_pledged: bool = false
+## Headlines about them, and the questions asked lately, newest first.
+@export var cuttings: Array[String] = []
+@export var asked: Array[String] = []

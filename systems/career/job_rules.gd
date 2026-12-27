@@ -43,7 +43,7 @@ static func after_week(career: Career, confidence_before: int) -> void:
 				_aim(club), ", and the club is in debt" if club.balance < 0 else "",
 				"If things don't improve soon, it will look for another manager." \
 				if career.can_be_sacked else ("It won't forget this." if club.is_county \
-				else "It will not be generous with next season's budgets.")])
+				else "It will not be generous with next season's budgets.")], People.CHAIR)
 
 
 ## When a season has been judged: how the manager's standing changes. Call before clubs move
@@ -152,7 +152,7 @@ static func _ask(career: Career, kind: String, title: String, text: String,
 		if not club.is_county:
 			text += " Budget %s." % PlayerMarket.money_text(club.transfer_budget)
 	choices.append_array(more_choices)
-	Inbox.ask(career, kind, title, text, choices, weeks).club_ids = ids
+	Inbox.ask(career, kind, title, text, choices, weeks, People.CHAIR if kind == Inbox.SACKED else "").club_ids = ids
 
 
 static func _aim(club: ClubData) -> String:
@@ -180,6 +180,8 @@ static func leave_club(manager: ManagerData) -> void:
 		if Inbox.can_answer(m):
 			m.weeks_left = 0
 	manager.talks.clear()
+	manager.interview = null
+	manager.has_pledged = false
 
 
 ## Take over another club.
@@ -195,7 +197,7 @@ static func _move_to(career: Career, club: ClubData) -> void:
 	club.scouting = old.scouting
 	old.scouting = []
 	SquadRules.replace_unavailable(club)
-	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, welcome(career, club))
+	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, welcome(career, club), People.CHAIR)
 
 
 ## Tell somebody starting a career what the job is and where to begin.
@@ -208,7 +210,9 @@ static func first_day(career: Career) -> void:
 	if not club.is_county:
 		text += "\nTransfers: buy, borrow and scout players. Contracts are on the Squad screen."
 	text += "\n\nWhen you are ready, play your match, watch it from the sideline or simulate it. The game is saved after every week."
-	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, text)
+	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, text, People.CHAIR)
+	Press.book(career)
+	Mail.brief(career)
 
 
 ## What the board of a professional club wants from the season, and gives for it.
@@ -216,7 +220,7 @@ static func season_ahead(career: Career) -> void:
 	var club := career.managed_club
 	Inbox.post(career, Inbox.NEWS, "What the board wants in %d" % career.season,
 			"In the %s, the board wants you to %s.\n\n%s" % [
-			LeagueRules.league_of(career, club).league_name, _aim(club), _means(career, club)])
+			LeagueRules.league_of(career, club).league_name, _aim(club), _means(career, club)], People.CHAIR)
 
 
 static func _means(career: Career, club: ClubData) -> String:

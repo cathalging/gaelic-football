@@ -536,6 +536,16 @@ func learn_skill(skill: int) -> void:
 	decide(ManagerDecision.make(DecisionRules.LEARN, active_career.managed_club, [skill]))
 
 
+## Answer the question a reporter is asking.
+func answer_press(choice: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.PRESS_ANSWER, active_career.managed_club, [choice]))
+
+
+## Send the assistant to the interview.
+func skip_press() -> void:
+	decide(ManagerDecision.make(DecisionRules.SKIP_PRESS, active_career.managed_club))
+
+
 ## Not a decision, as it changes nothing about the game.
 func mark_read(message_id: int) -> void:
 	var m := Inbox.by_id(active_career, message_id)

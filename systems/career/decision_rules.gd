@@ -26,6 +26,10 @@ const READY := "ready"
 const SET_PROFILE := "set_profile"
 ## A place in Bainisteoir.SKILLS, to spend a point on.
 const LEARN := "learn"
+## The place of an answer to the question a reporter is asking.
+const PRESS_ANSWER := "press_answer"
+## Nothing with it: the assistant goes to the interview instead.
+const SKIP_PRESS := "skip_press"
 # TacticsEdits.KINDS are kinds too: changes to the club's tactics.
 
 const MAX_SAVED := 8
@@ -89,6 +93,10 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 		LEARN:
 			return d.numbers.size() == 1 and club == career.managed_club \
 					and Bainisteoir.learn(career, d.numbers[0])
+		PRESS_ANSWER:
+			return d.numbers.size() == 1 and club == career.managed_club and Press.answer(career, d.numbers[0])
+		SKIP_PRESS:
+			return club == career.managed_club and Press.send_assistant(career)
 		READY:
 			return d.numbers.size() == 1 and set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)

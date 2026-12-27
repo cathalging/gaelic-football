@@ -10,8 +10,12 @@ signal next_season_requested
 signal reopen_requested
 ## A sacked manager wants to see who will have them.
 signal jobs_requested
+## Something on the list of things to do before the match: the name of the hub button that opens it.
+signal job_picked(button_name: String)
 
 const LONGEST_TITLE := 19
+## Energy at which a starter is worth resting.
+const TIRED := 80
 
 var _is_waiting := false
 
@@ -61,14 +65,46 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 			results.erase(f)
 			results.push_front(f)
 	%ResultList.show_fixtures(results, club)
-	var waiting := career.inbox.filter(Inbox.can_answer).size()
-	%Waiting.visible = waiting > 0 and not career.is_sacked
-	%Waiting.text = "%s in your inbox." % ("A question is waiting for your answer" if waiting == 1 \
-			else "%d questions are waiting for your answer" % waiting)
+	_show_jobs(career)
 	%Aim.text = "The board's target: %s" % (CountyBoard.championship_aim_text(club) if club.is_county \
 			and career.current_round > LeagueRules.league_rounds(career) + 1 else Finance.aim_text(club).to_lower())
 	%TableHeading.text = LeagueRules.league_of(career, club).league_name
 	%LeagueTable.show_rows(LeagueRules.table(career, club.division), club)
+
+
+## What is worth doing before the match, each a button that goes there.
+func _show_jobs(career: Career) -> void:
+	for child in %Waiting.get_children():
+		%Waiting.remove_child(child)
+		child.queue_free()
+	if not career.is_sacked and not _is_waiting:
+		for job in _jobs(career):
+			var button := Button.new()
+			button.theme_type_variation = &"SmallButton"
+			button.text = job[1]
+			button.pressed.connect(job_picked.emit.bind(job[0]))
+			%Waiting.add_child(button)
+	%Waiting.visible = %Waiting.get_child_count() > 0
+
+
+## The name of a hub button, and what to do there.
+func _jobs(career: Career) -> Array[Array]:
+	var out: Array[Array] = []
+	var manager := career.managers[career.seat]
+	if manager.interview != null:
+		out.append(["PressButton", "%s wants a word" % manager.interview.outlet])
+	var questions := career.inbox.filter(Inbox.can_answer).size()
+	if questions > 0:
+		out.append(["InboxButton", "Answer a question" if questions == 1 else "Answer %d questions" % questions])
+	if manager.profile == null:
+		out.append(["BainisteoirButton", "Say who you are"])
+	elif manager.profile.points > 0:
+		out.append(["BainisteoirButton", "Improve a skill"])
+	var tired := career.managed_club.squad.slice(0, SquadRules.STARTERS).filter(func(p: PlayerData) -> bool:
+		return p.condition < TIRED).size()
+	if tired > 0:
+		out.append(["SquadButton", "%d tired in your team" % tired])
+	return out
 
 
 ## The last round, and how the managed club did in it.

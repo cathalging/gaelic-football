@@ -107,6 +107,8 @@ static func start_next_season(career: Career) -> void:
 		SeriesRules.start_season(career)
 	_dress(career)
 	LeagueRules.build_fixtures(career, rng)
+	if is_managed:
+		Managers.each_in_turn(career, Press.new_week.bind(career))
 
 
 ## In a county a youngster takes the place of each player who retires.
@@ -134,7 +136,7 @@ static func _tell_of_changes(career: Career, before: Array[PlayerData]) -> void:
 		if p not in before:
 			lines.append("%s, %d, %s" % [p.display_name, p.age,
 					PlayerWords.ROLE_NAMES[p.position].to_lower()])
-	Inbox.post(career, Inbox.NEWS, "Your squad for %d" % career.season, "\n".join(lines))
+	Inbox.post(career, Inbox.NEWS, "Your squad for %d" % career.season, "\n".join(lines), People.ASSISTANT)
 
 
 ## Kits for clubs, and looks for players, that have none yet. Has its own randomness, so that

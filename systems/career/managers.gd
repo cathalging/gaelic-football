@@ -138,7 +138,7 @@ static func join(career: Career, manager_name: String, club: ClubData) -> int:
 	club.board_confidence = Finance.START_CONFIDENCE
 	var seat := career.managers.size() - 1
 	as_manager_of(career, club, func() -> void:
-		Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, JobRules.welcome(career, club)))
+		Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, JobRules.welcome(career, club), People.CHAIR))
 	return seat
 
 

@@ -19,6 +19,7 @@ var _shown_career: Career = null
 @onready var _panels: Dictionary[Button, Control] = {
 	%OverviewButton: %OverviewPanel,
 	%InboxButton: %InboxPanel,
+	%PressButton: %PressPanel,
 	%PlayersButton: %PlayersPanel,
 	%SquadButton: %SquadPanel,
 	%TacticsButton: %TacticsPanel,
@@ -52,6 +53,13 @@ func _ready() -> void:
 	%ManagersPanel.name_changed.connect(CareerManager.rename_manager)
 	%BainisteoirPanel.profile_saved.connect(CareerManager.set_profile)
 	%BainisteoirPanel.skill_chosen.connect(CareerManager.learn_skill)
+	%PressPanel.answered.connect(CareerManager.answer_press)
+	%PressPanel.skipped.connect(CareerManager.skip_press)
+	%PressPanel.closed.connect(func() -> void:
+		_open(%OverviewButton)
+		%OverviewPanel.focus_first())
+	%OverviewPanel.job_picked.connect(_on_job_picked)
+	%PressButton.pressed.connect(%PressPanel.focus_first)
 	%SquadPanel.swap_requested.connect(CareerManager.swap_players)
 	%SquadPanel.best_requested.connect(CareerManager.pick_best_team)
 	%TacticsPanel.edited.connect(CareerManager.change_tactics)
@@ -218,6 +226,8 @@ func _show_team(career: Career) -> void:
 	%ClubPanel.show_career(career)
 	_show_managers(career)
 	%BainisteoirPanel.show_career(career)
+	%PressPanel.show_career(career)
+	%PressButton.text = "Press (1)" if career.managers[career.seat].interview != null else "Press"
 	%BoardPanel.show_career(career)
 	_show_unread()
 
@@ -282,6 +292,11 @@ func _on_jobs_requested() -> void:
 		if m.kind == Inbox.SACKED and Inbox.can_answer(m):
 			%InboxPanel.open_message(m.id)
 			return
+
+
+## Something on the front page's list of things to do, by the name of the button that opens it.
+func _on_job_picked(button_name: String) -> void:
+	(get_node("%" + button_name) as Button).pressed.emit()
 
 
 func _on_menu_pressed() -> void:
