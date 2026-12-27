@@ -257,12 +257,13 @@ static func answer(career: Career, m: InboxMessage, choice: int) -> bool:
 		if listed.id == m.player_id:
 			p = listed
 	for effect: Effect in option[1]:
-		_change(career, effect, option[1][effect], p)
+		change(career, effect, option[1][effect], p)
 	m.text += "\n\n%s\n\n%s." % [_fill_in(career, option[2], p), effects_text(option[1], p)]
 	return true
 
 
-static func _change(career: Career, effect: Effect, by: int, p: PlayerData) -> void:
+## Carry out one effect. `p` is the player it is about, if there is one.
+static func change(career: Career, effect: Effect, by: int, p: PlayerData) -> void:
 	var club := career.managed_club
 	match effect:
 		Effect.SQUAD:

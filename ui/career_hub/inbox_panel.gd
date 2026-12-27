@@ -7,7 +7,7 @@ signal answered(message_id: int, choice: int)
 
 ## The folders, and whose messages are in each. The first two are everything and what needs an answer.
 const FOLDERS: Array[String] = ["All", "Answer", "Team", "Office", "News"]
-const _TEAM: Array[String] = [Inbox.PLAYER, People.ASSISTANT, People.PHYSIO, People.SCOUT, People.ACADEMY]
+const _TEAM: Array[String] = [Inbox.PLAYER, People.ASSISTANT, People.PHYSIO, People.PSYCHOLOGIST, People.SCOUT, People.ACADEMY]
 const _OFFICE: Array[String] = [People.CHAIR, People.SECRETARY, People.SUPPORTER]
 const ROW_HEIGHT := 92
 

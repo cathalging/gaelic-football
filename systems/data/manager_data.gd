@@ -41,3 +41,7 @@ class_name ManagerData
 ## Headlines about them, and the questions asked lately, newest first.
 @export var cuttings: Array[String] = []
 @export var asked: Array[String] = []
+## What the team was told before this week's match, a place in ManManagement.TEAM_TALKS, and what it did in
+## percent. -1 = nothing yet.
+@export var team_talk: int = -1
+@export var team_talk_did: int = 0

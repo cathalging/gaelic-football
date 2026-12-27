@@ -546,6 +546,26 @@ func skip_press() -> void:
 	decide(ManagerDecision.make(DecisionRules.SKIP_PRESS, active_career.managed_club))
 
 
+## Have a word with a player: a ManManagement.Talk.
+func talk_to_player(player_id: int, talk: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.TALK, active_career.managed_club, [player_id, talk]))
+
+
+## Talk to the team before the match: a place in ManManagement.TEAM_TALKS.
+func talk_to_team(talk: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.TEAM_TALK, active_career.managed_club, [talk]))
+
+
+## Have a player work on one thing by themselves, or 0 to train with everyone else.
+func set_own_training(player_id: int, attribute: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.OWN_TRAINING, active_career.managed_club, [player_id, attribute]))
+
+
+## Change the level of a job in the backroom team.
+func hire(job: int, level: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.HIRE, active_career.managed_club, [job, level]))
+
+
 ## Not a decision, as it changes nothing about the game.
 func mark_read(message_id: int) -> void:
 	var m := Inbox.by_id(active_career, message_id)

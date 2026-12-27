@@ -16,6 +16,8 @@ signal job_picked(button_name: String)
 const LONGEST_TITLE := 19
 ## Energy at which a starter is worth resting.
 const TIRED := 80
+## As many as fit on two lines.
+const MOST_JOBS := 4
 
 var _is_waiting := false
 
@@ -87,24 +89,29 @@ func _show_jobs(career: Career) -> void:
 	%Waiting.visible = %Waiting.get_child_count() > 0
 
 
-## The name of a hub button, and what to do there.
+## The name of a hub button, and what to do there, the most pressing first.
 func _jobs(career: Career) -> Array[Array]:
 	var out: Array[Array] = []
 	var manager := career.managers[career.seat]
+	var club := career.managed_club
 	if manager.interview != null:
-		out.append(["PressButton", "%s wants a word" % manager.interview.outlet])
+		out.append(["PressButton", "Meet the press"])
 	var questions := career.inbox.filter(Inbox.can_answer).size()
 	if questions > 0:
 		out.append(["InboxButton", "Answer a question" if questions == 1 else "Answer %d questions" % questions])
+	if ManManagement.can_talk_to_team(career):
+		out.append(["TeamTalkButton", "Give the team talk"])
+	var tired := club.squad.slice(0, SquadRules.STARTERS).filter(func(p: PlayerData) -> bool:
+		return p.condition < TIRED).size()
+	if tired > 0:
+		out.append(["SquadButton", "%d tired in your team" % tired])
 	if manager.profile == null:
 		out.append(["BainisteoirButton", "Say who you are"])
 	elif manager.profile.points > 0:
 		out.append(["BainisteoirButton", "Improve a skill"])
-	var tired := career.managed_club.squad.slice(0, SquadRules.STARTERS).filter(func(p: PlayerData) -> bool:
-		return p.condition < TIRED).size()
-	if tired > 0:
-		out.append(["SquadButton", "%d tired in your team" % tired])
-	return out
+	if club.staff.is_empty() or (club.is_county and Backroom.levels_used(club) < Backroom.levels_allowed(club)):
+		out.append(["BackroomButton", "Hire some help"])
+	return out.slice(0, MOST_JOBS)
 
 
 ## The last round, and how the managed club did in it.

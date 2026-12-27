@@ -13,7 +13,12 @@ static func form(p: PlayerData) -> String:
 
 
 static func morale(p: PlayerData) -> String:
-	return _MORALE[_level(p.morale)]
+	return mood_text(p.morale)
+
+
+## Morale from 0 to 100, of a player or a whole team, in a word.
+static func mood_text(level: int) -> String:
+	return _MORALE[_level(level)]
 
 
 ## What stands out about them, short enough for a list.
@@ -39,7 +44,7 @@ static func summary(p: PlayerData, season: int) -> String:
 		"Tackling %d   Stamina %d   %s" % [p.tackling, p.stamina, promise(p)],
 	]
 	if p.wage > 0:
-		lines.append("Worth %s, paid %s a week until %d" % [
+		lines.append("Worth %s, on %s a week to %d" % [
 				PlayerMarket.money_text(PlayerMarket.value(p, season)),
 				PlayerMarket.money_text(p.wage), p.contract_until])
 	if p.injury_weeks > 0:

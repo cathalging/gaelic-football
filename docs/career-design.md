@@ -111,7 +111,7 @@ week as the step.
 
 ### Money (step 4)
 
-*As built, there are no staff or scouts to pay yet. The sack can be turned off on the Club screen.*
+*As built, scouts are free, and more of them and other helpers are paid by the week (`Backroom`). The sack can be turned off on the Club screen.*
 
 Income: gate receipts each home match (grows with strength, league position and the opponent),
 sponsorship and prize money at the season's end, cup money and player sales. Costs: wages each

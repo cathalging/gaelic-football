@@ -356,6 +356,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Mail.** `Inbox.post()` and the rest take the job of whoever writes, from `People`; the secretary signs what nobody
   else does. `Mail` writes the assistant's briefing before each match, notes, and now and then a decision from
   `MailEvents.ALL`, which is data: add a row there.
+- **Talking and helpers.** `ManManagement` has words with players and the team talk; `Backroom` the people a manager hires
+  (`ClubData.staff`). Both change nothing where nobody uses them, which is every computer's club. A screen explains
+  how somebody will play with `SquadLife.match_reasons()`, which must add up to `match_factor()`.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
@@ -423,7 +426,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
   `PACE_SPREAD`: twelve rating points are worth about five points a match.
 
-Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/pro_world_test_cli.gd` and
+Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
 
 ---

@@ -78,7 +78,7 @@ static func is_watched(club: ClubData, player_id: int) -> bool:
 
 
 static func free_scouts(club: ClubData) -> int:
-	return SCOUTS - club.scouting.filter(func(r: ScoutReport) -> bool: return r.is_watched).size()
+	return Backroom.scouts(club) - club.scouting.filter(func(r: ScoutReport) -> bool: return r.is_watched).size()
 
 
 ## Weeks of watching until everything is known.

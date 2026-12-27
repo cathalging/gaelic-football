@@ -30,6 +30,14 @@ const LEARN := "learn"
 const PRESS_ANSWER := "press_answer"
 ## Nothing with it: the assistant goes to the interview instead.
 const SKIP_PRESS := "skip_press"
+## A player id, and a ManManagement.Talk.
+const TALK := "talk"
+## A place in ManManagement.TEAM_TALKS.
+const TEAM_TALK := "team_talk"
+## A player id, and what they work on by themselves: PlayerData.own_training.
+const OWN_TRAINING := "own_training"
+## A place in Backroom.JOBS, and its new level.
+const HIRE := "hire"
 # TacticsEdits.KINDS are kinds too: changes to the club's tactics.
 
 const MAX_SAVED := 8
@@ -97,6 +105,20 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 			return d.numbers.size() == 1 and club == career.managed_club and Press.answer(career, d.numbers[0])
 		SKIP_PRESS:
 			return club == career.managed_club and Press.send_assistant(career)
+		TALK:
+			var spoken_to := place_of(club, d.numbers[0]) if d.numbers.size() == 2 else -1
+			return spoken_to != -1 and ManManagement.talk_to(career, club.squad[spoken_to], d.numbers[1])
+		TEAM_TALK:
+			return d.numbers.size() == 1 and club == career.managed_club \
+					and ManManagement.talk_to_team(career, d.numbers[0])
+		OWN_TRAINING:
+			var place := place_of(club, d.numbers[0]) if d.numbers.size() == 2 else -1
+			if place == -1 or d.numbers[1] < 0 or d.numbers[1] > PlayerFactory.ATTRIBUTES.size():
+				return false
+			club.squad[place].own_training = d.numbers[1]
+			return true
+		HIRE:
+			return d.numbers.size() == 2 and Backroom.hire(club, d.numbers[0], d.numbers[1])
 		READY:
 			return d.numbers.size() == 1 and set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)

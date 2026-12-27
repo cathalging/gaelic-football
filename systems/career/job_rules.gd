@@ -182,13 +182,17 @@ static func leave_club(manager: ManagerData) -> void:
 	manager.talks.clear()
 	manager.interview = null
 	manager.has_pledged = false
+	manager.club.staff = []
 
 
 ## Take over another club.
 static func _move_to(career: Career, club: ClubData) -> void:
 	var old := career.managed_club
+	var staff := old.staff
 	leave_club(career.managers[career.seat])
 	career.managed_club = club
+	club.staff = staff   # they come along
+	ManManagement.new_week(career)
 	career.is_sacked = false
 	club.board_confidence = Finance.START_CONFIDENCE
 	# A manager's own tactics and their scouts' notes go with them.
