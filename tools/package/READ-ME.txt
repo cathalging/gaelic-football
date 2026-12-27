@@ -1,0 +1,33 @@
+GAELIC FOOTBALL  version {version}
+
+STARTING THE GAME
+1. Right-click the zip you were sent, choose Extract All, and open the new folder.
+2. Open "Gaelic Football". There is nothing to install.
+3. Windows may say "Windows protected your PC", because the game isn't signed by a company.
+   If it came from somebody you trust, choose More info, then Run anyway.
+
+PLAYING A MATCH TOGETHER, EACH ON YOUR OWN PC
+Everybody needs the same version. It is in the bottom right corner of the main menu.
+
+In the same house (the same Wi-Fi or network):
+1. One of you chooses Quick Play, then Friend's Computer, then Host a match.
+2. If Windows asks about its firewall, tick private networks and allow it.
+3. The page shows an address and a code. The others choose Quick Play, then Friend's Computer,
+   type both in, and press Join.
+4. The host presses Start Match.
+
+In different houses, the PCs first have to be able to reach each other. The easy way is Tailscale
+(tailscale.com), a free app that makes a private network:
+1. Everybody installs it and signs in with an account of their own.
+2. The host shares their PC with the others, from the machines page at login.tailscale.com, and
+   they accept.
+3. Do the same as above, but type in the host's Tailscale address, which starts with 100.
+
+IF A FRIEND CAN'T JOIN
+- "Nobody answered at that address": the host has to be on the page with the code before you press
+  Join. If they are, Windows is probably blocking the game on the host's PC. Search the Start menu
+  for "Allow an app through Windows Firewall" and tick Gaelic Football, for public networks too if
+  that is what the PC is on. The game uses UDP port 24642.
+- "Different versions": the message says which version each of you has. Get the same zip.
+
+Careers and settings are kept on your PC, not in this folder, so a newer version carries on with them.
