@@ -15,15 +15,23 @@ layout_mode = 2
 [node name="PlayersTab" type="Button" parent="Tabs"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(200, 0)
 theme_type_variation = &"SmallButton"
 toggle_mode = true
 text = "Players"
 
+[node name="TermsTab" type="Button" parent="Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+theme_type_variation = &"SmallButton"
+toggle_mode = true
+text = "Relations"
+
 [node name="ChampionshipTab" type="Button" parent="Tabs"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(200, 0)
 theme_type_variation = &"SmallButton"
 toggle_mode = true
 text = "Championship"
@@ -90,6 +98,27 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
+
+[node name="TermsPage" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Terms" type="Tree" parent="TermsPage"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+columns = 4
+column_titles_visible = true
+hide_root = true
+select_mode = 1
+
+[node name="Note" type="Label" parent="TermsPage"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+text = "Clubs ask for their county players back now and then. Say yes and the player is tired for your next match. Say no too often and the club gives you nobody else, and its players lose heart. A club on good terms tells you more about its players."
 
 [node name="ChampionshipPage" type="VBoxContainer" parent="."]
 unique_name_in_owner = true

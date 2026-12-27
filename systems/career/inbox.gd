@@ -19,6 +19,9 @@ const SACKED := "sacked"
 ## Clubs in the county want its manager for the autumn. Answers: the clubs, or none.
 const AUTUMN_CLUB := "autumn_club"
 
+## A club wants a county player back for a match. Answers: let them go, or keep them.
+const CLUB_REQUEST := "club_request"
+
 # In a Player Career.
 ## Another club wants the player. Answers: join, ask for more, or stay.
 const TRANSFER_OFFER := "transfer_offer"
@@ -122,6 +125,9 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 		AUTUMN_CLUB:
 			if not AutumnClub.answer(career, m, choice):
 				return false
+		CLUB_REQUEST:
+			if not ClubTerms.answer(career, m, choice):
+				return false
 		TRANSFER_OFFER, OWN_CONTRACT, OUT_OF_CONTRACT:
 			if not PlayerDeals.answer(career, m, choice):
 				return false
@@ -139,4 +145,6 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 ## A week has gone by: unanswered messages run out.
 static func after_week(career: Career) -> void:
 	for m in career.inbox:
+		if m.kind == CLUB_REQUEST and can_answer(m) and m.weeks_left == 1:
+			ClubTerms.ignored(career, m)
 		m.weeks_left = maxi(m.weeks_left - 1, 0)

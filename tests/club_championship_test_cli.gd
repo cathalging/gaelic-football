@@ -15,6 +15,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_clubs()
 	_check_panel()
+	_check_terms()
 	_check_seasons()
 	_check_managers()
 	_check_old_save()
@@ -22,7 +23,7 @@ func _run() -> void:
 	_check_winning_everything()
 	await _check_screens()
 	await _check_autumn_screens()
-	_check("every part ran to the end", _finished == 9)
+	_check("every part ran to the end", _finished == 10)
 	print("Club championship checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -78,6 +79,37 @@ func _check_panel() -> void:
 		pass
 	_check("a panel can't get too small", county.squad.size() == CountyClubs.SMALLEST_PANEL
 			or county.squad[-1].position == "GK")
+	_finished += 1
+
+
+## Clubs that want their county players back.
+func _check_terms() -> void:
+	var career := CareerFactory.create("Derry", 23)
+	var county := career.managed_club
+	var asked := 0
+	var tired := 0
+	while career.current_round < LeagueRules.main_season_end(career):
+		WeekRules.finish_week(career)
+		for m in career.inbox.filter(func(m: InboxMessage) -> bool:
+				return m.kind == Inbox.CLUB_REQUEST and Inbox.can_answer(m)):
+			asked += 1
+			var club := DecisionRules.club_by_id(career, m.club_id)
+			var p := county.squad[DecisionRules.place_of(county, m.player_id)]
+			var before := [club.goodwill, p.condition]
+			var lets_go := asked % 2 == 0
+			if not DecisionRules.apply(career, ManagerDecision.make(DecisionRules.ANSWER, county, [m.id, int(not lets_go)])) \
+					or (club.goodwill > before[0]) != lets_go or (p.condition < before[1]) != lets_go:
+				_check("an answer to a club counts", false)
+			tired += int(lets_go)
+	_check("clubs ask now and then (%d times)" % asked, asked >= 3 and asked <= 10 and tired > 0)
+	var club := career.county_clubs[0]
+	club.goodwill = ClubTerms.BAD - 1
+	var outside := club.squad.filter(func(p: PlayerData) -> bool: return p not in county.squad)
+	_check("a sore club gives nobody else", not _decide(career, DecisionRules.CALL_UP, outside[0].id))
+	club.goodwill = ClubTerms.GOOD
+	_check("a friendly one says more", Scouting.knowledge(career, outside[0], club)
+			> Scouting.knowledge(career, outside[0], career.county_clubs[1]) - 1
+			and _decide(career, DecisionRules.CALL_UP, outside[0].id))
 	_finished += 1
 
 
