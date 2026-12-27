@@ -765,7 +765,7 @@ tunables, with their home file:
   stands are empty until `crowd.dress()` is called. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
 - **Breaks.** `MatchCeremony` is all that is seen while there is no play: `BreakBoard`, both teams walking off, huddles
-  and celebrations, with a cup after a final. The players of the match stay put, hidden, while `PitchActor`s stand in, so
+  and celebrations, with a parade before a final and a cup after it. The players of the match stay put, hidden, while `PitchActor`s stand in, so
   nothing there can change the match. How long a break lasts is `match_scene._hold_break()`, in steps. Everything it
   shows is a cue for guests. Check with `godot --headless --fixed-fps 60 --path . -s tests/break_test_cli.gd`.
 - **Weather.** `WeatherRules` picks it by country and month, and `MatchWeather` shows it: the light on the grass and
