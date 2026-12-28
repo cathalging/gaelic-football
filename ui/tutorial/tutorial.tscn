@@ -1,7 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/tutorial/tutorial.gd" id="1_tutorial"]
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2_backdrop"]
+[ext_resource type="PackedScene" path="res://ui/controls_page/controls_page.tscn" id="3_controls"]
 
 [node name="Tutorial" type="Control"]
 layout_mode = 3
@@ -43,16 +44,8 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="Controls" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Tabs"]
+[node name="Controls" parent="MarginContainer/VBoxContainer/Tabs" instance=ExtResource("3_controls")]
 layout_mode = 2
-horizontal_scroll_mode = 0
-
-[node name="ControlsGrid" type="GridContainer" parent="MarginContainer/VBoxContainer/Tabs/Controls"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 40
-columns = 4
 
 [node name="Mechanics" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Tabs"]
 visible = false

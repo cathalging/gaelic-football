@@ -20,7 +20,8 @@ func _run() -> void:
 	await _check_carrying()
 	await _check_unplugging()
 	await _check_boards()
-	_check("every part ran to the end", _finished == 5)
+	await _check_control_bar()
+	_check("every part ran to the end", _finished == 6)
 	print("Control checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -75,6 +76,45 @@ func _check_window() -> void:
 	await _frames(2)
 	_check("the match goes on afterwards", not paused and not seat.pressed("jockey"))
 	_send_key(KEY_E, false)
+	_finished += 1
+
+
+## The line at the bottom says what can be pressed now, on the device in use.
+func _check_control_bar() -> void:
+	var game := root.get_node("GameManager")
+	game.settings = GameSettings.new()
+	_check("with two people here there is no one answer", not _match._hud.control_bar.visible)
+	game.start_match(MatchConfig.single_player())
+	await _frames(4)
+	_match = current_scene
+	var bar: Node = _match._hud.control_bar
+	var seat: PlayerInput = _match._slots[0]
+	_match._end_high_ball()
+	_match._end_throw_in()
+	var me: AIPlayer = _match._team_a[9]
+	me.global_position = Vector2(300.0, 200.0)
+	me.pick_up_ball()
+	_match._assign(seat, me)
+	await _frames(15)
+	_check("with the ball it says how to shoot", bar.visible and "Space hold for a goal" in bar._text.get_parsed_text())
+	seat.is_keyboard = false
+	await _frames(15)
+	_check("…on a controller too", "right bumper hold for a goal" in bar._text.get_parsed_text())
+	seat.is_keyboard = true
+	_match._award_kickout(1)
+	await _frames(15)
+	_check("it changes with the play", not "for a goal" in bar._text.get_parsed_text())
+	var widest := 0.0
+	for moment: int in ControlGuide.AT:
+		for is_keyboard: bool in [true, false]:
+			bar.follow(moment, is_keyboard, 1.0)
+			await _frames(2)
+			widest = maxf(widest, bar._text.size.x if bar.visible else 0.0)
+	_check("it never reaches the minimap (%d px)" % widest, widest > 300.0 and widest < 1380.0)
+	game.settings.control_bar = false
+	await _frames(15)
+	_check("it can be turned off", not bar.visible)
+	game.settings = GameSettings.load_saved()
 	_finished += 1
 
 

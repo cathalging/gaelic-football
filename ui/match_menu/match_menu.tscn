@@ -5,6 +5,7 @@
 
 [ext_resource type="PackedScene" path="res://ui/match_menu/bench_page.tscn" id="bench"]
 [ext_resource type="PackedScene" path="res://ui/tactics_editor/tactics_editor.tscn" id="tactics"]
+[ext_resource type="PackedScene" path="res://ui/controls_page/controls_page.tscn" id="controls"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
 
 [node name="MatchMenu" type="CanvasLayer"]
@@ -76,6 +77,13 @@ layout_mode = 2
 toggle_mode = true
 text = "Match stats"
 
+[node name="ControlsButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+toggle_mode = true
+text = "Controls"
+
 [node name="Team" type="Label" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 visible = false
@@ -131,6 +139,11 @@ size_flags_vertical = 3
 
 [node name="Report" parent="Margin/Page/Body/Content" instance=ExtResource("2")]
 unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Controls" parent="Margin/Page/Body/Content" instance=ExtResource("controls")]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 
 [node name="Bench" parent="Margin/Page/Body/Content" instance=ExtResource("bench")]

@@ -22,6 +22,7 @@ var _is_over := false
 ## Nav button → the panel it opens.
 @onready var _panels: Dictionary[Button, Control] = {
 	%StatsButton: %Report,
+	%ControlsButton: %Controls,
 	%BenchButton: %Bench,
 	%TacticsButton: %Tactics,
 }
@@ -79,6 +80,7 @@ func show_full_time(score: String, report: MatchReport, colors: Array[Color], te
 	%Title.text = "Full time"
 	%ResumeButton.visible = false
 	%StatsButton.visible = false
+	%ControlsButton.visible = false
 	%BenchButton.visible = false
 	%TacticsButton.visible = false
 	%Team.visible = false

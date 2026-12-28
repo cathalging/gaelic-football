@@ -132,7 +132,7 @@ vertical_alignment = 1
 theme_override_colors/font_color = Color(1, 0.42, 0.42, 1)
 theme_override_font_sizes/font_size = 20
 
-; Power bar — centred at bottom, hidden until a button is held.
+; Power bar — centred over the ControlBar, hidden until a button is held.
 [node name="PowerBar" type="ProgressBar" parent="HUD/UIRoot"]
 unique_name_in_owner = true
 layout_mode = 1
@@ -142,8 +142,8 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = -160.0
 offset_right = 160.0
-offset_top = -54.0
-offset_bottom = -26.0
+offset_top = -92.0
+offset_bottom = -64.0
 max_value = 100.0
 show_percentage = false
 visible = false
