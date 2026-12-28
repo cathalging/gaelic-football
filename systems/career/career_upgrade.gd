@@ -29,6 +29,23 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_10(career)
 	if from_version < 11:
 		_to_11(career)
+	if from_version < 12:
+		_to_12(career)
+
+
+## Version 12: players stand out from each other more, without being better or worse. A person's own
+## player stays as they made them.
+static func _to_12(career: Career) -> void:
+	var done := {}
+	for manager in career.managers:
+		if manager.player != null:
+			done[manager.player.id] = true
+	for squad: Array in [career.free_agents] + (career.clubs + career.county_clubs + career.series_teams).map(
+			func(club: ClubData) -> Array: return club.squad):
+		for p: PlayerData in squad:
+			if not done.has(p.id):   # some are in two squads
+				done[p.id] = true
+				PlayerFactory.give_standout(p)
 
 
 ## Version 11: the tactics to pick from were balanced again, so a team that had picked one gets what

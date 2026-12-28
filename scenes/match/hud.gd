@@ -42,13 +42,13 @@ var _card_tween: Tween = null
 
 # Power bar stages (see KickPower), in order.
 const POWER_BAR_EDGE := 5.0   # px of the bar's frame left showing
-const POWER_STAGE_ENDS: Array[float] = [KickPower.RISKY_FROM, KickPower.WILD_FROM, 1.0]
 const C_POWER_STAGES: Array[Color] = [
 	Color(0.36, 0.80, 0.36), Color(1.0, 0.72, 0.10), Color(0.92, 0.25, 0.20),
 ]
 
 const OCCASION_TIME := 6.0   # seconds the ground and the attendance are shown
 
+var _green_ends := KickPower.RISKY_FROM
 var _is_pause_shown := false
 var _status_before := ""
 
@@ -224,8 +224,9 @@ func _draw_power_stages() -> void:
 	var inner := Rect2(Vector2.ZERO, _power_bar.size).grow(-POWER_BAR_EDGE)
 	var power := _power_bar.value / _power_bar.max_value
 	var from := 0.0
-	for i in POWER_STAGE_ENDS.size():
-		var to: float = POWER_STAGE_ENDS[i]
+	var ends: Array[float] = [_green_ends, KickPower.WILD_FROM, 1.0]
+	for i in ends.size():
+		var to := ends[i]
 		_draw_power_span(inner, from, to, C_POWER_STAGES[i].darkened(0.65))
 		_draw_power_span(inner, from, minf(to, power), C_POWER_STAGES[i])
 		if to < 1.0:
@@ -251,8 +252,10 @@ func _setup_power_words() -> void:
 	_power_words.position.y = -40.0
 
 
-## Show the power bar filled 0..1, with `words` over it. Called every frame while a button is held.
-func set_power(value: float, words := "") -> void:
+## Show the power bar filled 0..1, with `words` over it. The green goes as far as `green_ends`, which is
+## further for a better kicker. Called every frame while a button is held.
+func set_power(value: float, words := "", green_ends := KickPower.RISKY_FROM) -> void:
+	_green_ends = green_ends
 	_power_words.text = words
 	_power_words.visible = words != ""
 	_power_bar.visible = true
@@ -366,6 +369,11 @@ func setup_player_hud(slots: Array) -> void:
 		label.add_theme_font_size_override("font_size", 20)
 		label.add_theme_color_override("font_color", slot.marker_color)
 		root.add_child(label)
+		label.name = "Seat"
+
+		var style := Label.new()
+		style.add_theme_font_size_override("font_size", 20)
+		root.add_child(style)
 
 		var target := Label.new()
 		target.add_theme_font_size_override("font_size", 20)
@@ -373,7 +381,21 @@ func setup_player_hud(slots: Array) -> void:
 		root.add_child(target)
 
 		$UIRoot.add_child(root)
-		_player_panels.append({"root": root, "target": target})
+		_player_panels.append({"root": root, "style": style, "target": target})
+
+
+## Beside a seat's name: what the player they have is known for.
+func set_style(seat: int, kind: PlayerStyle.Kind) -> void:
+	if seat >= _player_panels.size():
+		return
+	var label: Label = _player_panels[seat]["style"]
+	if label.text == PlayerStyle.NAMES[kind]:
+		return
+	label.text = PlayerStyle.NAMES[kind]
+	label.add_theme_color_override("font_color", StyleBadge.COLORS[kind])
+	label.position.x = _player_panels[seat]["root"].get_node("Seat").get_combined_minimum_size().x + 18.0
+	_player_panels[seat]["target"].position.x = label.position.x \
+			+ (0.0 if label.text == "" else label.get_combined_minimum_size().x + 18.0)
 
 
 ## Beside a seat's name: what they are to do in the match, and how much of it is done.

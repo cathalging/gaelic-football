@@ -457,7 +457,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
 - **Player quality.** 50 is neutral everywhere, and evenly matched teams play as the constants
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
-  `PACE_SPREAD`: twelve rating points are worth about nine points a match.
+  `PACE_SPREAD`: twelve rating points are worth about six points a match.
 
 Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
@@ -714,6 +714,14 @@ tunables, with their home file:
 - **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
   difficulty, and settles for longer (`SHOT_SETTLE`). Without that, anything that makes AI players release the ball
   sooner leaves them tapping over every chance of a goal. Four or five goals a match is usual.
+- **Players who stand out.** `PlayerFactory.give_standout()` makes most players better at one thing and worse at another
+  for the same rating, and `give_side()` does it for the made-up sides of Quick Play, which all have the same players in
+  other places. `PlayerStyle` (`systems/match/player_style.gd`) says what somebody is known for, always worked out and
+  never stored; `StyleBadge` draws it over the person's player and whoever has the ball. Strength is how somebody is built
+  (`strength_of()`): it counts in tackles through `Referee.tackle_speed()`, `tackle_contest()` and `stay_up_chance()`, and
+  costs a little in a dash. Passing and shooting move the end of the green (`KickPower.risky_from()`). A difference has to
+  be big enough to feel: under about 5% of anybody's speed nobody can tell. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/player_style_test_cli.gd`, which prints how big each one is.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
   passes, the HUD bar and the preview alike. `ShotRules` has a shot's own difficulty. While
@@ -775,8 +783,8 @@ tunables, with their home file:
   Normal is all 1.0, so tune the game itself first and the other levels follow. It must never
   change speed, skill or odds. It reaches the match in `MatchConfig.difficulty`, which
   `GameManager.start_match()` fills in, and doesn't affect simulated matches.
-  With a scripted person, computer teams score about 4.4, 7.3, 8.5 and 10.2 points a half from Easy to All-Ireland, over
-  16 to 32 halves each. Half scores vary by about 4, so compare levels over at least 16, and check that the script keeps its kickouts:
+  With a scripted person, computer teams score about 4, 7, 7.5 and 11 points a half from Easy to All-Ireland, over
+  16 halves each. Half scores vary by about 4, so compare levels over at least 16, and check that the script keeps its kickouts:
   one that gave them away made some settings look twice as hard.
 - **Neither side goes first.** Anything both teams can contest, such as a loose ball, is
   decided once in `match_scene.gd` (`_resolve_pickups()`: nearest player wins, dead heats

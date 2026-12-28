@@ -21,6 +21,8 @@ const ACCEL          := 35.0   # snappy acceleration into the burst
 ## How long a dash with the ball keeps tackles off.
 const SHIELD       := 0.35
 const SHIELD_TIRED := 0.18
+## How much quicker the lightest player dashes than an average one, and slower the strongest.
+const BUILD_WORTH := 0.10
 ## Below this strength a dash can still beat a tackle, but doesn't empty the tackle rings
 ## around the carrier. Otherwise tapping dash would keep the ball for ever.
 const SHAKE_OFF_STRENGTH := 0.5
@@ -38,6 +40,11 @@ static func strength(stamina: float) -> float:
 
 static func speed(dash_strength: float) -> float:
 	return lerpf(SPEED_TIRED, SPEED, dash_strength)
+
+
+## Multiplier on a dash for how somebody is built (PlayerStyle.strength_of): 50 is 1.
+static func build_speed(body_strength: float) -> float:
+	return 1.0 - (body_strength - 50.0) / 50.0 * BUILD_WORTH
 
 
 static func duration(dash_strength: float) -> float:

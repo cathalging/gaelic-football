@@ -678,7 +678,7 @@ func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> voi
 func _shot_spread(p: SimPlayer, dir: Vector2, power: float, bend: float) -> float:
 	var error := ShotRules.error(p.goal_centre - p.pos, dir, _nearest_enemy_distance(p), bend,
 			p.data.foot if p.data != null else PlayerData.Foot.RIGHT, power, _play == Play.SET_PIECE)
-	return (error + KickPower.spread(power)) * _shot_accuracy(p)
+	return (error + KickPower.spread(power, p.data.shooting * p.ability if p.data != null else 50.0)) * _shot_accuracy(p)
 
 
 func _shot_accuracy(p: SimPlayer) -> float:
@@ -695,7 +695,7 @@ func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
 	var dist := p.pos.distance_to(spot)
 	if dist > AIPlayer.HAND_PASS_RANGE:
 		var power := BallPhysics.kick_pass_power_for_distance(dist)
-		var spread := KickPower.spread(power) \
+		var spread := KickPower.spread(power, p.data.passing * p.ability if p.data != null else 50.0) \
 				* _attr_mult(p.data.passing * p.ability if p.data != null else 50.0, -AIPlayer.PASS_ACCURACY_SPREAD)
 		if spread > 0.0:
 			dir = dir.rotated(_st.rng.randf_range(-spread, spread))
@@ -1090,6 +1090,8 @@ func _maybe_dash(p: SimPlayer, dir: Vector2) -> void:
 	p.dash_time = DashRules.DURATION   # the AI only makes full dashes
 	p.dash_cd   = DashRules.GAP
 	p.dash_dir  = dir.normalized()
+	p.dash_mult = _pace_mult(p) * DashRules.build_speed(PlayerStyle.strength_of(Appearance.look_of(p.data))) \
+			if p.data != null else 1.0
 	p.stamina   = DashRules.spend(p.stamina)
 
 
@@ -1126,7 +1128,7 @@ func _move_toward(p: SimPlayer, target: Vector2, speed: float, dt: float) -> voi
 func _move_dir(p: SimPlayer, dir: Vector2, speed: float, dt: float) -> void:
 	if p.dash_time > 0.0:
 		p.facing = p.dash_dir
-		p.vel = p.vel.lerp(p.dash_dir * DashRules.SPEED, DashRules.ACCEL * dt)
+		p.vel = p.vel.lerp(p.dash_dir * DashRules.SPEED * p.dash_mult, DashRules.ACCEL * dt)
 		return
 	if dir.length() < 0.01:
 		p.vel = p.vel.lerp(Vector2.ZERO, AIPlayer.DECEL * dt)

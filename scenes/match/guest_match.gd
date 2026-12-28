@@ -437,6 +437,7 @@ func _line_out(teams: Variant) -> void:
 			var p := _squads[team].player_by_id(id) if id != ai.data.id else null
 			if p != null:
 				ai.become(p, ai.stats, _squads[team].shirt_of(p))
+	_know_styles()
 
 
 func _place_wanted(own: AIPlayer) -> Vector2:

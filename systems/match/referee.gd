@@ -46,16 +46,52 @@ const STAY_UP_CHANCE    := 0.40
 ## How much a gap in ability swings an AI tackle: at a gap of 50 between the tackler's
 ## tackling and the carrier's hold on the ball, the odds change by this fraction.
 const TACKLE_CONTEST_SPREAD := 2.0
+## The same for how soon a tackle is ready, which is what a person feels. It is never more than
+## TACKLE_SPEED_MOST times quicker or slower.
+const TACKLE_SPEED_SPREAD := 1.0
+const TACKLE_SPEED_MOST   := 1.5
+## What a point of strength counts for in a tackle, against a point of tackling.
+const STRENGTH_WORTH := 0.4
 
 
 ## Multiplier on the AI tackle odds above, from the tackler's tackling against how well the
-## carrier keeps the ball (passing and pace). Evenly matched players give exactly 1. A null
+## carrier keeps the ball (passing and pace), and which of them is stronger. Evenly matched players give exactly 1. A null
 ## player counts as 50 for everything.
 static func tackle_contest(tackler: PlayerData, carrier: PlayerData,
 		tackler_ability: float = 1.0, carrier_ability: float = 1.0) -> float:
+	return maxf(1.0 + _tackle_gap(tackler, carrier, tackler_ability, carrier_ability) / 50.0 \
+			* TACKLE_CONTEST_SPREAD, 0.1)
+
+
+## How much sooner `tackler` is ready to tackle `carrier` than for two who are evenly matched: over 1 for
+## a good or strong tackler, and under it against somebody strong or who keeps the ball well. Tackling is
+## judged by what is usual in their position, or an ordinary forward's ring would never fill before a
+## carrier running at them was past.
+static func tackle_speed(tackler: PlayerData, carrier: PlayerData,
+		tackler_ability: float = 1.0, carrier_ability: float = 1.0) -> float:
+	var gap := _tackle_gap(tackler, carrier, tackler_ability, carrier_ability)
+	if tackler != null:
+		gap -= PlayerFactory.ROLE_BIAS[tackler.position].get("tackling", 0)
+	return clampf(1.0 + gap / 50.0 * TACKLE_SPEED_SPREAD, 1.0 / TACKLE_SPEED_MOST, TACKLE_SPEED_MOST)
+
+
+## How often a player who is fouled stays up and keeps the ball.
+static func stay_up_chance(tackler: PlayerData, carrier: PlayerData) -> float:
+	return clampf(STAY_UP_CHANCE - strength_gap(tackler, carrier) / 100.0, 0.1, 0.8)
+
+
+## How much stronger `tackler` is than `carrier` (see PlayerStyle.strength_of).
+static func strength_gap(tackler: PlayerData, carrier: PlayerData) -> float:
+	if tackler == null or carrier == null:
+		return 0.0
+	return PlayerStyle.strength_of(Appearance.look_of(tackler)) - PlayerStyle.strength_of(Appearance.look_of(carrier))
+
+
+static func _tackle_gap(tackler: PlayerData, carrier: PlayerData,
+		tackler_ability: float, carrier_ability: float) -> float:
 	var tackling := tackler.tackling * tackler_ability if tackler != null else 50.0
 	var keeping := (carrier.passing + carrier.pace) * 0.5 * carrier_ability if carrier != null else 50.0
-	return maxf(1.0 + (tackling - keeping) / 50.0 * TACKLE_CONTEST_SPREAD, 0.1)
+	return tackling - keeping + strength_gap(tackler, carrier) * STRENGTH_WORTH
 
 
 ## How often a failed tackle is a foul, against the usual, for a team whose TacticsData.tackle_bite

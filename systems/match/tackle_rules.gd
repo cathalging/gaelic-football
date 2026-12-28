@@ -99,7 +99,7 @@ static func fill_range(degrees: float) -> float:
 
 static func fill_time(degrees: float, rate := 1.0) -> float:
 	var seconds := lerpf(FILL_TIME_AHEAD, FILL_TIME_BEHIND, difficulty(degrees))
-	return maxf(seconds / rate, CHARGING_FILL_MIN) if rate > 1.0 else seconds
+	return maxf(seconds / rate, CHARGING_FILL_MIN)
 
 
 static func white_time(degrees: float, skill: float) -> float:
@@ -113,7 +113,7 @@ static func is_from_behind(degrees: float) -> bool:
 ## Move a person's ring on by `delta`, at `distance` from the carrier. It runs from 0 to 1
 ## while filling and waits there until the carrier is in reach. Then it counts seconds past
 ## full on top of 1, and returns to 0 once the chance has gone. `rate` is how much faster it fills
-## for what the carrier is doing (AIPlayer.tackle_rate).
+## for what the carrier is doing (AIPlayer.tackle_rate) and who the two are (Referee.tackle_speed).
 static func advance(ring: float, delta: float, distance: float, degrees: float, skill: float,
 		rate := 1.0) -> float:
 	if distance > (fill_range(degrees) if ring <= 1.0 else REACH):

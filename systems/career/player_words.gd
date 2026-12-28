@@ -41,17 +41,25 @@ static func foot(p: PlayerData) -> String:
 	return ["right-footed", "left-footed", "two-footed"][p.foot]
 
 
-## How tall they are and how they jump, which count under a high ball.
+## How tall they are and how they jump, which count under a high ball, and how strong they are, which
+## counts in a tackle.
 static func in_the_air(p: PlayerData) -> String:
-	return "%d cm, %s" % [roundi(_AVERAGE_CM * Appearance.look_of(p).height),
+	return "%d cm, %s, %s" % [roundi(_AVERAGE_CM * Appearance.look_of(p).height),
+			["light", "average build", "strong"][Appearance.look_of(p).build],
 			"a big jump" if p.jump >= 60 else "a poor jump" if p.jump <= 40 else "an average jump"]
+
+
+## What they are known for, to go before other words about them: "Flyer. " or "".
+static func known_for(p: PlayerData) -> String:
+	var kind := PlayerStyle.of(p)
+	return PlayerStyle.NAMES[kind] + ". " if kind != PlayerStyle.Kind.NONE else ""
 
 
 ## A few lines about a player, for beside a list.
 static func summary(p: PlayerData, season: int) -> String:
 	var lines: Array[String] = [
 		"%s, age %d, %s, %s" % [ROLE_NAMES[p.position], p.age, p.nationality, foot(p)],
-		in_the_air(p),
+		known_for(p) + in_the_air(p),
 		"Pace %d   Passing %d   Shooting %d" % [p.pace, p.passing, p.shooting],
 		"Tackling %d   Stamina %d   %s" % [p.tackling, p.stamina, promise(p)],
 	]
@@ -75,7 +83,7 @@ const COUNTS := {
 	"FWD": [&"shooting", &"pace", &"passing"],
 }
 const WHAT_FOR := {
-	&"tackling": "wins the ball", &"pace": "runs faster", &"stamina": "dashes more, tires less",
+	&"tackling": "wins the ball", &"pace": "runs and dashes faster", &"stamina": "dashes more, tires less",
 	&"passing": "straighter kicks, keeps the ball", &"shooting": "straighter shots",
 }
 const _PLACE_NAMES := {"GK": "In goal", "DEF": "In defence", "MID": "In midfield", "FWD": "In attack"}
