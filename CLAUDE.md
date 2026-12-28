@@ -731,7 +731,8 @@ tunables, with their home file:
 - **Looking again.** An AI that has charged a kick pass looks again before it lets go (`_look_again()`, in `AIPlayer` and
   `MatchRunner`): if a defender can now cut it out, it finds somebody else or keeps the ball, unless a tackler is within
   `AIBrain.LAST_RESORT_RANGE`. That is worth about 3 points a match, and lowering the range is worth more, but it takes away the
-  interceptions: at 45 there are still two for each tackle. `Difficulty.haste` turns it off on Easy.
+  interceptions: at 45 there are still two for each tackle. `Difficulty.haste` all but turns it off on Easy
+  and Hard, and has All-Ireland teams wait longest, which keeps those two levels apart.
 - **Formations.** `Formation` (`systems/match/formation.gd`) turns both teams' tactics into a
   `PlayerBrief` for each place: home spots, line, duty, opponent and turn to run. A line follows
   from where a place is, never from the jersey, so any shape works; don't test jersey numbers to
