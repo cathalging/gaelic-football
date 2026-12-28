@@ -43,8 +43,8 @@ var break_time := 1.0
 ## expects of opponents when choosing its own, so a lower number is also a more careful passer.
 var pass_reading := 1.0
 ## Times how near a tackler has to be to make an AI kick a pass that can be cut out, having seen
-## that as it was about to kick. Lower is a calmer passer, who scores more but is caught with
-## the ball more often too: at 0.45 twice as often. At 1.0, Hard was scoring more than All-Ireland.
+## that as it was about to kick. Lower is a calmer passer, who is caught with the ball more often:
+## at 0.75 All-Ireland teams lost it to two tackles for each interception.
 var haste := 1.0
 ## Times the seconds before a keeper moves for a shot.
 var keeper_reaction := 1.0
@@ -57,8 +57,8 @@ static func of(wanted: Level) -> Difficulty:
 	d.level = wanted
 	match wanted:
 		Level.EASY:        d._set_all(1.7, 1.25, 5.0, 0.63, 2.0, 1.6, 1.45, 2.4, 1.6, 8.0, 1.6, 1.7)
-		Level.HARD:        d._set_all(0.45, 0.8, 0.5, 1.25, 0.8, 0.65, 0.8, 1.0, 0.9, 2.5, 0.7, 0.7)
-		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 1.55, 0.4, 0.4, 0.65, 1.0, 0.8, 0.75, 0.4, 0.45)
+		Level.HARD:        d._set_all(0.8, 0.93, 0.8, 1.08, 0.95, 0.88, 0.93, 1.0, 0.97, 1.0, 0.9, 0.9)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.0, 1.9, 0.4, 0.4, 0.65, 0.5, 0.8, 3.0, 0.4, 0.45)
 	return d
 
 

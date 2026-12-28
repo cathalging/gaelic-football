@@ -731,8 +731,8 @@ tunables, with their home file:
 - **Looking again.** An AI that has charged a kick pass looks again before it lets go (`_look_again()`, in `AIPlayer` and
   `MatchRunner`): if a defender can now cut it out, it finds somebody else or keeps the ball, unless a tackler is within
   `AIBrain.LAST_RESORT_RANGE`. That is worth about 3 points a match, and lowering the range is worth more, but it takes away the
-  interceptions: at 45 there are still two for each tackle. `Difficulty.haste` all but turns it off on Easy
-  and Hard, and has All-Ireland teams wait longest, which keeps those two levels apart.
+  interceptions: at 45 there are still two for each tackle. `Difficulty.haste` makes it rarer
+  on Easy and All-Ireland, where it otherwise leaves a person tackling more than intercepting.
 - **Formations.** `Formation` (`systems/match/formation.gd`) turns both teams' tactics into a
   `PlayerBrief` for each place: home spots, line, duty, opponent and turn to run. A line follows
   from where a place is, never from the jersey, so any shape works; don't test jersey numbers to
@@ -758,6 +758,9 @@ tunables, with their home file:
   Normal is all 1.0, so tune the game itself first and the other levels follow. It must never
   change speed, skill or odds. It reaches the match in `MatchConfig.difficulty`, which
   `GameManager.start_match()` fills in, and doesn't affect simulated matches.
+  With a scripted person, computer teams score about 4.4, 7.3, 8.5 and 10.2 points a half from Easy to All-Ireland, over
+  16 to 32 halves each. Half scores vary by about 4, so compare levels over at least 16, and check that the script keeps its kickouts:
+  one that gave them away made some settings look twice as hard.
 - **Neither side goes first.** Anything both teams can contest, such as a loose ball, is
   decided once in `match_scene.gd` (`_resolve_pickups()`: nearest player wins, dead heats
   are a seeded coin flip), never in each player's own `_physics_process`, where scene-tree
