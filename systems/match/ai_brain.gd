@@ -70,6 +70,8 @@ const CONTESTED_COST    := 2000.0  # score lost without that space, so that any 
 const KICKOUT_OPEN         := 110.0      # …and one this close rules out a kickout to them
 const LAST_RESORT_RANGE    := 45.0       # px to a tackler before a pass that could be cut out is worth a try
 const RISKY_PASS_COST      := 400.0      # score lost by a pass that could be cut out
+const LOOK_AGAIN           := 0.25       # seconds before trying another pass, after thinking better of a kick
+const CHANGE_FREE          := 70.0       # px of space round a team-mate it is worth changing a kick to
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
 
 
@@ -342,6 +344,22 @@ static func should_wait_to_pass(from: Vector2, spot: Vector2, enemy_positions: A
 	var pressure := nearest_distance(from, enemy_positions)
 	return (pressure > LAST_RESORT_RANGE and PassCut.is_risky(from, spot, enemy_positions, expected_read)) \
 			or (pressure > LONG_KICK_FORCED and is_contested_kick(from, spot, enemy_positions, kick_bias))
+
+
+## True if nobody could cut out a pass from `from` to `spot`, reading it in `expected_read` seconds.
+static func is_lane_safe(from: Vector2, spot: Vector2, enemy_positions: Array,
+		expected_read: float = PassCut.EXPECTED_READ) -> bool:
+	return not pass_lane_blocked(from, spot, enemy_positions) \
+			and not PassCut.is_risky(from, spot, enemy_positions, expected_read)
+
+
+## True if a carrier who has just found the way to `planned` shut can kick to `spot` instead: safe, forward,
+## to somebody free, and no longer than the kick they have charged.
+static func can_change_to(from: Vector2, spot: Vector2, planned: Vector2, attack_dir: Vector2, enemy_positions: Array,
+		expected_read: float = PassCut.EXPECTED_READ) -> bool:
+	var dist := from.distance_to(spot)
+	return dist <= from.distance_to(planned) and dist <= LONG_KICK and (spot - from).dot(attack_dir) > 0.0 \
+			and nearest_distance(spot, enemy_positions) > CHANGE_FREE and is_lane_safe(from, spot, enemy_positions, expected_read)
 
 
 ## True if a kickout can go to a team-mate the ball would meet at `candidate`. They must be

@@ -728,6 +728,11 @@ tunables, with their home file:
 - **Working it short.** AI teams hand pass or kick low by choice. `AIBrain.KICK_COST_PER_PX` and `LONG_KICK_*` keep the kicks that go
   high, for a fight in the air, to receivers in space or a carrier with no way out: about 20 a match for both teams,
   against about 110 hand passes. They were a third of all passes before.
+- **Looking again.** An AI that has charged a kick pass looks again before it lets go (`_look_again()`, in `AIPlayer` and
+  `MatchRunner`): if a defender can now cut it out, it finds somebody else or keeps the ball, unless a tackler is within
+  `AIBrain.LAST_RESORT_RANGE`. That is worth about 3 points a match, and lowering the range is worth more, but it takes away the
+  interceptions: at 45 there are still two for each tackle. `Difficulty.haste` all but turns it off on Easy
+  and Hard, and has All-Ireland teams wait longest, which keeps those two levels apart.
 - **Formations.** `Formation` (`systems/match/formation.gd`) turns both teams' tactics into a
   `PlayerBrief` for each place: home spots, line, duty, opponent and turn to run. A line follows
   from where a place is, never from the jersey, so any shape works; don't test jersey numbers to
