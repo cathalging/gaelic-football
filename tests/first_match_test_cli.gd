@@ -179,6 +179,8 @@ func _check_moments() -> void:
 	var foe: AIPlayer = _match._team_b[9]
 	_match.done.erase(&"tackle")
 	me.is_carrying = false
+	me.data = PlayerData.new()   # neither is stronger, so that the ring is full before they are past
+	foe.data = PlayerData.new()
 	foe.global_position = me.global_position + Vector2(70.0, 0.0)
 	foe.teammates = [foe]
 	foe.pick_up_ball()

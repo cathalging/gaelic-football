@@ -48,7 +48,7 @@ const STAY_UP_CHANCE    := 0.40
 const TACKLE_CONTEST_SPREAD := 2.0
 ## The same for how soon a tackle is ready, which is what a person feels. It is never more than
 ## TACKLE_SPEED_MOST times quicker or slower.
-const TACKLE_SPEED_SPREAD := 0.7
+const TACKLE_SPEED_SPREAD := 1.0
 const TACKLE_SPEED_MOST   := 1.5
 ## What a point of strength counts for in a tackle, against a point of tackling.
 const STRENGTH_WORTH := 0.4
@@ -64,11 +64,15 @@ static func tackle_contest(tackler: PlayerData, carrier: PlayerData,
 
 
 ## How much sooner `tackler` is ready to tackle `carrier` than for two who are evenly matched: over 1 for
-## a good or strong tackler, and under it against somebody strong or who keeps the ball well.
+## a good or strong tackler, and under it against somebody strong or who keeps the ball well. Tackling is
+## judged by what is usual in their position, or an ordinary forward's ring would never fill before a
+## carrier running at them was past.
 static func tackle_speed(tackler: PlayerData, carrier: PlayerData,
 		tackler_ability: float = 1.0, carrier_ability: float = 1.0) -> float:
-	return clampf(1.0 + _tackle_gap(tackler, carrier, tackler_ability, carrier_ability) / 50.0 \
-			* TACKLE_SPEED_SPREAD, 1.0 / TACKLE_SPEED_MOST, TACKLE_SPEED_MOST)
+	var gap := _tackle_gap(tackler, carrier, tackler_ability, carrier_ability)
+	if tackler != null:
+		gap -= PlayerFactory.ROLE_BIAS[tackler.position].get("tackling", 0)
+	return clampf(1.0 + gap / 50.0 * TACKLE_SPEED_SPREAD, 1.0 / TACKLE_SPEED_MOST, TACKLE_SPEED_MOST)
 
 
 ## How often a player who is fouled stays up and keeps the ball.
