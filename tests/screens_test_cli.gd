@@ -27,6 +27,8 @@ func _run() -> void:
 	await _check_screen("main menu")
 	_game.open_settings()
 	await _check_screen("settings")
+	_game.open_tutorial()
+	await _check_screen("how to play")
 	_game.start_quick_play()
 	await _check_screen("quick play")
 	_game.open_live_setup()

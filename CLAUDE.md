@@ -57,6 +57,7 @@ res://
 │   ├── player_start/      #   create a player, or continue a Player Career
 │   ├── player_hub/        #   a Player Career's home screen and its panels
 │   ├── player_look/       #   one player, large, for screens about them
+│   ├── controls_page/     #   every control and what it does
 │   ├── choice_row/        #   a row of buttons to pick one of
 │   ├── setting_row/       #   one line of a settings screen: a name and a value
 │   ├── settings/          #   difficulty, display, volume
@@ -72,7 +73,7 @@ res://
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
 │   ├── audio/             #   SoundTakes: loads sounds with several takes
-│   ├── training/          #   which drills are done, and what to call each control
+│   ├── training/          #   which drills are done, what each control does and what to call it
 │   └── network/           #   careers and matches shared between computers
 ├── assets/                # Art, audio, fonts
 │   ├── audio/             #   all sound, made by tools/audio/ (see SOURCES.md there)
@@ -122,6 +123,10 @@ for the pictures) and run it, rather than editing the `.tres`. Everything must w
 mouse, a keyboard and a controller, so give one control the focus in `_ready()`. Add a
 `FocusKeeper` to a screen whose buttons are replaced or hidden, so the focus is never lost. Check with
 `godot --headless --fixed-fps 60 --path . -s tests/screens_test_cli.gd`, and add new screens to it.
+
+**Controls in words.** `ControlGuide` (`systems/training/`) is the one list of controls and what they do, for
+`ControlsPage` (How to Play and the match menu) and for `ControlBar`, the line at the foot of a match, which
+`match_scene._moment_of()` picks. When a control changes, change it there, in the drills, `tutorial.gd` and `CONTROLS.md`.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For

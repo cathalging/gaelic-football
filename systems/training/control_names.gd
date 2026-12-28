@@ -11,6 +11,8 @@ const PAD_BUTTONS := {
 	JOY_BUTTON_LEFT_SHOULDER: "left bumper", JOY_BUTTON_RIGHT_SHOULDER: "right bumper",
 	JOY_BUTTON_START: "Start", JOY_BUTTON_BACK: "Back",
 }
+## Controls stand out from the words around them in this colour.
+const COLOUR := Color8(255, 200, 60)
 const PAD_AXES := {JOY_AXIS_TRIGGER_LEFT: "left trigger", JOY_AXIS_TRIGGER_RIGHT: "right trigger"}
 const _ACTIONS: Array[String] = [
 	"pass", "shoot", "sprint", "solo", "tackle", "jockey", "switch_player", "pause", "goal",
@@ -26,7 +28,7 @@ static func fill_in(text: String, is_keyboard: bool, colour := true) -> String:
 		"aim": "Aim with the mouse" if is_keyboard else "Face the way you want to aim",
 	}
 	for action in _ACTIONS:
-		names[action] = ("[color=#FFC83C]%s[/color]" if colour else "%s") % of(action, is_keyboard)
+		names[action] = ("[color=#%s]%%s[/color]" % COLOUR.to_html(false) if colour else "%s") % of(action, is_keyboard)
 	return text.format(names)
 
 
