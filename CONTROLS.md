@@ -149,6 +149,10 @@ A kickout is taken from the 20 metre line and has to leave the arc before your o
 - Until it is out, only the other team can play it.
 - A team-mate who gathers it on or past the 45 has a **mark**: a free from there.
 
+### Playing in goal (Player Career)
+You take every kickout. While the ball is in the other half, hold **Switch player** (**Q / left bumper**) to hurry play
+along until it comes back. A keeper with 45 shooting or better comes up for the 45s and the long frees.
+
 ### Dash
 Any player you control can always dash, with or without the ball. The **stamina bar** at
 their feet has two blocks, and a dash uses one. A **green** block is a full dash and an
