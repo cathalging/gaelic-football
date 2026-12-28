@@ -101,6 +101,9 @@ func _check_mistakes() -> void:
 		_steer(Vector2.DOWN)
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, _ground._penalty_duel.turns_at - _ground._penalty_time < 0.2)) == 0)
 	_check("standing still blocks nothing", await _attempt(&"block", func(_d: RefCounted) -> void: pass) == 0)
+	_check("nor does standing in the way", await _attempt(&"block", func(d: RefCounted) -> void:
+		var gap: Vector2 = d._foe.global_position + d._foe.facing * 38.0 - _ground.trainee.global_position
+		_steer(gap if gap.length() > 6.0 else Vector2.ZERO)) == 0)
 	_check("mashing doesn't win a tackle", await _attempt(&"tackle", func(_d: RefCounted) -> void:
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, _frame % 8 < 4)) == 0)
 	_check("running with no solo gives too many steps", await _attempt(&"carry", func(_d: RefCounted) -> void:
@@ -179,6 +182,9 @@ func _play(d: RefCounted) -> void:
 					else Vector2(900.0, -signf(me.global_position.y) * 42.0)
 			var far := me.global_position.distance_to(target)
 			_steer(me.global_position.direction_to(target) if t < 6 else Vector2.ZERO)
+			if d.id == &"goals":   # aim at one corner, and move to the other late
+				_steer(me.global_position.direction_to(target * Vector2(1.0, -1.0)) if t < 6
+						else Vector2(0.0, signf(target.y)) if t > 36 else Vector2.ZERO)
 			if d.id == &"two_points":
 				_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(66 * ShotRules.TWO_POWER))
 			elif d.id == &"points":
@@ -203,7 +209,8 @@ func _play(d: RefCounted) -> void:
 			_steer(me.global_position.direction_to(Vector2(900.0, 0.0)) if t < 12 else Vector2.ZERO)
 			_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(66 * AIBrain.point_power(far)))
 		&"penalty":
-			_steer(me.global_position.direction_to(Vector2(900.0, 42.0)) if t < 60 else Vector2.ZERO)
+			_steer(me.global_position.direction_to(Vector2(900.0, -42.0)) if t < 60
+					else Vector2.DOWN if t > 96 else Vector2.ZERO)
 			_hold(JOY_BUTTON_B, t > 80 and t < 80 + 45)
 		&"save":
 			# Somebody who sees the taker turn, a quarter of a second late.
@@ -216,6 +223,7 @@ func _play(d: RefCounted) -> void:
 		&"block":
 			var gap: Vector2 = d._foe.global_position + d._foe.facing * 38.0 - me.global_position
 			_steer(gap if gap.length() > 6.0 else Vector2.ZERO)
+			_hold(JOY_BUTTON_RIGHT_SHOULDER, me.block_left < 0.2)
 		&"dash":
 			_steer(Vector2.RIGHT)
 			_trigger(JOY_AXIS_TRIGGER_RIGHT, _ground._windup_defender != null)

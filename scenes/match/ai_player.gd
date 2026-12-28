@@ -53,8 +53,7 @@ const PITCH_HALF_WIDTH  := PitchGeometry.HALF_WIDTH
 # Engagement dwell — before an AI defender can tackle, it must first close
 # to within TACKLE_ENGAGE_RADIUS of the carrier and *stay* there for
 # TACKLE_ENGAGE_TIME. This stops "touch-and-steal". It gates only the AI's tackle (can_tackle) —
-# charging down a shot from the front is a separate front-on block (see
-# match_scene._check_shot_block) and is unaffected.
+# charging down a kick is separate (see BlockRules).
 #
 # The charge radius is kept a touch *below* match_scene.TACKLE_REACH (the distance
 # at which a tackle can actually be struck). Keep this invariant
@@ -350,7 +349,10 @@ var _lunge_target: AIPlayer = null
 var _down_time       := 0.0  # >0 while on the ground after being fouled, or diving for a shot
 var _down_total      := DOWN_TIME   # what _down_time started at
 var _diving          := false       # down because of a dive
+var _dives_high      := false       # … for a ball well off the ground
+var _dive_side       := 1           # … to their left (1) or right (-1)
 var _shot_seen       := 0.0  # keeper: seconds the current shot on target has been in flight
+var _aim_read        := 0.0  # keeper: where on the line they think a shot being lined up is going
 
 ## Which way this player went down: true onto their face, false onto their back.
 var fell_forward := true
@@ -372,6 +374,11 @@ var catch_on := false
 var catch_left := INF
 var leap_left := 0.0        # >0 while in the air for a high ball
 var is_leap_punch := false  # … with a fist rather than two hands
+## Seconds their arms stay up to block a kick, and 0 when they aren't blocking (see BlockRules).
+var block_time := 0.0
+## Seconds until the kick they are placed to block, for the ring PlayerVisual draws on a person's
+## player. INF = no ring. Set by match_scene.
+var block_left := INF
 var _fumble_time := 0.0     # >0 after a failed go at a high ball: can't gather it
 
 ## Seconds until this AI's tackle on a person lands; 0 when it isn't making one. Set by
@@ -552,6 +559,16 @@ func _physics_process(delta: float) -> void:
 		redraw()
 		return
 
+	# Arms up in front of a kick. match_scene ends it early if the ball hits them.
+	if block_time > 0.0:
+		block_time -= delta
+		velocity = velocity.lerp(Vector2.ZERO, DOWN_DRAG * delta)
+		_slide()
+		if block_time <= 0.0:
+			end_block(false)
+		redraw()
+		return
+
 	# On the ground after a foul.
 	if _down_time > 0.0:
 		_down_time -= delta
@@ -605,7 +622,7 @@ func _physics_process(delta: float) -> void:
 ## work out where they are going without waiting to be told.
 func is_steered() -> bool:
 	return is_human_controlled and not frozen and not replay and not is_down() and _stun_timer <= 0.0 \
-			and _lunge_time <= 0.0 and not ordered_to.is_finite() and not running_onto_ball \
+			and block_time <= 0.0 and _lunge_time <= 0.0 and not ordered_to.is_finite() and not running_onto_ball \
 			and not is_keeper and not (is_own_player and _finds_own_way)
 
 
@@ -672,7 +689,7 @@ func _update_stamina(delta: float) -> void:
 ## off cooldown, and having spent enough time pressing the carrier up close (see
 ## _update_tackle_engagement). The proximity dwell is what stops instant steals.
 func can_tackle(victim: AIPlayer) -> bool:
-	return not is_carrying and not is_down() and _stun_timer <= 0.0 and _tackle_cd <= 0.0 \
+	return not is_carrying and not is_down() and _stun_timer <= 0.0 and _tackle_cd <= 0.0 and block_time <= 0.0 \
 			and (_tackle_ring >= 1.0 if victim.is_human_controlled else _engage_time >= TACKLE_ENGAGE_TIME)
 
 
@@ -696,7 +713,7 @@ func tackle_degrees(carrier: AIPlayer) -> float:
 ## True if a person controlling this player could tackle, were a chance on.
 func is_ready_to_tackle() -> bool:
 	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 \
-			and _tackle_cd <= 0.0 and _lunge_time <= 0.0
+			and _tackle_cd <= 0.0 and _lunge_time <= 0.0 and block_time <= 0.0
 
 
 ## True while this carrier can't be tackled: just after breaking a tackle with a dash or, for
@@ -735,6 +752,46 @@ func lunge_at(victim: AIPlayer) -> void:
 func end_lunge() -> void:
 	_lunge_target = null
 	_lunge_time   = 0.0
+
+
+## True if this player is free, and in the right place, to block a kick that `kicker` is charging.
+func can_block(kicker: AIPlayer) -> bool:
+	return is_ready_to_tackle() and not is_keeper and kicker.team != team and kicker.is_charging_kick() \
+			and BlockRules.is_placed(kicker.global_position, kicker.kick_direction(), global_position)
+
+
+## Throw up the arms in front of a kick from `spot`.
+func go_for_block(spot: Vector2) -> void:
+	facing     = global_position.direction_to(spot)
+	velocity   = facing * BlockRules.LUNGE
+	block_time = BlockRules.ACTIVE
+	_dash_time = 0.0
+	_jockeying = false
+
+
+## The arms come down: they stopped the ball, or are off balance for a moment.
+func end_block(stopped_it: bool) -> void:
+	block_time = 0.0
+	if not stopped_it:
+		apply_stun(BlockRules.RECOVERY)
+		begin_tackle_cooldown(BlockRules.COOLDOWN)
+
+
+## The way a kick being charged will go, as far as anybody can see.
+func kick_direction() -> Vector2:
+	if is_human_controlled:
+		return aim_dir
+	if _ai_kick == KickForecast.KICK_PASS and _ai_kick_target != null:
+		return global_position.direction_to(_ai_kick_target.global_position)
+	return global_position.direction_to(_goal_centre)
+
+
+## Seconds until the kick being charged is struck. A person lets go when they like, so for them it is
+## what an opponent would guess.
+func time_to_kick() -> float:
+	if _ai_kick != &"":
+		return KickPower.charge_time(_ai_kick_power) - _ai_kick_t
+	return KickPower.charge_time(BlockRules.AI_GUESS) - (_shoot_held_t if _shot != &"" else _pass_held_t)
 
 
 ## Start the count for a tackle chance afresh. Called when a person takes this player over,
@@ -833,17 +890,34 @@ func fall(push: Vector2) -> void:
 	_go_down(DOWN_TIME)
 
 
-## Dive for a shot at `dive_velocity`.
-func dive(dive_velocity: Vector2) -> void:
-	fell_forward = true
-	facing       = dive_velocity.normalized()
+## Dive sideways for a shot at `dive_velocity`, still facing the play. `high` is for one well off the
+## ground.
+func dive(dive_velocity: Vector2, high := false) -> void:
+	var way := dive_velocity.normalized()
+	# Drawn going out to meet the ball a little: straight across the goal is straight away from the
+	# camera, where a dive would hardly show.
+	way = (way + _attack_dir * absf(way.y)).normalized()
+	_dive_side   = 1 if way.cross(_attack_dir) > 0.0 or (way.y == 0.0 and _dive_side == 1) else -1
+	facing       = way.orthogonal() * -_dive_side
 	velocity     = dive_velocity
 	_go_down(Goalkeeping.DIVE_DOWN)
-	_diving = true
+	_diving      = true
+	_dives_high  = high
+
+
+## Keep hold of a ball saved in a dive: they lie on it for a moment, when nobody can touch them.
+func smother() -> void:
+	_down_time = Goalkeeping.HOLD_DOWN
+	_down_total = maxf(_down_total, _down_time)
+	velocity = Vector2.ZERO
+	pick_up_ball()
+	_tackle_immunity = Goalkeeping.HOLD_DOWN + TACKLE_IMMUNITY
+	_broke_tackle    = true   # from people too
 
 
 func _go_down(seconds: float) -> void:
 	_diving      = false
+	block_time   = 0.0
 	_down_time   = seconds
 	_down_total  = seconds
 	_stun_timer  = 0.0
@@ -867,6 +941,13 @@ func is_down() -> bool:
 ## True while on the ground because of a dive for a shot.
 func is_diving() -> bool:
 	return _diving
+
+
+## Which of the dive animations shows it.
+func dive_animation() -> StringName:
+	if _dives_high:
+		return &"dive_high_left" if _dive_side > 0 else &"dive_high_right"
+	return &"dive_left" if _dive_side > 0 else &"dive_right"
 
 
 ## Seconds since going to ground.
@@ -945,7 +1026,20 @@ func _run_keeper(delta: float) -> void:
 			and global_position.distance_to(ball.global_position) < KEEPER_CLAIM_DIST:
 		_move_toward(ball.global_position, CHASE_SPEED, delta)
 		return
-	_move_toward(Goalkeeping.guard_spot(ball.global_position, -_goal_centre.x), Goalkeeping.SPEED, delta)
+	var spot := Goalkeeping.guard_spot(ball.global_position, -_goal_centre.x)
+	spot.y += _read_shooter(spot.y, delta)
+	_move_toward(spot, Goalkeeping.SPEED, delta)
+
+
+## How far across to shade for a shot at goal that a person is lining up.
+func _read_shooter(stand_y: float, delta: float) -> float:
+	var shooter := ball.carrier as AIPlayer
+	if shooter == null or shooter.team == team or not shooter.is_aiming_for_goal() \
+			or shooter.global_position.distance_to(-_goal_centre) > Goalkeeping.READ_RANGE:
+		_aim_read = stand_y
+		return 0.0
+	_aim_read = Goalkeeping.read_aim(_aim_read, shooter.aim_on_line(), difficulty.keeper_reaction, delta)
+	return Goalkeeping.lean(_aim_read, stand_y)
 
 
 ## Go for a shot that is on its way into this keeper's goal: react, run for its line, then
@@ -954,7 +1048,7 @@ func _go_for_shot(delta: float) -> bool:
 	var shooter := ball.shooter as AIPlayer
 	if shooter == null or shooter.team == team or ball.ball_state != Ball.State.FLYING \
 			or not Goalkeeping.is_on_target(ball.global_position, ball.velocity, ball.height,
-					ball.vertical_speed, ball.drift(), -_goal_centre.x, true):
+					ball.vertical_speed, ball.drift(), -_goal_centre.x, true, Goalkeeping.DIVE_WIDE):
 		_shot_seen = 0.0
 		return false
 	_shot_seen += delta
@@ -964,7 +1058,7 @@ func _go_for_shot(delta: float) -> bool:
 	var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
 	var dive_velocity := Goalkeeping.dive(global_position, meeting)
 	if dive_velocity != Vector2.ZERO:
-		dive(dive_velocity)
+		dive(dive_velocity, Goalkeeping.is_high(ball.height, ball.vertical_speed, meeting.z))
 	elif meeting.z > 0.0:
 		_move_toward(Vector2(meeting.x, meeting.y), Goalkeeping.SPEED, delta)
 	return true
@@ -986,8 +1080,9 @@ func _keep_line() -> void:
 ## Draw the leg back for a shot, `seconds` into charging it. For a taker whose kick is timed by
 ## somebody else: call it every frame, then strike().
 func wind_up(seconds: float) -> void:
-	_ai_kick   = KickForecast.GOAL
-	_ai_kick_t = seconds
+	_ai_kick       = KickForecast.GOAL
+	_ai_kick_power = AI_GOAL_POWER
+	_ai_kick_t     = seconds
 
 
 ## Shoot for goal at `spot`.
@@ -2296,6 +2391,18 @@ func is_shooting() -> bool:
 	return _shot != &"" or _ai_kick == KickForecast.POINT or _ai_kick == KickForecast.GOAL
 
 
+## True while a person holds a shot at goal.
+func is_aiming_for_goal() -> bool:
+	return _shot != &"" and _is_going_for_goal()
+
+
+## Where the way they aim crosses the end line they attack.
+func aim_on_line() -> float:
+	if aim_dir.dot(_attack_dir) < 0.1:
+		return global_position.y
+	return global_position.y + aim_dir.y / aim_dir.x * (_goal_centre.x - global_position.x)
+
+
 ## True while a person holds any button that will send the ball away.
 func is_winding_up() -> bool:
 	return _pass_held or _shot != &""
@@ -2434,6 +2541,7 @@ func reset_for_restart(pos: Vector2) -> void:
 	_tackle_immunity = 0.0
 	_engage_time     = 0.0
 	_tackle_ring      = 0.0
+	block_time       = 0.0
 	ordered_to       = Vector2.INF
 	get_up()
 	tackle_windup    = 0.0
@@ -2455,7 +2563,7 @@ func reset_for_restart(pos: Vector2) -> void:
 ## True if this player could gather a loose ball right now. Who actually gets it is
 ## decided once for both teams in match_scene._resolve_pickups.
 func can_pick_up() -> bool:
-	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 \
+	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 and block_time <= 0.0 \
 			and _fumble_time <= 0.0 and ball.kickout_team != team and not ball.dead and ball.skid_time <= 0.0
 
 

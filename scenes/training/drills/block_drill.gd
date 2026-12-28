@@ -15,12 +15,13 @@ var _struck_at := -1.0
 func _init() -> void:
 	id = &"block"
 	title = "Charge down a shot"
-	aim = "Get your body in the way of the shot"
-	hint = "Stand close in front of them, on the side they are facing. No button needed"
+	aim = "Block the shot as it leaves the boot"
+	hint = "Get in front of them, and press {tackle} once when your ring turns white"
 	how = [
-		"Get close in front of the shooter, in line with the way they are facing. There is no button to press.",
-		"Only a low shot at goal can be charged down, and only just as it leaves the boot. After that it is up to the keeper.",
-		"A point goes over your head. With you in the way, players take that point about half the time instead of going for goal, so being there is worth it either way.",
+		"Get in front of the shooter, within a few metres, in line with the way they are facing.",
+		"A ring closes on your player as they draw the leg back. Press {tackle} once when it turns white and your arms are up as the ball is struck.",
+		"Just standing there stops nothing. Too early and your arms are down again, too late and the ball has gone.",
+		"You can block any kick, but one for a point climbs over your hands unless you are close.",
 	]
 
 
@@ -39,11 +40,12 @@ func set_up() -> void:
 
 
 func step(_delta: float) -> void:
+	ground.trainee.reset_tackle_chance()   # this one is only about the block
 	if _struck_at < 0.0:
 		if elapsed >= DRAWS_BACK and _foe.is_carrying:
 			ground.shoot_low(_foe, elapsed - DRAWS_BACK)
 	elif elapsed - _struck_at > WAIT:
-		ground.fail("Get in the way of it")
+		ground.fail("Press {tackle} when your ring turns white")
 
 
 func on_struck(by: AIPlayer, _kind: StringName) -> void:
@@ -57,14 +59,14 @@ func on_block() -> void:
 
 func on_gathered(by: AIPlayer) -> void:
 	if by.is_keeper:
-		ground.fail("The keeper saved you. Get in front of the shot")
+		ground.fail("The keeper saved you. Block it with {tackle}")
 	elif by == ground.trainee:
 		ground.try_again("Good tackle. This time let them shoot, and block it")
 
 
 func on_score(_by_us: bool, _is_goal: bool) -> void:
-	ground.fail("Goal. Get closer, in front of them")
+	ground.fail("Goal. Press {tackle} when your ring turns white")
 
 
 func on_out() -> void:
-	ground.fail("Get in the way of it")
+	ground.fail("Press {tackle} when your ring turns white")

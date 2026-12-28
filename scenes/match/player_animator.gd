@@ -25,7 +25,7 @@ const IDLE_FPS   := 6.0
 const REACH_TIME := 0.25    # seconds before a dropping ball lands that the arms go up
 const CATCH_MEMORY := 0.12  # a ball gathered this soon after flying was caught, not picked up
 const FALL_FPS := 11.0      # going down and getting up after a foul
-const DIVE_FPS := 22.0      # a keeper going down for a shot
+const DIVE_FPS := 9.0       # a keeper's dive, which starts on its second frame and lands on its fifth
 const LYING_FRAME := 4
 const TURN_SLACK := 0.12    # rad past a direction's edge before the sprite turns to the next
 
@@ -72,6 +72,13 @@ func update(p: AIPlayer, delta: float) -> void:
 	if p.is_down():
 		_one_shot = &""
 		_show_fall(p)
+		direction  = turned(direction, p.facing)
+		shows_ball = p.is_carrying
+		return
+
+	if p.block_time > 0.0:
+		_one_shot = &""
+		_show(&"block", int(1.0 + (1.0 - p.block_time / BlockRules.ACTIVE) * 4.0))
 		direction  = turned(direction, p.facing)
 		shows_ball = false
 		return
@@ -131,7 +138,7 @@ func _notice_changes(p: AIPlayer, delta: float) -> void:
 		_play(&"bounce")
 	# Every tackle outcome, won or missed, starts the tackler's cooldown. Checked last
 	# so that a clean steal shows the tackle and not the ball being gathered.
-	if p._tackle_cd > _last_tackle_cd:
+	if p._tackle_cd > _last_tackle_cd and p._tackle_cd != BlockRules.COOLDOWN:
 		_play(&"tackle", 1)
 
 	_was_carrying   = p.is_carrying
@@ -200,9 +207,11 @@ func _show_wind_up(p: AIPlayer) -> void:
 
 ## Down in the first frames, up in the last, and lying still in between.
 func _show_fall(p: AIPlayer) -> void:
-	var falling := int(p.down_time_spent() * (DIVE_FPS if p.is_diving() else FALL_FPS))
+	var falling := int(1.0 + p.down_time_spent() * DIVE_FPS) if p.is_diving() else int(p.down_time_spent() * FALL_FPS)
+	if p.is_carrying:
+		falling = LYING_FRAME
 	var rising := PlayerFrames.FRAME_COUNT - 1 - int(p.down_time_left() * FALL_FPS)
-	_show(&"knocked_forward" if p.fell_forward else &"knocked_back",
+	_show(p.dive_animation() if p.is_diving() else &"knocked_forward" if p.fell_forward else &"knocked_back",
 			maxi(mini(falling, LYING_FRAME), rising))
 
 

@@ -223,7 +223,7 @@ func _keeper_stops(spot: Vector2, keeper_spot: Vector2, y: float) -> bool:
 
 
 ## An AI close to goal with somebody standing in front of them takes the point or goes low, and
-## a low one can be charged down.
+## whichever it is, standing there doesn't stop it.
 func _check_closed_down() -> void:
 	var shooter: AIPlayer = _match._team_b[13]
 	var blocker: AIPlayer = _match._team_a[3]
@@ -250,7 +250,7 @@ func _check_closed_down() -> void:
 		blocked += blocker.stats.interceptions - charged_down
 	_check("closed down near goal, some go low (%d) and some take the point (%d)" % [low, points],
 			low >= 8 and points >= 8)
-	_check("and standing there charges some of them down (%d)" % blocked, blocked >= 4)
+	_check("and standing there blocks none of them (%d)" % blocked, blocked == 0)
 
 
 # ── Staging ───────────────────────────────────────────────────────────────────

@@ -235,6 +235,8 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 	var seat := _snapshots[-1].seats[_seat_number] if _seat_number < _snapshots[-1].seats.size() \
 			else MatchSnapshot.Seat.new()
 	_control(slot, seat.player)
+	if slot.controlled != null:
+		(slot.controlled as AIPlayer).block_left = seat.block_left
 	while _sent.size() > 1 and _sent[0].seq < seat.used:
 		_sent.pop_front()
 	slot.use(_sent[-1], _sent[-2].buttons if _sent.size() > 1 else 0)

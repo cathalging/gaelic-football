@@ -15,6 +15,7 @@ enum Mark {
 	OPEN = 64, DOWN = 128, LEAP = 256, RING = 4096, RUNNING = 32768,
 }
 const LEAP_STEPS := 15
+const NO_BLOCK := 9.0   # sent for a Seat.block_left of INF
 
 const _PX := 16.0   # parts of a pixel in a position
 
@@ -42,6 +43,8 @@ class Seat:
 	var solo_slow := 0.0
 	## Where the team needs them (Player Career), or Vector2.INF.
 	var place := Vector2.INF
+	## Seconds until the kick they could block (AIPlayer.block_left), or INF.
+	var block_left := INF
 	## How much they have done of what the manager asked for (MatchTargets).
 	var target_done := 0
 
@@ -128,6 +131,7 @@ func to_bytes() -> PackedByteArray:
 		b.put_half(s.solo_slow)
 		_put_spot(b, s.place if s.place.is_finite() else Vector2.ZERO)
 		b.put_u8(mini(s.target_done, 255))
+		b.put_half(clampf(s.block_left, -1.0, NO_BLOCK))
 	return b.data_array
 
 
@@ -135,7 +139,7 @@ func to_bytes() -> PackedByteArray:
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	const HEAD := 44
 	const EACH := 9
-	const SEAT := 47
+	const SEAT := 49
 	var seats_at := HEAD + PLAYERS * EACH
 	if data.size() <= seats_at or data[seats_at] > MatchConfig.MAX_SEATS \
 			or data.size() != seats_at + 1 + data[seats_at] * SEAT:
@@ -195,6 +199,8 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 		var place := _get_spot(b)
 		seat.place = place if bits >> 3 & 1 == 1 else Vector2.INF
 		seat.target_done = b.get_u8()
+		var block_left := _number(b.get_half())
+		seat.block_left = block_left if block_left < NO_BLOCK else INF
 		s.seats.append(seat)
 	return s
 

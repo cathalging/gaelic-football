@@ -42,7 +42,7 @@ static func all() -> Array[Lesson]:
 				"{aim}, and hold {pass}. The ring shows where it will come down, and it goes farther the longer you hold. Wait for a team-mate to get free, then kick it to them.",
 				"Hold {pass} to kick it", "Hold {pass} and let go when the ring is on a team-mate", [M.KICKOUT]),
 		_of(&"goal", "Go for a goal", "goal",
-				"You are close enough. {goal} keeps the ball low, at the net, and a goal is worth three points. Hold it, aim for a corner, and let go in the green.",
+				"You are close enough. {goal} keeps the ball low, at the net, and a goal is worth three points. Hold it and aim for a corner. The keeper leans that way a moment behind you, so a late switch can beat them.",
 				"Hold {goal} to shoot", "Close to goal, hold {goal} and aim for a corner", [M.ON_BALL, M.SHOOTING]),
 		_of(&"point", "Kick a point", "shoot",
 				"You are in range. Run at the posts and hold {shoot}. {line_up}. Let go in the green, when the ring between the posts is white. Defenders tackle quicker while you hold it.",

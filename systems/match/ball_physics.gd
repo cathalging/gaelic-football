@@ -55,7 +55,7 @@ const POINT_V0_MIN    := 180.0
 const POINT_V0_MAX    := 345.0
 const POINT_H0        := 5.0
 
-# Goal attempt — driven in low and hard, so a defender in front can block it.
+# Goal attempt — driven in low and hard, where a defender in front can block it (BlockRules).
 const GOAL_SPEED_MIN := 405.0
 const GOAL_SPEED_MAX := 615.0
 const GOAL_V0_MIN    := 37.5

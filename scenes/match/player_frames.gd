@@ -33,6 +33,7 @@ const ANIMATIONS: Array[StringName] = [
 	&"catch", &"pickup", &"tackle", &"jockey", &"stunned",
 	&"knocked_forward", &"knocked_back",
 	&"celebrate", &"dejected", &"applaud", &"lift", &"walk", &"march",
+	&"dive_left", &"dive_right", &"dive_high_left", &"dive_high_right", &"block",
 ]
 
 # Loaded sheets, animation → [body, kit, hair]. Shared by every player.
