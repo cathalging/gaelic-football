@@ -34,6 +34,7 @@ const SCENE_MAIN_MENU   := "res://ui/main_menu/main_menu.tscn"
 const SCENE_SETTINGS    := "res://ui/settings/settings.tscn"
 const SCENE_TUTORIAL    := "res://ui/tutorial/tutorial.tscn"
 const SCENE_TRAINING    := "res://scenes/training/training_ground.tscn"
+const SCENE_FIRST_MATCH := "res://scenes/training/first_match.tscn"
 const SCENE_MATCH       := "res://scenes/match/MatchScene.tscn"
 const SCENE_GUEST_MATCH := "res://scenes/match/guest_match.tscn"
 const SCENE_LIVE_SETUP  := "res://ui/live_setup/live_setup.tscn"
@@ -248,6 +249,20 @@ func open_settings() -> void:
 func open_tutorial() -> void:
 	_set_state(State.TUTORIAL)
 	change_scene(SCENE_TUTORIAL)
+
+
+## A match against the computer that teaches the controls as they come up. Always on Easy.
+func open_first_match() -> void:
+	career_mode = CareerMode.NONE
+	match_line = null
+	match_config = MatchConfig.single_player()
+	match_config.slots[0].any_device = true
+	match_config.difficulty = Difficulty.Level.EASY
+	_pick_exhibition_sides()
+	match_config.occasion = Occasions.exhibition(match_config.home_club, randi())
+	match_config.occasion.title = ""   # the lessons go where that would be shown
+	_set_state(State.MATCH)
+	change_scene(SCENE_FIRST_MATCH)
 
 
 ## The training ground is a match with drills in place of the game, so it is set up like one:

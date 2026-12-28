@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/match/MatchScene.tscn" id="1_match"]
+[ext_resource type="Script" path="res://scenes/training/first_match.gd" id="2_root"]
+[ext_resource type="Script" path="res://scenes/training/coach_card.gd" id="3_card"]
+
+; The match scene, with a script of its own.
+[node name="FirstMatch" instance=ExtResource("1_match")]
+script = ExtResource("2_root")
+
+; How far they have got, and how to do what they haven't yet.
+[node name="CoachPanel" type="PanelContainer" parent="HUD/UIRoot"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 0
+offset_left = 18.0
+offset_top = 56.0
+offset_right = 518.0
+mouse_filter = 2
+
+[node name="Lines" type="VBoxContainer" parent="HUD/UIRoot/CoachPanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Learnt" type="Label" parent="HUD/UIRoot/CoachPanel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
+[node name="Reminder" type="RichTextLabel" parent="HUD/UIRoot/CoachPanel/Lines"]
+visible = false
+custom_minimum_size = Vector2(450, 0)
+theme_override_font_sizes/normal_font_size = 26
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+mouse_filter = 2
+
+; Over a stopped match. The middle of the screen, where the player is, stays clear.
+[node name="CoachCard" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+process_mode = 3
+layer = 4
+script = ExtResource("3_card")
+
+[node name="Card" type="PanelContainer" parent="CoachCard"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1100, 0)
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -550.0
+offset_top = 96.0
+offset_right = 550.0
+
+[node name="Lines" type="VBoxContainer" parent="CoachCard/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="CoachCard/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+
+[node name="How" type="RichTextLabel" parent="CoachCard/Card/Lines"]
+custom_minimum_size = Vector2(1050, 0)
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+
+[node name="Press" type="RichTextLabel" parent="CoachCard/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+horizontal_alignment = 1
+
+[connection signal="closed" from="CoachCard" to="." method="_on_coach_card_closed"]

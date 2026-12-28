@@ -17,6 +17,7 @@ sit on top of one shared simulation core.
    context. Career mode is `NONE`; no `CareerManager` data is used.
    Press **Esc** for the match menu. Remove or hide this button once
    career modes are implemented.
+   **First Match** — a match on Easy that teaches each control as it comes up. See "The guided first match".
    **Training Ground** — drills for each control, on the match itself. See "Training ground".
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
    tactics, squad, fixtures, transfers. Play matches yourself or simulate them.
@@ -43,7 +44,7 @@ res://
 │   └── ui_audio.gd        #   menu sounds, for every button by itself
 ├── scenes/                # Gameplay scenes (visual, interactive)
 │   ├── match/             #   the playable 2D match (presentation only)
-│   └── training/          #   the training ground: the match with drills in place of the game
+│   └── training/          #   the training ground: the match with drills in place of the game; and the guided first match
 ├── ui/                    # Menus & HUD
 │   ├── theme/             #   menu_theme.tres, the look of every menu
 │   ├── menu_backdrop/     #   the stadium behind each menu
@@ -564,6 +565,22 @@ a script that extends `match_scene.gd`. So everything in it is the real match, a
 - **Progress** is `TrainingProgress`, in `user://training.cfg`, by drill `id`. It is never part of a career.
 
 Check with `godot --headless --fixed-fps 60 --path . -s tests/training_test_cli.gd`, which does every drill.
+
+---
+
+## The guided first match
+
+`GameManager.open_first_match()` opens `scenes/training/first_match.tscn`: `MatchScene.tscn` with a script that extends
+`match_scene.gd`, and changes nothing about the match. `FirstMatch` stops it for a `CoachCard` when a `Lesson`
+(`systems/training/lesson.gd`, the words) first comes up.
+
+- **The card is closed by the control it is about**, which `PlayerInput.catch_up()` then gives to the match as pressed.
+  So a card must only come up when that press would work: mind waits such as `AIPlayer.GOAL_WAIT`.
+- **Timed lessons** (tackle, dash, catch) stop the match at the right moment, and that go doesn't count: the
+  next has to be timed. Something done before it is taught counts at once.
+- **A new control** needs a `Lesson`, a moment in `_comes_up()` and something that calls `_did()`.
+
+Check with `godot --headless --fixed-fps 60 --path . -s tests/first_match_test_cli.gd`, which plays one.
 
 ---
 
