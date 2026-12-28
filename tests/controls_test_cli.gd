@@ -110,6 +110,9 @@ func _check_control_bar() -> void:
 			bar.follow(moment, is_keyboard, 1.0)
 			await _frames(2)
 			widest = maxf(widest, bar._text.size.x if bar.visible else 0.0)
+	var seat_line: Control = _match._hud._player_panels[0]["root"]
+	_check("it is clear of the line about who somebody is playing as",
+			seat_line.get_global_rect().end.y <= bar.get_global_rect().position.y)
 	_check("it never reaches the minimap (%d px)" % widest, widest > 300.0 and widest < 1380.0)
 	game.settings.control_bar = false
 	await _frames(15)

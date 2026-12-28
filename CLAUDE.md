@@ -131,7 +131,7 @@ mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
 
 **Controls in words.** `ControlGuide` (`systems/training/`) is the one list of controls and what they do, for
 `ControlsPage` (How to Play and the match menu) and for `ControlBar`, the line at the foot of a match, which
-`match_scene._moment_of()` picks. When a control changes, change it there, in the drills, `tutorial.gd` and `CONTROLS.md`.
+`match_scene._moment_of()` picks (the `OWN` moments are for a Player Career, where nobody changes player). When a control changes, change it there, in the drills, `tutorial.gd` and `CONTROLS.md`.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For

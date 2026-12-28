@@ -146,6 +146,7 @@ func field(ours: Array[int], theirs: Array[int]) -> void:
 	trainee = home(ours[0])
 	if _is_session and trainee.data != GameManager.match_config.trainee:
 		trainee.become(GameManager.match_config.trainee, trainee.stats, trainee.shirt)
+		_know_styles()
 	_assign(_slots[0], trainee)
 
 

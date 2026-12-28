@@ -87,6 +87,13 @@ func _check_new_players() -> void:
 			outfield += int(p.position != "GK")
 			known += int(PlayerStyle.of(p) != PlayerStyle.Kind.NONE)
 	print("%d of %d players in a new career are known for something" % [known, outfield])
+	var old := career.clubs[0].squad.filter(func(p: PlayerData) -> bool: return p.age >= PlayerLife.LAST_LEARNS)
+	_check("nobody is said to have much to come at %s" % [old.map(func(p: PlayerData) -> int: return p.age)],
+			not old.is_empty() and old.all(func(p: PlayerData) -> bool:
+				return PlayerWords.promise(p) in ["At their best", "Past their best"]))
+	var attacking_back := PlayerCareerFactory.new_player("A", "B", "Ireland", "DEF", 1, LookData.new())
+	_check("a back who can shoot a bit is no sharpshooter", attacking_back.shooting < 50
+			and PlayerStyle.of(attacking_back) != PlayerStyle.Kind.SHARPSHOOTER)
 	_check("most players are known for something, but not all", known > outfield * 0.6 and known < outfield * 0.85)
 
 

@@ -110,11 +110,7 @@ func _refresh() -> void:
 			Calendar.date_text(career, career.current_day), career.season]
 	if not CareerManager.can_save:
 		%Season.text = NOT_SAVED
-	_show_guide()
-	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
-			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
-				return not m.is_ready and m != career.managers[career.seat]),
-			not CareerManager.is_sharing() and not CareerManager.is_guest())
+	_show_home(career)
 	%TeamPanel.own_player = career.controlled_player
 	%TeamPanel.show_club(SeriesRules.team_of(career), career.season)
 	for panel: Control in [%InboxPanel, %WeekPanel, %MePanel, %LifePanel, %HistoryPanel, %TablePanel,
@@ -122,6 +118,15 @@ func _refresh() -> void:
 		panel.show_career(career)
 	_show_people(career)
 	_show_unread()
+
+
+## The guide comes first, as the rest of the front page makes way for it.
+func _show_home(career: Career) -> void:
+	_show_guide(career)
+	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
+			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
+				return not m.is_ready and m != career.managers[career.seat]),
+			not CareerManager.is_sharing() and not CareerManager.is_guest())
 
 
 func _show_people(career: Career) -> void:
@@ -166,7 +171,7 @@ func _open(button: Button) -> void:
 	var is_front := button == %HomeButton
 	%PageTip.open_page(CareerManager.active_career, button.name, GameManager.settings, not is_front)
 	if is_front:
-		_show_guide()
+		_show_home(CareerManager.active_career)
 
 
 ## A tip about the page needs the whole line, but not over a warning.
@@ -176,9 +181,8 @@ func _on_tip_shown(is_shown: bool) -> void:
 
 
 ## What is worth a look this week, for somebody new to careers.
-func _show_guide() -> void:
+func _show_guide(career: Career) -> void:
 	var settings := GameManager.settings
-	var career := CareerManager.active_career
 	var is_over := career.managers[career.seat].is_ready or PlayerLife.is_over(career)
 	%HomePanel.show_guide(CareerGuide.week(career, settings.seen_pages)
 			if settings.career_tips and not is_over else null)
@@ -322,7 +326,7 @@ func _on_offers_requested() -> void:
 
 func _on_tips_turned_off() -> void:
 	GameManager.settings.set_career_tips(false)
-	_show_guide()
+	_show_home(CareerManager.active_career)
 	%HomePanel.focus_first()
 
 
