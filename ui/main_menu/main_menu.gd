@@ -59,6 +59,10 @@ func _on_player_career_pressed() -> void:
 	GameManager.start_player_career()
 
 
+func _on_championship_pressed() -> void:
+	GameManager.open_championship_start()
+
+
 func _on_quick_play_pressed() -> void:
 	GameManager.start_quick_play()
 

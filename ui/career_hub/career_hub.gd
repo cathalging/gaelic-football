@@ -144,7 +144,6 @@ func _refresh() -> void:
 	_shown_club_id = career.managed_club.id
 	_shown_career = career
 	_show_heading(career)
-	_show_guide()
 	_show_overview(career)
 	_show_team(career)
 	%TablePanel.show_career(career)
@@ -184,7 +183,9 @@ func _on_team_changed() -> void:
 	_show_overview(career)   # the team rating
 
 
+## The guide comes first, as the rest of the front page makes way for it.
 func _show_overview(career: Career) -> void:
+	_show_guide(career)
 	var fixture := CareerManager.managed_fixture()
 	var opponent := Managers.opponent_in(career, fixture, career.managed_club)
 	%OverviewPanel.show_career(career, fixture, CareerManager.can_kick_off(),
@@ -297,7 +298,7 @@ func _open(button: Button) -> void:
 	var is_front := button == %OverviewButton
 	%PageTip.open_page(CareerManager.active_career, button.name, GameManager.settings, not is_front)
 	if is_front:
-		_show_guide()
+		_show_overview(CareerManager.active_career)
 
 
 ## A tip about the page needs the whole line, but not over a warning.
@@ -307,9 +308,8 @@ func _on_tip_shown(is_shown: bool) -> void:
 
 
 ## What is worth a look this week, for somebody new to careers.
-func _show_guide() -> void:
+func _show_guide(career: Career) -> void:
 	var settings := GameManager.settings
-	var career := CareerManager.active_career
 	var is_over := career.managers[career.seat].is_ready
 	%OverviewPanel.show_guide(CareerGuide.week(career, settings.seen_pages)
 			if settings.career_tips and not is_over else null)
@@ -371,7 +371,7 @@ func _on_job_picked(button_name: String) -> void:
 
 func _on_tips_turned_off() -> void:
 	GameManager.settings.set_career_tips(false)
-	_show_guide()
+	_show_overview(CareerManager.active_career)
 	%OverviewPanel.focus_first()
 
 

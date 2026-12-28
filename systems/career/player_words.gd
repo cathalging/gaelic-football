@@ -123,6 +123,8 @@ static func scouted_summary(career: Career, p: PlayerData, home: ClubData) -> St
 ## How much better they could get. Never say the number.
 static func promise(p: PlayerData) -> String:
 	var gap := p.potential - SquadRules.natural_rating(p)
+	if p.age >= PlayerLife.LAST_LEARNS and gap >= 2:   # they have been better, and won't be again
+		return "Past their best"
 	for step: Array in [[2, "At their best"], [6, "Nearly there"], [12, "Room to improve"],
 			[19, "Much to come"]]:
 		if gap < step[0]:

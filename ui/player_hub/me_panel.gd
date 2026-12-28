@@ -41,8 +41,9 @@ func _show_abilities(p: PlayerData) -> void:
 		%Bars.add_child(bar)
 		%Bars.add_child(_label(str(p.get(attribute))))
 	var change := rating - p.season_start_rating if p.season_start_rating > 0 else 0
-	%Ability.text = "%s. %s" % [PlayerWords.promise(p), "Good matches raise how far you can go." \
-			if change == 0 else "%+d this season." % change]
+	var advice := "Good matches raise how far you can go." if p.age < PlayerLife.LAST_LEARNS \
+			else "Age takes a little every season now."
+	%Ability.text = "%s. %s" % [PlayerWords.promise(p), advice if change == 0 else "%+d this season." % change]
 
 
 func _show_standing(career: Career) -> void:

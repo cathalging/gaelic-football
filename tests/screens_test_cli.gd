@@ -33,6 +33,7 @@ func _run() -> void:
 	await _check_screen("how to play")
 	_game.start_quick_play()
 	await _check_screen("quick play")
+	await _check_championship()
 	_game.open_live_setup()
 	await _check_screen("live match")
 	current_scene.get_node("%Host").pressed.emit()
@@ -68,6 +69,7 @@ func _run() -> void:
 				+ CountyBoard._AIMS[CountyBoard.Reached.TAILTEANN_LAST_EIGHT]
 		await _check_screen("%s, a long target" % world)
 		await _check_every_role(world)
+		await _check_every_player(world)
 	await _check_match()
 	_game.start_player_career()
 	await _check_screen("player start")
@@ -90,6 +92,28 @@ func _run() -> void:
 	print("Screen checks, %d screens: %s" % [_screens,
 			"all passed" if _failures == 0 else "%d FAILED" % _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## The championship on its own, at its start, half way and at the end.
+func _check_championship() -> void:
+	var path: String = _careers.CHAMPIONSHIP_PATH
+	var kept := FileAccess.get_file_as_bytes(path)
+	_careers.new_championship("Fermanagh", 5)   # a long name
+	_game.open_championship_start()
+	await _check_screen("championship start")
+	_game.open_career_hub()
+	await _frames(4)
+	for stage: String in ["start", "half way", "end"]:
+		for title: String in current_scene._tabs:
+			current_scene._tabs[title].pressed.emit()
+			await _check_screen("championship %s, %s" % [stage, title])
+		for i in {"start": 5, "half way": 20, "end": 0}[stage]:
+			if not LeagueRules.is_season_over(_careers.active_career):
+				WeekRules.finish_week(_careers.active_career)
+		current_scene._on_round_completed()
+	_careers.delete_save(path)
+	if not kept.is_empty():
+		FileAccess.open(path, FileAccess.WRITE).store_buffer(kept)
 
 
 ## Every panel of a career hub, with the tabs inside them, and the way back to the front page.
@@ -126,6 +150,33 @@ func _check_every_role(label: String) -> void:
 			await _frames(2)
 			widest = maxf(widest, (current_scene.get_node("%Margin") as Control).get_combined_minimum_size().x)
 	_check("%s, every role fits beside the pitch (%d)" % [label, widest], widest <= root.size.x)
+
+
+## What there is to say of a player differs, and most of all is said of one who is hurt and has played.
+func _check_every_player(label: String) -> void:
+	var career: Career = _careers.active_career
+	var panel: Node = current_scene.get_node("%PlayersPanel")
+	current_scene.get_node("%PlayersButton").pressed.emit()
+	var margin := current_scene.get_node("%Margin") as Control
+	var most := Vector2.ZERO
+	for p in career.managed_club.squad:
+		var numbers := PlayerSeasonStats.new()
+		numbers.season = career.season
+		numbers.appearances = 12
+		numbers.goals = 3
+		numbers.points = 30
+		numbers.two_pointers = 4
+		p.seasons.append(numbers)
+		p.injury_weeks = 3
+		p.injury = "a torn hamstring"
+		panel.show_list()
+		panel._on_player_selected(p.id)
+		await _frames(2)
+		most = most.max(margin.get_combined_minimum_size())
+		panel._on_open_pressed()
+		await _frames(2)
+		most = most.max(margin.get_combined_minimum_size())
+	_check("%s, every player fits on their page (%s)" % [label, most], most.x <= root.size.x and most.y <= root.size.y)
 
 
 ## The menu over a watched match.

@@ -7,6 +7,9 @@ extends RefCounted
 
 
 static func finish_week(career: Career) -> void:
+	if career.is_championship_only:
+		QuickChampionship.finish_round(career)
+		return
 	var appearances: Dictionary[int, PlayerMatchStats] = {}   # by player id
 	for f in career.fixtures:
 		if f.round_number != career.current_round:

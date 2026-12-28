@@ -18,6 +18,7 @@ sit on top of one shared simulation core.
    Press **Esc** for the match menu. Remove or hide this button once
    career modes are implemented.
    **First Match** — a match on Easy that teaches each control as it comes up. See "The guided first match".
+   **Championship** — the All-Ireland on its own with one county. See "The championship on its own".
    **Training Ground** — drills for each control, on the match itself. See "Training ground".
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
    tactics, squad, fixtures, transfers. Play matches yourself or simulate them.
@@ -52,6 +53,8 @@ res://
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
 │   ├── manager_creator/   #   create a bainisteoir, or change one
 │   ├── career_guide/      #   tips for somebody new to careers, in both hubs
+│   ├── championship_start/ #  pick a county for the championship on its own, or carry on
+│   ├── championship/      #   its home screen: next match, brackets, results
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── invite_panel/      #   asks somebody at another computer to play a match live
@@ -128,7 +131,7 @@ mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
 
 **Controls in words.** `ControlGuide` (`systems/training/`) is the one list of controls and what they do, for
 `ControlsPage` (How to Play and the match menu) and for `ControlBar`, the line at the foot of a match, which
-`match_scene._moment_of()` picks. When a control changes, change it there, in the drills, `tutorial.gd` and `CONTROLS.md`.
+`match_scene._moment_of()` picks (the `OWN` moments are for a Player Career, where nobody changes player). When a control changes, change it there, in the drills, `tutorial.gd` and `CONTROLS.md`.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For
@@ -461,6 +464,22 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 
 Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
+
+---
+
+## The championship on its own
+
+`GameManager.open_championship_start()`, *Championship* on the main menu, plays the summer with one county outside the
+careers. It is a county `Career` with `is_championship_only` set, so `ChampionshipRules`, `CareerManager`, the match and
+saving work as they do there.
+
+- **What differs** is in `QuickChampionship`: the league is over before it starts, with instant results, as it decides the
+  seeding, and `WeekRules.finish_week()` does nothing but results and the next draw. No tiredness, injuries, board or autumn.
+- **One save**, `CareerManager.CHAMPIONSHIP_PATH`, never in the lists of careers. A new one replaces it.
+- **Brackets.** `ChampionshipBracket` lays a competition out from the fixtures, and `bracket_view.gd` draws it. If the format in
+  `ChampionshipRules` changes, change the sizes of the rounds there.
+
+Check with `godot --headless --fixed-fps 60 --path . -s tests/championship_test_cli.gd`.
 
 ---
 

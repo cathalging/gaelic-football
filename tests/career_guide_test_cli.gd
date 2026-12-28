@@ -3,6 +3,8 @@ extends SceneTree
 ## Run: godot --headless --fixed-fps 60 --path . -s tests/career_guide_test_cli.gd
 ## Exits with code 1 if any check fails. The player's own settings are put back at the end.
 
+const HOME_NEWS_HEIGHT := 130.0
+
 var _failures := 0
 # By node, because a script run with -s is compiled before the autoloads have names.
 var _game: Node = null
@@ -141,6 +143,11 @@ func _check_turning_off(kind: String) -> void:
 	_check("%s: tips can be turned off" % kind, not guide.visible and not hub.get_node("%PageTip/%Panel").visible)
 	_check("%s: and that is saved" % kind, not GameSettings.load_saved().career_tips)
 	hub._panels.keys()[0].pressed.emit()
+	if kind != "player":
+		_check("%s: the results have their place back" % kind, hub._panels.values()[0].get_node("%ResultList").visible)
+	else:
+		_check("player: the news has its place back",
+				hub._panels.values()[0].get_node("%NewsScroll").custom_minimum_size.y == HOME_NEWS_HEIGHT)
 
 
 func _frames(count: int) -> void:

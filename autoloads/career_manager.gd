@@ -42,6 +42,8 @@ signal joined
 signal saving_changed
 
 const SAVE_DIR := "user://careers"
+## The one championship played outside a career (see QuickChampionship). Not among the careers.
+const CHAMPIONSHIP_PATH := "user://championship.json"
 
 ## The loaded save. null when at the main menu / no career active.
 var active_career: Career = null
@@ -124,6 +126,20 @@ func new_player_career(club_name: String, career_seed: int, form: PlayerForm) ->
 			form.province))
 	save_career()
 	career_started.emit()
+
+
+## Start a championship on its own with a county, in place of the last one.
+func new_championship(county: String, career_seed: int) -> void:
+	pause_background()   # the open career goes in its own file
+	save_path = CHAMPIONSHIP_PATH
+	_set_career(QuickChampionship.create(county, career_seed))
+	save_career()
+	career_started.emit()
+
+
+## The championship that can be carried on with, or null.
+func saved_championship() -> SaveSummary:
+	return CareerStore.summary(CHAMPIONSHIP_PATH) if FileAccess.file_exists(CHAMPIONSHIP_PATH) else null
 
 
 ## Every saved career of one kind, the latest first. One that can't be read is in both.
@@ -319,6 +335,18 @@ func skip_to_match() -> void:
 		WeekRules.finish_week(active_career)
 		if active_career.inbox.filter(Inbox.can_answer).size() > asked:
 			break
+	_prepare_round()
+	_start_week()
+
+
+## In a championship on its own, go through the rounds without a match for the county, until it has one
+## or the championship is over.
+func go_to_next_match() -> void:
+	if _closing or not active_career.is_championship_only:
+		return
+	pause_background()
+	while managed_fixture() == null and not LeagueRules.is_season_over(active_career):
+		WeekRules.finish_week(active_career)
 	_prepare_round()
 	_start_week()
 
