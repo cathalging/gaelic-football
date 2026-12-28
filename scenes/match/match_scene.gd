@@ -609,6 +609,7 @@ func _keep_halves(roster: Array) -> void:
 func _process(delta: float) -> void:
 	_update_kick_preview()
 	_update_place_guides(delta)
+	_update_control_bar(delta)
 	for s in _slots:
 		var slot := s as PlayerInput
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
@@ -2493,6 +2494,44 @@ func _foot_words(shooter: AIPlayer) -> String:
 	if absf(bend) < 0.25:
 		return ""
 	return "Curling, strong foot" if ShotRules.is_strong_foot(bend, shooter.data.foot) else "Curling, weak foot"
+
+
+## Remind whoever plays at this computer what they can press. With several people here there is no one
+## answer, and the match menu lists the controls.
+func _update_control_bar(delta: float) -> void:
+	var here := _slots.filter(func(s: PlayerInput) -> bool: return not s.is_away)
+	if here.size() != 1 or not GameManager.settings.control_bar:
+		_hud.control_bar.follow(ControlGuide.Moment.NONE, true, delta)
+		return
+	var seat := here[0] as PlayerInput
+	_hud.control_bar.follow(_moment_of(seat.controlled as AIPlayer), _is_at_keyboard(seat), delta)
+
+
+func _is_at_keyboard(seat: PlayerInput) -> bool:
+	return seat.is_keyboard
+
+
+## What `player`, who a person controls, can do now.
+func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
+	if player == null or _halftime_pause or _full_time or _play_state in [Play.REPLAY, Play.SETTLE, Play.WHISTLE]:
+		return ControlGuide.Moment.NONE
+	if player.goals_only and player.is_carrying:
+		return ControlGuide.Moment.PENALTY
+	if _play_state == Play.SHOOTOUT:
+		return ControlGuide.Moment.IN_GOAL if player.keeps_line else ControlGuide.Moment.NONE
+	if player.is_carrying and _play_state == Play.SET_PIECE:
+		return ControlGuide.Moment.KICKOUT if _ball.kickout_team != -1 \
+				else ControlGuide.Moment.SOLO_FREE if _sp_is_free else ControlGuide.Moment.FREE
+	if player.is_carrying and player.windup_power() >= 0.0:
+		return ControlGuide.Moment.SHOOTING if player.is_shooting() else ControlGuide.Moment.KICKING
+	if player.is_carrying:
+		return ControlGuide.Moment.ON_BALL
+	if _high_ball != null:
+		return ControlGuide.Moment.HIGH_BALL
+	var carrier := _current_carrier()
+	if carrier == null:
+		return ControlGuide.Moment.LOOSE_BALL
+	return ControlGuide.Moment.TEAM_BALL if carrier.team == player.team else ControlGuide.Moment.DEFENDING
 
 
 ## Show everybody here who plays as one player where they are needed.

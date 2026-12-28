@@ -52,6 +52,9 @@ const OCCASION_TIME := 6.0   # seconds the ground and the attendance are shown
 var _is_pause_shown := false
 var _status_before := ""
 
+## What the person can press now, along the bottom.
+var control_bar := ControlBar.new()
+
 var _event_count := 0   # event messages shown so far
 
 
@@ -63,10 +66,11 @@ func _ready() -> void:
 	_setup_power_words()
 	update_score(0, 0, 0, 0)
 	_setup_clock_label()
-	_setup_score_backing()
+	_setup_scorebacking()
 	_setup_status_label()
 	_setup_possession()
 	_setup_card()
+	$UIRoot.add_child(control_bar)
 
 
 ## Give all HUD text a dark outline, so it reads over white lines and the crowd.
@@ -97,7 +101,7 @@ func _setup_clock_label() -> void:
 
 
 ## A dark panel behind both teams, the score and the clock, as wide as the names need.
-func _setup_score_backing() -> void:
+func _setup_scorebacking() -> void:
 	var box := $UIRoot/ScoreBox as Container
 	box.sort_children.connect(box.queue_redraw)
 	box.draw.connect(func() -> void:
@@ -108,10 +112,11 @@ func _setup_score_backing() -> void:
 		var area := Rect2(home.get_rect().end.x - wide, 0.0, 0.0, 0.0)
 		area.end = Vector2(away.position.x + wide,
 				_clock_label.position.y + _clock_label.size.y - box.position.y)
-		box.draw_style_box(_backing(), area.grow_individual(BACKING_PAD, 0.0, BACKING_PAD, 4.0)))
+		box.draw_style_box(backing(), area.grow_individual(BACKING_PAD, 0.0, BACKING_PAD, 4.0)))
 
 
-static func _backing() -> StyleBoxFlat:
+## What goes behind text over the pitch.
+static func backing() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Minimap.C_PANEL
 	style.content_margin_left = BACKING_PAD
@@ -282,7 +287,7 @@ func show_occasion(occasion: MatchOccasion) -> void:
 		return
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18.0, 62.0)
-	panel.add_theme_stylebox_override("panel", _backing())
+	panel.add_theme_stylebox_override("panel", backing())
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 0)
@@ -310,7 +315,7 @@ func _setup_possession() -> void:
 	_poss_label.offset_right   = 18.0   # grows to fit the name
 	_poss_label.offset_bottom  = 44.0
 	_poss_label.add_theme_font_size_override("font_size", 18)
-	_poss_label.add_theme_stylebox_override("normal", _backing())
+	_poss_label.add_theme_stylebox_override("normal", backing())
 	_poss_label.text = "POSS  —"
 	$UIRoot.add_child(_poss_label)
 	set_possession(-1)

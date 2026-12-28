@@ -1,5 +1,11 @@
 # Controls
 
+## Looking them up in the game
+
+- **Along the bottom of a match** is a line with what you can press at that moment, for the device you are
+  using. Turn it off with **Control reminders** in Settings. It isn't shown when several people share a computer.
+- **Esc / Start** in a match, then **Controls**, lists every control.
+
 ## Match
 
 | Action       | Keyboard          | Controller                  | Notes                                        |

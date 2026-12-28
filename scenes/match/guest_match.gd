@@ -70,6 +70,10 @@ func _wait_for_parade(_occasion: MatchOccasion) -> void:
 	_parade_note = "to come"
 
 
+func _is_at_keyboard(_seat: PlayerInput) -> bool:
+	return _device.is_keyboard
+
+
 ## Every seat is driven by frames: this computer's from its own device, by way of _device, and the
 ## rest not at all.
 func _make_input(seat: MatchPlayerSlot) -> PlayerInput:
@@ -299,6 +303,7 @@ func _process(delta: float) -> void:
 		_act_on(_cues.pop_front())
 	_update_kick_preview()
 	_update_place_guides(delta)
+	_update_control_bar(delta)
 	_update_power_bar_shown(now)
 	_update_hud_indicators()
 
