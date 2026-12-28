@@ -44,7 +44,7 @@ const DANGER_FULL  := 380.0   # …and inside which they press at once
 
 # Shot geometry.
 const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close rushes the shot
-const SHOT_COMPOSURE      := 0.4   # … but stand up to it for at least this many seconds before taking a point
+const SHOT_COMPOSURE      := 0.5   # … but stand up to it for at least this many seconds before taking a point
 const SHOT_SETTLE         := 1.6   # … and take this many times longer to settle on the ball
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal

@@ -41,7 +41,7 @@ const TWO_CONVERSION   := 0.48
 const DOM_CONVERSION_SWING := 0.9
 
 ## What the rest of a player's game adds to their rating, on average, and how much it varies.
-const OTHER_PLAY := {"GK": 0.85, "DEF": 0.3, "MID": 0.47, "FWD": 0.4}
+const OTHER_PLAY := {"GK": 1.39, "DEF": 0.43, "MID": 0.25, "FWD": 0.28}
 const OTHER_PLAY_SPREAD := 0.55
 
 # ── Attribute weighting (how PlayerData rolls up into team ratings) ───────────────
