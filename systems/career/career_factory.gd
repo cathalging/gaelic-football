@@ -19,9 +19,12 @@ const LEVEL_EDGE := 1
 const LONGEST_CONTRACT := 4
 
 
-## A new career managing the named club, ready to play round 1.
-static func create(club_name: String, career_seed: int, world: String = Career.COUNTY) -> Career:
+## A new career managing the named club, ready to play round 1. One for the championship only has no
+## clubs inside the county, and so no autumn.
+static func create(club_name: String, career_seed: int, world: String = Career.COUNTY,
+		championship_only: bool = false) -> Career:
 	var career := Career.new()
+	career.is_championship_only = championship_only
 	career.save_name = club_name
 	career.world = world
 	career.season = FIRST_SEASON
@@ -46,7 +49,8 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 		Finance.set_up(career)
 	else:
 		CountyBoard.set_up(career)
-		CountyClubs.ensure(career)
+		if not championship_only:
+			CountyClubs.ensure(career)
 	return career
 
 

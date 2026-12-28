@@ -27,7 +27,7 @@ const FINAL := 9
 const _MATCH_NAMES: Array[String] = ["first round", "quarter-final", "semi-final", "final",
 		"round 1", "round 2", "round 3", "quarter-final", "semi-final", "final"]
 ## Counties left in a province after each of its rounds.
-const _LEFT_AFTER: Array[int] = [8, 4, 2, 1]
+const LEFT_AFTER: Array[int] = [8, 4, 2, 1]
 const ALL_IRELAND_COUNTIES := 16
 ## Draws tried in search of one without a repeat of an earlier match.
 const _DRAWS := 40
@@ -216,7 +216,7 @@ static func draw(career: Career, cup_round: int, rng: RandomNumberGenerator) -> 
 		for province: String in CountyWorld.PROVINCES:
 			var left := left_in_province(career, province, ranked)
 			# The lowest ranked play, and the rest wait for the next round.
-			var matches := maxi(left.size() - _LEFT_AFTER[cup_round], 0)
+			var matches := maxi(left.size() - LEFT_AFTER[cup_round], 0)
 			var players := left.slice(left.size() - matches * 2)
 			_add(out, _pair_up(career, players, [], rng), province, cup_round, "", ranked)
 		return out
