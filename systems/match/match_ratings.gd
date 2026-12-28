@@ -10,7 +10,7 @@ const HIGHEST := 10.0
 
 ## Taken off over a whole match, by role: what is expected of them anyway. Forwards score and
 ## set up more than the rest.
-const EXPECTED := {"GK": 1.23, "DEF": 0.3, "MID": 0.3, "FWD": 0.5}
+const EXPECTED := {"GK": 1.23, "DEF": 0.3, "MID": 0.5, "FWD": 0.5}
 const FULL_MATCH := 60.0   # minutes
 
 const GOAL := 0.8

@@ -44,6 +44,11 @@ func _check_rules() -> void:
 			not PassCut.meeting_point(Vector2(200.0, 40.0), 180.0, Vector2.ZERO, velocity, 0.7, 0.6).is_finite())
 	_check("a pass near an opponent is risky", PassCut.is_risky(Vector2.ZERO, Vector2(250.0, 0.0),
 			[Vector2(130.0, 30.0)], PassCut.EXPECTED_READ))
+	var hurried := func(to: Vector2, foes: Array) -> bool:
+		return is_finite(AIBrain.hurried_pass_score(to, Vector2.ZERO, Vector2.RIGHT, foes))
+	_check("a hurried pass can go near an opponent", hurried.call(Vector2(100.0, 0.0), [Vector2(50.0, 20.0)]))
+	_check("...but not straight at one, or further than by hand", not hurried.call(Vector2(100.0, 0.0), [Vector2(50.0, 4.0)])
+			and not hurried.call(Vector2(AIPlayer.HAND_PASS_RANGE + 5.0, 0.0), [Vector2(-40.0, 0.0)]))
 	_check("a pass with nobody near isn't", not PassCut.is_risky(Vector2.ZERO, Vector2(250.0, 0.0),
 			[Vector2(130.0, 300.0)], PassCut.EXPECTED_READ))
 

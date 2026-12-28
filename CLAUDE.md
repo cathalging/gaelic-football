@@ -810,8 +810,10 @@ tunables, with their home file:
   with no press and no odds. AI defenders step into passes they can reach (`READ_TIME`), and AI
   passers avoid ones that could be cut out unless a tackler forces them (`EXPECTED_READ`,
   `AIBrain.should_wait_to_pass()`). `Difficulty.pass_reading` scales both. Interceptions should
-  outnumber tackles, about 44 to 12 a match between AI teams: `Referee.AI_TACKLE_CHANCE` and `READ_TIME` set the two, so
-  move them together, or attacks end sooner and scores drop. Check with
+  outnumber tackles, about 58 to 11 a match between AI teams, and 15 to 14 a half for a person's team on Normal: `Referee.AI_TACKLE_CHANCE` and `READ_TIME` set the first, so
+  move them together, or attacks end sooner and scores drop. An AI about to be tackled with no good pass on throws a
+  hand pass in hope (`AIBrain.hurried_pass_score()`), which is what lets people win the ball without a tackle. When
+  `DECISION_DELAY` changes, change `SHOT_SETTLE` the other way, or goals go. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/pass_cut_test_cli.gd`.
 - **High balls.** `HighBall` (`systems/match/high_ball.gd`) is the contest for a ball kicked above
   `MIN_PEAK`, for the played match and `MatchRunner`: the press windows, what position is worth, and
