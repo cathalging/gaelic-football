@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://ui/player_hub/home_panel.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/league_table.tscn" id="2"]
 [ext_resource type="Script" path="res://ui/choice_row/choice_row.gd" id="3"]
+[ext_resource type="PackedScene" path="res://ui/career_guide/week_guide.tscn" id="guide"]
 
 [node name="HomePanel" type="HBoxContainer"]
 theme_override_constants/separation = 28
@@ -92,6 +93,18 @@ unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(360, 68)
 text = "See the offers"
+
+[node name="ActionHelp" type="Label" parent="Next"]
+clip_text = true
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
+[node name="WeekGuide" parent="Next" instance=ExtResource("guide")]
+is_short = true
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="NewsHeading" type="Label" parent="Next"]
 unique_name_in_owner = true

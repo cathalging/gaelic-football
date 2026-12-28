@@ -24,6 +24,7 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/handover.tscn" id="handover"]
 [ext_resource type="PackedScene" path="res://ui/invite_panel/invite_panel.tscn" id="invite"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="keeper"]
+[ext_resource type="PackedScene" path="res://ui/career_guide/page_tip.tscn" id="tip"]
 
 [node name="CareerHub" type="Control"]
 layout_mode = 3
@@ -78,6 +79,10 @@ layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="PageTip" parent="Margin/Page/Header" instance=ExtResource("tip")]
+unique_name_in_owner = true
+layout_mode = 2
 
 [node name="Body" type="HBoxContainer" parent="Margin/Page"]
 layout_mode = 2

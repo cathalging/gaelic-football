@@ -16,6 +16,10 @@ const BUSES: Array[StringName] = [&"Master", &"Effects", &"Crowd"]
 var difficulty := Difficulty.Level.NORMAL
 ## Show what can be pressed along the bottom of a match (see ControlBar).
 var control_bar := true
+## Say what each page of a career is for the first time it is opened, and what is worth a look in the first
+## weeks (see CareerGuide). `seen_pages` is what has been said already.
+var career_tips := true
+var seen_pages: Array[String] = []
 var fullscreen := false
 var window_size := DEFAULT_WINDOW
 var volumes: Dictionary[StringName, float] = {&"Master": 1.0, &"Effects": 1.0, &"Crowd": 1.0}
@@ -34,6 +38,11 @@ static func load_saved(path: String = PATH) -> GameSettings:
 	# Saved by name, so adding a level later doesn't change what a player chose.
 	s.difficulty = Difficulty.Level.get(file.get_value("match", "difficulty", ""), Difficulty.Level.NORMAL)
 	s.control_bar = file.get_value("match", "control_bar", true) != false
+	s.career_tips = file.get_value("careers", "tips", true) != false
+	var seen: Variant = file.get_value("careers", "seen", [])
+	if seen is Array:
+		for page: Variant in seen:
+			s.seen_pages.append(str(page))
 	s.fullscreen = file.get_value("display", "fullscreen", false) == true
 	var saved_size: Variant = file.get_value("display", "window_size", DEFAULT_WINDOW)
 	if saved_size is Vector2i and saved_size in WINDOW_SIZES:
@@ -51,6 +60,8 @@ func save(path: String = PATH) -> void:
 	var file := ConfigFile.new()
 	file.set_value("match", "difficulty", Difficulty.Level.find_key(difficulty))
 	file.set_value("match", "control_bar", control_bar)
+	file.set_value("careers", "tips", career_tips)
+	file.set_value("careers", "seen", Array(seen_pages))
 	file.set_value("display", "fullscreen", fullscreen)
 	file.set_value("display", "window_size", window_size)
 	for bus in BUSES:
@@ -60,6 +71,23 @@ func save(path: String = PATH) -> void:
 	var err := file.save(path)
 	if err != OK:
 		push_error("GameSettings: could not save %s (%s)" % [path, error_string(err)])
+
+
+## Somebody has opened this page of a career. True if it is their first time and it should be explained.
+func see_page(key: String) -> bool:
+	if key in seen_pages:
+		return false
+	seen_pages.append(key)
+	save()
+	return career_tips
+
+
+## Turn the tips in careers on or off. Turned on, they start again from the first.
+func set_career_tips(on: bool) -> void:
+	career_tips = on
+	if on:
+		seen_pages.clear()
+	save()
 
 
 ## Window sizes that fit on the screen the game is on, title bar included.

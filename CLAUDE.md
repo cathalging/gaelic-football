@@ -51,6 +51,7 @@ res://
 │   ├── main_menu/
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
 │   ├── manager_creator/   #   create a bainisteoir, or change one
+│   ├── career_guide/      #   tips for somebody new to careers, in both hubs
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── invite_panel/      #   asks somebody at another computer to play a match live
@@ -116,7 +117,7 @@ attaching a second script to the same tree.
 
 **Menu look.** `ui/theme/menu_theme.tres` is the theme for the whole project, so plain
 Godot controls are already in pixel art: don't set fonts, colours or styleboxes on nodes.
-Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title), `HeadingLabel` and `SmallLabel` for text,
+Set `theme_type_variation` instead: `TitleLabel`, `SubtitleLabel` (a long title), `HeadingLabel` and `SmallLabel` for text, `TipLabel` for small text to be noticed,
 `SmallButton` for a button in a crowded list, `HighlightPanel` for a selected row, `WellPanel` for a sunken area. Make
 `menu_backdrop.tscn` the first child of a full-screen menu, with a higher `dim` for more
 text. The theme is generated, so change `tools/ui/build_theme.gd` (or `draw_controls.py`
@@ -460,6 +461,22 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 
 Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.
+
+---
+
+## Guiding somebody new to careers
+
+`CareerGuide` (`systems/career/career_guide.gd`) holds all the words: what each hub page is for, and what is worth a look in
+each of the first weeks, or when something new comes up later in the first season. Nothing waits for it, and no rule may
+depend on it. What somebody has seen is in `GameSettings.seen_pages`, as it is the person who learns, not the career.
+
+- **A page** is explained by `PageTip`, in the line above it, the first time it is opened, and with the ? button after that.
+  A new hub button needs a line in `CareerGuide`, of two lines at most.
+- **A week** is `WeekGuide`, on the front page. It leaves out pages already seen. The front page is short of room, so other
+  things there make way for it.
+- **When a rule changes**, check what these words say about it, and `_action_text()` in the two front pages.
+
+Check with `godot --headless --fixed-fps 60 --path . -s tests/career_guide_test_cli.gd`.
 
 ---
 
