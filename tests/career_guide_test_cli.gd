@@ -74,7 +74,8 @@ func _check_weeks(kind: String) -> void:
 				margin.get_combined_minimum_size().y <= root.size.y and margin.get_combined_minimum_size().x <= root.size.x)
 		if not guide.visible:
 			continue
-		_check("%s, week %d fits on two lines" % [kind, week], guide.get_node("%Text").get_line_count() <= 2)
+		_check("%s, week %d fits on two lines" % [kind, week], guide.get_node("%Text").get_line_count() <= 2
+				and guide.get_node("%Text").get_visible_line_count() == guide.get_node("%Text").get_line_count())
 		for step: Array in guide.week.steps:
 			_check("%s, week %d: %s is a page" % [kind, week, step[0]], hub._panels.has(hub.get_node("%" + step[0])))
 	_check("%s has a tip in the first weeks and one later (%d)" % [kind, tips], tips >= 4)
@@ -108,6 +109,8 @@ func _check_pages(kind: String) -> void:
 			await _frames(2)
 		_check("%s, %s has words" % [kind, nav.name], tip.get_node("%Tip").text != "")
 		_check("%s, %s fits on two lines" % [kind, nav.name], tip.get_node("%Tip").get_line_count() <= 2)
+		_check("%s, %s can be read" % [kind, nav.name], tip.get_node("%Tip").get_visible_line_count() \
+				== tip.get_node("%Tip").get_line_count())
 		_check("%s, %s doesn't move the page" % [kind, nav.name],
 				is_equal_approx((hub.get_node("%Margin/Page/Body") as Control).position.y, before))
 		nav.pressed.emit()
