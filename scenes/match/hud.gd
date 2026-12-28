@@ -28,6 +28,7 @@ const BACKING_PAD := 10.0
 # Per-seat player panels (bottom-left, stacked) — a colour-coded label
 # per human seat, so players can be told apart. Built by setup_player_hud.
 const PHUD_W     := 168.0
+const PHUD_BOTTOM := ControlBar.BOTTOM + ControlBar.HEIGHT + 34.0   # clear of the control bar
 var _player_panels: Array = []   # [{root: Control, target: Label}]
 const C_TARGET_MET := Color(0.45, 0.95, 0.45)
 
@@ -359,7 +360,7 @@ func setup_player_hud(slots: Array) -> void:
 		root.anchor_bottom = 1.0
 		root.offset_left   = 18.0
 		root.offset_right  = 18.0 + PHUD_W
-		var y := -34.0 - i * 28.0
+		var y := -PHUD_BOTTOM - i * 28.0
 		root.offset_top    = y
 		root.offset_bottom = y + 24.0
 		root.mouse_filter  = Control.MOUSE_FILTER_IGNORE

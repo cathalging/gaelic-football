@@ -4,9 +4,10 @@ extends RefCounted
 ## the few that matter at one moment of a match for ControlBar. Controls are input actions, so
 ## ControlNames can call them what they are on the keyboard or a controller.
 
-## What somebody can do at one moment of a match.
+## What somebody can do at one moment of a match. The OWN ones are for whoever plays as one player, who
+## calls for the ball and never changes player.
 enum Moment { NONE, ON_BALL, SHOOTING, KICKING, TEAM_BALL, DEFENDING, LOOSE_BALL, HIGH_BALL, FREE, SOLO_FREE,
-		KICKOUT, PENALTY, IN_GOAL, KEEPER, KEEPER_WAITING }
+		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING }
 
 ## Moment → what to press, most useful first.
 const AT: Dictionary[Moment, Array] = {
@@ -27,6 +28,9 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.KEEPER: ["{tackle} tackle on the white flash", "{pass} call for the ball", "{sprint} dash"],
 	Moment.KEEPER_WAITING: ["{switch_player} hold to speed up", "{pass} call for the ball", "{sprint} dash"],
 	Moment.IN_GOAL: ["Up or down to pick a side", "{tackle} dive"],
+	Moment.OWN_TEAM_BALL: ["{pass} call for the ball", "{sprint} dash"],
+	Moment.OWN_DEFENDING: ["{tackle} tackle on the white flash", "{jockey} hold to stay in front", "{sprint} dash"],
+	Moment.OWN_LOOSE_BALL: ["{sprint} dash"],
 }
 
 ## The whole list: [when, [what it is, action, how to press it, what it does]…]. "move" and "aim" have words of

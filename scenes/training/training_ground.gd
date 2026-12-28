@@ -158,6 +158,7 @@ func whole_teams() -> void:
 func _give_trainee(player: AIPlayer) -> void:
 	if _is_session and player.data != GameManager.match_config.trainee:
 		player.become(GameManager.match_config.trainee, player.stats, player.shirt)
+		_know_styles()
 	trainee = player
 	_assign(_slots[0], trainee)
 

@@ -39,8 +39,8 @@ func show_player(career: Career, p: PlayerData) -> void:
 	%Name.text = p.display_name
 	%About.text = "%s, age %d, %s\n%s\n%s" % [PlayerWords.ROLE_NAMES[p.position], p.age, p.nationality,
 			PlayerWords.in_the_air(p), PlayerWords.promise(p)]
-	if PlayerStyle.of(p) != PlayerStyle.Kind.NONE:
-		%About.text += "\n%s" % PlayerStyle.text(p)
+	%KnownFor.text = PlayerStyle.text(p)   # beside the numbers, as there is no room for it under the rest
+	%KnownFor.visible = %KnownFor.text != ""
 	if p.injury_weeks > 0:
 		%About.text += "\nOut for %s with %s" % [SquadLife.weeks_text(p.injury_weeks), p.injury]
 	%Season.text = _season_text(career, p)

@@ -2573,8 +2573,10 @@ func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
 		return ControlGuide.Moment.KEEPER_WAITING if _can_hurry() else ControlGuide.Moment.KEEPER
 	var carrier := _current_carrier()
 	if carrier == null:
-		return ControlGuide.Moment.LOOSE_BALL
-	return ControlGuide.Moment.TEAM_BALL if carrier.team == player.team else ControlGuide.Moment.DEFENDING
+		return ControlGuide.Moment.OWN_LOOSE_BALL if player.is_own_player else ControlGuide.Moment.LOOSE_BALL
+	if carrier.team == player.team:
+		return ControlGuide.Moment.OWN_TEAM_BALL if player.is_own_player else ControlGuide.Moment.TEAM_BALL
+	return ControlGuide.Moment.OWN_DEFENDING if player.is_own_player else ControlGuide.Moment.DEFENDING
 
 
 ## Show everybody here who plays as one player where they are needed.

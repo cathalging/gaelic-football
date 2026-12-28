@@ -45,6 +45,8 @@ static func of(p: PlayerData) -> Kind:
 	for kind: Kind in Kind.values():
 		var above := 0.0
 		if ATTRIBUTES[kind] != &"":
+			if String(ATTRIBUTES[kind]) not in PlayerFactory.STANDOUTS[p.position]:
+				continue   # a back who shoots well for a back is no sharpshooter
 			above = (p.get(ATTRIBUTES[kind]) - level - int(bias.get(String(ATTRIBUTES[kind]), 0))) / STANDS_OUT
 		elif kind == Kind.POWERHOUSE:
 			above = (strength_of(Appearance.look_of(p)) - 50.0) / STRONG_FROM

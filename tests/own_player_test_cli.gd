@@ -194,6 +194,12 @@ func _check_calling() -> void:
 		await _tap("pass")
 		if attempt == 0:
 			_check("the call is on", own.calling > 0.0)
+			_check("the line of controls says that they can call for it",
+					"call for the ball" in ControlGuide.AT[scene._moment_of(own)][0])
+			mate.is_carrying = false
+			_check("and not that they can change player", ControlGuide.AT[scene._moment_of(own)].all(
+					func(words: String) -> bool: return "{switch_player}" not in words))
+			mate.is_carrying = true
 		for i in 180:
 			await physics_frame
 			if own.is_carrying:
@@ -404,6 +410,8 @@ func _check_session(career: Career) -> void:
 	ground = current_scene
 	ground.get_node("%TrainingMenu").chosen.emit(0)
 	_check("they train as themselves", ground.trainee.data == career.controlled_player and not paused)
+	_check("and have the badge that is theirs, or none",
+			ground.trainee.style in [PlayerStyle.of(career.controlled_player), PlayerStyle.Kind.NONE])
 	for i in PlayerSession.TRIES:
 		while not ground._is_trying:
 			await physics_frame
