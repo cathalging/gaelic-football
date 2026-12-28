@@ -245,8 +245,8 @@ func join(address: String, with_code: String) -> Error:
 				"version": CareerStore.VERSION, "code": _my_code})))
 	_link.received.connect(_on_heard_from_host)
 	_link.fast_received.connect(_on_fast_from_host)
-	_link.lost.connect(_end.bind("Lost the connection to the host.",
-			"Nobody answered at that address. Is the host sharing the career, and is the address right?"))
+	_link.lost.connect(func() -> void:
+		_end("Lost the connection to the host.", _link.why_not_connected("Is the host sharing the career")))
 	return _link.join(address)
 
 

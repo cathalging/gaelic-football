@@ -187,7 +187,7 @@ func join(address: String, with_code: String, my_name: String) -> Error:
 	_link.fast_received.connect(_on_fast)
 	_link.lost.connect(func() -> void:
 		_end("Lost the connection to the host." if _link.was_connected()
-				else "Nobody answered at that address. Is the host waiting, and is the address right?"))
+				else _link.why_not_connected("Is the host waiting")))
 	return _link.join(address)
 
 

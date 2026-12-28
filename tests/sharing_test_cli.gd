@@ -9,6 +9,8 @@ extends SceneTree
 ## They only meet through the career, and through notes, where each leaves the other a word or a
 ## copy of its career to compare.
 
+const UdpTunnel := preload("res://tests/udp_tunnel.gd")
+
 var _patience := 60_000   # milliseconds to wait for the other side
 
 # A test that extends this one has its own, so that both can run at once.
@@ -21,6 +23,7 @@ var _failures := 0
 var _is_finished := false
 var _is_guest := false
 var _pictures := ""
+var _tunnel: UdpTunnel = null
 # By node, because a script run with -s is compiled before the autoloads have names.
 var _game: Node = null
 var _careers: Node = null
@@ -43,6 +46,9 @@ func _run() -> void:
 	if _is_guest:
 		await _be_guest()
 		_check("the guest ran to the end", _is_finished)
+		if _tunnel != null:
+			_tunnel.close()
+			_check("packets leave a tunnel room to wrap them (%d bytes at most)" % _tunnel.biggest, _tunnel.biggest <= 1400)
 	else:
 		_clear_notes()
 		await _be_host()
@@ -156,6 +162,14 @@ func _compare(note: String, what: String) -> void:
 
 # ── The guest ─────────────────────────────────────────────────────────────────
 
+## What a guest types: a name and another port than the game's, as a tunnel gives.
+func _address() -> String:
+	if _tunnel == null:
+		_tunnel = UdpTunnel.new()
+		_tunnel.open(_port)
+	return "localhost:%d" % _tunnel.port
+
+
 func _be_guest() -> void:
 	var settings: GameSettings = _game.settings
 	var typed := [settings.friend_address, settings.manager_name]
@@ -200,7 +214,13 @@ func _play_as_guest() -> void:
 	current_scene.get_node("%JoinFriend").pressed.emit()
 	await _picture("join")
 	var view: Node = current_scene.get_node("%JoinView")
-	view.get_node("%Address").text = "127.0.0.1:%d" % _port
+	for wrong: Array in [["", "doesn't look right"], ["name.ply.gg:port", "doesn't look right"],
+			["nobody.invalid:24642", "No computer has that name"]]:
+		view.get_node("%Address").text = wrong[0]
+		view.get_node("%Connect").pressed.emit()
+		_check("told what is wrong with the address \"%s\"" % wrong[0], await _until(func() -> bool:
+			return wrong[1] in view.get_node("%Status").text and not view.get_node("%Connect").disabled))
+	view.get_node("%Address").text = " udp://%s/ " % _address()
 	view.get_node("%Code").text = "WRONG1"
 	view.get_node("%Connect").pressed.emit()
 	_check("a wrong code is refused", await _until(func() -> bool:
@@ -274,7 +294,7 @@ func _play_as_guest() -> void:
 	await _frames(3)
 	current_scene.get_node("%JoinFriend").pressed.emit()
 	view = current_scene.get_node("%JoinView")
-	_check("the address is remembered", view.get_node("%Address").text == "127.0.0.1:%d" % _port)
+	_check("the address is remembered", _address() in view.get_node("%Address").text)
 	view.get_node("%Code").text = _read_note("code")
 	view.get_node("%Connect").pressed.emit()
 	await _until(func() -> bool: return view.get_node("%Lobby").visible)
