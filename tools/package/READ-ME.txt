@@ -16,19 +16,30 @@ In the same house (the same Wi-Fi or network):
    type both in, and press Join.
 4. The host presses Start Match.
 
-In different houses, the PCs first have to be able to reach each other. The easy way is Tailscale
-(tailscale.com), a free app that makes a private network:
-1. Everybody installs it and signs in with an account of their own.
-2. The host opens login.tailscale.com, finds their PC under Machines, and chooses Share from the
-   menu beside it. The others accept the invitation.
-3. Do the same as above, but type in the address that the host's PC has in your own Tailscale app.
-   It starts with 100.
+In different houses, the host needs a tunnel, which gives their PC an address that works from
+anywhere. playit.gg has a free one. Only the host sets it up, and only once:
+1. Get playit from playit.gg/download, run it on the PC you host from, and follow the link it shows
+   to connect that PC to an account.
+2. On playit.gg open Tunnels and create one for this PC. Choose Custom UDP (not TCP), one port,
+   local address 127.0.0.1 and local port 24642.
+3. Copy the tunnel's address. It is a name and a number, such as name.example.gg:12345.
+Each time you play, the host leaves playit running and hosts as above. The others type the tunnel's
+address, with the number after it, instead of the one on the host's page, and the code from that
+page. They install nothing but the game.
+Give the address and code only to people you trust, and close playit when you have finished.
+
+The same works for a shared career: the host lets friends join on the Managers or Friends page.
+If you would rather not use a tunnel, Tailscale (tailscale.com) is free too, but everybody has to
+install it. Friends then type the host's address in it, which starts with 100.
 
 IF A FRIEND CAN'T JOIN
 - "Nobody answered at that address": the host has to be on the page with the code before you press
   Join. If they are, Windows is probably blocking the game on the host's PC. Search the Start menu
   for "Allow an app through Windows Firewall" and tick Gaelic Football, for public networks too if
   that is what the PC is on. The game uses UDP port 24642.
+- Through a tunnel, check that playit is running on the host's PC, that the tunnel is UDP to port
+  24642, and that you typed the number after the colon.
+- "No computer has that name": there is a typing mistake in the address, or you are offline.
 - "Different versions": the message says which version each of you has. Get the same zip.
 
 Careers and settings are kept on your PC, not in this folder, so a newer version carries on with them.

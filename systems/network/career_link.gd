@@ -31,6 +31,9 @@ var _is_host := false
 var _is_connected := false
 var _there: Dictionary[int, bool] = {}   # the guests, for the host
 var _give_up_at := 0
+var _lookup := IP.RESOLVER_INVALID_ID   # a name being looked up, for a guest
+var _port := PORT
+var _is_name_unknown := false
 
 
 ## Wait for others to join. Returns an Error, for instance if the port is in use.
@@ -50,15 +53,66 @@ func host(most_guests: int, port: int = PORT) -> Error:
 
 ## Join a host. `address` is an IP address or name, with ":port" after it if it isn't the usual.
 func join(address: String) -> Error:
-	address = address.strip_edges()
+	var parts := split_address(address)
+	if parts.is_empty():
+		return ERR_INVALID_PARAMETER
+	address = parts[0]
+	_port = parts[1]
+	_give_up_at = Time.get_ticks_msec() + int(_CONNECT_SECONDS * 1000.0)
+	if address.is_valid_ip_address():
+		return _peer.create_client(address, _port)
+	# ENet would hold up the whole game while it looked a name up. The host only listens where IPv4
+	# is sure to reach, and a tunnel's name can have an IPv6 address as well.
+	_lookup = IP.resolve_hostname_queue_item(address, IP.TYPE_IPV4)
+	return OK if _lookup != IP.RESOLVER_INVALID_ID else ERR_CANT_RESOLVE
+
+
+## The name or IP address, and the port, in what somebody typed or pasted. Empty if it is neither.
+static func split_address(typed: String) -> Array:
+	var address := typed.strip_edges()
+	if "://" in address:
+		address = address.get_slice("://", 1)
+	address = address.trim_suffix("/")
 	var port := PORT
 	if address.count(":") == 1:
-		port = address.get_slice(":", 1).to_int()
-		address = address.get_slice(":", 0)
-	if address == "" or port < 1 or port > 65535:
-		return ERR_INVALID_PARAMETER
-	_give_up_at = Time.get_ticks_msec() + int(_CONNECT_SECONDS * 1000.0)
-	return _peer.create_client(address, port)
+		var number := address.get_slice(":", 1).strip_edges()
+		if not number.is_valid_int():
+			return []
+		port = number.to_int()
+		address = address.get_slice(":", 0).strip_edges()
+	if address == "" or " " in address or "/" in address or port < 1 or port > 65535:
+		return []
+	if ":" in address and not address.is_valid_ip_address():
+		return []
+	return [address, port]
+
+
+## Go on to connect once the name has been looked up.
+func _follow_lookup() -> void:
+	var status := IP.get_resolve_item_status(_lookup)
+	if status == IP.RESOLVER_STATUS_WAITING and Time.get_ticks_msec() <= _give_up_at:
+		return
+	var found := IP.get_resolve_item_address(_lookup) if status == IP.RESOLVER_STATUS_DONE else ""
+	_forget_lookup()
+	if found != "":
+		_give_up_at = Time.get_ticks_msec() + int(_CONNECT_SECONDS * 1000.0)
+	else:
+		_is_name_unknown = true
+	if found == "" or _peer.create_client(found, _port) != OK:
+		lost.emit()
+
+
+func _forget_lookup() -> void:
+	if _lookup != IP.RESOLVER_INVALID_ID:
+		IP.erase_resolve_item(_lookup)
+		_lookup = IP.RESOLVER_INVALID_ID
+
+
+## Why a guest never got through. `asking` is what else to check about the host, as a question.
+func why_not_connected(asking: String) -> String:
+	if _is_name_unknown:
+		return "No computer has that name. Check the address for typing mistakes, and that you are online."
+	return "Nobody answered at that address. %s, and is the address right?" % asking
 
 
 ## Whether a guest ever got through to the host.
@@ -67,6 +121,8 @@ func was_connected() -> bool:
 
 
 func poll() -> void:
+	if _lookup != IP.RESOLVER_INVALID_ID:
+		_follow_lookup()
 	if _peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		return
 	_peer.poll()
@@ -140,6 +196,7 @@ func drop(peer: int) -> void:
 
 
 func close() -> void:
+	_forget_lookup()
 	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
 		if _peer.host != null:
 			_peer.host.flush()

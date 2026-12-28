@@ -154,7 +154,7 @@ func _play_as_guest() -> void:
 	_game.start_manager_career()
 	await _frames(3)
 	_careers.lobby_opened.connect(func(_lobby: SessionLobby) -> void: _careers.take_seat(1 if is_ben else 2), CONNECT_ONE_SHOT)
-	_careers.join_career("127.0.0.1:%d" % _port, _read_note("code"))
+	_careers.join_career(_address(), _read_note("code"))
 	await _until(func() -> bool: return current_scene != null and current_scene.name == "CareerHub")
 	await _frames(3)
 	_careers.finish_turn()

@@ -282,7 +282,8 @@ One person presses **Host** and tells the others the address and code shown. The
 menu (**Esc / Start**) stops the match for everybody. If somebody leaves, the computer plays on for them; if the
 host leaves, it is over. It uses UDP port 24642, which Windows may ask the host to allow.
 
-Between two houses, see "Playing over the internet" in `docs/career-design.md`.
+Between two houses, the host makes a free tunnel with playit.gg, and the others type its name and number as the address.
+The steps are in `tools/package/READ-ME.txt`.
 
 ---
 

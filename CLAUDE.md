@@ -385,7 +385,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   somebody else did. A change to a career that isn't a decision must only be made by the host, and sent with
   `CareerSession.send_career()`. `is_here(manager)` says who is at this computer; a manager whose computer has gone is
   played at the host's. `CareerSession` (`systems/network/`) is what the computers say, and `CareerLink` carries it;
-  raise `CareerSession.PROTOCOL` when a message changes. Trust nothing a guest sends. Check with
+  raise `CareerSession.PROTOCOL` when a message changes. Trust nothing a guest sends. Friends in other houses join
+  through a tunnel's name and port (`CareerLink.split_address()`), which the tests stand in for with `tests/udp_tunnel.gd`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/sharing_test_cli.gd`, which runs two copies of the game.
 - **Decisions.** Everything a manager does is a `ManagerDecision` passed to `CareerManager.decide()`
   and carried out by `DecisionRules`, which must refuse anything not allowed. Name players and clubs

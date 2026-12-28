@@ -175,7 +175,7 @@ func _be_guest() -> void:
 
 func _join(code: String) -> void:
 	current_scene.get_node("%Name").text = "Ben"
-	current_scene.get_node("%Address").text = "127.0.0.1:%d" % _port
+	current_scene.get_node("%Address").text = _address()
 	current_scene.get_node("%Code").text = code
 	current_scene.get_node("%Join").pressed.emit()
 

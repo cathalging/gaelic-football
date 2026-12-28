@@ -55,10 +55,10 @@ func _show_sharing(code: String) -> void:
 	_is_sharing = code != ""
 	if _is_sharing:
 		var addresses := CareerLink.own_addresses()
-		%SharingNote.text = "Friends choose Join a friend on the Manager Career screen.\nAddress %s   Code %s" % [
+		%SharingNote.text = "Friends choose Join a friend on the Manager Career screen.\nAddress %s   Code %s\nIn another house: your tunnel's address, same code." % [
 				" or ".join(addresses.slice(0, 2)) if not addresses.is_empty() else "unknown", code]
 	else:
-		%SharingNote.text = "They need to be on the same network, or reach yours. Windows may ask to let the game through its firewall."
+		%SharingNote.text = "Friends in another house need a tunnel to your PC, which the READ ME explains. Windows may ask to let the game through its firewall."
 
 
 ## Something went wrong with sharing.

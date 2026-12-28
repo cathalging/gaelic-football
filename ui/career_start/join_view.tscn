@@ -20,7 +20,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 64)
-placeholder_text = "Address, such as 192.168.1.20"
+placeholder_text = "Address, such as 192.168.1.20 or name.example.gg:12345"
 
 [node name="Code" type="LineEdit" parent="Host"]
 unique_name_in_owner = true

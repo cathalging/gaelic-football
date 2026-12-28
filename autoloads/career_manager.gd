@@ -879,7 +879,7 @@ func join_career(address: String, code: String) -> void:
 	_session.match_started.connect(_on_match_started)
 	_session.ended.connect(_on_session_ended)
 	if _session.join(address, code) != OK:
-		_on_session_ended("That is not an address.")
+		_on_session_ended("That address doesn't look right.")
 
 
 ## Take over a manager from the lobby, by their place in it.
