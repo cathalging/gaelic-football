@@ -14,6 +14,8 @@ const PRO := "pro"
 @export var save_name: String = ""
 @export var world: String = COUNTY
 @export var current_day: int = 0
+## Only the summer's championship is played, one county all the way through (see QuickChampionship).
+@export var is_championship_only: bool = false
 ## The year being played, e.g. 2027.
 @export var season: int = 0
 ## Week to play next, 1-based. Past LeagueRules.last_round() the season is over.
