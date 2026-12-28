@@ -62,7 +62,7 @@ static func brief(career: Career) -> void:
 	var gap := SquadRules.team_rating(rival) - ours
 	var parts: Array[String] = ["%s, %s. %s" % [
 			"We are at home to %s" % rival.club_name if f.home == club else "We go to %s" % rival.club_name,
-			LeagueRules.round_name_in_text(career, career.current_round), _strength(gap)]]
+			LeagueRules.match_name_in_text(career, career.current_round), _strength(gap)]]
 	var record := _record(career, rival)
 	if record != "":
 		parts[0] += " " + record

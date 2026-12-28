@@ -71,6 +71,8 @@ enum Foot { RIGHT, LEFT, BOTH }
 @export var contract_until: int = 0
 ## Their club would like to sell them.
 @export var is_listed: bool = false
+## The season they joined their club in. 0 = before anybody kept count.
+@export var joined_season: int = 0
 ## ClubData.id of the club they are on loan from. 0 = not on loan (see LoanRules).
 @export var loan_from: int = 0
 ## ClubData.id of the club they have agreed to join when this season ends, for what wage and

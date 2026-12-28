@@ -58,7 +58,11 @@ func _initialize() -> void:
 func _play_season(career: Career) -> void:
 	while not LeagueRules.is_season_over(career):
 		_count_squad_life(career)
+		var signed := _new_signings(career)
 		WeekRules.finish_week(career)
+		var now := _new_signings(career)
+		_check(signed.keys().all(func(id: int) -> bool: return now.get(id, signed[id]) == signed[id]),
+				"nobody is sold on in the season they joined")
 	for number in range(1, career.leagues.size() + 1):
 		for row in LeagueRules.table(career, number):
 			_check(row.played == 18, "everyone plays 18")
@@ -75,6 +79,16 @@ func _play_season(career: Career) -> void:
 		on_loan += LoanRules.borrowed(club).size()
 		agreed += club.squad.filter(func(p: PlayerData) -> bool: return p.next_club != 0).size()
 	print("%d: %d on loan, %d agreed to move" % [career.season, on_loan, agreed])
+
+
+## The club of everyone who joined it this season, and isn't for sale or on loan, by player id.
+func _new_signings(career: Career) -> Dictionary[int, int]:
+	var out: Dictionary[int, int] = {}
+	for club in career.clubs:
+		for p in club.squad:
+			if p.joined_season == career.season and not p.is_listed and p.loan_from == 0:
+				out[p.id] = club.id
+	return out
 
 
 func _count_squad_life(career: Career) -> void:

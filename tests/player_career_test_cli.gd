@@ -79,6 +79,8 @@ func _decide_things(career: Career, plan: Array, answers: Dictionary) -> void:
 			continue
 		var choice := (m.id * 7) % m.choices.size()
 		_check(m.sender != "" or m.kind != Inbox.LIFE or m.event not in PlayerEvents.FROM, "%s is signed" % m.event)
+		_check(m.event not in PlayerEvents.BEFORE_A_MATCH or LeagueRules.club_fixture(career,
+				SeriesRules.team_of(career), career.current_round) != null, "%s has a match to be about" % m.event)
 		if m.kind == Inbox.OWN_CONTRACT:
 			choice = m.id % 2
 		elif m.kind == Inbox.TRANSFER_OFFER:

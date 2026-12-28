@@ -103,6 +103,7 @@ func _be_host() -> void:
 	_check("the guest finishes first", await _until(func() -> bool: return ben.is_ready))
 	await _frames(2)
 	_check("so the host can start it", home.get_node("%Play").visible and career.seat == 0)
+	await _until(func() -> bool: return _has_note("waited"))
 	home.get_node("%Play").pressed.emit()
 	hub.get_node("%InvitePanel/%Start").pressed.emit()
 	await _frames(4)
@@ -250,6 +251,7 @@ func _play_as_guest() -> void:
 	await _until(func() -> bool: return _career().managers[1].is_ready)
 	await _frames(2)
 	_check("and waits", home.get_node("%Match").text == "Waiting for Ann Kelly")
+	_leave_note("waited", "")
 	await _until(func() -> bool: return _career().current_round == week + 2)
 	await _show_host("met")
 
