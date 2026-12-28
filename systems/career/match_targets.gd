@@ -17,11 +17,12 @@ const LEVEL_HELP: Array[String] = [
 	"Worth twice as much, but a miss is showing off.",
 ]
 
-## Position → what the manager may ask for, and how much of it at each Level.
+## Position → what the manager may ask for, and how much of it at each Level. Nobody is asked for
+## CATCHES while so few passes go high: most players win none in a match.
 const _ASKS: Dictionary[String, Array] = {
-	"DEF": [[Kind.WIN_BALL, [1, 3, 5]], [Kind.CATCHES, [1, 2, 3]], [Kind.PASSES, [2, 4, 6]]],
-	"MID": [[Kind.ASSISTS, [1, 2, 4]], [Kind.PASSES, [5, 8, 11]], [Kind.CATCHES, [1, 2, 3]]],
-	"FWD": [[Kind.SCORE, [1, 3, 5]], [Kind.ASSISTS, [1, 2, 3]], [Kind.SCORE, [1, 3, 5]]],
+	"DEF": [[Kind.WIN_BALL, [2, 4, 6]], [Kind.PASSES, [4, 7, 9]], [Kind.WIN_BALL, [2, 4, 6]]],
+	"MID": [[Kind.ASSISTS, [1, 2, 3]], [Kind.PASSES, [9, 12, 15]], [Kind.WIN_BALL, [2, 4, 6]]],
+	"FWD": [[Kind.SCORE, [1, 3, 5]], [Kind.PASSES, [1, 3, 5]], [Kind.SCORE, [1, 3, 5]]],
 }
 ## Kind → one of it, and several.
 const _TEXTS: Dictionary[Kind, Array] = {

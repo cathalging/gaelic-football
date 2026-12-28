@@ -776,7 +776,9 @@ tunables, with their home file:
   a `HighBall`, is intercepted in the air, for the played match and `MatchRunner`. It is all position,
   with no press and no odds. AI defenders step into passes they can reach (`READ_TIME`), and AI
   passers avoid ones that could be cut out unless a tackler forces them (`EXPECTED_READ`,
-  `AIBrain.should_wait_to_pass()`). `Difficulty.pass_reading` scales both. Check with
+  `AIBrain.should_wait_to_pass()`). `Difficulty.pass_reading` scales both. Interceptions should
+  outnumber tackles, about 44 to 12 a match between AI teams: `Referee.AI_TACKLE_CHANCE` and `READ_TIME` set the two, so
+  move them together, or attacks end sooner and scores drop. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/pass_cut_test_cli.gd`.
 - **High balls.** `HighBall` (`systems/match/high_ball.gd`) is the contest for a ball kicked above
   `MIN_PEAK`, for the played match and `MatchRunner`: the press windows, what position is worth, and
