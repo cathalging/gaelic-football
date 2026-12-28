@@ -12,6 +12,8 @@ var manager := ""
 var world := Career.COUNTY
 ## The year, the league and how far the season has got, e.g. "2027, Division 1, round 4".
 var progress := ""
+## Nothing is left to play in a championship on its own (see QuickChampionship).
+var is_over := false
 ## False if the file is damaged, or was saved by a newer version of the game.
 var is_readable := true
 ## When it was last saved, in Unix time.
@@ -32,11 +34,15 @@ static func of(career: Career) -> SaveSummary:
 			LeagueRules.competition_name(career, career.managed_club),
 			"season over" if LeagueRules.is_season_over(career) \
 			else LeagueRules.round_name_in_text(career, career.current_round)]
+	if career.is_championship_only:
+		s.progress = QuickChampionship.progress_text(career)
+		s.is_over = LeagueRules.is_season_over(career)
 	return s
 
 
 func to_data() -> Dictionary:
-	return {"club": club, "player": player, "manager": manager, "world": world, "progress": progress}
+	return {"club": club, "player": player, "manager": manager, "world": world, "progress": progress,
+			"is_over": is_over}
 
 
 static func from_data(data: Dictionary) -> SaveSummary:
@@ -46,4 +52,5 @@ static func from_data(data: Dictionary) -> SaveSummary:
 	s.manager = str(data.get("manager", ""))
 	s.world = str(data.get("world", Career.COUNTY))
 	s.progress = str(data.get("progress", ""))
+	s.is_over = data.get("is_over", false) == true
 	return s

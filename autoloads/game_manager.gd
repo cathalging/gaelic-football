@@ -20,6 +20,7 @@ enum State {
 	SETTINGS,
 	TUTORIAL,
 	TRAINING,
+	CHAMPIONSHIP,
 }
 
 ## Which career the user chose on the main menu. CareerManager uses this to
@@ -28,6 +29,7 @@ enum CareerMode {
 	NONE,
 	MANAGER,
 	PLAYER,
+	CHAMPIONSHIP,   ## the championship on its own, which CareerManager keeps like a career
 }
 
 const SCENE_MAIN_MENU   := "res://ui/main_menu/main_menu.tscn"
@@ -43,6 +45,8 @@ const SCENE_CAREER_START := "res://ui/career_start/career_start.tscn"
 const SCENE_CAREER_HUB   := "res://ui/career_hub/career_hub.tscn"
 const SCENE_PLAYER_START := "res://ui/player_start/player_start.tscn"
 const SCENE_PLAYER_HUB   := "res://ui/player_hub/player_hub.tscn"
+const SCENE_CHAMPIONSHIP_START := "res://ui/championship_start/championship_start.tscn"
+const SCENE_CHAMPIONSHIP := "res://ui/championship/championship.tscn"
 
 var current_state: State = State.BOOT
 var career_mode: CareerMode = CareerMode.NONE
@@ -90,9 +94,20 @@ func start_manager_career() -> void:
 
 ## The home screen of the career, whichever mode it is. CareerManager must have an active career.
 func open_career_hub() -> void:
+	if career_mode == CareerMode.CHAMPIONSHIP:
+		_set_state(State.CHAMPIONSHIP)
+		change_scene(SCENE_CHAMPIONSHIP)
+		return
 	var is_player := career_mode == CareerMode.PLAYER
 	_set_state(State.PLAYER_CAREER if is_player else State.MANAGER_CAREER)
 	change_scene(SCENE_PLAYER_HUB if is_player else SCENE_CAREER_HUB)
+
+
+## Pick a county and play the All-Ireland championship with it, outside the careers.
+func open_championship_start() -> void:
+	career_mode = CareerMode.CHAMPIONSHIP
+	_set_state(State.CHAMPIONSHIP)
+	change_scene(SCENE_CHAMPIONSHIP_START)
 
 
 ## Leave the match scene for wherever it was started from.
