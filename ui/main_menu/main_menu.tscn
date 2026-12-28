@@ -30,13 +30,13 @@ alignment = 1
 [node name="Title" type="Label" parent="Margin/Menu"]
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
-theme_override_constants/line_spacing = -76
-theme_override_font_sizes/font_size = 140
+theme_override_constants/line_spacing = -65
+theme_override_font_sizes/font_size = 120
 text = "GAELIC
 FOOTBALL"
 
 [node name="Spacer" type="Control" parent="Margin/Menu"]
-custom_minimum_size = Vector2(0, 28)
+custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 
 [node name="ManagerCareerButton" type="Button" parent="Margin/Menu" unique_id=1995386496]
@@ -59,6 +59,13 @@ custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Quick Play"
+
+[node name="FirstMatchButton" type="Button" parent="Margin/Menu"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "First Match"
 
 [node name="TrainingButton" type="Button" parent="Margin/Menu"]
 unique_name_in_owner = true
@@ -109,6 +116,7 @@ vertical_alignment = 2
 [connection signal="pressed" from="Margin/Menu/ManagerCareerButton" to="." method="_on_manager_career_pressed"]
 [connection signal="pressed" from="Margin/Menu/PlayerCareerButton" to="." method="_on_player_career_pressed"]
 [connection signal="pressed" from="Margin/Menu/QuickPlayButton" to="." method="_on_quick_play_pressed"]
+[connection signal="pressed" from="Margin/Menu/FirstMatchButton" to="." method="_on_first_match_pressed"]
 [connection signal="pressed" from="Margin/Menu/TrainingButton" to="." method="_on_training_pressed"]
 [connection signal="pressed" from="Margin/Menu/TutorialButton" to="." method="_on_tutorial_pressed"]
 [connection signal="pressed" from="Margin/Menu/SettingsButton" to="." method="_on_settings_pressed"]

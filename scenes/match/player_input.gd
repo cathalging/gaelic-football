@@ -93,7 +93,7 @@ func _owns_event(event: InputEvent) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if any_device:
-		_change_device(event)
+		follow_device(event)
 	if not _owns_event(event):
 		return
 	for a in _ACTIONS:
@@ -106,7 +106,7 @@ func _input(event: InputEvent) -> void:
 
 
 ## Take over whichever device was used last.
-func _change_device(event: InputEvent) -> void:
+func follow_device(event: InputEvent) -> void:
 	var is_pad := event is InputEventJoypadButton \
 			or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5)
 	var is_key := event is InputEventKey or event is InputEventMouseButton
@@ -114,6 +114,17 @@ func _change_device(event: InputEvent) -> void:
 		release_all()
 		is_keyboard = is_key
 		device = event.device if is_pad else 0
+
+
+## Carry on after a pause in which no input came: let go of what is no longer held, and take `event`, a press of
+## `action` that ended the pause, as if it came now. `event` can be null.
+func catch_up(event: InputEvent, action: String) -> void:
+	for a in _ACTIONS:
+		_pressed[a] = _pressed[a] and Input.is_action_pressed(a)
+	if event != null and action in _ACTIONS:
+		_pressed[action] = true
+		_prev_pressed[action] = false
+		_tapped[action] = true
 
 
 ## Leaving the window means missing buttons being let go.
