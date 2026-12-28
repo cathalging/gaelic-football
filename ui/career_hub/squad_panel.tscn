@@ -22,7 +22,7 @@ theme_type_variation = &"SmallLabel"
 [node name="Key" type="Label" parent="Strength"]
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
-text = "Rating, then energy. Gold: out of position. Red: tired or injured."
+text = "Rating, then energy. Gold: wrong place. Red: tired or hurt."
 
 [node name="Lists" type="HBoxContainer" parent="."]
 layout_mode = 2

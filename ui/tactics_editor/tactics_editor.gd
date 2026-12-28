@@ -174,7 +174,7 @@ func _refresh_player() -> void:
 			Formation.duty_of(_tactics, i)), "" if Formation.duty_of(_tactics, i) == Formation.Duty.BALANCED \
 			else TacticsEffects.NO_DIFFERENCE)
 	if i > 0 and _briefs[i].marks and _briefs[i].opponent > 0:
-		%PlaceName.text += ", on their number %d" % _briefs[i].opponent
+		%PlaceName.text += ", marks number %d" % _briefs[i].opponent
 
 
 func _on_duty_changed(index: int) -> void:

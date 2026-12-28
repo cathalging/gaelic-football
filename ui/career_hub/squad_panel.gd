@@ -165,7 +165,7 @@ func _show_lines() -> void:
 	for i in LINES.size():
 		if ratings[i] > 0:
 			words.append("%s %d" % [LINES[i], ratings[i]])
-	%Lines.text = "This week:  %s" % "   ".join(words)
+	%Lines.text = "This week: %s" % "  ".join(words)
 
 
 func _on_best_pressed() -> void:

@@ -155,8 +155,8 @@ func _show_heading(career: Career) -> void:
 	%Portrait.visible = profile != null
 	if profile != null:
 		%Portrait.show_look(profile.look, Bainisteoir.kit(profile, career.managed_club))
-	var points := profile.points if profile != null else 0
-	%BainisteoirButton.text = "Bainisteoir (%d)" % points if points > 0 else "Bainisteoir"
+	var points := profile.points if profile != null else 0   # a number would widen the whole menu
+	%BainisteoirButton.text = "Bainisteoir !" if points > 0 else "Bainisteoir"
 	var whose := "%s   " % Managers.name_of(career, career.seat) \
 			if CareerManager.is_shared() or profile != null else ""
 	%Season.text = "%s%s %d   %s" % [whose, Calendar.date_text(career, career.current_day),

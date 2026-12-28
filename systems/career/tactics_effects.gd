@@ -14,7 +14,7 @@ class Effect:
 
 
 const MOST_SHOWN := 4
-const NO_DIFFERENCE := "No clear gain or loss in test matches."
+const NO_DIFFERENCE := "No clear change in tests."
 ## What is measured, in the order of the numbers in MEASURED: how to say it, whether more is good
 ## (1), bad (-1) or neither (0), and the smallest change worth showing.
 const NUMBERS: Array[Array] = [
