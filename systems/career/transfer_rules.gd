@@ -163,6 +163,7 @@ static func move(career: Career, p: PlayerData, from: ClubData, to: ClubData, fe
 	to.balance -= fee
 	to.accounts.fees += fee
 	to.transfer_budget = maxi(to.transfer_budget - fee, 0)
+	p.joined_season = career.season
 	p.is_listed = false
 	p.weeks_out = 0
 	p.promise_weeks = 0

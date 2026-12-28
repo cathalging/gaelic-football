@@ -177,8 +177,8 @@ static func _suggest(career: Career) -> void:
 		return
 	_learn(club, best, COMPLETE)
 	_post_report(career, "Your scouts like %s" % best.display_name,
-			"Your scouts think you could do with a better %s, and they have found one you could afford.\n\n" \
-			% PlayerWords.ROLE_NAMES[role].to_lower(), best)
+			"The weakest %s in your team is rated %d. Your scouts have found a better one you could afford.\n\n" % [
+			PlayerWords.ROLE_NAMES[role].to_lower(), weakest], best)
 
 
 ## Whether the managed club could sign a player with the money it has, and they would come.
@@ -198,7 +198,9 @@ static func _post_report(career: Career, title: String, opening: String, p: Play
 			p.display_name, where, SquadRules.natural_rating(p),
 			PlayerWords.ROLE_NAMES[p.position].to_lower(), _average(career.managed_club, p.position),
 			PlayerWords.summary(p, career.season)]
-	if home != null:
+	if EarlyDeals.can_approach(career, p, career.managed_club, home):
+		text += "\n\nTheir contract is nearly up, so they could agree now to join you next season for nothing."
+	elif home != null:
 		text += "\n\n%s would want about %s." % [home.club_name, PlayerMarket.money_text(price)]
 	if not ContractRules.is_interested(p, career.managed_club, home):
 		text += "\n\nThey would not join a club like yours, though."

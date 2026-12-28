@@ -115,6 +115,8 @@ const EVENTS: Array[Array] = [
 		["\"It will be tight.\"", {Change.TRUST: 1}, "Nobody could argue with that."],
 		["\"I only think about my own game.\"", {Change.FORM: 3, Change.MORALE: -2}, "The others read it over breakfast."]]],
 ]
+## Events that talk about the match at the end of the week, so there has to be one.
+const BEFORE_A_MATCH: Array[String] = ["night_out", "family", "race", "advice", "beat_them"]
 ## Events about somebody other than the friend.
 const WHO: Dictionary[String, String] = {
 	"mentor": "older", "row": "rival", "quote": "rival", "race": "rival", "advice": "rival",
@@ -143,8 +145,11 @@ static func after_week(career: Career, stats: PlayerMatchStats) -> void:
 			return
 		if lately.size() < _NOT_AGAIN:
 			lately.append(m.event)
+	var has_match := LeagueRules.club_fixture(career, SeriesRules.team_of(career),
+			career.current_round + 1) != null
 	var possible: Array[Array] = EVENTS.filter(func(row: Array) -> bool:
-		return row[0] not in lately and _can_happen(career, row[1], stats))
+		return row[0] not in lately and (has_match or row[0] not in BEFORE_A_MATCH) \
+				and _can_happen(career, row[1], stats))
 	if possible.is_empty():
 		return
 	var row: Array = possible[rng.randi_range(0, possible.size() - 1)]

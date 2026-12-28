@@ -79,6 +79,12 @@ static func round_name_in_text(career: Career, round_number: int) -> String:
 			else name.to_lower()
 
 
+## The same for one match of a round: "round 3", "All-Ireland final".
+static func match_name_in_text(career: Career, round_number: int) -> String:
+	var name := round_name_in_text(career, round_number)
+	return name.trim_suffix("s") if name.ends_with("finals") else name
+
+
 ## Two or three letters for a round, for narrow columns: "4", "R2A", "SF", "F".
 static func short_round(f: FixtureData) -> String:
 	if f.cup == SeriesRules.NAME and not f.is_final:

@@ -52,6 +52,8 @@ static func _market(career: Career) -> Dictionary:
 		for p in club.squad:
 			if Managers.owner_of(career, p) != null:
 				continue   # PlayerDeals brings them their offers
+			if p.joined_season == career.season and not p.is_listed:
+				continue   # nobody sells somebody they have only just signed
 			if p.loan_from == 0 and (p.age <= _OVER_THE_HILL or p.is_listed):
 				out[p.position].append([SquadRules.natural_rating(p), p, club, -1])
 	for p in career.free_agents:
