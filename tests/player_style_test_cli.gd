@@ -74,7 +74,7 @@ func _check_sides() -> void:
 		kinds.sort()
 		if i == 0:
 			first = kinds
-		_check("%s are as good as the others" % club.club_name, kinds == first and rated.min() == 50 and rated.max() == 50)
+		_check("%s are as good as the others" % club.club_name, kinds == first and rated.min() == rated.max())
 	_check("they have one of everything", PlayerStyle.Kind.values().all(func(k: int) -> bool: return k in first))
 
 

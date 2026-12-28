@@ -37,6 +37,9 @@ const _SIDE := {
 			PlayerStyle.Kind.PLAYMAKER, PlayerStyle.Kind.NONE, PlayerStyle.Kind.NONE],
 }
 const _SIDE_STANDOUT := 20
+## What they are all rated. Together they then play about as fifteen players with 50 for everything do,
+## which is what the match is tuned for.
+const SIDE_RATING := 53
 
 ## First names and surnames by country. Every surname is one word, because screens show the
 ## last word of a name alone.
@@ -190,9 +193,9 @@ static func _make_known_for(p: PlayerData, kind: PlayerStyle.Kind) -> void:
 	var options: Array = STANDOUTS.get(p.position, [])
 	var best := options.find(String(PlayerStyle.ATTRIBUTES[kind]))
 	if best == -1:
-		_bring_to(p, 50)
+		_bring_to(p, SIDE_RATING)
 	else:
-		_lean(p, options[best], options[(best + 1) % options.size()], _SIDE_STANDOUT, 50)
+		_lean(p, options[best], options[(best + 1) % options.size()], _SIDE_STANDOUT, SIDE_RATING)
 
 
 ## The foot a player kicks with, from their id: five in twenty are left-footed and one uses either.
