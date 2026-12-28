@@ -1215,9 +1215,28 @@ func _charge_ai_kick(delta: float) -> void:
 	var kind := _ai_kick
 	_ai_kick = &""
 	if kind == KickForecast.KICK_PASS:
-		_ai_pass_to(_ai_kick_target)
+		var target := _look_again(_ai_kick_target)
+		if target == null:
+			_pass_cd = AIBrain.LOOK_AGAIN
+			return
+		_ai_pass_to(target)
 	else:
 		_ai_shoot(kind == KickForecast.GOAL and (_ai_shoots_through or _goal_lane_clear()))   # else tap it over
+
+
+## Who a charged kick goes to in the end. Defenders move while it is charged, so if one can now cut it
+## out this is somebody else who is free, or null to keep the ball, unless a tackler forces the kick. A
+## team-mate on a run for the ball, or a person who called for it, still gets it.
+func _look_again(planned: AIPlayer) -> AIPlayer:
+	var enemy_pos := _enemy_positions()
+	var spot := _pass_spot(planned)
+	var read := PassCut.EXPECTED_READ * difficulty.pass_reading
+	if planned.link.is_on() or planned.is_own_player or AIBrain.is_lane_safe(global_position, spot, enemy_pos, read):
+		return planned
+	var other := _best_pass_target()
+	if other != null and AIBrain.can_change_to(global_position, _pass_spot(other), spot, _attack_dir, enemy_pos, read):
+		return other
+	return null if _nearest_enemy_distance() > AIBrain.LAST_RESORT_RANGE * difficulty.haste else planned
 
 
 ## Closest opponent distance — used to decide if the carrier is under pressure.

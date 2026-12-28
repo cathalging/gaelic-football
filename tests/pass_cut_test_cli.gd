@@ -5,6 +5,7 @@ extends SceneTree
 
 const FROM := Vector2(0.0, 40.0)
 const TO   := Vector2(130.0, 40.0)
+const KICK_TO := Vector2(300.0, 40.0)
 
 var _match: Node = null
 var _failures := 0
@@ -28,6 +29,8 @@ func _run() -> void:
 	_check("one out of reach doesn't", await _pass_with_opponent_at(middle + Vector2(0.0, 120.0)) == 0)
 	_check("a tackler beside the passer can't block a hand pass",
 			await _pass_with_opponent_at(FROM + Vector2(15.0, 12.0)) == 0)
+
+	await _check_looking_again()
 
 	print("Pass cut checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -72,6 +75,41 @@ func _pass_with_opponent_at(spot: Vector2) -> int:
 		if _match._ball.carrier != null:
 			return (_match._ball.carrier as AIPlayer).team
 	return -2
+
+
+## An AI that has charged a kick doesn't give it to a defender who has moved into the way since.
+func _check_looking_again() -> void:
+	var middle := FROM.lerp(KICK_TO, 0.6)
+	var far := FROM + Vector2(-400.0, 300.0)
+	_check("a kick with nobody in the way goes", await _kick_with_opponents_at(far, far))
+	_check("one a defender has moved into the way of is kept", not await _kick_with_opponents_at(middle, far))
+	_check("...unless a tackler forces it", await _kick_with_opponents_at(middle, FROM + Vector2(-30.0, 0.0)))
+	var normal: Difficulty = _match._team_a[7].difficulty
+	_match._team_a[7].difficulty = Difficulty.of(Difficulty.Level.EASY)
+	_check("...or it is on Easy", await _kick_with_opponents_at(middle, FROM + Vector2(-200.0, 0.0)))
+	_match._team_a[7].difficulty = normal
+
+
+## True if a team-mate's kick to KICK_TO is let go, with one opponent at `in_way` and another at `tackler`.
+func _kick_with_opponents_at(in_way: Vector2, tackler: Vector2) -> bool:
+	_match._cancel_tackles()
+	_match._play_state = 0   # LIVE
+	var passer: AIPlayer = _match._team_a[7]
+	for p: AIPlayer in _match._all_players():
+		p.reset_for_restart(p.home_position)
+		p.velocity = Vector2.ZERO
+		p.global_position = Vector2(-600.0 + p.jersey * 30.0, 450.0 * (1 if p.team == 0 else -1))
+	passer.global_position = FROM
+	_match._team_a[8].global_position = KICK_TO
+	_match._team_b[7].global_position = in_way
+	_match._team_b[8].global_position = tackler
+	passer.pick_up_ball()
+	await _frames(1)
+	passer.global_position = FROM
+	passer._ai_kick = KickForecast.KICK_PASS
+	passer._ai_kick_target = _match._team_a[8]
+	passer._charge_ai_kick(10.0)   # long enough to charge any kick
+	return not passer.is_carrying
 
 
 func _frames(count: int) -> void:

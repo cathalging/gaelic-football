@@ -616,9 +616,25 @@ func _charge_kick(p: SimPlayer, dt: float) -> void:
 	var target := p.kick_target
 	p.cancel_kick()
 	if kind == KickForecast.KICK_PASS:
+		target = _look_again(p, target)
+		if target == null:
+			p.pass_cd = AIBrain.LOOK_AGAIN
+			return
 		_ai_pass_to(p, target)
 	else:
 		_ai_shoot(p, kind == KickForecast.GOAL and (p.shoots_through or _goal_lane_clear(p)))
+
+
+## Who a charged kick goes to in the end (mirrors AIPlayer._look_again).
+func _look_again(p: SimPlayer, planned: SimPlayer) -> SimPlayer:
+	var enemies := _st.enemy_positions(p)
+	var spot := _pass_spot(p, planned)
+	if planned.link.is_on() or AIBrain.is_lane_safe(p.pos, spot, enemies):
+		return planned
+	var other := _best_pass_target(p)
+	if other != null and AIBrain.can_change_to(p.pos, _pass_spot(p, other), spot, p.attack_dir, enemies):
+		return other
+	return null if _nearest_enemy_distance(p) > AIBrain.LAST_RESORT_RANGE else planned
 
 
 func _carry_is_stuck(p: SimPlayer, dt: float) -> bool:
