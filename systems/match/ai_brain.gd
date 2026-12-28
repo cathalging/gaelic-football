@@ -213,7 +213,7 @@ static func goal_lane_clear(pos: Vector2, aim: Vector2, outfield_enemy_positions
 
 ## True if a shooter close to goal goes for it even with somebody in the way, rather than tapping
 ## over a point. `roll` is 0 to 1, made once as they draw back, so that they don't change their
-## mind. It is what makes standing in front of a shot worth it: the low ball can be charged down.
+## mind. It is what makes getting in front of a shot worth it: a low ball is the easiest to block.
 static func shoots_through(roll: float) -> bool:
 	return roll < BRAVE_SHOT_CHANCE
 

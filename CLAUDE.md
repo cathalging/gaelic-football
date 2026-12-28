@@ -642,7 +642,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `goal`      | Space            | Right bumper                   | With the ball: hold = goal attempt. Shares its button with `tackle`, so it is ignored for `AIPlayer.GOAL_WAIT` after getting the ball |
 | `sprint`    | Shift            | Right trigger                  | Dash burst, always available to any controlled player. The bar at their feet holds two full dashes; with less than one left the burst is weaker. A player you take control of always has at least one. Numbers are in `DashRules` |
 | `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
-| `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. Separate from charging down a shot from the front. Under a high ball it catches instead (see High balls) |
+| `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball. With the ball: send a team-mate on a run (`LinkPlay`) |
 | `pause`     | Esc              | Start                          |                                            |
@@ -734,10 +734,18 @@ tunables, with their home file:
   goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
 - **The keeper has to get there.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their
   position, reaction, dive, reach and save odds, for the played match and `MatchRunner`. No
-  ball out of reach is ever saved. A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`, `DIVE_SPEED` and `SAVE_STRETCH` are the
-  difficulty settings for goals. A square ball is only given from a set piece.
-- **Charge-downs** need shots that go low with somebody in the way: `AIBrain.BRAVE_SHOT_CHANCE` is how often an AI
-  close to goal does. At 0.5 the scores of a match stay the same, as the goals make up for the shots blocked.
+  ball out of reach is ever saved. A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`, `DIVE_SPEED`, `STRETCH` and `SAVE_STRETCH` are the
+  difficulty settings for goals. A square ball is only given from a set piece. A save is held (`smother()`), turned round the
+  post for a 45, or spilled in front of goal. While a person holds a shot at goal the keeper shades to where they aim, `READ_TIME`
+  behind (`read_aim()`), so switching corners late should score about twice as often as a steady aim: `tests/block_test_cli.gd` checks.
+- **Dives are drawn slantwise.** Straight across the goal is straight away from the camera, where a dive hardly shows, so
+  `AIPlayer.dive()` turns the figure to go out towards the play. The four `dive_*` animations are `Pose.roll` in `player_poses.py`.
+- **Blocking a kick** is `BlockRules` (`systems/match/block_rules.gd`), for the played match and `MatchRunner`. Standing in the way
+  stops nothing: arms up (`AIPlayer.block_time`) for `ACTIVE` seconds stop any kick that reaches them, and an AI's only randomness is
+  its timing. For a person it is the `tackle` button, when they are in front of a charging kicker with no tackle on, and
+  `block_left` is their ring. A kick can't be cut out as a pass within `PassCut.KICK_FREE_FROM` of the kicker either.
+  `AIBrain.BRAVE_SHOT_CHANCE` is how often an AI close to goal goes low with somebody in the way. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/block_test_cli.gd`.
 - **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
   difficulty, and settles for longer (`SHOT_SETTLE`). Without that, anything that makes AI players release the ball
   sooner leaves them tapping over every chance of a goal. Four or five goals a match is usual.
