@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_guide/page_tip.gd" id="1"]
+
+[node name="PageTip" type="HBoxContainer"]
+custom_minimum_size = Vector2(0, 80)
+theme_override_constants/separation = 16
+script = ExtResource("1")
+
+[node name="Panel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"HighlightPanel"
+
+[node name="Tip" type="Label" parent="Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TipLabel"
+vertical_alignment = 1
+autowrap_mode = 2
+clip_text = true
+
+[node name="Help" type="Button" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 56)
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"SmallButton"
+toggle_mode = true
+text = "?"

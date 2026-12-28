@@ -63,8 +63,7 @@ static func start_season(career: Career) -> void:
 		var club := by_size[i]
 		var place: int = placed.get(club.division, 0)
 		placed[club.division] = place + 1
-		club.aim_position = 1 if place == 0 \
-				else mini(place + 2, LeagueRules.clubs_in(career, club.division).size() - 1)
+		club.aim_position = Finance.league_aim(place, LeagueRules.clubs_in(career, club.division).size())
 		for target in _TARGETS:
 			if i < target[0]:
 				club.aim_championship = target[1]

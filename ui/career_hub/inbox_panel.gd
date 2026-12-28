@@ -94,6 +94,14 @@ func open_latest() -> void:
 		_show_message(_career.inbox[0].id)
 
 
+## Open the newest message that wants an answer, if any does.
+func open_question() -> void:
+	for m in _career.inbox:
+		if Inbox.can_answer(m):
+			open_message(m.id)
+			return
+
+
 ## Open one message, ready to answer.
 func open_message(id: int) -> void:
 	if _folder != 0:

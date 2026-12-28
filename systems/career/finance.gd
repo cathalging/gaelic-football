@@ -88,7 +88,7 @@ static func start_season(career: Career) -> void:
 			return a.reputation > b.reputation if a.reputation != b.reputation else a.id < b.id)
 		for i in clubs.size():
 			var club := clubs[i]
-			club.aim_position = clampi(i + 2, 1, clubs.size() - 1) if i > 0 else 1
+			club.aim_position = league_aim(i, clubs.size())
 			club.last_accounts = club.accounts
 			club.accounts = ClubAccounts.new()
 			club.accounts.season = career.season
@@ -191,6 +191,11 @@ static func confidence_text(club: ClubData) -> String:
 	if club.board_confidence >= WORRIED:
 		return "Uneasy"
 	return "Losing patience"
+
+
+## The place a board asks for from the club with this many bigger ones in its league.
+static func league_aim(bigger: int, clubs: int) -> int:
+	return 1 if bigger == 0 else mini(bigger + 2, clubs - 1)
 
 
 static func aim_text(club: ClubData) -> String:

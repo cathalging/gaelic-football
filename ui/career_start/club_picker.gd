@@ -81,7 +81,7 @@ func _show_league(number: int) -> void:
 		if club.division != number:
 			continue
 		var button := Button.new()
-		button.text = "%s\nTeam rating %d" % [club.club_name, _strength(club)]
+		button.text = "%s, rated %d\nAsked to %s" % [club.club_name, _strength(club), _aim_text(club)]
 		if player_rating > 0:
 			var prospects := _prospects(club)
 			button.disabled = prospects == ""
@@ -91,6 +91,19 @@ func _show_league(number: int) -> void:
 		button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_pressed.bind(club))
 		%Clubs.add_child(button)
+
+
+## What the board will ask of a new manager in the league: "win the league".
+func _aim_text(club: ClubData) -> String:
+	var rivals := _clubs.filter(func(other: ClubData) -> bool: return other.division == club.division)
+	var place := rivals.find(club)
+	var bigger := 0
+	for i in rivals.size():
+		var ahead := _strength(rivals[i]) - _strength(club)
+		bigger += int(ahead > 0 or (ahead == 0 and i < place))
+	var asked := ClubData.new()
+	asked.aim_position = Finance.league_aim(bigger, rivals.size())
+	return Finance.aim_text(asked).to_lower()
 
 
 func _strength(club: ClubData) -> int:

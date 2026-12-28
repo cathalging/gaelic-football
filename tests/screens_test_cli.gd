@@ -21,6 +21,8 @@ func _run() -> void:
 	_game = root.get_node("GameManager")
 	_careers = root.get_node("CareerManager")
 	seed(3)
+	var own_settings: GameSettings = _game.settings
+	_game.settings = GameSettings.new()   # so that every tip comes up
 	root.size = Vector2i(1920, 1080)   # without a window it is a square, and everything fits
 	var saves: Array[String] = []
 	_game.return_to_main_menu()
@@ -84,6 +86,7 @@ func _run() -> void:
 	await _check_hub("player")
 	for path in saves:
 		_careers.delete_save(path)
+	own_settings.save()
 	print("Screen checks, %d screens: %s" % [_screens,
 			"all passed" if _failures == 0 else "%d FAILED" % _failures])
 	quit(1 if _failures > 0 else 0)

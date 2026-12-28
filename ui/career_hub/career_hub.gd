@@ -100,6 +100,8 @@ func _ready() -> void:
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
 	%InboxButton.pressed.connect(%InboxPanel.open_latest)
+	%OverviewPanel/%WeekGuide.turned_off.connect(_on_tips_turned_off)
+	%PageTip.shown_changed.connect(_on_tip_shown)
 	CareerManager.resume_background()
 	_refresh()
 	if CareerManager.is_closing_round():
@@ -142,6 +144,7 @@ func _refresh() -> void:
 	_shown_club_id = career.managed_club.id
 	_shown_career = career
 	_show_heading(career)
+	_show_guide()
 	_show_overview(career)
 	_show_team(career)
 	%TablePanel.show_career(career)
@@ -291,6 +294,25 @@ func _open(button: Button) -> void:
 	for other in _panels:
 		other.button_pressed = other == button
 		_panels[other].visible = other == button
+	var is_front := button == %OverviewButton
+	%PageTip.open_page(CareerManager.active_career, button.name, GameManager.settings, not is_front)
+	if is_front:
+		_show_guide()
+
+
+## A tip about the page needs the whole line, but not over a warning.
+func _on_tip_shown(is_shown: bool) -> void:
+	%ClubName.visible = not is_shown
+	%Season.visible = not is_shown or not CareerManager.can_save
+
+
+## What is worth a look this week, for somebody new to careers.
+func _show_guide() -> void:
+	var settings := GameManager.settings
+	var career := CareerManager.active_career
+	var is_over := career.managers[career.seat].is_ready
+	%OverviewPanel.show_guide(CareerGuide.week(career, settings.seen_pages)
+			if settings.career_tips and not is_over else null)
 
 
 ## Cover the panels with a progress bar until the round is done.
@@ -298,6 +320,7 @@ func _show_working() -> void:
 	for button in _panels:
 		button.disabled = true
 		_panels[button].visible = false
+	%PageTip.close()
 	%Working.visible = true
 
 
@@ -342,6 +365,14 @@ func _on_jobs_requested() -> void:
 ## Something on the front page's list of things to do, by the name of the button that opens it.
 func _on_job_picked(button_name: String) -> void:
 	(get_node("%" + button_name) as Button).pressed.emit()
+	if button_name == "InboxButton":
+		%InboxPanel.open_question()
+
+
+func _on_tips_turned_off() -> void:
+	GameManager.settings.set_career_tips(false)
+	_show_guide()
+	%OverviewPanel.focus_first()
 
 
 func _on_menu_pressed() -> void:

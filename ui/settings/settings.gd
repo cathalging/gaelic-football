@@ -19,6 +19,8 @@ func _ready() -> void:
 	%Difficulty.selected = _settings.difficulty
 	%ControlBar.options  = PackedStringArray(["Off", "On"])
 	%ControlBar.selected = 1 if _settings.control_bar else 0
+	%CareerTips.options  = PackedStringArray(["Off", "On"])
+	%CareerTips.selected = 1 if _settings.career_tips else 0
 	_show_display()
 	for bus in _volume_rows:
 		_setup_volume(bus, _volume_rows[bus])
@@ -59,6 +61,8 @@ func _describe(row: SettingRow) -> void:
 				+ "\nIt changes how AI players on both teams react, never their speed, skill or luck."
 	elif row == %ControlBar:
 		text = "A line at the bottom of a match with what you can press at that moment.\nEvery control is in the match menu too, under Controls."
+	elif row == %CareerTips:
+		text = "Says what each page of a career is for, the first time you open it.\nTurn it off and on again to start from the first tip."
 	elif row == %Screen or row == %WindowSize:
 		if not GameSettings.can_change_window():
 			text = LOCKED_NOTE
@@ -76,6 +80,10 @@ func _on_difficulty_changed(index: int) -> void:
 func _on_control_bar_changed(index: int) -> void:
 	_settings.control_bar = index == 1
 	_settings.save()
+
+
+func _on_career_tips_changed(index: int) -> void:
+	_settings.set_career_tips(index == 1)
 
 
 func _on_screen_changed(index: int) -> void:

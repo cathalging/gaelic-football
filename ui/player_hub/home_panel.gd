@@ -15,17 +15,55 @@ signal session_requested
 signal offers_requested
 ## Someone who has finished wants to go back to their week.
 signal reopen_requested
+## A page worth opening, by the name of the hub button that does.
+signal page_picked(button_name: String)
 
 ## Longer names than these take a smaller size, to stay on one line.
 const LONGEST_TITLE := 18
 const LONGEST_SUBTITLE := 30
+const NEWS_HEIGHT := 130.0
+const NEWS_BESIDE_GUIDE := 60.0
+const PLAY := "Play match"
+const PLAY_FROM_BENCH := "Start on the bench"
 
 var _is_waiting := false
 
 
 func _ready() -> void:
+	%WeekGuide.page_picked.connect(page_picked.emit)
+	for button: Button in %Play.get_parent().get_children():
+		button.focus_entered.connect(_explain.bind(button))
+		button.mouse_entered.connect(_explain.bind(button))
 	%Aim.set_options(MatchTargets.LEVEL_NAMES, true)
 	%Aim.chosen.connect(func(level: int) -> void: aim_chosen.emit(level))
+
+
+## What to tell somebody new this week, or null. Call before show_career().
+func show_guide(week: CareerGuide.Week) -> void:
+	%WeekGuide.show_week(week)
+
+
+## Say what a button would do while it is pointed at or has the focus.
+func _explain(button: Button) -> void:
+	%ActionHelp.text = _action_text(button)
+
+
+## One line about each way to go on.
+func _action_text(button: Button) -> String:
+	match str(button.name) if button != null else "":
+		"Play":
+			if %Play.text == PLAY:
+				return "You control only your own player. Press pass to call for the ball."
+			return "You watch until the manager brings you on, and then you play." if %Play.text == PLAY_FROM_BENCH \
+					else "You aren't in the squad this week, so there is only watching to do."
+		"Simulate":
+			if _is_waiting or %Simulate.text == "Finish my week":
+				return ""
+			return "The result at once. How you do comes from your ratings." if %Play.visible \
+					else "A week of training goes by, as planned on Your week."
+		"Practise": return "One drill a week. Do well and you improve faster this week."
+		"Skip": return "Through the weeks up to your next match."
+	return ""
 
 
 ## `can_kick_off` = the match can be played now, which in a shared career the last person in it does.
@@ -81,9 +119,13 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 	%Match.theme_type_variation = &"TitleLabel" if %Match.text.length() <= LONGEST_TITLE \
 			else &"SubtitleLabel" if %Match.text.length() <= LONGEST_SUBTITLE else &"HeadingLabel"
 
+	_explain(_first_action())
+	%ActionHelp.visible = %ActionHelp.text != ""
 	var news := career.player_life.last_week
-	%NewsHeading.visible = not news.is_empty() and not is_over
-	%News.visible = %NewsHeading.visible
+	# With the guide under it there is only room for a little of the news, which scrolls.
+	%NewsScroll.visible = not news.is_empty() and not is_over
+	%NewsScroll.custom_minimum_size.y = NEWS_BESIDE_GUIDE if %WeekGuide.visible else NEWS_HEIGHT
+	%NewsHeading.visible = %NewsScroll.visible and not %WeekGuide.visible
 	%News.text = "\n".join(news)
 	%Skip.visible = can_go_on and not between_seasons and fixture == null and not is_shared
 	_show_standing(career)
@@ -172,18 +214,24 @@ func _add_friends(career: Career, f: FixtureData, can_kick_off: bool) -> void:
 
 ## The button a controller should start on.
 func focus_first() -> void:
+	var button := _first_action()
+	if button != null:
+		button.grab_focus()
+
+
+func _first_action() -> Button:
 	for button: Button in [%Play, %NextSeason, %Choose, %Skip, %Simulate]:
 		if button.visible:
-			button.grab_focus()
-			return
+			return button
+	return null
 
 
 ## Off the pitch there is only watching to do, until they come on.
 func _play_text(career: Career) -> String:
 	if SeriesRules.team_of(career).squad.find(career.controlled_player) < SquadRules.STARTERS \
 			and SquadLife.is_available(career.controlled_player):
-		return "Play match"
-	return "Start on the bench" if PlayerLife.is_in_squad(career) else "Watch match"
+		return PLAY
+	return PLAY_FROM_BENCH if PlayerLife.is_in_squad(career) else "Watch match"
 
 
 func _show_match(career: Career, f: FixtureData) -> void:
@@ -201,8 +249,10 @@ func _show_match(career: Career, f: FixtureData) -> void:
 				PlayerWords.ROLE_NAMES[p.position].to_lower(), PlayerLife.bar_to_clear(career, club),
 				SquadRules.natural_rating(p)] if short_by > 0 \
 				else " You are good enough. Show the manager that you are ready."
-	detail += "\nTeam ratings: %s %d, %s %d.\n%s" % [club.club_name, SquadRules.team_rating(club),
-			opponent.club_name, SquadRules.team_rating(opponent), Occasions.forecast(career, f)]
+	detail += "\nTeam ratings: %s %d, %s %d." % [club.club_name, SquadRules.team_rating(club),
+			opponent.club_name, SquadRules.team_rating(opponent)]
+	if not %WeekGuide.visible:   # which needs the room
+		detail += "\n%s" % Occasions.forecast(career, f)
 	%Detail.text = detail
 
 

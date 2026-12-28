@@ -72,6 +72,10 @@ func _labels(title_font: Font) -> void:
 	_theme.set_font_size("font_size", "SmallLabel", SMALL)
 	_theme.set_color("font_color", "SmallLabel", INK_DIM)
 
+	# Small too, but meant to be noticed (ui/career_guide).
+	_variation("TipLabel", "Label")
+	_theme.set_font_size("font_size", "TipLabel", SMALL)
+
 
 func _buttons() -> void:
 	for type in ["Button", "OptionButton", "MenuButton"]:
@@ -128,6 +132,8 @@ func _panels() -> void:
 	_theme.set_stylebox("panel", "SettingRow", _empty(4, 1))
 	_variation("FocusedRow", "PanelContainer")
 	_theme.set_stylebox("panel", "FocusedRow", _box("panel_highlight", 4, 1, 1))
+	_variation("TipPanel", "PanelContainer")
+	_theme.set_stylebox("panel", "TipPanel", _box("panel_highlight", 4, 2, 2))
 	_variation("WellPanel", "PanelContainer")
 	_theme.set_stylebox("panel", "WellPanel", _box("well", 4, 3, 3))
 

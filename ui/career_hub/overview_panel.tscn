@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://ui/career_hub/overview_panel.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/league_table.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/match_list.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/career_guide/week_guide.tscn" id="guide"]
 
 [node name="OverviewPanel" type="HBoxContainer"]
 theme_override_constants/separation = 28
@@ -72,12 +73,23 @@ layout_mode = 2
 custom_minimum_size = Vector2(360, 68)
 text = "Find a new job"
 
+[node name="ActionHelp" type="Label" parent="Next"]
+clip_text = true
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
 [node name="Waiting" type="HFlowContainer" parent="Next"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 8
+
+[node name="WeekGuide" parent="Next" instance=ExtResource("guide")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="ResultsHeading" type="Label" parent="Next"]
 autowrap_mode = 2
