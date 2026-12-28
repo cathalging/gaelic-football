@@ -7,6 +7,8 @@ const START_AGE := 18
 const START_RATING := 55
 ## How much better than that they could get, before a good match is played.
 const _START_PROMISE := 15
+## A club whose team is rated at most this much higher gives a new goalkeeper a real chance.
+const _FIGHTS_WITHIN := 5
 const LONGEST_NAME := 14
 const _CONTRACT := 2            ## seasons after the first
 const _START_SAVINGS := 1000
@@ -29,8 +31,14 @@ const KINDS := {
 		["Speedster", "Gone before the back has turned.", {"pace": 9, "shooting": -5, "stamina": 3}],
 		["Provider", "Sets up as many as they score.", {"passing": 11, "shooting": -3, "pace": -1}],
 	],
+	"GK": [
+		["Shot-stopper", "Keeps out shots that nobody else would.", {"tackling": 8, "passing": -7, "pace": 1}],
+		["Kickout artist", "Lands a kickout on a team-mate's chest.", {"passing": 9, "tackling": -7, "pace": -1}],
+		["Place-kicker", "Comes up the field for the 45s and the long frees.", {"shooting": 30, "tackling": -3, "passing": -1, "pace": -3}],
+	],
 }
-const POSITIONS: Array[String] = ["DEF", "MID", "FWD"]
+## New ones go at the end, as forms name them by number.
+const POSITIONS: Array[String] = ["DEF", "MID", "FWD", "GK"]
 
 
 ## A new Player Career at the named club. `kind` is a place in KINDS for the position, and
@@ -46,9 +54,23 @@ static func create(club_name: String, career_seed: int, first_name: String, surn
 	CareerFactory.give_formation(club, career_seed)
 
 	SeriesRules.start_season(career)
-	_settle(career, new_player(first_name, surname, nationality, position, kind, look), province)
+	var player := new_player(first_name, surname, nationality, position, kind, look)
+	if position == "GK":
+		_open_goal(club)
+	_settle(career, player, province)
 	career.save_name = career.controlled_player.display_name
 	return career
+
+
+## At a club where a new player was told to expect some football, the goalkeepers already there are no
+## better than a beginner, or there would be none until one of them left.
+static func _open_goal(club: ClubData) -> void:
+	var gap := SquadRules.team_rating(club) - START_RATING
+	if gap > _FIGHTS_WITHIN:
+		return
+	for p in club.squad:
+		if p.position == "GK" and SquadRules.natural_rating(p) > START_RATING + mini(gap, 0):
+			PlayerFactory.bring_to(p, START_RATING + mini(gap, 0))
 
 
 ## Another person joins a Player Career, with a new player at a club. Returns their seat, or -1,
@@ -95,6 +117,7 @@ static func _settle(career: Career, p: PlayerData, province: String) -> void:
 	career.player_life = PlayerLifeData.new()
 	career.player_life.savings = _START_SAVINGS
 	career.player_life.province = province
+	PlayerDeals.cover_in_goal(career)
 	SquadRules.pick_best(club)
 	PlayerCircle.settle(career)
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,

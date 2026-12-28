@@ -143,10 +143,7 @@ func field(ours: Array[int], theirs: Array[int]) -> void:
 		var man: AIPlayer = _everyone[1 - ai.team][ai.brief.opponent - 1]
 		ai.mark_target = man if ai.brief.marks and man in ai.enemies else null
 	_official.players = _all_players()
-	trainee = home(ours[0])
-	if _is_session and trainee.data != GameManager.match_config.trainee:
-		trainee.become(GameManager.match_config.trainee, trainee.stats, trainee.shirt)
-	_assign(_slots[0], trainee)
+	_give_trainee(home(ours[0]))
 
 
 ## Both whole teams, with the person as their own keeper.
@@ -154,7 +151,14 @@ func whole_teams() -> void:
 	var others: Array[int] = []
 	others.assign(range(2, Formation.SIZE + 1))
 	field(others, others)
-	trainee = home(1)
+	_give_trainee(home(1))
+
+
+## The person has `player`, who in a session is the player from their career.
+func _give_trainee(player: AIPlayer) -> void:
+	if _is_session and player.data != GameManager.match_config.trainee:
+		player.become(GameManager.match_config.trainee, player.stats, player.shirt)
+	trainee = player
 	_assign(_slots[0], trainee)
 
 

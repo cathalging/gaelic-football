@@ -22,6 +22,7 @@ var _team_on_ball := -1         # who last had it in open play, or -1 after a de
 var _since_won := INF           # seconds of play since they took it off the other team
 var _kickout_team := -1         # whose kickout has yet to be taken, …
 var _is_kickout_away := false   # …or gathered
+var _kicked_out: PlayerMatchStats = null   # who took it
 
 
 ## Somebody takes the field, playing as `role` (see SquadRules.ROLES).
@@ -73,6 +74,8 @@ func passed(by: PlayerMatchStats, is_kick: bool = false) -> void:
 	by.passes += 1
 	_passer = by
 	_is_kickout_away = _kickout_team == by.team
+	if _is_kickout_away:
+		_kicked_out = by
 	if is_kick and not _is_kickout_away:
 		_team(by.team).kick_passes += 1
 	elif not is_kick:
@@ -133,6 +136,8 @@ func _kickout_gathered(team: int, progress: float) -> void:
 	var is_kept := team == _kickout_team
 	kicking.kickouts += 1
 	kicking.kickouts_won += int(is_kept)
+	_kicked_out.kickouts += 1
+	_kicked_out.kickouts_kept += int(is_kept)
 	kicking.long_kickouts += int(is_long)
 	kicking.long_kickouts_won += int(is_long and is_kept)
 	_kickout_team = -1
@@ -155,6 +160,8 @@ func scored(by: PlayerMatchStats, is_goal: bool, is_two: bool = false) -> void:
 	var worth := 3 if is_goal else 2 if is_two else 1
 	if is_goal:
 		by.goals += 1
+		for s in report.players:
+			s.conceded += int(s.team != by.team and s.role == "GK" and s.went_off == 0)
 	else:
 		by.points += worth
 		by.two_pointers += int(is_two)

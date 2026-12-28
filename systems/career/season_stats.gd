@@ -23,6 +23,8 @@ static func add_match(season: int, home: ClubData, away: ClubData, report: Match
 		total.points += s.points
 		total.two_pointers += s.two_pointers
 		total.assists += s.assists
+		total.saves += s.saves
+		total.clean_sheets += int(s.role == "GK" and s.conceded == 0 and s.minutes >= MatchRatings.FULL_MATCH)
 		total.rating_total = roundf((total.rating_total + s.rating) * 10.0) / 10.0
 		total.best_on_pitch += int(s == best)
 
@@ -48,6 +50,12 @@ static func top_rated(clubs: Array[ClubData], season: int, count: int) -> Array[
 		most = maxi(most, row[1].appearances)
 	return _best(clubs, season, count, func(t: PlayerSeasonStats) -> float:
 		return t.average_rating() if t.appearances >= most * RANKED_SHARE else 0.0)
+
+
+## The goalkeepers with the most clean sheets, as top_scorers().
+static func most_clean_sheets(clubs: Array[ClubData], season: int, count: int) -> Array[Array]:
+	return _best(clubs, season, count, func(t: PlayerSeasonStats) -> float:
+		return t.clean_sheets + t.average_rating() * 0.01 if t.clean_sheets > 0 else 0.0)
 
 
 static func _best(clubs: Array[ClubData], season: int, count: int, worth: Callable) -> Array[Array]:

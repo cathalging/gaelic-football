@@ -86,6 +86,14 @@ static func retire_if_over(career: Career) -> void:
 		SquadRules.remove(TransferRules.club_of(career, career.controlled_player.id), career.controlled_player)
 
 
+## FOCUS_NAMES in the words for a position.
+static func focus_names(position: String) -> Array[String]:
+	var out: Array[String] = []
+	for name in FOCUS_NAMES:
+		out.append(PlayerWords.attribute_name(name.to_lower(), position))
+	return out
+
+
 static func helpers_cost(life: PlayerLifeData) -> int:
 	var sum := 0
 	for level in life.helpers:
@@ -126,6 +134,8 @@ static func totals(career: Career) -> PlayerSeasonStats:
 		sum.goals += record.goals
 		sum.points += record.points
 		sum.assists += record.assists
+		sum.saves += record.saves
+		sum.clean_sheets += record.clean_sheets
 	if not records.is_empty() and records.back().season == career.season:
 		return sum
 	for total in career.controlled_player.seasons:   # only the last few are kept
@@ -134,6 +144,8 @@ static func totals(career: Career) -> PlayerSeasonStats:
 			sum.goals += total.goals
 			sum.points += total.points
 			sum.assists += total.assists
+			sum.saves += total.saves
+			sum.clean_sheets += total.clean_sheets
 	return sum
 
 
@@ -295,6 +307,9 @@ static func _match_text(stats: PlayerMatchStats) -> String:
 			[stats.saves, "made a save", "made %d saves"], [stats.tackles, "won a tackle", "won %d tackles"]]:
 		if count[0] > 0:
 			did.append(count[1] if count[0] == 1 else count[2] % count[0])
+	if stats.role == "GK":
+		did.append(["didn't let in a goal", "let in a goal"][stats.conceded] if stats.conceded < 2 \
+				else "let in %d goals" % stats.conceded)
 	did.append("were rated %.1f" % stats.rating)
 	var minutes := "" if stats.minutes >= MatchRatings.FULL_MATCH \
 			else " in %d minutes" % stats.minutes
@@ -349,6 +364,8 @@ static func _end_season(career: Career) -> void:
 			record.goals += total.goals
 			record.points += total.points
 			record.assists += total.assists
+			record.saves += total.saves
+			record.clean_sheets += total.clean_sheets
 			marks += total.rating_total
 	record.caps = _caps_this_season(career)
 	record.targets_met = career.player_life.targets_met

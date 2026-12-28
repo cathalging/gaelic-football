@@ -37,6 +37,9 @@ static func give(career: Career) -> Array[String]:
 		_award("%s player of the season" % league.league_name, rated[0][0], me, lines, honours)
 	if not scorers.is_empty():
 		_award("%s top scorer" % league.league_name, scorers[0][0], me, lines, honours)
+	var gloves := SeasonStats.most_clean_sheets(clubs, career.season, 1)
+	if not gloves.is_empty():
+		_award("%s golden gloves" % league.league_name, gloves[0][0], me, lines, honours)
 	var young := rated.filter(func(row: Array) -> bool: return row[0].age <= _YOUNG)
 	if not young.is_empty():
 		_award("%s young player of the season" % league.league_name, young[0][0], me, lines, honours)

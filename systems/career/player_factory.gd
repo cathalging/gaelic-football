@@ -117,7 +117,7 @@ static func make(career: Career, club: ClubData, role: String, age: int, potenti
 		p.set(attribute, 50 + int(bias.get(attribute, 0)) \
 				+ rng.randi_range(-ATTRIBUTE_SPREAD, ATTRIBUTE_SPREAD))
 	var target := p.potential - PlayerGrowth.gap_at(age) + rng.randf_range(-1.5, 1.5)
-	_bring_to(p, roundi(target))
+	bring_to(p, roundi(target))
 	give_standout(p)
 	return p
 
@@ -142,12 +142,12 @@ static func give_standout(p: PlayerData) -> void:
 static func _lean(p: PlayerData, best: String, worst: String, by: int, rated: int) -> void:
 	p.set(best, clampi(int(p.get(best)) + by, 1, 99))
 	p.set(worst, clampi(int(p.get(worst)) - roundi(by * WEAKNESS), 1, 99))
-	_bring_to(p, rated)
+	bring_to(p, rated)
 
 
 ## Move every attribute by the same amount, to give a player this rating in their position. The weights
 ## of a rating add up to one, so it moves as far as they do.
-static func _bring_to(p: PlayerData, rated: int) -> void:
+static func bring_to(p: PlayerData, rated: int) -> void:
 	for i in 4:   # once is enough, unless something is already as high or low as it goes
 		var shift := rated - SquadRules.natural_rating(p)
 		if shift == 0:
@@ -193,7 +193,7 @@ static func _make_known_for(p: PlayerData, kind: PlayerStyle.Kind) -> void:
 	var options: Array = STANDOUTS.get(p.position, [])
 	var best := options.find(String(PlayerStyle.ATTRIBUTES[kind]))
 	if best == -1:
-		_bring_to(p, SIDE_RATING)
+		bring_to(p, SIDE_RATING)
 	else:
 		_lean(p, options[best], options[(best + 1) % options.size()], _SIDE_STANDOUT, SIDE_RATING)
 

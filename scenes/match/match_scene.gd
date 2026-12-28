@@ -3166,9 +3166,9 @@ func _show_targets() -> void:
 		if seat.target == MatchTargets.Kind.NONE or seat.controlled == null:
 			continue
 		var done := _target_done(seat)
-		var is_met := done >= seat.target_amount
 		_hud.set_target(i, "%s: %s" % [MatchTargets.text(seat.target, seat.target_amount),
-				"done!" if is_met else "%d so far" % done], is_met)
+				MatchTargets.progress(seat.target, seat.target_amount, done)],
+				MatchTargets.is_won(seat.target, seat.target_amount, done))
 
 
 func _target_done(seat: PlayerInput) -> int:

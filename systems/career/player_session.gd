@@ -21,6 +21,15 @@ const _DRILLS: Array[Array] = [
 	[&"tackle", &"catch", &"contest"],
 	[&"carry", &"dash"],
 ]
+## The same for a goalkeeper.
+const _KEEPER_DRILLS: Array[Array] = [
+	[&"save", &"kickout", &"catch", &"kick_pass", &"contest", &"hand_pass"],
+	[&"dash"],
+	[&"kickout", &"kick_pass", &"hand_pass"],
+	[&"free", &"points", &"two_points"],
+	[&"save", &"catch", &"contest"],
+	[&"carry", &"dash"],
+]
 
 
 ## Whether there is one to do this week.
@@ -35,7 +44,7 @@ static func has_trained(career: Career) -> bool:
 
 ## Drill.id of this week's.
 static func drill(career: Career) -> StringName:
-	var row: Array = _DRILLS[career.player_life.focus]
+	var row: Array = (_KEEPER_DRILLS if career.controlled_player.position == "GK" else _DRILLS)[career.player_life.focus]
 	return row[career.current_round % row.size()]
 
 

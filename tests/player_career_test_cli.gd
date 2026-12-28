@@ -12,6 +12,8 @@ const CAREERS: Array[Array] = [
 	["Tobernash", "FWD", 0, PlayerLife.Effort.NORMAL, false, 18],
 	["Coventry Weavers", "MID", 1, PlayerLife.Effort.EXTRA, true, 6],
 	["Cloonagh", "DEF", 0, PlayerLife.Effort.LIGHT, true, 6],
+	["Tobernash", "GK", 0, PlayerLife.Effort.NORMAL, false, 18],
+	["Coventry Weavers", "GK", 1, PlayerLife.Effort.EXTRA, true, 6],
 ]
 const ALL_SEASONS := 18
 

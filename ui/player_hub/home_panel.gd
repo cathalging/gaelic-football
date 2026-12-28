@@ -276,9 +276,10 @@ func _show_season_over(career: Career) -> void:
 	if record.appearances == 0:
 		lines.append("You didn't get a game. You are rated %d." % record.rating)
 	else:
-		lines.append("You played %s, scored %d-%02d and had %s. Your average was %.1f, and you are rated %d." % [
-				"once" if record.appearances == 1 else "%d times" % record.appearances, record.goals, record.points,
-				"1 assist" if record.assists == 1 else "%d assists" % record.assists, record.average, record.rating])
+		lines.append("You played %s: %s. Your average was %.1f, and you are rated %d." % [
+				"once" if record.appearances == 1 else "%d times" % record.appearances,
+				PlayerWords.record_text(career.controlled_player.position == "GK", record.goals, record.points,
+				record.assists, record.saves, record.clean_sheets), record.average, record.rating])
 	if not record.honours.is_empty():
 		lines.append("Won: %s." % ", ".join(record.honours))
 	if PlayerDecisions.can_retire(career):
@@ -298,8 +299,10 @@ func _show_career_over(career: Career) -> void:
 		clubs[record.club_name] = true
 	%Heading.text = "The end of a career"
 	%Match.text = "%s retires at %d" % [career.controlled_player.display_name, career.controlled_player.age]
-	%Detail.text = "%s, %d matches and %d-%02d with %s%s. You won %d medals and awards. They are all on the Career screen." % [
-			"One season" if records.size() == 1 else "%d seasons" % records.size(), totals.appearances, totals.goals, totals.points,
+	%Detail.text = "%s, %d matches and %s with %s%s. You won %d medals and awards. They are all on the Career screen." % [
+			"One season" if records.size() == 1 else "%d seasons" % records.size(), totals.appearances,
+			PlayerWords.record_text(career.controlled_player.position == "GK", totals.goals, totals.points, totals.assists,
+			totals.saves, totals.clean_sheets),
 			"one club" if clubs.size() == 1 else "%d clubs" % clubs.size(),
 			", %d of the matches for %s" % [caps, SeriesRules.name_of_team(career, career.controlled_player)] \
 			if caps > 0 else "", honours]
