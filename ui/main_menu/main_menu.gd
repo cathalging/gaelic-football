@@ -63,6 +63,10 @@ func _on_quick_play_pressed() -> void:
 	GameManager.start_quick_play()
 
 
+func _on_first_match_pressed() -> void:
+	GameManager.open_first_match()
+
+
 func _on_training_pressed() -> void:
 	GameManager.open_training()
 

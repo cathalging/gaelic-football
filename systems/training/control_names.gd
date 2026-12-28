@@ -16,16 +16,18 @@ const COLOUR := Color8(255, 200, 60)
 const PAD_AXES := {JOY_AXIS_TRIGGER_LEFT: "left trigger", JOY_AXIS_TRIGGER_RIGHT: "right trigger"}
 const _ACTIONS: Array[String] = [
 	"pass", "shoot", "sprint", "solo", "tackle", "jockey", "switch_player", "pause", "goal",
+	"ui_accept",
 ]
 
 
-## `text` with each action in braces, such as {tackle}, replaced by its control. {move} and
-## {aim} work too, and {line_up} for aiming a shot. `colour` marks the controls with BBCode.
+## `text` with each action in braces, such as {tackle}, replaced by its control. {move},
+## {aim} and {aim_at} (somebody) work too, and {line_up} for aiming a shot. `colour` marks the controls with BBCode.
 static func fill_in(text: String, is_keyboard: bool, colour := true) -> String:
 	var names := {
 		"move": "WASD" if is_keyboard else "the left stick",
 		"line_up": "Aim with the mouse" if is_keyboard else "The stick then moves your aim up and down the goal",
 		"aim": "Aim with the mouse" if is_keyboard else "Face the way you want to aim",
+		"aim_at": "Point the mouse at" if is_keyboard else "Face",
 	}
 	for action in _ACTIONS:
 		names[action] = ("[color=#%s]%%s[/color]" % COLOUR.to_html(false) if colour else "%s") % of(action, is_keyboard)
