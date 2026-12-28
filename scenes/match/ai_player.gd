@@ -103,6 +103,7 @@ const _INSIDE := Vector2(PitchGeometry.HALF_LENGTH, PitchGeometry.HALF_WIDTH) - 
 const GAVE_IT_TIME := 4.0        # seconds after a person's player passes in which …
 const RETURN_AHEAD := 40.0       # … they get it back only this far ahead of the ball: a one-two
 const BACK_PASS    := 60.0       # otherwise a call brings it back this far at most
+const KEEPER_BACK_PASS := 260.0  # … and to a person's goalkeeper, who is always behind the play
 const RECEIVE_RANGE := 200.0   # a team-mate this close to where a human's pass lands goes to meet it
 # Off-the-ball runs — holding positions, whose turn it is to run and where to all live
 # in TeamPlanner (attack_target).
@@ -945,7 +946,12 @@ func _run_keeper(delta: float) -> void:
 			and global_position.distance_to(ball.global_position) < KEEPER_CLAIM_DIST:
 		_move_toward(ball.global_position, CHASE_SPEED, delta)
 		return
-	_move_toward(Goalkeeping.guard_spot(ball.global_position, -_goal_centre.x), Goalkeeping.SPEED, delta)
+	_move_toward(_guard_spot(), Goalkeeping.SPEED, delta)
+
+
+## Where a keeper stands for the ball as it is now.
+func _guard_spot() -> Vector2:
+	return Goalkeeping.guard_spot(ball.global_position, -_goal_centre.x)
 
 
 ## Go for a shot that is on its way into this keeper's goal: react, run for its line, then
@@ -1675,8 +1681,10 @@ func _best_pass_target() -> AIPlayer:
 		var score := AIBrain.pass_target_score(_pass_spot(tm), global_position,
 				_goal_centre, _attack_dir, enemy_pos, _tactics().kick_bias,
 				PassCut.EXPECTED_READ * difficulty.pass_reading)
-		if tm.is_own_player:
-			score += CALLED_FOR if tm.calling > 0.0 else OWN_PLAYER_BONUS
+		if tm.is_own_player and tm.calling > 0.0:
+			score += CALLED_FOR
+		elif tm.is_own_player and not tm.is_keeper:   # who would otherwise be played back to all day
+			score += OWN_PLAYER_BONUS
 		if score > best_score:
 			best_score = score
 			best       = tm
@@ -1720,7 +1728,7 @@ func _can_find(target: AIPlayer) -> bool:
 	var dist := global_position.distance_to(spot)
 	var ahead := (spot - global_position).dot(_attack_dir)
 	if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
-			or ahead < (RETURN_AHEAD if target._gave_it > 0.0 else -BACK_PASS):
+			or ahead < (RETURN_AHEAD if target._gave_it > 0.0 else -KEEPER_BACK_PASS if target.is_keeper else -BACK_PASS):
 		return false
 	var low_from := global_position if dist <= HAND_PASS_RANGE else global_position.lerp(spot, LinkPlay.DROPS_FROM)
 	return not _pass_lane_blocked(low_from, spot)
@@ -1921,7 +1929,10 @@ func _follow_by_themselves(delta: float) -> bool:
 	if _left_alone < LEFT_ALONE_TIME:
 		return false
 	_jockeying = false
-	_move_toward(_off_ball_target(), _run_speed(), delta)
+	if is_keeper:
+		_run_keeper(delta)
+	else:
+		_move_toward(_off_ball_target(), _run_speed(), delta)
 	return true
 
 
@@ -1931,6 +1942,8 @@ func place_to_be() -> Vector2:
 	if is_carrying or is_down() or _left_alone >= LEFT_ALONE_TIME \
 			or (ball.ball_state == Ball.State.FLYING and ball.intended_receiver == self):
 		return Vector2.INF
+	if is_keeper:
+		return _guard_spot()
 	_only_asking = true
 	var spot := _off_ball_target()
 	_only_asking = false

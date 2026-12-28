@@ -22,6 +22,12 @@ const _BID_AGENT := 0.07        ## for each level
 const _BID_FAME := 0.0025       ## for each point
 ## How far below a club's weakest starter it will still take a chance on somebody.
 const _GAMBLE := 3
+## There is only one goalkeeper in a team, so nobody signs one to wait behind another …
+const _GAMBLE_ON_KEEPER := -1
+## … and one who doesn't play hears from other clubs more often, after this many weeks.
+const _BID_IDLE_KEEPER := 0.25
+const _IDLE_WEEKS := 3
+const _COVER_BELOW := 6
 const _MOST_CHOICES := 3
 const _AGENT_WAGE := 0.04       ## for each level
 const _MOST_OVER := 1.7         ## times the usual wage for a player this good
@@ -84,6 +90,7 @@ static func start_season(career: Career) -> void:
 				"Your loan is over. The manager has had reports of how you got on.")
 	career.player_life.talk_wait = 0
 	PlayerCircle.start_season(career)
+	cover_in_goal(career)
 	if p.contract_until < career.season:
 		_out_of_contract(career)
 	else:
@@ -97,6 +104,7 @@ static func _look_for_bids(career: Career, tick: String) -> void:
 	var rng := _rng(career, "bids " + tick)
 	var chance := _BID + life.helpers[PlayerLife.Helper.AGENT] * _BID_AGENT + life.fame * _BID_FAME
 	chance += _BID_WANTS_MOVE if life.wants_move else 0.0
+	chance += _BID_IDLE_KEEPER if p.position == "GK" and p.weeks_out >= _IDLE_WEEKS else 0.0
 	if _has_offer(career) or rng.randf() >= chance or not TransferRules.can_spare(own, p):
 		return
 	var price := TransferRules.asking_price(career, p, own)
@@ -134,7 +142,8 @@ static func _clubs_for(career: Career, price: int) -> Array[ClubData]:
 		if club != career.managed_club and club.squad.size() < TransferRules.MOST_PLAYERS \
 				and (price == 0 or price <= club.transfer_budget) \
 				and p.position in SquadRules.line_up(club) \
-				and rating >= ClubAI.weakest_starter(club, p.position) - _GAMBLE \
+				and rating >= ClubAI.weakest_starter(club, p.position) \
+				- (_GAMBLE_ON_KEEPER if p.position == "GK" else _GAMBLE) \
 				and ContractRules.is_interested(p, club, career.managed_club if price > 0 else null):
 			out.append(club)
 	out.sort_custom(func(a: ClubData, b: ClubData) -> bool:
@@ -325,11 +334,29 @@ static func _sign(career: Career, club: ClubData, wage: int, until: int, fee: in
 static func _arrive(career: Career, club: ClubData) -> void:
 	career.managed_club = club
 	career.controlled_player.trust = 50
+	cover_in_goal(career)
 	PlayerCircle.catch_up(career)
 	career.player_life.talk_wait = 0
 	for m in career.inbox:   # matters for the old club
 		if Inbox.can_answer(m):
 			m.weeks_left = 0
+
+
+## See that a club has enough goalkeepers without the person's own, or it could never let them go: a
+## youngster from the academy makes up the number.
+static func cover_in_goal(career: Career) -> void:
+	var p := career.controlled_player
+	var club := career.managed_club
+	if p.position != "GK" or club.squad.size() >= TransferRules.MOST_PLAYERS \
+			or club.squad.filter(func(o: PlayerData) -> bool: return o.position == "GK").size() \
+			> TransferRules.FEWEST_OF["GK"]:
+		return
+	var rng := _rng(career, "cover in goal")
+	var young := PlayerFactory.make(career, club, "GK", PlayerGrowth.YOUTH_AGES.x + rng.randi() % 3,
+			club.reputation - _COVER_BELOW, ProWorld.nationality_for(club, rng), rng)
+	young.season_start_rating = SquadRules.natural_rating(young)
+	ContractRules.sign_player(young, PlayerMarket.fair_wage(young), career.season + 2)
+	club.squad.append(young)
 
 
 # ── Going on loan ──────────────────────────────────────────────────────────────

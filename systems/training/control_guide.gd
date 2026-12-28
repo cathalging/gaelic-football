@@ -7,7 +7,7 @@ extends RefCounted
 ## What somebody can do at one moment of a match. The OWN ones are for whoever plays as one player, who
 ## calls for the ball and never changes player.
 enum Moment { NONE, ON_BALL, SHOOTING, KICKING, TEAM_BALL, DEFENDING, LOOSE_BALL, HIGH_BALL, FREE, SOLO_FREE,
-		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL }
+		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING }
 
 ## Moment → what to press, most useful first.
 const AT: Dictionary[Moment, Array] = {
@@ -25,6 +25,8 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.SOLO_FREE: ["{pass} pass", "{shoot} hold to shoot", "{solo} solo and go"],
 	Moment.KICKOUT: ["{pass} hold to kick farther", "{shoot} drive it long"],
 	Moment.PENALTY: ["Aim for a corner", "{shoot} hold and let go"],
+	Moment.KEEPER: ["{tackle} tackle on the white flash", "{pass} call for the ball", "{sprint} dash"],
+	Moment.KEEPER_WAITING: ["{switch_player} hold to speed up", "{pass} call for the ball", "{sprint} dash"],
 	Moment.IN_GOAL: ["Up or down to pick a side", "{tackle} dive"],
 	Moment.OWN_TEAM_BALL: ["{pass} call for the ball", "{sprint} dash"],
 	Moment.OWN_DEFENDING: ["{tackle} tackle on the white flash", "{jockey} hold to stay in front", "{sprint} dash"],

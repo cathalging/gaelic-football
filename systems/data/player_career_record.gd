@@ -11,6 +11,8 @@ class_name PlayerCareerRecord
 @export var goals: int = 0
 @export var points: int = 0
 @export var assists: int = 0
+@export var saves: int = 0
+@export var clean_sheets: int = 0
 @export var caps: int = 0               ## World Series matches, counted in appearances too
 @export var targets_met: int = 0        ## times they did what the manager asked
 @export var average: float = 0.0        ## match rating

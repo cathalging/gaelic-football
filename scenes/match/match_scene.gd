@@ -222,7 +222,17 @@ const RS_FLICK_ON  := 0.6       # right-stick magnitude that registers a flick
 const RS_FLICK_OFF := 0.3       # must fall below this before another flick fires
 
 
+## A person in goal whose shooting is this good comes up to take the 45s and the long frees.
+const PLACE_KICKER := 45
+## Holding switch_player in goal runs the match this many times as fast while play is at the far end …
+const HURRY_SPEED := 3
+## … which is this far past halfway, in px, and until the ball is back over it.
+const HURRY_FROM := 60.0
+## A person in goal farther than this from the ball isn't kept in view, as it would hide the play.
+const KEEPER_IN_VIEW := 620.0
+
 var _usual_zoom := 2.0
+var _is_hurrying := false
 var _shot_pace := ShotPace.new()
 
 var _full_time := false
@@ -503,6 +513,25 @@ func _set_speed(speed: int) -> void:
 	Engine.max_physics_steps_per_frame = 8 * speed
 
 
+## A person in goal has little to do while play is at the other end, so they can hurry it along. Only when
+## nobody else plays in the match.
+func _update_hurry() -> void:
+	var from := 0.0 if _is_hurrying else HURRY_FROM
+	var wanted := _can_hurry(from) and (_slots[0] as PlayerInput).pressed("switch_player")
+	if wanted != _is_hurrying:
+		_is_hurrying = wanted
+		_set_speed(HURRY_SPEED if wanted else 1)
+
+
+func _can_hurry(from: float = HURRY_FROM) -> bool:
+	if _slots.size() != 1 or _live != null or _halftime_pause or _full_time:
+		return false
+	var own := (_slots[0] as PlayerInput).controlled as AIPlayer
+	return own != null and own.is_own_player and own.is_keeper and not own.is_carrying \
+			and _play_state not in [Play.REPLAY, Play.SHOOTOUT] and own != _sp_taker \
+			and _ball.global_position.x * own._attack_dir.x > from
+
+
 func _on_speed_chosen(speed: int) -> void:
 	_set_speed(speed)
 
@@ -516,6 +545,7 @@ func show_speed(speed: int) -> void:
 func _physics_process(delta: float) -> void:
 	# Per-seat switch / tackle / flick (the handlers gate themselves by play state).
 	_poll_seat_actions()
+	_update_hurry()
 	_update_pace(delta)
 	_tick_clock(delta)
 	_contest_grace = maxf(0.0, _contest_grace - delta)
@@ -899,6 +929,9 @@ func _own_player_intro() -> String:
 					if s.controlled != null else "on the bench"])
 		return "\n".join(lines) + HOW
 	var seat := seats[0]
+	if seat.controlled != null and (seat.controlled as AIPlayer).is_keeper:
+		return ControlNames.fill_in("You are %s, in goal\nThe kickouts are yours\nHold {switch_player} to speed up play at the far end" \
+				% seat.label, _is_at_keyboard(seat), false)
 	if seat.controlled != null:
 		return "You are %s, number %d" % [seat.label, (seat.controlled as AIPlayer).shirt] + HOW
 	return "You start on the bench" if _squads[seat.team].bench.any(func(p: PlayerData) -> bool:
@@ -2536,6 +2569,8 @@ func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
 		return ControlGuide.Moment.ON_BALL
 	if _high_ball != null:
 		return ControlGuide.Moment.HIGH_BALL
+	if player.is_own_player and player.is_keeper:
+		return ControlGuide.Moment.KEEPER_WAITING if _can_hurry() else ControlGuide.Moment.KEEPER
 	var carrier := _current_carrier()
 	if carrier == null:
 		return ControlGuide.Moment.OWN_LOOSE_BALL if player.is_own_player else ControlGuide.Moment.LOOSE_BALL
@@ -2573,6 +2608,7 @@ func _update_kick_preview() -> void:
 	_camera.also_show = Vector2.INF
 	_camera.is_hurried = false
 	var on := _own_players_here().filter(func(s: PlayerInput) -> bool: return s.controlled != null)
+	on = on.filter(func(s: PlayerInput) -> bool: return _is_near_play(s.controlled))
 	if not on.is_empty():   # between them, if there are several
 		_camera.look_at_spot = Vector2.ZERO
 		for seat: PlayerInput in on:
@@ -2623,6 +2659,11 @@ func _update_kick_preview() -> void:
 	if kicker.is_lining_up():
 		_camera.look_at_spot = kicker._goal_centre
 		_camera.also_show    = kicker._goal_centre
+
+
+## False for a person in goal while play is far away.
+func _is_near_play(own: AIPlayer) -> bool:
+	return not own.is_keeper or own.global_position.distance_to(_ball.global_position) < KEEPER_IN_VIEW
 
 
 ## The player of either team likely to gather a pass from `kicker`, or null.
@@ -2841,6 +2882,7 @@ func _award_square_ball(defending_team: int) -> void:
 ## Pass `reset_home` (kickouts) to snap both teams back to their formation spots
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
+	taker = _place_kicker_for(label, spot, taker)
 	if _play_state != Play.WHISTLE:   # already blown for a foul
 		_audio.play(&"whistle_short")
 	_recorder.ball_dead()
@@ -2912,6 +2954,20 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 		_hud.set_status("%s — %d" % [label, int(ceil(_sp_countdown))])
 	_hud.hide_power()
 	_begin_restart_runs(reset_home)   # last, once it is known who the people control
+
+
+## `taker`, or a person in goal who takes this kind of kick for their team.
+func _place_kicker_for(label: String, spot: Vector2, taker: AIPlayer) -> AIPlayer:
+	if label not in ["45", FREE_KICK]:
+		return taker
+	for seat in _own_player_seats():
+		var own := seat.controlled as AIPlayer
+		if own != null and own != taker and own.is_keeper and own.team == taker.team and own.data.shooting >= PLACE_KICKER \
+				and ShotRules.is_for_place_kicker(spot, own._goal_centre, label == "45"):
+			own.get_up()
+			_hud.show_event("%s comes up to take it" % seat.label, 1.4)
+			return own
+	return taker
 
 
 func _tick_set_piece(delta: float) -> void:
@@ -3168,9 +3224,9 @@ func _show_targets() -> void:
 		if seat.target == MatchTargets.Kind.NONE or seat.controlled == null:
 			continue
 		var done := _target_done(seat)
-		var is_met := done >= seat.target_amount
 		_hud.set_target(i, "%s: %s" % [MatchTargets.text(seat.target, seat.target_amount),
-				"done!" if is_met else "%d so far" % done], is_met)
+				MatchTargets.progress(seat.target, seat.target_amount, done)],
+				MatchTargets.is_won(seat.target, seat.target_amount, done))
 
 
 func _target_done(seat: PlayerInput) -> int:

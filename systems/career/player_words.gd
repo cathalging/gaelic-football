@@ -55,6 +55,16 @@ static func known_for(p: PlayerData) -> String:
 	return PlayerStyle.NAMES[kind] + ". " if kind != PlayerStyle.Kind.NONE else ""
 
 
+## What somebody has done, for a line about a season or a career: "2-14, 5 assists", or for a
+## goalkeeper "31 saves, 1 clean sheet".
+static func record_text(is_keeper: bool, goals: int, points: int, assists: int, saves: int, clean_sheets: int) -> String:
+	if not is_keeper:
+		return "%d-%02d, %s" % [goals, points, "1 assist" if assists == 1 else "%d assists" % assists]
+	return "%s, %s%s" % ["1 save" if saves == 1 else "%d saves" % saves,
+			"1 clean sheet" if clean_sheets == 1 else "%d clean sheets" % clean_sheets,
+			", %d-%02d scored" % [goals, points] if goals + points > 0 else ""]
+
+
 ## A few lines about a player, for beside a list.
 static func summary(p: PlayerData, season: int) -> String:
 	var lines: Array[String] = [
@@ -86,6 +96,11 @@ const WHAT_FOR := {
 	&"tackling": "wins the ball", &"pace": "runs and dashes faster", &"stamina": "dashes more, tires less",
 	&"passing": "straighter kicks, keeps the ball", &"shooting": "straighter shots",
 }
+## What an attribute is called for a player in this position: a goalkeeper's tackling is their hands.
+static func attribute_name(attribute: String, position: String) -> String:
+	return "Saving" if position == "GK" and attribute == "tackling" else attribute.capitalize()
+
+
 const _PLACE_NAMES := {"GK": "In goal", "DEF": "In defence", "MID": "In midfield", "FWD": "In attack"}
 
 
