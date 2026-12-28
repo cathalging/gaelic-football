@@ -198,7 +198,7 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
 - [x] A training session to play each week, on the training ground
 - [x] Goalkeepers: kinds of keeper, targets, records and awards of their own, every kickout to take, and play
   hurried on while the ball is far away
-- [ ] Saves by hand for a goalkeeper. Until then the keeper dives by themselves.
+- [x] Saves by hand for a goalkeeper: pick the side and dive, with a drill for it
 - [x] A few people with a player each in one career, at one computer. They take turns, and play the same
       match together when they meet or are team-mates.
 - [x] The same from several computers, by sharing a career as managers do (step 6). A friend joins with a

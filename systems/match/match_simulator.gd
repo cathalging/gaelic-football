@@ -43,8 +43,6 @@ const DOM_CONVERSION_SWING := 0.9
 ## What the rest of a player's game adds to their rating, on average, and how much it varies.
 const OTHER_PLAY := {"GK": 1.39, "DEF": 0.43, "MID": 0.45, "FWD": 0.28}
 const OTHER_PLAY_SPREAD := 0.55   # a keeper's saves are in there, and only counted afterwards
-## Of the goal attempts that don't go in, the share that the keeper saved rather than went astray.
-const SAVED := 0.6
 
 # ── Attribute weighting (how PlayerData rolls up into team ratings) ───────────────
 ## Position-group weightings. Each produces a 0–100 rating; a missing group defaults
@@ -76,7 +74,7 @@ static func simulate(home: ClubData, away: ClubData, seed: int = 0,
 	var recorder := MatchRecorder.new()
 	var players: Array = [_field(recorder, 0, home), _field(recorder, 1, away)]
 
-	var kept_out: Array[int] = [0, 0]   # goal attempts by each team that didn't go in
+	var kept_out: Array[int] = [0, 0]   # goal attempts by each team that didn't go in, all counted as saves
 
 	# Interleave both teams' attacks across the match so the event timeline reads in
 	# chronological order. Each loop is one attack per side.

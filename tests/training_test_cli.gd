@@ -100,6 +100,7 @@ func _check_mistakes() -> void:
 	_check("diving first is sent the wrong way", await _attempt(&"save", func(_d: RefCounted) -> void:
 		_steer(Vector2.DOWN)
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, _ground._penalty_duel.turns_at - _ground._penalty_time < 0.2)) == 0)
+	_check("nobody dives for them", await _attempt(&"save_shot", func(_d: RefCounted) -> void: pass) == 0)
 	_check("standing still blocks nothing", await _attempt(&"block", func(_d: RefCounted) -> void: pass) == 0)
 	_check("nor does standing in the way", await _attempt(&"block", func(d: RefCounted) -> void:
 		var gap: Vector2 = d._foe.global_position + d._foe.facing * 38.0 - _ground.trainee.global_position
@@ -212,6 +213,12 @@ func _play(d: RefCounted) -> void:
 			_steer(me.global_position.direction_to(Vector2(900.0, -42.0)) if t < 60
 					else Vector2.DOWN if t > 96 else Vector2.ZERO)
 			_hold(JOY_BUTTON_B, t > 80 and t < 80 + 45)
+		&"save_shot":
+			# Somebody who sees where it is going, a third of a second late.
+			var spot := me.place_to_be() if d._struck_at >= 0.0 and d.elapsed > d._struck_at + 0.2 else Vector2.INF
+			var across := spot.y - me.global_position.y if spot.is_finite() else 0.0
+			_steer(Vector2(0.0, signf(across)) if absf(across) > 9.0 else Vector2.ZERO)
+			_hold(JOY_BUTTON_RIGHT_SHOULDER, absf(across) > 9.0)
 		&"save":
 			# Somebody who sees the taker turn, a quarter of a second late.
 			var duel: PenaltyDuel = _ground._penalty_duel

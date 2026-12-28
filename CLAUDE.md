@@ -551,7 +551,9 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   `ClubAI._backs_keeper()` and `SquadRules.TRUST_WORTH_KEEPER`. Their tackling is called Saving (`PlayerWords.attribute_name()`), and
   `kickouts_kept`, `conceded`, `saves` and `clean_sheets` are what is counted. In a match they take every kickout; with
   `PLACE_KICKER` shooting they come up for the 45s and long frees; and holding `switch_player` hurries play at the far end
-  (`_update_hurry()`), only in a match with one person. Check with
+  (`_update_hurry()`), only in a match with one person. They dive by hand (`AIPlayer.saves_by_hand()`), and what they reach in
+  time is saved, with no roll: `Goalkeeping.HAND_*` and `ShotPace.TO_SAVE` set how hard that is. `HAND_TELL` is worth the most: at 0.1 a
+  script that reacts in 0.45 s saves half of a drill's shots, and one that takes 0.35 s nearly all. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/keeper_career_test_cli.gd`.
 
 Check with `tests/shared_player_career_test_cli.gd` (with `--fixed-fps 60`), `tests/player_career_test_cli.gd` (whole careers, and prints how they went) and

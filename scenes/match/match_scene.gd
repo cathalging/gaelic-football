@@ -487,11 +487,17 @@ func _leave() -> void:
 func _update_pace(delta: float) -> void:
 	if _watched or Engine.time_scale > 1.0:
 		return
-	_shot_pace.advance(delta / Engine.time_scale, _is_shot_on())
+	var is_to_save := _slots.any(func(s: PlayerInput) -> bool:
+		return s.controlled != null and (s.controlled as AIPlayer).saves_by_hand() and (s.controlled as AIPlayer).is_shot_coming())
+	_shot_pace.advance(delta / Engine.time_scale, _is_shot_on(),
+			ShotPace.LONGEST + (ShotPace.TO_SAVE if is_to_save else 0.0))
 	Engine.time_scale = _shot_pace.pace
 
 
 func _is_shot_on() -> bool:
+	if _play_state == Play.LIVE and _slots.any(func(s: PlayerInput) -> bool:
+			return s.controlled != null and _is_shot_at(s.controlled as AIPlayer)):
+		return true
 	var shooter := _current_carrier()
 	if shooter == null or _play_state != Play.LIVE or _halftime_pause or not shooter.is_shooting():
 		return false
@@ -501,6 +507,15 @@ func _is_shot_on() -> bool:
 		var them := s.controlled as AIPlayer
 		return them != null and them.team != shooter.team \
 				and them.global_position.distance_to(shooter.global_position) < SHOT_DEFENDER_NEAR)
+
+
+## True while a shot at goal is on its way to a person who has to save it, or somebody is about to have one.
+func _is_shot_at(keeper: AIPlayer) -> bool:
+	if not keeper.saves_by_hand():
+		return false
+	var shooter := _current_carrier()
+	return keeper.is_shot_coming() or (shooter != null and shooter.team != keeper.team and shooter.is_going_for_goal() \
+			and shooter.global_position.distance_to(keeper.global_position) < Goalkeeping.READ_RANGE)
 
 
 ## Run the match `speed` times as fast. The physics runs that many more times a second, so
@@ -1961,8 +1976,11 @@ func _check_keeper_save() -> void:
 	if gap == INF:
 		return
 	_save_rolled = true
-	if _rng.randf() >= Goalkeeping.save_chance(gap,
-			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0, keeper.is_diving()):
+	var skill := keeper.data.tackling * keeper.ability if keeper.data != null else 50.0
+	var is_saved := gap <= Goalkeeping.hand_reach(skill, keeper.down_time_spent()) \
+			if keeper.saves_by_hand() and keeper.is_diving() \
+			else _rng.randf() < Goalkeeping.save_chance(gap, skill, keeper.is_diving())
+	if not is_saved:
 		return   # beaten — the ball runs on to _check_scoring for the goal
 	if _play_state != Play.SHOOTOUT:
 		keeper.stats.saves += 1
@@ -2606,6 +2624,8 @@ func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
 		return ControlGuide.Moment.ON_BALL
 	if _high_ball != null:
 		return ControlGuide.Moment.HIGH_BALL
+	if _is_shot_at(player) or player.has_to_save():
+		return ControlGuide.Moment.IN_GOAL
 	if player.is_own_player and player.is_keeper:
 		return ControlGuide.Moment.KEEPER_WAITING if _can_hurry() else ControlGuide.Moment.KEEPER
 	var carrier := _current_carrier()
@@ -2627,7 +2647,9 @@ func _update_place_guides(delta: float) -> void:
 
 func _update_place_guide(guide: PlaceGuide, own: AIPlayer, delta: float) -> void:
 	var place := _place_wanted(own)
-	if place.is_finite():
+	if place.is_finite() and own.has_to_save():
+		guide.show_now(own.global_position, place)
+	elif place.is_finite():
 		guide.show_place(own.global_position, place, own.marker_color, delta)
 	else:
 		guide.clear()
