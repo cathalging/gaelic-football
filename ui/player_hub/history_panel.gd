@@ -3,12 +3,13 @@ extends VBoxContainer
 ## among the best in the world.
 
 const TITLES: Array[String] = ["Season", "Club", "League", "Place", "Rated", "Apps", "Score", "Assists", "Average"]
+## What a goalkeeper has in place of the score and assists.
+const KEEPER_TITLES: Array[String] = ["Season", "Club", "League", "Place", "Rated", "Apps", "Saves", "Clean", "Average"]
 const WIDE: Array[int] = [1, 2]
 const RANKED := 20
 
 
 func _ready() -> void:
-	_set_up(%Seasons, TITLES, WIDE)
 	_set_up(%Ranking, ["", "Player", "Club", "Average"], [1, 2])
 
 
@@ -16,9 +17,11 @@ func show_career(career: Career) -> void:
 	var records := career.player_life.records
 	var totals := PlayerLife.totals(career)
 	var caps := PlayerLife.caps(career)
-	%Totals.text = "%d %s, %d-%02d, %d %s" % [totals.appearances,
-			"match" if totals.appearances == 1 else "matches", totals.goals,
-			totals.points, totals.assists, "assist" if totals.assists == 1 else "assists"]
+	var is_keeper := career.controlled_player.position == "GK"
+	_set_up(%Seasons, KEEPER_TITLES if is_keeper else TITLES, WIDE)
+	%Totals.text = "%s, %s" % ["1 match" if totals.appearances == 1 else "%d matches" % totals.appearances,
+			PlayerWords.record_text(is_keeper, totals.goals, totals.points, totals.assists, totals.saves,
+			totals.clean_sheets)]
 	if caps > 0:
 		%Totals.text += ". %d for %s" % [caps, SeriesRules.name_of_team(career, career.controlled_player)]
 	%Seasons.clear()
@@ -27,7 +30,8 @@ func show_career(career: Career) -> void:
 	for i in range(records.size() - 1, -1, -1):
 		var r := records[i]
 		_add_row(%Seasons, [r.season, r.club_name, r.league_name, PlayerWords.ordinal(r.league_position),
-				r.rating, r.appearances, "%d-%02d" % [r.goals, r.points], r.assists,
+				r.rating, r.appearances, r.saves if is_keeper else "%d-%02d" % [r.goals, r.points],
+				r.clean_sheets if is_keeper else r.assists,
 				"%.2f" % r.average if r.appearances > 0 else ""], WIDE)
 		for honour in r.honours:
 			honours.append("%d  %s" % [r.season, honour])

@@ -7,6 +7,8 @@ extends SceneTree
 const SAVE := "user://own_player_test.json"
 const PARTS := 9
 
+var _position := "FWD"   # of the player in _open_match(), and their kind
+var _kind := 0
 var _failures := 0
 var _finished := 0   # parts that ran to the end; a script error stops one without a word
 # By node, because a script run with -s is compiled before the autoloads have names.
@@ -426,7 +428,7 @@ func _check_session(career: Career) -> void:
 
 func _open_match(place: int) -> Node:
 	var career := PlayerCareerFactory.create("Tobernash", 5, "Test", "Person", PlayerFactory.NAMES.keys()[0],
-			"FWD", 0, LookData.new())
+			_position, _kind, LookData.new())
 	var me := career.controlled_player
 	var squad := career.managed_club.squad
 	squad.erase(me)

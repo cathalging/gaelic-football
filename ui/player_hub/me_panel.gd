@@ -31,7 +31,7 @@ func _show_abilities(p: PlayerData) -> void:
 	%AbilityHeading.text = "Rated %d" % rating
 	_empty(%Bars)
 	for attribute in PlayerFactory.ATTRIBUTES:
-		%Bars.add_child(_label(attribute.capitalize()))
+		%Bars.add_child(_label(PlayerWords.attribute_name(attribute, p.position)))
 		var bar := ProgressBar.new()
 		bar.value = p.get(attribute)
 		bar.show_percentage = false

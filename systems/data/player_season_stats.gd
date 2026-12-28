@@ -10,6 +10,8 @@ class_name PlayerSeasonStats
 @export var points: int = 0
 @export var two_pointers: int = 0   ## each two of `points`
 @export var assists: int = 0
+@export var saves: int = 0
+@export var clean_sheets: int = 0   ## whole matches in goal without letting in a goal
 @export var rating_total: float = 0.0
 @export var best_on_pitch: int = 0   ## times player of the match
 

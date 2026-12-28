@@ -13,6 +13,7 @@ const _OVER_THE_HILL := 31     ## clubs don't pay fees for players older than th
 ## How much better than their weakest starter a signing must be, and the widest gap they dream of.
 const _IMPROVES_BY := 2
 const _REACH := 12
+const _BACKS_WITHIN := 3
 const _HEADLINES := 6          ## biggest deals told of in the news
 ## Rounds of business before a season starts.
 const PRE_SEASON_ROUNDS := 3
@@ -69,6 +70,8 @@ static func _market(career: Career) -> Dictionary:
 static func _find_signing(career: Career, club: ClubData, market: Dictionary,
 		rng: RandomNumberGenerator) -> Array:
 	var role := weakest_role(club, rng)
+	if role == "GK" and _backs_keeper(career, club):
+		return []
 	var weakest := weakest_starter(club, role)
 	var room := Finance.wage_room(club)
 	var best := []
@@ -98,6 +101,14 @@ static func _find_signing(career: Career, club: ClubData, market: Dictionary,
 			best_score = score
 			best[3] = price
 	return best
+
+
+## Whether the club has a person's own goalkeeper who is nearly as good as any it has, so that nobody is
+## bought to take their place.
+static func _backs_keeper(career: Career, club: ClubData) -> bool:
+	return career.is_player_career() and club.squad.any(func(p: PlayerData) -> bool:
+		return p.position == "GK" and Managers.owner_of(career, p) != null \
+				and SquadRules.natural_rating(p) >= weakest_starter(club, "GK") - _BACKS_WITHIN)
 
 
 ## The role where the starters fall furthest short of the rest of the team.

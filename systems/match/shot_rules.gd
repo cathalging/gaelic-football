@@ -132,6 +132,13 @@ static func two_chance(pos: Vector2, goal_centre: Vector2, opponent: float, accu
 	return clampf((worth - TWO_WORTH_FROM) * TWO_EAGERNESS, 0.0, 1.0) * pow(tactics.shot_range, TWO_INSTRUCTION)
 
 
+## True if a set piece at `pos` is one for a place-kicker: a 45, or a free out where it is worth two and
+## within reach.
+static func is_for_place_kicker(pos: Vector2, goal_centre: Vector2, is_45: bool) -> bool:
+	return is_45 or (Referee.is_outside_arc(pos, goal_centre) \
+			and pos.distance_to(goal_centre) < Referee.ARC_RADIUS + FREE_DEPTH)
+
+
 ## True if an AI should kick a free from `pos` over the bar for two, and not pass.
 static func is_placed_two_on(pos: Vector2, goal_centre: Vector2, accuracy: float) -> bool:
 	return Referee.is_outside_arc(pos, goal_centre) \

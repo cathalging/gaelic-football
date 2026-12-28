@@ -5,13 +5,15 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s tests/player_career_test_cli.gd
 ##
-## Takes about a minute. Put "-- 1" after it to play only the second career, to the end.
+## Takes a few minutes. Put "-- 1" after it to play only the second career, to the end.
 
 const CAREERS: Array[Array] = [
 	# Club, position, kind, effort, always moves to a bigger club, seasons
 	["Tobernash", "FWD", 0, PlayerLife.Effort.NORMAL, false, 18],
 	["Coventry Weavers", "MID", 1, PlayerLife.Effort.EXTRA, true, 6],
 	["Cloonagh", "DEF", 0, PlayerLife.Effort.LIGHT, true, 6],
+	["Tobernash", "GK", 0, PlayerLife.Effort.NORMAL, false, 6],
+	["Coventry Weavers", "GK", 1, PlayerLife.Effort.EXTRA, true, 6],
 ]
 const ALL_SEASONS := 18
 

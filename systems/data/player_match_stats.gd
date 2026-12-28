@@ -22,6 +22,9 @@ class_name PlayerMatchStats
 @export var interceptions: int = 0    ## opposition passes cut out, and shots blocked
 @export var catches: int = 0          ## high balls won
 @export var saves: int = 0
+@export var kickouts: int = 0         ## taken, and gathered by somebody
+@export var kickouts_kept: int = 0    ## … on their own team
+@export var conceded: int = 0         ## goals let in, for a goalkeeper
 @export var fouls: int = 0            ## given away
 @export var times_tackled: int = 0
 ## Out of ten, worked out at the end by MatchRatings.

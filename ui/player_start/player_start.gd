@@ -3,7 +3,7 @@ extends Control
 ## start a new one. With GameManager.is_joining_career, the
 ## player joins the open career instead. The three views follow each other, and Back goes to the one before.
 
-const POSITION_NAMES: Array[String] = ["Back", "Midfielder", "Forward"]   # as PlayerCareerFactory.POSITIONS
+const POSITION_NAMES: Array[String] = ["Back", "Midfielder", "Forward", "Goalkeeper"]   # as PlayerCareerFactory.POSITIONS
 const BUILD_NAMES: Array[String] = ["Lean", "Average", "Stocky"]
 const HAIR_NAMES: Array[String] = ["None", "Cropped", "Short", "Curly", "Long", "Quiff", "Bun"]
 const FOOT_NAMES: Array[String] = ["Right", "Left", "Either"]   # as PlayerData.Foot
@@ -70,7 +70,7 @@ func _on_new_player_pressed() -> void:
 	%Nationality.selected = 0
 	%Province.selected = _rng.randi() % SeriesRules.PROVINCES.size()
 	_show_provinces()
-	%Position.selected = POSITION_NAMES.size() - 1
+	%Position.selected = PlayerCareerFactory.POSITIONS.find("FWD")
 	%Build.selected = look.build
 	%Skin.selected = maxi(_skins.find(look.skin), 0)
 	%Hair.selected = look.hair
@@ -147,8 +147,8 @@ func _show_player() -> void:
 	var kind: Array = PlayerCareerFactory.KINDS[p.position][%Kind.selected]
 	%KindName.text = kind[0]
 	%KindHelp.text = kind[1]
-	%Attributes.text = "Pace %d   Passing %d   Shooting %d\nTackling %d   Stamina %d" % [
-			p.pace, p.passing, p.shooting, p.tackling, p.stamina]
+	%Attributes.text = "Pace %d   Passing %d   Shooting %d\n%s %d   Stamina %d" % [p.pace, p.passing, p.shooting,
+			PlayerWords.attribute_name("tackling", p.position), p.tackling, p.stamina]
 
 
 func _numbers(count: int) -> PackedStringArray:

@@ -7,7 +7,7 @@ extends RefCounted
 ## What somebody can do at one moment of a match. The OWN ones are for whoever plays as one player, who
 ## calls for the ball and never changes player.
 enum Moment { NONE, ON_BALL, SHOOTING, KICKING, TEAM_BALL, DEFENDING, BLOCKING, LOOSE_BALL, HIGH_BALL, FREE, SOLO_FREE,
-		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL }
+		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING }
 
 ## Moment → what to press, most useful first.
 const AT: Dictionary[Moment, Array] = {
@@ -19,13 +19,15 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.TEAM_BALL: ["{sprint} dash"],
 	Moment.DEFENDING: ["{tackle} tackle on the white flash", "{jockey} hold to stay in front", "{switch_player} change player",
 			"{sprint} dash"],
-	Moment.BLOCKING: ["{tackle} block the kick on the white ring", "{switch_player} change player"],
+	Moment.BLOCKING: ["{tackle} block the kick on the white ring"],
 	Moment.LOOSE_BALL: ["{sprint} dash", "{switch_player} change player"],
 	Moment.HIGH_BALL: ["Get to the arrows", "{tackle} catch on the white ring", "{pass} punch"],
 	Moment.FREE: ["{pass} pass", "{shoot} hold to shoot"],
 	Moment.SOLO_FREE: ["{pass} pass", "{shoot} hold to shoot", "{solo} solo and go"],
 	Moment.KICKOUT: ["{pass} hold to kick farther", "{shoot} drive it long"],
 	Moment.PENALTY: ["Aim for a corner", "{shoot} hold and let go"],
+	Moment.KEEPER: ["{tackle} tackle on the white flash", "{pass} call for the ball", "{sprint} dash"],
+	Moment.KEEPER_WAITING: ["{switch_player} hold to speed up", "{pass} call for the ball", "{sprint} dash"],
 	Moment.IN_GOAL: ["Up or down to pick a side", "{tackle} dive"],
 	Moment.OWN_TEAM_BALL: ["{pass} call for the ball", "{sprint} dash"],
 	Moment.OWN_DEFENDING: ["{tackle} tackle on the white flash", "{jockey} hold to stay in front", "{sprint} dash"],

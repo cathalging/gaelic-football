@@ -546,6 +546,14 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   turns white (`is_open`) by the same rule, so the arrow is always true. A one-two has to be run on to
   (`RETURN_AHEAD`), or two players could pass to each other for ever. `PlaceGuide` rings where the team needs them.
 
+- **Goalkeepers.** A person can be one (`"GK"`, last in `PlayerCareerFactory.POSITIONS`, as forms name positions by
+  number). There is one place in goal, so rules help a person's keeper to games: `PlayerDeals.cover_in_goal()`, `_GAMBLE_ON_KEEPER`,
+  `ClubAI._backs_keeper()` and `SquadRules.TRUST_WORTH_KEEPER`. Their tackling is called Saving (`PlayerWords.attribute_name()`), and
+  `kickouts_kept`, `conceded`, `saves` and `clean_sheets` are what is counted. In a match they take every kickout; with
+  `PLACE_KICKER` shooting they come up for the 45s and long frees; and holding `switch_player` hurries play at the far end
+  (`_update_hurry()`), only in a match with one person. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/keeper_career_test_cli.gd`.
+
 Check with `tests/shared_player_career_test_cli.gd` (with `--fixed-fps 60`), `tests/player_career_test_cli.gd` (whole careers, and prints how they went) and
 `godot --headless --fixed-fps 60 --path . -s tests/own_player_test_cli.gd` (screens and matches).
 

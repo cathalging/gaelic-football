@@ -42,7 +42,9 @@ const DOM_CONVERSION_SWING := 0.9
 
 ## What the rest of a player's game adds to their rating, on average, and how much it varies.
 const OTHER_PLAY := {"GK": 1.39, "DEF": 0.43, "MID": 0.45, "FWD": 0.28}
-const OTHER_PLAY_SPREAD := 0.55
+const OTHER_PLAY_SPREAD := 0.55   # a keeper's saves are in there, and only counted afterwards
+## Of the goal attempts that don't go in, the share that the keeper saved rather than went astray.
+const SAVED := 0.6
 
 # ── Attribute weighting (how PlayerData rolls up into team ratings) ───────────────
 ## Position-group weightings. Each produces a 0–100 rating; a missing group defaults
@@ -74,20 +76,24 @@ static func simulate(home: ClubData, away: ClubData, seed: int = 0,
 	var recorder := MatchRecorder.new()
 	var players: Array = [_field(recorder, 0, home), _field(recorder, 1, away)]
 
+	var kept_out: Array[int] = [0, 0]   # goal attempts by each team that didn't go in
+
 	# Interleave both teams' attacks across the match so the event timeline reads in
 	# chronological order. Each loop is one attack per side.
 	var period := MatchEnding.FULL_TIME
 	var attacks := ATTACKS_PER_TEAM
 	var i := 0
 	while i < attacks:
-		_resolve_attack(home, home_str, away_str, i, home_score, recorder, players[0], rng)
-		_resolve_attack(away, away_str, home_str, i, away_score, recorder, players[1], rng)
+		_resolve_attack(home, home_str, away_str, i, home_score, recorder, players[0], kept_out, rng)
+		_resolve_attack(away, away_str, home_str, i, away_score, recorder, players[1], kept_out, rng)
 		i += 1
 		if i == ATTACKS_PER_TEAM \
 				and MatchEnding.next_period(period, _is_level(home_score, away_score), ending) != 0:
 			period = MatchEnding.LAST_PERIOD
 			attacks += ATTACKS_PER_TEAM * MatchEnding.EXTRA_MINUTES / MatchEnding.HALF_MINUTES
 	var report := _report(recorder, home_score, away_score, MatchEnding.minutes_before(period + 1), rng)
+	for team in 2:
+		players[team][0].saves = kept_out[1 - team]
 	var penalties: Array[int] = []
 	if MatchEnding.needs_penalties(_is_level(home_score, away_score), ending):
 		var teams: Array[Array] = [_starters(home), _starters(away)]
@@ -116,7 +122,8 @@ static func _starters(club: ClubData) -> Array:
 ## defending team strengths; `attack_index` stamps the event minute.
 static func _resolve_attack(club: ClubData, att_str: Dictionary,
 		def_str: Dictionary, attack_index: int, score: Dictionary,
-		recorder: MatchRecorder, players: Array[PlayerMatchStats], rng: RandomNumberGenerator) -> void:
+		recorder: MatchRecorder, players: Array[PlayerMatchStats], kept_out: Array[int],
+		rng: RandomNumberGenerator) -> void:
 	# Dominance: the attack/midfield of the team in possession measured against the
 	# opponent's defence/midfield. 0.5 = evenly matched.
 	var att := float(att_str["attack"]) * 0.6 + float(att_str["midfield"]) * 0.4
@@ -139,6 +146,8 @@ static func _resolve_attack(club: ClubData, att_str: Dictionary,
 	if rng.randf() < chance:
 		score["goals" if going_for_goal else "points"] += 2 if going_for_two else 1
 		recorder.scored(shooter, going_for_goal, going_for_two)
+	elif going_for_goal:
+		kept_out[shooter.team] += 1
 
 
 ## Put a club's fifteen in the report.

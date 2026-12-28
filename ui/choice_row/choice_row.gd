@@ -13,8 +13,11 @@ var selected := 0:
 			(get_child(i) as Button).set_pressed_no_signal(i == value)
 
 
-## `small` is for crowded screens.
+## In place of any there are. `small` is for crowded screens.
 func set_options(names: Array[String], small: bool = false) -> void:
+	for old in get_children():
+		remove_child(old)
+		old.queue_free()
 	var group := ButtonGroup.new()
 	for i in names.size():
 		var button := Button.new()

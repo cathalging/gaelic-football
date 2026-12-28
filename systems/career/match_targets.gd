@@ -7,7 +7,7 @@ extends RefCounted
 ## from what players in each position do in simulated matches: about four in five manage the
 ## first, half the second and a quarter the third.
 
-enum Kind { NONE = -1, SCORE, ASSISTS, WIN_BALL, CATCHES, PASSES }
+enum Kind { NONE = -1, SCORE, ASSISTS, WIN_BALL, CATCHES, PASSES, SAVES, KICKOUTS, LET_IN }
 enum Level { SAFE, ASKED, BOLD }
 
 const LEVEL_NAMES: Array[String] = ["Play it safe", "As asked", "Aim higher"]
@@ -23,6 +23,7 @@ const _ASKS: Dictionary[String, Array] = {
 	"DEF": [[Kind.WIN_BALL, [2, 4, 6]], [Kind.PASSES, [6, 9, 12]], [Kind.WIN_BALL, [2, 4, 6]]],
 	"MID": [[Kind.ASSISTS, [1, 2, 3]], [Kind.PASSES, [12, 15, 19]], [Kind.WIN_BALL, [3, 5, 7]]],
 	"FWD": [[Kind.SCORE, [1, 3, 5]], [Kind.PASSES, [1, 3, 5]], [Kind.SCORE, [1, 3, 5]]],
+	"GK": [[Kind.SAVES, [2, 4, 5]], [Kind.KICKOUTS, [8, 11, 13]], [Kind.LET_IN, [3, 2, 1]]],
 }
 ## Kind → one of it, and several.
 const _TEXTS: Dictionary[Kind, Array] = {
@@ -31,6 +32,9 @@ const _TEXTS: Dictionary[Kind, Array] = {
 	Kind.WIN_BALL: ["Win the ball once", "Win the ball %d times"],
 	Kind.CATCHES: ["Win a high ball", "Win %d high balls"],
 	Kind.PASSES: ["Find a team-mate once", "Find a team-mate %d times"],
+	Kind.SAVES: ["Make a save", "Make %d saves"],
+	Kind.KICKOUTS: ["Keep a kickout", "Keep %d kickouts"],
+	Kind.LET_IN: ["Let in no more than one goal", "Let in no more than %d goals"],
 }
 const _UNITS: Dictionary[Kind, Array] = {
 	Kind.SCORE: ["point", "points"],
@@ -38,12 +42,16 @@ const _UNITS: Dictionary[Kind, Array] = {
 	Kind.WIN_BALL: ["ball won", "balls won"],
 	Kind.CATCHES: ["high ball won", "high balls won"],
 	Kind.PASSES: ["pass found a team-mate", "passes found a team-mate"],
+	Kind.SAVES: ["save", "saves"],
+	Kind.KICKOUTS: ["kickout kept", "kickouts kept"],
+	Kind.LET_IN: ["goal let in", "goals let in"],
 }
 ## What counts, where the words above don't say.
 const _HELP: Dictionary[Kind, String] = {
 	Kind.WIN_BALL: "Tackles, blocks, passes cut out and high balls won all count.",
 	Kind.CATCHES: "Catches and punches both count.",
 	Kind.PASSES: "Hand passes and kick passes both count.",
+	Kind.KICKOUTS: "It counts when one of your own team gets the ball first.",
 }
 
 const _TRUST_MET: Array[float] = [1.5, 3.5, 7.0]
@@ -93,7 +101,27 @@ static func done(what: Kind, stats: PlayerMatchStats) -> int:
 		Kind.WIN_BALL: return stats.tackles + stats.interceptions + stats.catches
 		Kind.CATCHES:  return stats.catches
 		Kind.PASSES:   return stats.passes_completed
+		Kind.SAVES:    return stats.saves
+		Kind.KICKOUTS: return stats.kickouts_kept
+		Kind.LET_IN:   return stats.conceded
 	return 0
+
+
+## Whether `did` is what was wanted. LET_IN is the one to stay under, so it is only sure at the end.
+static func is_met(what: Kind, wanted: int, did: int) -> bool:
+	return did <= wanted if what == Kind.LET_IN else did >= wanted
+
+
+## How it is going during a match.
+static func progress(what: Kind, wanted: int, did: int) -> String:
+	if what == Kind.LET_IN and did > wanted:
+		return "missed, %d let in" % did
+	return "done!" if is_won(what, wanted, did) else "%d so far" % did
+
+
+## Whether it is met already, whatever happens in the rest of the match.
+static func is_won(what: Kind, wanted: int, did: int) -> bool:
+	return what != Kind.LET_IN and is_met(what, wanted, did)
 
 
 ## After the match: what the manager makes of it. Returns a line about it, or "".
@@ -102,14 +130,16 @@ static func judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGene
 	if what == Kind.NONE or stats == null:
 		return ""
 	# An instant result has only scores, so nothing else can be held for or against anyone.
-	if what != Kind.SCORE and stats.passes == 0:
+	if what not in [Kind.SCORE, Kind.LET_IN] and stats.passes == 0:
 		return ""
 	var p := career.controlled_player
 	var life := career.player_life
 	var level := life.aim
 	var wanted := amount(career, level)
 	var did := done(what, stats)
-	if did >= wanted:
+	if what == Kind.LET_IN and stats.minutes < _FAIR_CHANCE:
+		return ""
+	if is_met(what, wanted, did):
 		life.targets_met += 1
 		p.trust = clampi(p.trust + PlayerLife.roll(_TRUST_MET[level], rng), 0, 100)
 		p.form = mini(p.form + _FORM_MET[level], 100)
@@ -119,7 +149,8 @@ static func judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGene
 	if stats.minutes < _FAIR_CHANCE:
 		return ""
 	p.trust = clampi(p.trust + PlayerLife.roll(_TRUST_MISSED[level], rng), 0, 100)
-	return "Target missed: %d of %d %s." % [did, wanted, _UNITS[what][int(wanted != 1)]]
+	return "Target missed: %d %s." % [did, _UNITS[what][int(did != 1)]] if what == Kind.LET_IN \
+			else "Target missed: %d of %d %s." % [did, wanted, _UNITS[what][int(wanted != 1)]]
 
 
 static func _row(career: Career) -> Array:
