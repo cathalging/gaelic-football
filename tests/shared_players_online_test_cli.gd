@@ -298,7 +298,7 @@ func _connect_to_host() -> Node:
 	current_scene.get_node("%JoinFriend").pressed.emit()
 	await _frames(1)
 	var view: Node = current_scene.get_node("%JoinView")
-	view.get_node("%Address").text = "127.0.0.1:%d" % _port
+	view.get_node("%Address").text = _address()
 	view.get_node("%Code").text = _read_note("code")
 	view.get_node("%Connect").pressed.emit()
 	return view

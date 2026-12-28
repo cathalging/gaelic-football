@@ -1,29 +1,12 @@
 extends Control
 ## Tutorial / "How to Play" screen — a read-only reference reached from the main
-## menu. Two tabs: a Controls grid (keyboard + controller for every named input
-## action) and a Mechanics rundown explaining the systems behind those controls
+## menu. Two tabs: every control (ControlsPage) and a Mechanics rundown explaining the systems behind those controls
 ## (tackling, shooting, carrying, etc.).
 ##
-## The content is built in _ready() rather than baked into the .tscn so
+## The rundown is built in _ready() rather than baked into the .tscn so
 ## the strings stay readable and edit-friendly here, next to the source of truth
 ## (the input map and match-feel notes in CLAUDE.md). This screen owns no state;
 ## it backs out to the menu on the "pause"/"ui_cancel" action or the Back button.
-
-## One control row: action name, keyboard binding, controller binding, and notes.
-const CONTROLS := [
-	["Move", "WASD", "Left stick / D-pad", "Run your player around the pitch."],
-	["Pass", "Left click", "A button", "Tap for a hand pass. Hold for a kick pass: the longer you hold, the farther it goes."],
-	["Shoot", "Right click", "B button", "Hold and let go to kick for a point. The longer you hold, the more power."],
-	["Go for goal", "Space", "Right bumper", "With the ball: hold and let go to drive a low shot at the net."],
-	["Sprint", "Shift", "Right trigger", "A dash burst. You can always dash, but it is weaker when the stamina bar at your player's feet has no green block."],
-	["Hop / solo", "C", "X button", "Play the ball back to yourself and start your four steps again. It takes turns: a hop, then a solo, which slows you for a moment."],
-	["Tackle", "F", "Right bumper", "Get close to the carrier, wait for the ring on them to fill, and press when they flash white."],
-	["Catch / punch", "F / left click", "Right bumper / A", "Under a high ball: press once while the ring closing on your player is white. Tackle catches it, pass punches it away."],
-	["Jockey", "E (hold)", "Left trigger (hold)", "Defender only. Shadow the carrier at contain speed, staying square to set up a tackle."],
-	["Switch player", "Q", "Left bumper", "On defence, take control of the player nearest the ball. With the ball, send the teammate you are aiming at on a run."],
-	["Pause", "Esc", "Start", "Pause the match / back out of menus."],
-	["Aim", "Mouse position", "Player's facing", "No button — passes and shots go where you aim. Mouse aims at the cursor; gamepad aims where the player faces."],
-]
 
 ## Each entry is a [heading, body] pair rendered as one block in the Mechanics tab.
 const MECHANICS := [
@@ -86,12 +69,11 @@ const MECHANICS := [
 ]
 
 
-const HIGHLIGHT := Color8(255, 200, 60)   # the pixel font has no bold, so it is gold
+const HIGHLIGHT := ControlNames.COLOUR   # the pixel font has no bold, so it is gold
 const SCROLL_SPEED := 900.0   # px/s while up or down is held
 
 
 func _ready() -> void:
-	_build_controls()
 	%MechanicsText.text = _build_mechanics_bbcode()
 	%BackButton.grab_focus()
 
@@ -120,27 +102,6 @@ func _on_back_pressed() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		GameManager.return_to_main_menu()
-
-
-## Fill the Controls tab with four columns: action, key, controller button and notes.
-func _build_controls() -> void:
-	for heading: String in ["Action", "Keyboard", "Controller", "What it does"]:
-		_add_cell(heading, true)
-	for row: Array in CONTROLS:
-		for i in row.size():
-			_add_cell(row[i], i == 0)
-
-
-func _add_cell(text: String, highlighted: bool) -> void:
-	var label := Label.new()
-	label.text = text
-	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	if highlighted:
-		label.add_theme_color_override("font_color", HIGHLIGHT)
-	if %ControlsGrid.get_child_count() % 4 == 3:
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	%ControlsGrid.add_child(label)
 
 
 ## Render the mechanics as headed paragraphs separated by blank lines.

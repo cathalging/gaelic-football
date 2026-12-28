@@ -224,14 +224,17 @@ network that is all it takes. From another house, something has to let the conne
 
 | Way | Cost | What it takes | Drawbacks |
 |---|---|---|---|
+| A tunnel such as playit.gg | Free: custom UDP, up to four ports | The host runs its app and makes a UDP tunnel to port 24642; friends type the tunnel's name and port | Everything goes through the service's computers, which adds some delay |
 | A private network app such as Tailscale | Free for up to six people | Each friend installs it and signs in; the host's address in it starts with 100 | Nothing to build, but everyone needs the app |
 | Port forwarding on the host's router | Free | Send UDP port 24642 to the host's computer, and give friends the public address | Fiddly, and impossible where the broadband provider shares one address between homes |
 | The game asks the router itself (UPnP, built in to Godot) | Free | A small addition | Many routers have it off, and the same limit as above |
 | Steam | A fee to put the game on Steam | A Steam build and an add-on; friends invite each other | Only worth it if the game is going on Steam |
 | A small relay server of our own | Monthly rent | Writing and looking after it | Something to keep running and pay for |
 
-Recommended: a private network app now, and Steam if the game is ever released there. The connection is
-not encrypted by the game, which is one more reason to prefer the first over an open port.
+Cathal chose the tunnel on 2026-12-28, as friends have nothing to set up. The host's steps are in
+`tools/package/READ-ME.txt`. It has been tested only with a stand-in for the tunnel (`tests/udp_tunnel.gd`).
+Steam is still the best if the game is ever released there. The connection is
+not encrypted by the game, so anybody carrying it could read it.
 
 **Live matches between computers.** A match on its own is built (Quick Play, *Friend's Computer*), with the delay
 hidden, and so are managers' meetings in shared careers. How it works is in CLAUDE.md. It has been tried with two copies of

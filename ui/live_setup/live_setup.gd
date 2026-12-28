@@ -139,7 +139,7 @@ func _refresh() -> void:
 		var addresses := CareerLink.own_addresses()
 		%Invite.text = "Friends choose Quick Play, then Friend's Computer.\nAddress %s   Code %s" % [
 				" or ".join(addresses.slice(0, 2)) if not addresses.is_empty() else "unknown", session.code]
-		%Status.text = "They need to be on the same network, or reach yours. Windows may ask to let the game through its firewall." \
+		%Status.text = "Friends in another house need a tunnel to your PC, which the READ ME explains. Windows may ask to let the game through its firewall." \
 				if session.people.size() == 1 else ""
 	else:
 		%Status.text = "The host starts the match."

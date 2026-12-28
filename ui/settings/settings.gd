@@ -17,6 +17,8 @@ func _ready() -> void:
 	_settings = GameManager.settings
 	%Difficulty.options  = PackedStringArray(Difficulty.NAMES)
 	%Difficulty.selected = _settings.difficulty
+	%ControlBar.options  = PackedStringArray(["Off", "On"])
+	%ControlBar.selected = 1 if _settings.control_bar else 0
 	_show_display()
 	for bus in _volume_rows:
 		_setup_volume(bus, _volume_rows[bus])
@@ -55,6 +57,8 @@ func _describe(row: SettingRow) -> void:
 	if row == %Difficulty:
 		text = Difficulty.DESCRIPTIONS[row.selected] \
 				+ "\nIt changes how AI players on both teams react, never their speed, skill or luck."
+	elif row == %ControlBar:
+		text = "A line at the bottom of a match with what you can press at that moment.\nEvery control is in the match menu too, under Controls."
 	elif row == %Screen or row == %WindowSize:
 		if not GameSettings.can_change_window():
 			text = LOCKED_NOTE
@@ -67,6 +71,11 @@ func _on_difficulty_changed(index: int) -> void:
 	_settings.difficulty = index as Difficulty.Level
 	_settings.save()
 	_describe(%Difficulty)
+
+
+func _on_control_bar_changed(index: int) -> void:
+	_settings.control_bar = index == 1
+	_settings.save()
 
 
 func _on_screen_changed(index: int) -> void:

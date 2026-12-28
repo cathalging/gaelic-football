@@ -1,5 +1,13 @@
 # Controls
 
+## Looking them up in the game
+
+- **First Match**, on the main menu, is a match on Easy that stops the first time each control is of use, says how it
+  works, and carries on when you press it.
+- **Along the bottom of a match** is a line with what you can press at that moment, for the device you are
+  using. Turn it off with **Control reminders** in Settings. It isn't shown when several people share a computer.
+- **Esc / Start** in a match, then **Controls**, lists every control.
+
 ## Match
 
 | Action       | Keyboard          | Controller                  | Notes                                        |
@@ -274,7 +282,8 @@ One person presses **Host** and tells the others the address and code shown. The
 menu (**Esc / Start**) stops the match for everybody. If somebody leaves, the computer plays on for them; if the
 host leaves, it is over. It uses UDP port 24642, which Windows may ask the host to allow.
 
-Between two houses, see "Playing over the internet" in `docs/career-design.md`.
+Between two houses, the host makes a free tunnel with playit.gg, and the others type its name and number as the address.
+The steps are in `tools/package/READ-ME.txt`.
 
 ---
 

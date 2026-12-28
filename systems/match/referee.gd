@@ -34,7 +34,7 @@ const SCORE_MARGIN := 4.0   # px past a post's centre that still counts: the dra
 # ≥ perfect) → ball knocked loose; otherwise a failed tackle, which is occasionally a
 # foul (a little more often from behind). The defender's tackling attribute scales the
 # success bands at the call site. A person's tackle is timed instead (see TackleRules).
-const AI_TACKLE_CHANCE  := 0.05   # per-frame chance an in-range defender commits
+const AI_TACKLE_CHANCE  := 0.02   # per-frame chance an in-range defender commits
 const AI_PERFECT_CHANCE := 0.30   # roll < this               → clean steal
 const AI_SUCCESS_CHANCE := 0.65   # roll < this (and ≥ above) → knock loose; else fail
 const AI_FOUL_FRONT     := 0.06   # chance a failed front/side tackle is a foul

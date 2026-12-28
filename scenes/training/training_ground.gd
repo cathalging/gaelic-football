@@ -411,6 +411,11 @@ func _leave() -> void:
 
 # ── What happens in the match ─────────────────────────────────────────────────
 
+## The panel says what to press.
+func _update_control_bar(_delta: float) -> void:
+	pass
+
+
 func _setup_wind() -> void:
 	_ball.wind = Vector2.ZERO
 

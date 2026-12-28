@@ -14,6 +14,8 @@ const WINDOW_SIZES: Array[Vector2i] = [
 const BUSES: Array[StringName] = [&"Master", &"Effects", &"Crowd"]
 
 var difficulty := Difficulty.Level.NORMAL
+## Show what can be pressed along the bottom of a match (see ControlBar).
+var control_bar := true
 var fullscreen := false
 var window_size := DEFAULT_WINDOW
 var volumes: Dictionary[StringName, float] = {&"Master": 1.0, &"Effects": 1.0, &"Crowd": 1.0}
@@ -31,6 +33,7 @@ static func load_saved(path: String = PATH) -> GameSettings:
 		return s
 	# Saved by name, so adding a level later doesn't change what a player chose.
 	s.difficulty = Difficulty.Level.get(file.get_value("match", "difficulty", ""), Difficulty.Level.NORMAL)
+	s.control_bar = file.get_value("match", "control_bar", true) != false
 	s.fullscreen = file.get_value("display", "fullscreen", false) == true
 	var saved_size: Variant = file.get_value("display", "window_size", DEFAULT_WINDOW)
 	if saved_size is Vector2i and saved_size in WINDOW_SIZES:
@@ -47,6 +50,7 @@ static func load_saved(path: String = PATH) -> GameSettings:
 func save(path: String = PATH) -> void:
 	var file := ConfigFile.new()
 	file.set_value("match", "difficulty", Difficulty.Level.find_key(difficulty))
+	file.set_value("match", "control_bar", control_bar)
 	file.set_value("display", "fullscreen", fullscreen)
 	file.set_value("display", "window_size", window_size)
 	for bus in BUSES:

@@ -70,7 +70,7 @@ const AI_WINDUP_TIME := 0.45
 ## An AI on the ball breaks a person's tackle with a dash, about this long after they flash
 ## white, so a press has to beat it. Difficulty scales it. It costs them a full dash, so
 ## staying with them pays off.
-const AI_BREAK_TIME   := 0.18
+const AI_BREAK_TIME   := 0.13
 const AI_BREAK_SPREAD := 0.3    # share of that it varies by, either way
 
 
