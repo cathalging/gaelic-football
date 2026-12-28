@@ -54,8 +54,18 @@ func _run() -> void:
 		var squad: Array[PlayerData] = _careers.active_career.managed_club.squad
 		for i in 10:
 			squad[i].season_start_rating = SquadRules.natural_rating(squad[i]) + (3 if i < 5 else -3)
+		var form := ManagerForm.new()
+		form.manager_name = "Aoife Fitzmaurice"
+		form.home = Bainisteoir.homes()[0]
+		form.background = Bainisteoir.BACKGROUNDS.keys()[0]
+		_careers.set_profile(form)
+		_careers.active_career.managers[0].profile.points = 12
 		_careers.team_changed.emit()
 		await _check_hub(world)
+		current_scene.get_node("%OverviewPanel/%Aim").text = "The board's target: " \
+				+ CountyBoard._AIMS[CountyBoard.Reached.TAILTEANN_LAST_EIGHT]
+		await _check_screen("%s, a long target" % world)
+		await _check_every_role(world)
 	await _check_match()
 	_game.start_player_career()
 	await _check_screen("player start")
@@ -97,6 +107,22 @@ func _check_hub(label: String) -> void:
 	await _press(KEY_ESCAPE)
 	_check("%s: Esc goes to the front page first" % label, current_scene == hub
 			and (hub._panels.values()[0] as Control).visible and root.gui_get_focus_owner() != null)
+
+
+## A player's place and what a role does are written beside the pitch, and mustn't push it off the screen.
+func _check_every_role(label: String) -> void:
+	var editor: Node = current_scene.get_node("%TacticsPanel")
+	current_scene.get_node("%TacticsButton").pressed.emit()
+	editor._open(0)
+	var widest := 0.0
+	for preset: Button in editor.get_node("%Presets").get_children():
+		preset.pressed.emit()
+		for i in range(1, 15):
+			editor._on_board_picked(i)
+			editor._on_duty_changed(0 if i % 2 == 0 else 2)
+			await _frames(2)
+			widest = maxf(widest, (current_scene.get_node("%Margin") as Control).get_combined_minimum_size().x)
+	_check("%s, every role fits beside the pitch (%d)" % [label, widest], widest <= root.size.x)
 
 
 ## The menu over a watched match.

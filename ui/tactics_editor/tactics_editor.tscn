@@ -57,7 +57,7 @@ theme_type_variation = &"SmallLabel"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 24
+theme_override_constants/separation = 16
 
 [node name="BoardSide" type="VBoxContainer" parent="BoardPage"]
 layout_mode = 2
@@ -74,7 +74,7 @@ size_flags_vertical = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 112)
 layout_mode = 2
-theme_override_constants/separation = 28
+theme_override_constants/separation = 16
 
 [node name="ShapeEffects" type="VBoxContainer" parent="BoardPage/BoardSide/Tests"]
 unique_name_in_owner = true
@@ -82,7 +82,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 script = ExtResource("effects")
-heading = "This formation in test matches:"
+heading = "The formation in tests:"
 most = 3
 side_by_side = false
 
@@ -92,7 +92,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 script = ExtResource("effects")
-heading = "This role, given to the whole line:"
+heading = "The whole line in this role:"
 most = 3
 side_by_side = false
 
@@ -123,11 +123,13 @@ theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
 [node name="Player" type="Label" parent="BoardPage/Side/FormationSide"]
+autowrap_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 
 [node name="PlaceName" type="Label" parent="BoardPage/Side/FormationSide"]
+autowrap_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 
