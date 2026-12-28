@@ -68,6 +68,7 @@ func _run() -> void:
 				+ CountyBoard._AIMS[CountyBoard.Reached.TAILTEANN_LAST_EIGHT]
 		await _check_screen("%s, a long target" % world)
 		await _check_every_role(world)
+		await _check_every_player(world)
 	await _check_match()
 	_game.start_player_career()
 	await _check_screen("player start")
@@ -126,6 +127,33 @@ func _check_every_role(label: String) -> void:
 			await _frames(2)
 			widest = maxf(widest, (current_scene.get_node("%Margin") as Control).get_combined_minimum_size().x)
 	_check("%s, every role fits beside the pitch (%d)" % [label, widest], widest <= root.size.x)
+
+
+## What there is to say of a player differs, and most of all is said of one who is hurt and has played.
+func _check_every_player(label: String) -> void:
+	var career: Career = _careers.active_career
+	var panel: Node = current_scene.get_node("%PlayersPanel")
+	current_scene.get_node("%PlayersButton").pressed.emit()
+	var margin := current_scene.get_node("%Margin") as Control
+	var most := Vector2.ZERO
+	for p in career.managed_club.squad:
+		var numbers := PlayerSeasonStats.new()
+		numbers.season = career.season
+		numbers.appearances = 12
+		numbers.goals = 3
+		numbers.points = 30
+		numbers.two_pointers = 4
+		p.seasons.append(numbers)
+		p.injury_weeks = 3
+		p.injury = "a torn hamstring"
+		panel.show_list()
+		panel._on_player_selected(p.id)
+		await _frames(2)
+		most = most.max(margin.get_combined_minimum_size())
+		panel._on_open_pressed()
+		await _frames(2)
+		most = most.max(margin.get_combined_minimum_size())
+	_check("%s, every player fits on their page (%s)" % [label, most], most.x <= root.size.x and most.y <= root.size.y)
 
 
 ## The menu over a watched match.
