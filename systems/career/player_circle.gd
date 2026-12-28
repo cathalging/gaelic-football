@@ -41,6 +41,8 @@ static func is_close(career: Career) -> bool:
 ## How the season has gone between them.
 static func rivalry_text(career: Career) -> String:
 	var life := career.player_life
+	if career.controlled_player.position == "GK":
+		return "Only one of you can be in goal."
 	if life.rival_lost + life.rival_won == 0:
 		return "You haven't both played in a match yet this season."
 	return "In matches you both played, you did better %d to %d." % [life.rival_won, life.rival_lost] \
@@ -60,8 +62,10 @@ static func settle(career: Career) -> void:
 	var life := career.player_life
 	if friend(career) == null:
 		var me := career.controlled_player
+		# A club may have only one other goalkeeper, who has to be free to be the rival.
 		life.friend_id = _nearest(career, func(p: PlayerData) -> int:
-			return absi(p.age - me.age) * 100 + p.id % 100 if p.id != life.rival_id else -1)
+			return absi(p.age - me.age) * 100 + p.id % 100 \
+					if p.id != life.rival_id and not (me.position == "GK" and p.position == "GK") else -1)
 		life.friendship = _START_FRIENDSHIP
 	if rival(career) == null:
 		_find_rival(career)
