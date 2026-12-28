@@ -56,6 +56,11 @@ unique_name_in_owner = true
 layout_mode = 2
 title = "Control reminders"
 
+[node name="CareerTips" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Career tips"
+
 [node name="DisplayHeading" type="Label" parent="Center/Page/Panel/Rows"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
@@ -111,6 +116,7 @@ text = "Back"
 
 [connection signal="changed" from="Center/Page/Panel/Rows/Difficulty" to="." method="_on_difficulty_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/ControlBar" to="." method="_on_control_bar_changed"]
+[connection signal="changed" from="Center/Page/Panel/Rows/CareerTips" to="." method="_on_career_tips_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/Screen" to="." method="_on_screen_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/WindowSize" to="." method="_on_window_size_changed"]
 [connection signal="pressed" from="Center/Page/BackButton" to="." method="_on_back_pressed"]

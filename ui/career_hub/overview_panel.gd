@@ -21,8 +21,41 @@ const LONGEST_TITLE := 14
 const TIRED := 80
 ## As many as fit on two lines.
 const MOST_JOBS := 4
+## Beside the guide to the first weeks there is only room for one line.
+const JOBS_BESIDE_GUIDE := 2
 
 var _is_waiting := false
+
+
+func _ready() -> void:
+	%WeekGuide.page_picked.connect(job_picked.emit)
+	for button: Button in %Play.get_parent().get_children():
+		button.focus_entered.connect(_explain.bind(button))
+		button.mouse_entered.connect(_explain.bind(button))
+
+
+## What to tell somebody new this week, or null. Call before show_career().
+func show_guide(week: CareerGuide.Week) -> void:
+	%WeekGuide.show_week(week)
+
+
+## Say what a button would do while it is pointed at or has the focus.
+func _explain(button: Button) -> void:
+	%ActionHelp.text = _action_text(button)
+
+
+## One line about each way to go on.
+func _action_text(button: Button) -> String:
+	match str(button.name) if button != null else "":
+		"Play": return "You control the team. Pause for tactics and substitutes."
+		"Watch": return "The computer plays it. Speed it up, or pause to change things."
+		"Skip": return "Straight to next season, past the rest of the autumn."
+		"Simulate":
+			if _is_waiting or %Simulate.text == "Finish my week":
+				return ""
+			return "The result at once, using your line-up and tactics." if %Play.visible \
+					else "The week goes by, with everybody else's matches."
+	return ""
 
 
 ## `can_kick_off` = the match can be played or watched now. `is_opponent_here` = if the other side
@@ -74,7 +107,10 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 			results.erase(f)
 			results.push_front(f)
 	%ResultList.show_fixtures(results, club)
+	%ResultList.visible = not %WeekGuide.visible
+	%ResultsHeading.visible = %ResultList.visible or last_round >= 1
 	_show_jobs(career)
+	_explain(_first_action())
 	%Aim.visible = club.county_id == 0 and not ClubChampionship.is_on(career)
 	%Aim.text = "The board's target: %s" % (CountyBoard.championship_aim_text(club) if club.is_county \
 			and career.current_round > LeagueRules.league_rounds(career) + 1 else Finance.aim_text(club).to_lower())
@@ -119,7 +155,8 @@ func _jobs(career: Career) -> Array[Array]:
 		out.append(["BainisteoirButton", "Improve a skill"])
 	if club.county_id == 0 and (club.staff.is_empty() or club.is_county and Backroom.levels_used(club) < Backroom.levels_allowed(club)):
 		out.append(["BackroomButton", "Hire some help"])
-	return out.slice(0, MOST_JOBS)
+	out = out.filter(func(job: Array) -> bool: return not %WeekGuide.opens(job[0]))
+	return out.slice(0, JOBS_BESIDE_GUIDE if %WeekGuide.visible else MOST_JOBS)
 
 
 ## The last round, and how the managed club did in it.
@@ -140,10 +177,14 @@ func _results_heading(career: Career, last_round: int) -> String:
 
 ## The button a controller should start on.
 func focus_first() -> void:
+	_first_action().grab_focus()
+
+
+func _first_action() -> Button:
 	for button: Button in [%Play, %NextSeason, %Simulate, %Jobs]:
 		if button.visible:
-			button.grab_focus()
-			return
+			return button
+	return %Simulate
 
 
 ## This manager has finished, and others haven't.

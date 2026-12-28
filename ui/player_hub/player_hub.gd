@@ -52,6 +52,8 @@ func _ready() -> void:
 	%MatchSeats.cancelled.connect(_on_seats_cancelled)
 	CareerManager.invite_changed.connect(_show_invite)
 	%InvitePanel.answered.connect(_on_invite_answered)
+	%HomePanel.page_picked.connect(func(button_name: String) -> void:
+		(get_node("%" + button_name) as Button).pressed.emit())
 	%InboxButton.pressed.connect(%InboxPanel.open_latest)
 	%InboxPanel.answered.connect(CareerManager.answer_message)
 	%InboxPanel.message_read.connect(_on_message_read)
@@ -66,6 +68,8 @@ func _ready() -> void:
 	%MePanel.leave_requested.connect(func(wants_to: bool) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.ASK_TO_LEAVE, [int(wants_to)]))
 	%MePanel.retire_requested.connect(_on_retire_requested)
+	%HomePanel/%WeekGuide.turned_off.connect(_on_tips_turned_off)
+	%PageTip.shown_changed.connect(_on_tip_shown)
 	CareerManager.resume_background()
 	_refresh()
 	if CareerManager.is_closing_round():
@@ -106,6 +110,7 @@ func _refresh() -> void:
 			Calendar.date_text(career, career.current_day), career.season]
 	if not CareerManager.can_save:
 		%Season.text = NOT_SAVED
+	_show_guide()
 	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
 			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
 				return not m.is_ready and m != career.managers[career.seat]),
@@ -158,6 +163,25 @@ func _open(button: Button) -> void:
 	for other in _panels:
 		other.button_pressed = other == button
 		_panels[other].visible = other == button
+	var is_front := button == %HomeButton
+	%PageTip.open_page(CareerManager.active_career, button.name, GameManager.settings, not is_front)
+	if is_front:
+		_show_guide()
+
+
+## A tip about the page needs the whole line, but not over a warning.
+func _on_tip_shown(is_shown: bool) -> void:
+	%PlayerName.visible = not is_shown
+	%Season.visible = not is_shown or not CareerManager.can_save
+
+
+## What is worth a look this week, for somebody new to careers.
+func _show_guide() -> void:
+	var settings := GameManager.settings
+	var career := CareerManager.active_career
+	var is_over := career.managers[career.seat].is_ready or PlayerLife.is_over(career)
+	%HomePanel.show_guide(CareerGuide.week(career, settings.seen_pages)
+			if settings.career_tips and not is_over else null)
 
 
 func _go_home() -> void:
@@ -191,6 +215,7 @@ func _show_working() -> void:
 	for button in _panels:
 		button.disabled = true
 		_panels[button].visible = false
+	%PageTip.close()
 	%Working.visible = true
 
 
@@ -293,6 +318,12 @@ func _on_offers_requested() -> void:
 		if m.kind == Inbox.OUT_OF_CONTRACT and Inbox.can_answer(m):
 			%InboxPanel.open_message(m.id)
 			return
+
+
+func _on_tips_turned_off() -> void:
+	GameManager.settings.set_career_tips(false)
+	_show_guide()
+	%HomePanel.focus_first()
 
 
 func _on_menu_pressed() -> void:
