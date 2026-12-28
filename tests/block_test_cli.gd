@@ -16,9 +16,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_rng.seed = 1
 	_check_rules()
 	_check_simulated()
 	var config := MatchConfig.new()
+	config.match_seed = 1
 	var seat := MatchPlayerSlot.new()
 	seat.team = 0
 	seat.is_keyboard = false
@@ -118,7 +120,7 @@ func _check_ai_blocks() -> void:
 	_match._assign(_match._slots[0], shooter)
 	var went := 0
 	var blocked := 0
-	for i in 60:
+	for i in 120:
 		var spot := Vector2(shooter._goal_centre.x * 0.8, -70.0 + (i % 10) * 15.0)
 		_stage(shooter, spot)
 		var before := blocker.stats.interceptions
@@ -152,8 +154,8 @@ func _check_ai_blocks() -> void:
 				break
 		went += int(has_gone)
 		blocked += mini(blocker.stats.interceptions - before, 1)
-	_check("AI players go for some blocks (%d of 60) and time some of them (%d)" % [went, blocked],
-			went >= 15 and went <= 50 and blocked >= 4 and blocked < went)
+	_check("AI players go for some blocks (%d of 120) and time some of them (%d)" % [went, blocked],
+			went >= 30 and went <= 100 and blocked >= 8 and blocked < went)
 
 
 ## A person who switches corners late scores more than one who aims at the same one all along.
