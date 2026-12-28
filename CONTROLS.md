@@ -229,6 +229,23 @@ AI players have to fill a slower ring to tackle you, so turning your back shield
 When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
 them. **Dash** in that half second and you break the tackle. Passing or shooting in time works too.
 
+### Blocking a kick
+Standing in front of a kick doesn't stop it. When an AI player within about 7 m of you draws the leg
+back and you are in front of them, a ring closes on **your player**. Press **Tackle** once when it turns
+**white** and your arms are up as the ball is struck.
+
+- White starts 0.3 s before the kick, which is how long the arms stay up.
+- Too early or too late and you are off balance for about half a second.
+- Low shots are the easiest to block. A shot for a point climbs over your hands unless you are close.
+- If the carrier is flashing white too, **Tackle** is a tackle.
+- Against a person there is no ring: read them.
+- AI players try to block your kicks. If one goes too early, hold on and then shoot past them.
+
+### Beating the keeper
+Keepers shade across to where you are aiming a shot at goal, about a third of a second behind you. Aim
+at one corner and switch late to the other. They dive at full stretch, hold what is near them, turn
+shots near the post round it for a 45, and spill the rest in front of goal, so follow your shot in.
+
 ### Cutting out passes
 Get in the way of a hand pass or a low kick (up to about 25 m) and you cut it out. There is no
 button: the ball is yours if it comes to you, and you knock it down if it is at the edge of your

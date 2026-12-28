@@ -40,6 +40,7 @@ var skid_time := 0.0
 ## Where the ball was last struck from, and how long it has been in the air since (see PassCut).
 var struck_from := Vector2.ZERO
 var air_time := 0.0
+var is_kicked := false    # by foot, not by hand
 var _flight_peak := 0.0   # how high this flight goes
 
 ## Play is stopped and nobody may gather or strike the ball. Set by match_scene when the
@@ -128,7 +129,7 @@ func _physics_process(delta: float) -> void:
 	# Collision is only active for a loose ball on the ground (FREE). While CARRIED
 	# the shape would depenetrate the carrier and launch them; while FLYING the
 	# ball is in the air and must pass *over* players — otherwise shots and passes
-	# get "blocked" by bodies they should be sailing above.
+	# get stopped by bodies they should be sailing past (see BlockRules).
 	$CollisionShape2D.disabled = ball_state != State.FREE
 	skid_time = maxf(0.0, skid_time - delta)
 	match ball_state:
@@ -233,6 +234,7 @@ func release_hand_pass(direction: Vector2, power: float = 1.0, receiver: Node2D 
 	velocity       = launch["velocity"]
 	height         = launch["height"]
 	vertical_speed = launch["vertical_speed"]
+	is_kicked       = false
 	is_goal_attempt = false
 	curl         = Vector2.ZERO
 	shooter      = null     # a pass is not a shot — it can't register a score
@@ -258,7 +260,7 @@ func release_kick_pass(direction: Vector2, power: float, receiver: Node2D = null
 
 ## Charged kick. power 0..1. is_goal drives the scoring branch in match_scene.
 ## A point attempt is lofted so it clears the bar; a goal attempt is driven in
-## low and hard, so a defender standing in front can block it (see match_scene).
+## low and hard, so it is the easiest kick to block (see BlockRules).
 ## `bend` curls it (see ShotRules.curl).
 func release_kick(direction: Vector2, power: float, is_goal: bool, bend := 0.0) -> void:
 	# A first-time strike has no carrier, only a shooter.
@@ -269,7 +271,7 @@ func release_kick(direction: Vector2, power: float, is_goal: bool, bend := 0.0) 
 	_begin_flight()
 	is_goal_attempt = is_goal
 	intended_receiver = null
-	# A goal attempt stays low (blockable); a point is lofted to clear the bar. Both
+	# A goal attempt stays low; a point is lofted to clear the bar. Both
 	# launch profiles live in BallPhysics so the sim resolves shots the same way.
 	var launch := ShotRules.launch(global_position, direction, power, is_goal, bend)
 	curl           = launch["curl"]
@@ -289,6 +291,22 @@ func deflect(by_team: int) -> void:
 	intended_receiver = null
 
 
+## Outcome: an opponent charged down the kick.
+func charge_down(by_team: int, spill: Vector2) -> void:
+	velocity        = spill
+	curl            = Vector2.ZERO
+	is_goal_attempt = false
+	shooter         = null
+	is_two          = false
+	is_45           = false
+	intended_receiver = null
+	last_touch_team = by_team
+	ball_state      = State.FREE
+	height          = 0.0
+	vertical_speed  = 0.0
+	skid_time       = BlockRules.SKID_TIME
+
+
 ## True while a pass that can be cut out is in the air: one too low to be a HighBall.
 func is_flat_pass() -> bool:
 	return ball_state == State.FLYING and shooter == null and not is_goal_attempt and not dead and kickout_team == -1 \
@@ -298,6 +316,7 @@ func is_flat_pass() -> bool:
 func _begin_flight() -> void:
 	ball_state  = State.FLYING
 	struck_from = global_position
+	is_kicked   = true
 	air_time    = 0.0
 	_flight_peak = 0.0
 

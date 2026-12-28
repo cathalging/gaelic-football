@@ -126,6 +126,8 @@ func _draw() -> void:
 
 	if _p.catch_left < INF and _p.is_human_controlled and not _p.replay:
 		_draw_catch_ring()
+	elif _p.block_left < INF and _p.is_human_controlled and not _p.replay:
+		_draw_block_ring()
 
 	# ── Upright billboard ───────────────────────────────────────────────────────
 	var leap := LEAP_HEIGHT * s * sin(PI * _p.leap_left / AIPlayer.LEAP_TIME) if not _p.replay else 0.0
@@ -201,6 +203,19 @@ func _draw_catch_ring() -> void:
 	draw_arc(Vector2.ZERO, CATCH_RING, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.75 * alpha), 3.0)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(MatchSprites.OUTLINE, alpha), width + 3.0)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color(colour, alpha), width)
+
+
+## The ring closing on somebody placed to block a kick. It meets the still one as the ball is struck,
+## and is white while going for it now would be in time.
+func _draw_block_ring() -> void:
+	var is_on := _p.block_left <= BlockRules.ACTIVE
+	var colour := C_GLOW_WHITE if is_on else C_RING_FILL
+	var radius := maxf(CATCH_RING + _p.block_left * CATCH_CLOSES, CATCH_THIN)
+	var width := 6.0 if is_on else 4.0
+	draw_arc(Vector2.ZERO, CATCH_RING, 0.0, TAU, 32, Color(MatchSprites.OUTLINE, 0.8), 7.0)
+	draw_arc(Vector2.ZERO, CATCH_RING, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, 0.75), 3.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, MatchSprites.OUTLINE, width + 3.0)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, colour, width)
 
 
 ## A small ground-plane arrow at the feet pointing where the player faces. The figure

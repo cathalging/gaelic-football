@@ -194,6 +194,13 @@ def joint(a, c, la, lb, pole):
     return a + d * along + side * max(la * la - along * along, 0) ** 0.5, a + d * n
 
 
+def tipped(pose):
+    """What the whole figure is turned by, for a pose with a roll."""
+    hips = Vector((0, 0, P.STAND_HIP))
+    return (Matrix.Translation(hips - Vector((0, 0, pose.drop))) @ Matrix.Rotation(-pose.roll, 4, "X")
+            @ Matrix.Translation(-hips))
+
+
 def frame_of(pose):
     """The torso's position and axes: pelvis, spine, chest, and the turned shoulders."""
     pelvis = Vector(pose.pelvis)
@@ -251,7 +258,9 @@ def build(pose, body, hair=()):
         capsule(shapes, elbow, wrist, 0.042 * limb, 0.032 * limb, SKIN)
         ellipsoid(shapes, wrist, (0.050, 0.044, 0.050), Matrix.Identity(3), HAND)
 
-    return shapes.mesh()
+    mesh = shapes.mesh()
+    mesh.transform(tipped(pose))
+    return mesh
 
 
 # -- Scene ---------------------------------------------------------------------
@@ -490,7 +499,7 @@ def save(pixels, path):
 
 def anchor(pose, direction):
     """Ball centre in frame pixels from ORIGIN, and 1 if it is in front of the body."""
-    turn = facing(direction).to_3x3()
+    turn = facing(direction) @ tipped(pose)
     ball = turn @ Vector(pose.ball)
     body = turn @ (Vector(pose.pelvis) + Matrix.Rotation(pose.lean, 3, "Y") @ Vector((0, 0, 0.3)))
     front = (ball - body).dot(Vector((0, -1, 0))) > -0.05
@@ -499,17 +508,18 @@ def anchor(pose, direction):
 
 def head_anchor(pose, direction):
     """Middle of the head in frame pixels from ORIGIN."""
-    skull = facing(direction) @ head_of(pose)[0]
+    skull = facing(direction) @ tipped(pose) @ head_of(pose)[0]
     return round(skull.dot(RIGHT) * PX_PER_M), round(-skull.dot(UP) * PX_PER_M)
 
 
 def number_anchor(pose, direction):
     """Middle of the shirt number in frame pixels from ORIGIN, and 1 if the back is on show."""
     pelvis, _torso, spine, _chest, turned = frame_of(pose)
-    turn = facing(direction).to_3x3()
+    placed = facing(direction) @ tipped(pose)
+    turn = placed.to_3x3()
     outward = turn @ turned @ Vector((-1, 0, 0))
     # Not quite out at the back, so that at an angle it stays clear of the body's edge.
-    at = turn @ (pelvis + spine * 0.33 + turned @ Vector((-0.05, 0, 0)))
+    at = placed @ (pelvis + spine * 0.33 + turned @ Vector((-0.05, 0, 0)))
     on_show = outward.dot(-VIEW) > 0.5 and (turn @ spine).dot(UP) > 0.75
     return round(at.dot(RIGHT) * PX_PER_M), round(-at.dot(UP) * PX_PER_M), int(on_show)
 

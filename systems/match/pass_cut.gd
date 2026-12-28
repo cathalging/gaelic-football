@@ -10,6 +10,7 @@ extends RefCounted
 const REACH       := 24.0   # px from the path of the ball that a player gets a hand to it
 const CATCH_REACH := 18.0   # …and within which they hold it
 const FREE_FROM   := 34.0   # px from the passer before it can be cut out, so a hand pass beats the tackler
+const KICK_FREE_FROM := BlockRules.RANGE   # the same for a kick, which has to be blocked before that (BlockRules)
 ## A deflected ball keeps this much of its pace, and nobody can gather it for DEFLECT_SKID.
 const DEFLECT_PACE := 0.35
 const DEFLECT_SKID := 0.15
@@ -31,8 +32,8 @@ static func distance_to_path(pos: Vector2, from: Vector2, to: Vector2) -> float:
 ## ball draws level with them, so that how near it came is known. A team-mate of the passer who
 ## is nearer the ball keeps them off it.
 static func cut_by(opponents: PackedVector2Array, team_mates: PackedVector2Array, struck_from: Vector2,
-		from: Vector2, to: Vector2) -> int:
-	if struck_from.distance_to(to) < FREE_FROM:
+		from: Vector2, to: Vector2, is_kick := false) -> int:
+	if struck_from.distance_to(to) < (KICK_FREE_FROM if is_kick else FREE_FROM):
 		return -1
 	var best := REACH
 	var by := -1

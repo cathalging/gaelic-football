@@ -121,7 +121,6 @@ const WIND_MAX := 36.0   # px/s² lateral push at full strength; set once per ma
 # sim), after a visible wind-up if the carrier is a person.
 const TACKLE_REACH        := 45.0   # px from carrier an AI needs to tackle. Kept a
 									# little above AIPlayer.TACKLE_ENGAGE_RADIUS.
-const KNOCK_LOOSE_SPEED   := 270.0  # speed the ball spills at off a block or a save
 
 var _rng := RandomNumberGenerator.new()
 
@@ -584,6 +583,7 @@ func _physics_process(delta: float) -> void:
 	_tick_lunge()
 	_ai_tackles(delta)
 	_ai_breaks(delta)
+	_update_blocks(delta)
 	_update_tackle_ring()
 	_check_shot_block(delta)
 	_check_keeper_save()
@@ -1278,7 +1278,10 @@ func _on_tackle_pressed(slot: PlayerInput) -> void:
 	if defender == null or not defender.is_ready_to_tackle():
 		return
 	var victim := _opponent_carrier_of(slot.team)
-	if victim == null or victim.is_shielded():
+	if victim == null:
+		_tries_block(defender)
+		return
+	if victim.is_shielded():
 		return
 	var chance := defender.tackle_chance(victim)
 	var phase := defender.tackle_phase(victim)
@@ -1286,6 +1289,8 @@ func _on_tackle_pressed(slot: PlayerInput) -> void:
 		phase  = (slot as FrameInput).tackle_seen()[0]
 		chance = (slot as FrameInput).tackle_seen()[1]
 	if chance == TackleRules.Chance.NONE:
+		if _tries_block(defender):
+			return
 		if defender.global_position.distance_to(victim.global_position) <= TackleRules.MISTIME_RANGE:
 			_mistime_tackle(defender, victim)
 		return
@@ -1349,11 +1354,13 @@ func _end_windup() -> void:
 
 ## Call off tackles and contests in progress and clear their markings, whenever play stops.
 func _cancel_tackles() -> void:
+	_blocks.forget()
 	_end_high_ball()
 	_end_lunge()
 	_end_windup()
 	for t in _all_players():
 		(t as AIPlayer).ring_phase = TackleRules.Phase.NONE
+		(t as AIPlayer).block_left = INF
 	for s in _slots:
 		if s is FrameInput:
 			(s as FrameInput).forget_tackles()
@@ -1700,6 +1707,7 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 	if _play_state == Play.SHOOTOUT:
 		return   # not part of anyone's match
 	var player := by as AIPlayer
+	_kicker = player
 	_last_was_hand_pass = kind == Ball.HAND_PASS
 	if by == _ball.shooter:
 		_ball.is_two = _is_two_from(player)
@@ -1740,7 +1748,7 @@ func _check_pass_cut(delta: float) -> void:
 			places.append(ai.global_position)
 	var to := _ball.global_position
 	var from := to - _ball.velocity * delta
-	var by := PassCut.cut_by(places, mates, _ball.struck_from, from, to)
+	var by := PassCut.cut_by(places, mates, _ball.struck_from, from, to, _ball.is_kicked)
 	if by == -1:
 		return
 	var cutter := opponents[by]
@@ -1848,55 +1856,80 @@ func _assign_press_pair(team: Array, carrier: AIPlayer) -> void:
 		ranked[1].is_press_support = true
 
 
-# ── Shot blocking (charge-down) ──────────────────────────────────────────────────
-# A goal attempt is driven in low and hard (see Ball.release_kick). A defender can
-# *charge it down* only in the first instant of flight, while it is still beside the
-# shooter — after that it has cleared the close defenders and is the keeper's to
-# stop (see _check_keeper_save). Without this window a low shot stayed blockable for
-# its whole trajectory, so the packed defence made goals impossible. Point attempts
-# are lofted above head height, so they sail over and are never charged down here.
-const SHOT_BLOCK_HEIGHT := 24.0   # ball must be below this (arc px) to be charged down
-const SHOT_BLOCK_RADIUS := 14.0   # how close a body must be to the ball to charge it
-const BLOCK_WINDOW      := 0.24   # seconds after the kick a goal shot can be charged down
-const BLOCK_ALIGN       := 0.5    # the blocker must be roughly in front of the shot line
+# ── Blocking kicks (charge-down) ─────────────────────────────────────────────────
+# A kick goes past anybody who is only standing in front of it. See BlockRules.
 
-var _goal_flight := 0.0   # seconds the current goal attempt has been in flight
+var _blocks := BlockRules.new()
+var _kicker: AIPlayer = null   # who struck the ball last
+
+## AI players in front of somebody charging a kick go for a block, and people there see when to.
+func _update_blocks(delta: float) -> void:
+	for s in _slots:
+		var player := (s as PlayerInput).controlled as AIPlayer
+		if player != null:
+			player.block_left = INF
+	var kicker := _current_carrier()
+	if kicker == null or not kicker.is_charging_kick():
+		_blocks.forget()
+		return
+	var defenders: Array = _team_a if kicker.team == 1 else _team_b
+	var able := PackedInt32Array()
+	for i in defenders.size():
+		var ai := defenders[i] as AIPlayer
+		if ai == _windup_defender or not ai.can_block(kicker):
+			continue
+		if not ai.is_human_controlled:
+			able.append(i)
+		elif not kicker.is_human_controlled and ai.tackle_chance(kicker) == TackleRules.Chance.NONE:
+			ai.block_left = kicker.time_to_kick() - ai.input.lag
+	for i in _blocks.ai_goes(able, kicker.time_to_kick(), _difficulty.catch_timing, _rng, delta):
+		(defenders[i] as AIPlayer).go_for_block(kicker.global_position)
+
+
+## A press of tackle in front of a kick is a block. Returns false if there is no kick to block.
+func _tries_block(defender: AIPlayer) -> bool:
+	var carrier := _current_carrier()
+	if carrier != null:
+		if not defender.can_block(carrier):
+			return false
+		defender.go_for_block(carrier.global_position)
+		return true
+	# Just gone. They might still get to it.
+	if _kicker == null or _kicker.team == defender.team or _ball.ball_state != Ball.State.FLYING \
+			or not _ball.is_kicked or _ball.air_time > BlockRules.AIR_TIME \
+			or not BlockRules.is_placed(_ball.struck_from, _ball.velocity, defender.global_position):
+		return false
+	defender.go_for_block(_ball.struck_from)
+	_hud.show_event("Too late!", 0.7)
+	return true
+
 
 func _check_shot_block(delta: float) -> void:
-	if _ball.ball_state != Ball.State.FLYING or not _ball.is_goal_attempt:
-		_goal_flight = 0.0
+	if _ball.ball_state != Ball.State.FLYING or not _ball.is_kicked or _ball.kickout_team != -1 \
+			or _ball.air_time > BlockRules.AIR_TIME:
 		return
-	_goal_flight += delta
-	if _goal_flight > BLOCK_WINDOW:
-		return   # past the charge-down window — only the keeper can stop it now
-	if _ball.height > SHOT_BLOCK_HEIGHT:
-		return
-	var vdir := _ball.velocity.normalized()
+	var to := _ball.global_position
+	var from := to - _ball.velocity * delta
+	var blocker: AIPlayer = null
 	for t in _all_players():
 		var ai := t as AIPlayer
-		# The keeper does not charge down — they make a save at the line instead.
-		if ai == _ball.shooter or ai.is_keeper:
-			continue
-		var to_ai := ai.global_position - _ball.global_position
-		if to_ai.length() > SHOT_BLOCK_RADIUS + AIPlayer.PLAYER_RADIUS:
-			continue
-		# Only a body in front of the ball, in the shot's line, charges it down.
-		if to_ai.length() > 0.01 and vdir.dot(to_ai.normalized()) < BLOCK_ALIGN:
-			continue
-		# Charged down — the ball cannons off the blocker and spills loose.
-		var n := -to_ai
-		n = n.normalized() if n.length() > 0.01 else -vdir
-		_ball.velocity        = n * KNOCK_LOOSE_SPEED
-		_ball.is_goal_attempt = false
-		_ball.shooter         = null
-		_ball.last_touch_team = ai.team
-		ai.stats.interceptions += 1
-		_ball.height          = 0.0
-		_ball.vertical_speed  = 0.0
-		_audio.play(&"block")
-		_camera.add_shake(FOUL_SHAKE)
-		_hud.show_event("Blocked!", 1.0)
+		if ai.block_time > 0.0 and ai.team != _ball.last_touch_team \
+				and BlockRules.stops(ai.global_position, from, to, _ball.height, _ball.air_time) \
+				and (blocker == null or ai.global_position.distance_to(from) < blocker.global_position.distance_to(from)):
+			blocker = ai
+	if blocker == null:
 		return
+	_ball.charge_down(blocker.team, BlockRules.spill(_ball.velocity, _rng))
+	_end_high_ball()
+	_flight_judged = true
+	_advanced_mark.cancel()
+	blocker.end_block(true)
+	if _kicker != null:
+		_kicker.apply_stun(BlockRules.KICKER_STUN)
+	blocker.stats.interceptions += 1
+	_audio.play(&"block")
+	_camera.add_shake(FOUL_SHAKE)
+	_hud.show_event("Blocked!", 1.0)
 
 
 # ── Goalkeeper save ──────────────────────────────────────────────────────────────
@@ -1929,7 +1962,7 @@ func _check_keeper_save() -> void:
 		return
 	_save_rolled = true
 	if _rng.randf() >= Goalkeeping.save_chance(gap,
-			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0):
+			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0, keeper.is_diving()):
 		return   # beaten — the ball runs on to _check_scoring for the goal
 	if _play_state != Play.SHOOTOUT:
 		keeper.stats.saves += 1
@@ -1937,14 +1970,18 @@ func _check_keeper_save() -> void:
 	_audio.play(&"save")
 	_crowd_audio.react_near_miss()
 	_camera.add_shake(FOUL_SHAKE)
-	_hud.show_event("Save!", 1.0)
 	_ball.is_goal_attempt = false
-	if gap <= Goalkeeping.HOLD:
-		keeper.get_up()
-		keeper.pick_up_ball()
+	if Goalkeeping.is_held(gap, keeper.is_diving()):
+		_hud.show_event("Great save!" if keeper.is_diving() else "Save!", 1.0)
+		if keeper.is_diving():
+			keeper.smother()
+		else:
+			keeper.pick_up_ball()
 		return
+	_hud.show_event("Tipped round the post!" if Goalkeeping.is_round_post(spot, keeper.is_diving())
+			else "Saved! Loose ball!", 1.0)
 	_ball.global_position = spot
-	_ball.velocity        = Goalkeeping.parry(keeper.global_position, spot, goal_x)
+	_ball.velocity        = Goalkeeping.parry(keeper.global_position, spot, goal_x, keeper.is_diving())
 	_ball.shooter         = null
 	_ball.last_touch_team = keeper.team
 	_ball.height          = 0.0
@@ -2574,6 +2611,8 @@ func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
 	var carrier := _current_carrier()
 	if carrier == null:
 		return ControlGuide.Moment.OWN_LOOSE_BALL if player.is_own_player else ControlGuide.Moment.LOOSE_BALL
+	if player.block_left < INF:
+		return ControlGuide.Moment.BLOCKING
 	if carrier.team == player.team:
 		return ControlGuide.Moment.OWN_TEAM_BALL if player.is_own_player else ControlGuide.Moment.TEAM_BALL
 	return ControlGuide.Moment.OWN_DEFENDING if player.is_own_player else ControlGuide.Moment.DEFENDING
@@ -3402,6 +3441,7 @@ func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
 	out.dash_speed = ai._dash_speed
 	out.dash_dir   = ai._dash_dir
 	out.solo_slow  = ai._solo_slow
+	out.block_left = ai.block_left
 	if slot.player_id != 0 and slot.is_away:
 		out.place = _place_wanted(ai)
 	if slot.target != MatchTargets.Kind.NONE:

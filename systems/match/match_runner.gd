@@ -34,15 +34,10 @@ const THINK_INTERVAL := 4
 
 # ── Mirrored match_scene constants (that file has no class_name to reference) ──────--
 const TACKLE_REACH        := 45.0    # px from carrier needed to start a tackle
-const KNOCK_LOOSE_SPEED   := 270.0   # speed the ball spills at off a block or a save
 const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
 const AI_SET_PIECE_VARIES := 1.2     # …plus up to this much, at random
 const AI_SET_PIECE_LIMIT  := 4.0     # …and the longest it waits for somebody to get free
 const WIND_MAX            := 36.0    # px/s² lateral push at full strength
-const SHOT_BLOCK_HEIGHT   := 24.0    # ball below this (arc px) is a low/blockable goal shot
-const SHOT_BLOCK_RADIUS   := 14.0    # how close a body must be to the ball to charge it down
-const BLOCK_WINDOW        := 0.24    # seconds after the kick a goal shot can be charged down
-const BLOCK_ALIGN         := 0.5     # the blocker must be roughly in front of the shot line
 
 enum Play { LIVE, SET_PIECE }
 
@@ -66,7 +61,6 @@ var _flight_judged := false       # whether this flight has been looked at for o
 var _match_over := false
 var _ending := MatchEnding.Rule.DRAW
 var _penalties: Array[int] = []
-var _goal_flight := 0.0        # seconds the current goal attempt has been in flight
 var _restart_runs: RestartRuns = null   # the runs for the current kickout or free
 var _kickout_team := -1        # team whose kickout is still uncaught, or -1 (see _check_mark)
 
@@ -224,6 +218,7 @@ func _tick_live(dt: float) -> void:
 	_ai_tackles()
 	if _play != Play.LIVE:
 		return   # a foul during the tackle pass awarded a set piece — don't also run a live frame
+	_update_blocks(dt)
 	for p in _acting:
 		if not _throwing_in:
 			_player_tick(p, dt)
@@ -237,7 +232,7 @@ func _tick_live(dt: float) -> void:
 	_throwing_in = _throwing_in and _high_ball != null
 	_check_pass_cut(prev)
 	_resolve_pickups()
-	_check_shot_block(dt)
+	_check_shot_block(prev)
 	_check_keeper_save(prev)
 	if _check_scoring(prev, prev_h) or _check_mark():
 		return
@@ -361,6 +356,15 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 		p.down_time -= dt
 		p.vel = p.vel.lerp(Vector2.ZERO, Goalkeeping.DIVE_DRAG * dt)
 		p.pos += p.vel * dt
+		return
+
+	if p.block_time > 0.0:
+		p.block_time -= dt
+		p.vel = p.vel.lerp(Vector2.ZERO, AIPlayer.DOWN_DRAG * dt)
+		p.pos += p.vel * dt
+		if p.block_time <= 0.0:   # AIPlayer.end_block()
+			p.stun_timer = maxf(p.stun_timer, BlockRules.RECOVERY)
+			p.tackle_cd  = BlockRules.COOLDOWN
 		return
 
 	if p.stun_timer > 0.0:
@@ -490,7 +494,7 @@ func _go_for_shot(p: SimPlayer, dt: float) -> bool:
 	var b := _st.ball
 	if b.shooter == null or b.shooter.team == p.team or b.state != SimBall.State.FLYING \
 			or not Goalkeeping.is_on_target(b.pos, b.vel, b.height, b.vertical_speed, b.drift(),
-					-p.goal_centre.x, true):
+					-p.goal_centre.x, true, Goalkeeping.DIVE_WIDE):
 		p.shot_seen = 0.0
 		return false
 	p.shot_seen += dt
@@ -865,6 +869,7 @@ func _free_kickout_target(p: SimPlayer) -> SimPlayer:
 func _launch_hand_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -> void:
 	var b := _st.ball
 	_advanced_mark.cancel()
+	b.is_kicked = false
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = false
@@ -889,6 +894,8 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 	var b := _st.ball
 	if _play == Play.LIVE:
 		_advanced_mark.kicked(b.last_touch_team, b.pos)
+	b.is_kicked = true
+	b.kicker = b.carrier
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = false
@@ -908,10 +915,14 @@ func _launch_kick_pass(dir: Vector2, power: float, receiver: SimPlayer = null) -
 func _launch_shot(dir: Vector2, power: float, is_goal: bool, bend := 0.0) -> void:
 	var b := _st.ball
 	_advanced_mark.cancel()
+	b.kicker = b.carrier
 	b.carrier = null
 	b.state   = SimBall.State.FLYING
 	b.is_goal_attempt = is_goal
 	b.is_flat_pass = false
+	b.is_kicked = true
+	b.struck_from = b.pos
+	b.air_time = 0.0
 	b.from_set_piece = _play == Play.SET_PIECE
 	b.intended_receiver = null
 	var launch := ShotRules.launch(b.pos, dir, power, is_goal, bend)
@@ -1254,7 +1265,8 @@ func _integrate_ball(dt: float) -> void:
 
 
 func _can_pick_up(p: SimPlayer) -> bool:
-	return not p.is_carrying and p.team != _st.ball.kickout_team and p.stun_timer <= 0.0 and p.down_time <= 0.0 and p.fumble_time <= 0.0
+	return not p.is_carrying and p.team != _st.ball.kickout_team and p.stun_timer <= 0.0 and p.block_time <= 0.0 \
+			and p.down_time <= 0.0 and p.fumble_time <= 0.0
 
 
 ## The contest for a high ball (mirrors match_scene._update_high_ball).
@@ -1349,7 +1361,7 @@ func _check_pass_cut(from: Vector2) -> void:
 		else:
 			opponents.append(p)
 			places.append(p.pos)
-	var by := PassCut.cut_by(places, mates, b.struck_from, from, b.pos)
+	var by := PassCut.cut_by(places, mates, b.struck_from, from, b.pos, b.is_kicked)
 	if by == -1:
 		return
 	if PassCut.is_caught(places[by], from, b.pos):
@@ -1428,7 +1440,7 @@ func _ai_tackles() -> void:
 
 
 func _can_tackle(p: SimPlayer) -> bool:
-	return not p.is_carrying and p.down_time <= 0.0 and p.stun_timer <= 0.0 and p.tackle_cd <= 0.0 \
+	return not p.is_carrying and p.down_time <= 0.0 and p.stun_timer <= 0.0 and p.tackle_cd <= 0.0 and p.block_time <= 0.0 \
 			and p.engage_time >= AIPlayer.TACKLE_ENGAGE_TIME
 
 
@@ -1498,35 +1510,65 @@ func _enemy_carrier_of(p: SimPlayer) -> SimPlayer:
 	return c if c != null and c.team != p.team else null
 
 
-# ── Charge-downs (mirrors match_scene._check_shot_block) ──────────────────────────--
+# ── Blocking kicks (mirrors match_scene._update_blocks and _check_shot_block) ──────--
 
-## A body in front of a low goal shot just after the kick charges it down.
-func _check_shot_block(dt: float) -> void:
+var _blocks := BlockRules.new()
+## Kicks charged down so far, for tuning and tests.
+var kicks_blocked := 0
+
+func _update_blocks(dt: float) -> void:
+	var kicker := _st.ball.carrier
+	if kicker == null or kicker.kick == &"":
+		_blocks.forget()
+		return
+	var to := kicker.kick_target.pos if kicker.kick == KickForecast.KICK_PASS and kicker.kick_target != null \
+			else kicker.goal_centre
+	var defenders := _st.roster(1 - kicker.team)
+	var able := PackedInt32Array()
+	for i in range(1, defenders.size()):   # not the keeper
+		var p := defenders[i]
+		if p.stun_timer <= 0.0 and p.tackle_cd <= 0.0 and p.block_time <= 0.0 \
+				and BlockRules.is_placed(kicker.pos, kicker.pos.direction_to(to), p.pos):
+			able.append(i)
+	for i in _blocks.ai_goes(able, KickPower.charge_time(kicker.kick_power) - kicker.kick_time, 1.0, _st.rng, dt):
+		var p := defenders[i]
+		p.facing     = p.pos.direction_to(kicker.pos)
+		p.vel        = p.facing * BlockRules.LUNGE
+		p.block_time = BlockRules.ACTIVE
+		p.dash_time  = 0.0
+
+
+func _check_shot_block(from: Vector2) -> void:
 	var b := _st.ball
-	if b.state != SimBall.State.FLYING or not b.is_goal_attempt:
-		_goal_flight = 0.0
+	if b.state != SimBall.State.FLYING or not b.is_kicked or b.kickout_team != -1 or b.air_time > BlockRules.AIR_TIME:
 		return
-	_goal_flight += dt
-	if _goal_flight > BLOCK_WINDOW or b.height > SHOT_BLOCK_HEIGHT:
-		return
-	var vdir := b.vel.normalized()
+	var blocker: SimPlayer = null
 	for p in _st.players:
-		if p == b.shooter or p.is_keeper:
-			continue   # the keeper saves at the line instead
-		var to_p := p.pos - b.pos
-		var d := to_p.length()
-		if d > SHOT_BLOCK_RADIUS + AIPlayer.PLAYER_RADIUS:
-			continue
-		if d > 0.01 and vdir.dot(to_p / d) < BLOCK_ALIGN:
-			continue
-		p.stats.interceptions += 1
-		b.vel = (-to_p / d if d > 0.01 else -vdir) * KNOCK_LOOSE_SPEED
-		b.is_goal_attempt = false
-		b.shooter = null
-		b.last_touch_team = p.team
-		b.height = 0.0
-		b.vertical_speed = 0.0
+		if p.block_time > 0.0 and p.team != b.last_touch_team \
+				and BlockRules.stops(p.pos, from, b.pos, b.height, b.air_time) \
+				and (blocker == null or p.pos.distance_to(from) < blocker.pos.distance_to(from)):
+			blocker = p
+	if blocker == null:
 		return
+	kicks_blocked += 1
+	blocker.block_time = 0.0
+	if b.kicker != null:
+		b.kicker.stun_timer = maxf(b.kicker.stun_timer, BlockRules.KICKER_STUN)
+		b.kicker = null
+	blocker.stats.interceptions += 1
+	b.vel = BlockRules.spill(b.vel, _st.rng)
+	b.curl = Vector2.ZERO
+	b.state = SimBall.State.FREE
+	b.is_goal_attempt = false
+	b.shooter = null
+	b.intended_receiver = null
+	b.is_two = false
+	b.last_touch_team = blocker.team
+	b.height = 0.0
+	b.vertical_speed = 0.0
+	b.skid_time = BlockRules.SKID_TIME
+	_high_ball = null
+	_advanced_mark.cancel()
 
 
 # ── Kickout mark (mirrors match_scene._check_mark) ────────────────────────────────--
@@ -1570,18 +1612,22 @@ func _check_keeper_save(prev: Vector2) -> void:
 	if gap == INF:
 		return
 	_save_rolled = true
+	var is_diving := keeper.down_time > 0.0
 	if _st.rng.randf() >= Goalkeeping.save_chance(gap,
-			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0):
+			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0, is_diving):
 		return   # beaten — runs on to scoring
 	keeper.stats.saves += 1
 	b.is_goal_attempt = false
-	if gap <= Goalkeeping.HOLD:
-		keeper.down_time = 0.0
+	if Goalkeeping.is_held(gap, is_diving):
 		_pick_up(keeper)
+		if is_diving:   # AIPlayer.smother()
+			keeper.vel = Vector2.ZERO
+			keeper.down_time = Goalkeeping.HOLD_DOWN
+			keeper.tackle_immunity = Goalkeeping.HOLD_DOWN + AIPlayer.TACKLE_IMMUNITY
 		b.pos = keeper.pos
 		return
 	b.pos = prev
-	b.vel = Goalkeeping.parry(keeper.pos, prev, goal_x)
+	b.vel = Goalkeeping.parry(keeper.pos, prev, goal_x, is_diving)
 	b.shooter = null
 	b.height  = 0.0
 	b.vertical_speed = 0.0
@@ -1916,6 +1962,7 @@ func _reset_player(p: SimPlayer) -> void:
 	p.stuck_anchor = p.home_position
 	p.stun_timer = 0.0
 	p.fumble_time = 0.0
+	p.block_time = 0.0
 	p.down_time = 0.0
 	p.shot_seen = 0.0
 	p.tackle_cd = 0.0

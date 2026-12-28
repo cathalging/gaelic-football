@@ -231,8 +231,7 @@ func face_goal(player: AIPlayer) -> void:
 ## Have `player` go for a goal from where they stand, `charged` seconds into charging it. Call it
 ## every frame until they shoot. It takes as long as an AI's shot in a match.
 func shoot_low(player: AIPlayer, charged: float) -> void:
-	player._ai_kick = KickForecast.GOAL
-	player._ai_kick_t = charged
+	player.wind_up(charged)
 	if charged >= KickPower.charge_time(AIPlayer.AI_GOAL_POWER):
 		player._ai_kick = &""
 		player._ai_shoot(true)

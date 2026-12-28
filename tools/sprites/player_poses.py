@@ -34,6 +34,8 @@ class Pose:
     hand_l: tuple = (0.10, 0.34, 0.92)
     hand_r: tuple = (0.10, -0.34, 0.92)
     ball: tuple | None = None     # ball centre while carried
+    roll: float = 0.0             # the whole figure tipped over sideways, radians, + = to their left,
+    drop: float = 0.0             # ... about the hips, which come down by this much
 
 
 def lerp(a, b, t):
@@ -274,6 +276,58 @@ def knocked_back(i):
     return knocked(i, -1)
 
 
+def dive(i, side, high):
+    """A keeper's dive to one side (1 is their left): pushing off (0), in the air at full stretch
+    (2-3), down on their side with the ball held (4), and back up (5-7). `ball` is at the hands."""
+    top = 1.15 if high else 1.50
+    pose = Pose(roll=side * (0.30, 0.80, top, top + 0.12, 1.55, 1.05, 0.45, 0.10)[i], lean=0.10, head=-0.1)
+    pose.drop = ((0.10, 0.02, -0.22, -0.16, 0.70, 0.36, 0.26, 0.08) if high
+                 else (0.22, 0.34, 0.42, 0.52, 0.70, 0.36, 0.26, 0.08))[i]
+    # Written as if upright: the arms go up past the head and the legs trail.
+    reach = (0.45, 0.85, 1.0, 1.0, 0.92, 0.45, 0.15, 0.0)[i]
+    up = lerp(1.10, 1.98, reach)
+    out = lerp(0.32, 0.10, reach)
+    pose.hand_l = (out + 0.02, 0.10 + 0.05 * side, up)
+    pose.hand_r = (out + 0.02, -0.10 + 0.05 * side, up)
+    pose.ball = (out + 0.10, 0.05 * side, up + 0.05)
+    split = (0.10, 0.26, 0.30, 0.22, 0.10, 0.16, 0.10, 0.04)[i]
+    bend = (0.12, 0.10, 0.14, 0.10, 0.12, 0.34, 0.26, 0.08)[i]     # the upper knee comes through
+    lower = (0.02, 0.10 * side, ANKLE)
+    upper = (0.05 + split * 0.6, -0.14 * side, ANKLE + bend)
+    pose.foot_l, pose.foot_r = (lower, upper) if side > 0 else (upper, lower)
+    pose.toe_l = pose.toe_r = 0.9 * reach
+    return pose
+
+
+def dive_left(i):
+    return dive(i, 1, False)
+
+
+def dive_right(i):
+    return dive(i, -1, False)
+
+
+def dive_high_left(i):
+    return dive(i, 1, True)
+
+
+def dive_high_right(i):
+    return dive(i, -1, True)
+
+
+def block(i):
+    """Throwing both arms out at the boot of a kicker, off one leg."""
+    out = (0.45, 0.85, 1.0, 1.0, 0.95, 0.6, 0.3, 0.05)[i]
+    pose = Pose(pelvis=(0.10 * out, 0, 0.88 - 0.05 * out), lean=0.10 + 0.42 * out, head=-0.35 * out)
+    pose.foot_l = (0.40 * out, 0.14, ANKLE + 0.20 * out)
+    pose.toe_l = -0.3 * out
+    pose.foot_r = (-0.42 * out, -0.15, ANKLE + 0.08 * out)
+    pose.toe_r = 0.9 * out
+    pose.hand_l = lerp((0.16, 0.33, 0.98), (0.80, 0.17, 1.45), out)
+    pose.hand_r = lerp((0.14, -0.33, 0.98), (0.80, -0.17, 1.45), out)
+    return pose
+
+
 # -- After the whistle -----------------------------------------------------------
 
 def celebrate(i):
@@ -382,4 +436,5 @@ def ref_card(i):
 # Row order here is the order the sheets are written in; one sheet per animation.
 ANIMATIONS = {f.__name__: f for f in (
     idle, run, carry, carry_run, solo, bounce, kick, hand_pass, catch, pickup, tackle, jockey, stunned,
-    knocked_forward, knocked_back, celebrate, dejected, applaud, lift, walk, march, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}
+    knocked_forward, knocked_back, celebrate, dejected, applaud, lift, walk, march,
+    dive_left, dive_right, dive_high_left, dive_high_right, block, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}
