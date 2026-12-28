@@ -173,6 +173,8 @@ func _check_ai() -> void:
 		for i in 150:
 			await physics_frame
 			came_back = came_back or me.is_carrying
+			if came_back:
+				break   # before they score, which would stop play for the next check
 		_check("team %d: ...and gets it back" % team, came_back)
 		await _give_ball(me)
 		me.global_position = forward * 150.0

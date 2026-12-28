@@ -552,6 +552,10 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		if dist_goal < AIBrain.hurried_point_range(_tactics(p)):
 			_begin_shot(p, false)
 			return
+		var hurried := _hurried_pass_target(p)
+		if hurried != null:
+			_begin_pass(p, hurried)
+			return
 
 	if _solo(p):
 		return
@@ -1074,6 +1078,23 @@ func _best_pass_target(p: SimPlayer) -> SimPlayer:
 			continue
 		var score := AIBrain.pass_target_score(_pass_spot(p, t), p.pos, p.goal_centre, p.attack_dir, enemy_pos,
 				_tactics(p).kick_bias)
+		if score > best_score:
+			best_score = score
+			best = t
+	return best
+
+
+## Mirrors AIPlayer._hurried_pass_target.
+func _hurried_pass_target(p: SimPlayer) -> SimPlayer:
+	if _nearest_enemy_distance(p) > AIBrain.HURRY_RANGE:
+		return null
+	var best: SimPlayer = null
+	var best_score := -INF
+	var enemy_pos := _st.enemy_positions(p)
+	for t in _st.teammates_of(p):
+		if t == p or t.is_keeper:
+			continue
+		var score := AIBrain.hurried_pass_score(_pass_spot(p, t), p.pos, p.attack_dir, enemy_pos)
 		if score > best_score:
 			best_score = score
 			best = t

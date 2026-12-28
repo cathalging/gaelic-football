@@ -113,7 +113,7 @@ const SIDESTEP_RANGE    := 42.0
 # AI decision timing
 const SHOOT_RANGE    := 200.0   # px from goal centre — comfortable goal range
 const EASY_POINT_RANGE := 360.0 # a straightforward point; run on from here only with a clear goal lane
-const DECISION_DELAY := 0.25    # seconds after pickup before pass/shoot decision
+const DECISION_DELAY := 0.175   # seconds after pickup before pass/shoot decision
 
 # Carrier decision-making — the AI backs itself to carry and commits to a run;
 # it only looks for a pass when it is actually pressured (or grinding to a halt),
@@ -1158,6 +1158,10 @@ func _run_with_ball(delta: float) -> void:
 		if dist_goal < AIBrain.hurried_point_range(_tactics()):
 			_begin_ai_shot(false)
 			return
+		var hurried := _hurried_pass_target()
+		if hurried != null:
+			_begin_ai_pass(hurried)
+			return
 
 	if _ai_solo():
 		return
@@ -1673,6 +1677,24 @@ func _best_pass_target() -> AIPlayer:
 				PassCut.EXPECTED_READ * difficulty.pass_reading)
 		if tm.is_own_player:
 			score += CALLED_FOR if tm.calling > 0.0 else OWN_PLAYER_BONUS
+		if score > best_score:
+			best_score = score
+			best       = tm
+	return best
+
+
+## Who to throw a hand pass to in hope, with a tackler on top of them and no better pass on, or null.
+func _hurried_pass_target() -> AIPlayer:
+	if _nearest_enemy_distance() > AIBrain.HURRY_RANGE:
+		return null
+	var best: AIPlayer = null
+	var best_score := -INF
+	var enemy_pos := _enemy_positions()
+	for t in teammates:
+		var tm := t as AIPlayer
+		if tm == self or tm.is_keeper or tm.is_human_controlled:
+			continue
+		var score := AIBrain.hurried_pass_score(_pass_spot(tm), global_position, _attack_dir, enemy_pos)
 		if score > best_score:
 			best_score = score
 			best       = tm

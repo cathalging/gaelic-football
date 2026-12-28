@@ -45,7 +45,7 @@ const DANGER_FULL  := 380.0   # …and inside which they press at once
 # Shot geometry.
 const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close rushes the shot
 const SHOT_COMPOSURE      := 0.5   # … but stand up to it for at least this many seconds before taking a point
-const SHOT_SETTLE         := 1.6   # … and take this many times longer to settle on the ball
+const SHOT_SETTLE         := 3.2   # … and take this many times longer to settle on the ball
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 const BRAVE_SHOT_CHANCE := 0.5     # how often a shooter goes low at goal with somebody in the way
@@ -73,6 +73,12 @@ const RISKY_PASS_COST      := 400.0      # score lost by a pass that could be cu
 const LOOK_AGAIN           := 0.25       # seconds before trying another pass, after thinking better of a kick
 const CHANGE_FREE          := 70.0       # px of space round a team-mate it is worth changing a kick to
 const MARKED_RADIUS        := 56.0       # a receiver with an opponent this close is too marked
+# A carrier about to be tackled with no such pass on throws a hand pass in hope, which can be cut out,
+# rather than be caught with the ball.
+const HURRY_RANGE  := 60.0    # px to a tackler that brings it on
+const HURRY_LANE   := 12.0    # an opponent this close to the line of it is right in the way
+const HURRY_MARKED := 26.0    # …and one this close to the receiver has them covered
+const HURRY_BACK   := 110.0   # px backwards it may go
 
 
 ## The carrier's desired heading before avoidance: toward the goal mouth when in range
@@ -144,7 +150,8 @@ static func nearest_distance(point: Vector2, positions: Array) -> float:
 
 ## True if any of `enemy_positions` stands close enough to the line from→to to cut out
 ## a pass (only opponents *between* passer and target count).
-static func pass_lane_blocked(from: Vector2, to: Vector2, enemy_positions: Array) -> bool:
+static func pass_lane_blocked(from: Vector2, to: Vector2, enemy_positions: Array,
+		radius: float = PASS_LANE_RADIUS) -> bool:
 	var seg := to - from
 	var len2 := seg.length_squared()
 	if len2 < 1.0:
@@ -154,7 +161,7 @@ static func pass_lane_blocked(from: Vector2, to: Vector2, enemy_positions: Array
 		var t := (e - from).dot(seg) / len2
 		if t <= 0.05 or t >= 1.0:
 			continue   # only opponents between passer and target block the lane
-		if e.distance_to(from + seg * t) < PASS_LANE_RADIUS:
+		if e.distance_to(from + seg * t) < radius:
 			return true
 	return false
 
@@ -329,6 +336,17 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
 	var risk := RISKY_PASS_COST if PassCut.is_risky(from, candidate, enemy_positions, expected_read) else 0.0
 	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5 - kick_cost - risk
+
+
+## Score a team-mate at `candidate` for a hand pass by a carrier at `from` who is about to be tackled and has
+## nobody better, or -INF. It only has to have a chance of getting there.
+static func hurried_pass_score(candidate: Vector2, from: Vector2, attack_dir: Vector2, enemy_positions: Array) -> float:
+	var advance := (candidate - from).dot(attack_dir)
+	var openness := nearest_distance(candidate, enemy_positions)
+	if from.distance_to(candidate) > AIPlayer.HAND_PASS_RANGE or advance < -HURRY_BACK or openness < HURRY_MARKED \
+			or pass_lane_blocked(from, candidate, enemy_positions, HURRY_LANE):
+		return -INF
+	return advance * 0.5 + openness
 
 
 ## True if a kick from `from` would go high and come down to a fight for it.

@@ -7,15 +7,15 @@ extends RefCounted
 ## the edge of their reach. It is all position, with no press and nothing rolled for, so a
 ## pass is safe if the way to the receiver is clear and stays clear.
 
-const REACH       := 20.0   # px from the path of the ball that a player gets a hand to it
-const CATCH_REACH := 14.0   # …and within which they hold it
+const REACH       := 24.0   # px from the path of the ball that a player gets a hand to it
+const CATCH_REACH := 18.0   # …and within which they hold it
 const FREE_FROM   := 34.0   # px from the passer before it can be cut out, so a hand pass beats the tackler
 ## A deflected ball keeps this much of its pace, and nobody can gather it for DEFLECT_SKID.
 const DEFLECT_PACE := 0.35
 const DEFLECT_SKID := 0.15
 
 ## Seconds an AI needs to read a pass before going for it. Difficulty scales it.
-const READ_TIME := 0.3
+const READ_TIME := 0.2
 ## How soon an AI passer thinks opponents will read a pass it is weighing up. Difficulty
 ## scales it, so that better passers see more of the danger.
 const EXPECTED_READ := 0.10
