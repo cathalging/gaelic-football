@@ -281,6 +281,7 @@ func _ready() -> void:
 		(ai as AIPlayer).enemies = _team_a
 	_take_up_tactics()
 	_tire()
+	_know_styles()
 	# Referee signals — both teams can commit steps fouls. Illegal-tackle fouls are
 	# raised directly by the tackle resolution in this script (see _on_tackle_foul).
 	for ai in _team_a + _team_b:
@@ -670,11 +671,9 @@ func _club_of(team: int) -> ClubData:
 
 ## Build the 15-man squad (Array[PlayerData]) for a team, indexed to match the
 ## formation arrays: 0 = GK, 1–6 backs, 7–8 midfield, 9–14 forwards. A career match
-## passes a ClubData whose squad supplies each player's attributes; Quick Play's
-## exhibition sides are all baseline players (every attribute 50). The AIPlayer
-## attribute mapping treats 50 as "play exactly as the pre-attribute build did", so a
-## placeholder squad reproduces today's feel — quality only matters once a career
-## supplies real, varied squads. A partial club squad is padded with placeholders.
+## passes a ClubData whose squad supplies each player's attributes, and so does Quick Play
+## (PlayerFactory.give_side). A partial club squad is padded with average players, who
+## have 50 for everything, which is what the match is tuned for.
 func _resolve_squad(club: ClubData, team_id: int) -> Array:
 	var src: Array = club.squad if club != null else []
 	var out: Array = []
@@ -758,9 +757,18 @@ func _make_changes() -> void:
 					event.other_name.get_slice(" ", 1)])
 		if not news.is_empty():
 			_hud.show_event("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)], 3.5)
+	_know_styles()
 	if _live != null:
 		_live.tell_line_up()
 	_seat_own_players()
+
+
+## Work out what everyone is known for in this match. Call it whenever somebody new comes on.
+func _know_styles() -> void:
+	var everyone: Array[PlayerData] = []
+	everyone.assign(_all_players().map(func(ai: AIPlayer) -> PlayerData: return ai.data))
+	for t in _all_players():
+		(t as AIPlayer).style = PlayerStyle.among((t as AIPlayer).data, everyone)
 
 
 ## Everyone plays a little worse as they tire.
@@ -2483,7 +2491,7 @@ func _update_power_bar() -> void:
 			continue
 		var p := c.windup_power()
 		if p >= 0.0:
-			_hud.set_power(p, _foot_words(c))
+			_hud.set_power(p, _foot_words(c), c.green_ends())
 			return
 	_hud.hide_power()
 
@@ -2650,7 +2658,7 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 	var penalty := Referee.in_large_square(spot, signf(_attack_goal_x(victim.team)))
 	_crowd_audio.react_foul()
 	_audio.play(&"tackle", 0.9)
-	if not penalty and not from_behind and _rng.randf() < Referee.STAY_UP_CHANCE:
+	if not penalty and not from_behind and _rng.randf() < Referee.stay_up_chance(defender.data, victim.data):
 		defender.foul_ridden_by(victim)
 	else:
 		defender.knock_down(victim, FOUL_SPILL_SPEED)
@@ -3145,6 +3153,9 @@ func _all_players() -> Array:
 func _update_hud_indicators() -> void:
 	var carrier := _current_carrier()
 	_hud.set_possession(carrier.team if carrier else -1)
+	for i in _slots.size():
+		var player := (_slots[i] as PlayerInput).controlled as AIPlayer
+		_hud.set_style(i, player.style if player != null else PlayerStyle.Kind.NONE)
 	_show_targets()
 
 

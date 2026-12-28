@@ -232,13 +232,15 @@ func _open_match(config: MatchConfig) -> void:
 	change_scene(SCENE_MATCH)
 
 
-## No clubs were chosen, so two different made-up sides play. Only their colours and looks
-## differ; every exhibition player is average.
+## No clubs were chosen, so two different made-up sides play. Neither is better, but the players in
+## each are good at different things.
 func _pick_exhibition_sides() -> void:
 	var sides := range(Appearance.EXHIBITION_SIDES.size())
 	sides.shuffle()
 	match_config.home_club = Appearance.exhibition_club(sides[0])
 	match_config.away_club = Appearance.exhibition_club(sides[1])
+	PlayerFactory.give_side(match_config.home_club, sides[0])
+	PlayerFactory.give_side(match_config.away_club, sides[1])
 
 
 func open_settings() -> void:

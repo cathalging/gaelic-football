@@ -175,11 +175,11 @@ const C_MARKER := Color(1.0, 0.88, 0.1)   # yellow selection triangle
 # default/placeholder squad reproduces the pre-attribute feel. These spreads set how
 # far the multiplier swings at the extremes (attribute 0 / 100). Kept deliberately
 # modest so player quality is felt without making weak players unplayable.
-const PACE_SPREAD          := 0.18   # ±18% running/chase/carry speed at the extremes
+const PACE_SPREAD          := 0.28   # ±28% running/chase/carry speed at the extremes
 const PASS_ACCURACY_SPREAD  := 0.30  # better passers stray less when they overcharge
 const SHOOT_ACCURACY_SPREAD := 0.5  # better shooters spray less; worse ones more
 const TACKLE_SKILL_SPREAD  := 0.30   # widens/narrows tackle success odds (read in match_scene)
-const STAMINA_SPREAD       := 0.30   # higher = the stamina bar refills faster
+const STAMINA_SPREAD       := 0.50   # higher = the stamina bar refills faster
 
 # ── Configuration (set by match_scene before add_child) ──────────────────────
 
@@ -206,6 +206,8 @@ var difficulty := Difficulty.new()
 ## squad of all-50 players plays *identically* to the pre-attribute build. Quality only
 ## changes the match once a career supplies real, varied squads. null = treat as 50.
 var data: PlayerData = null
+## What they are known for among those playing, for the badge over them.
+var style := PlayerStyle.Kind.NONE
 ## What they have done in this match so far (see MatchRecorder).
 var stats: PlayerMatchStats = null
 
@@ -488,6 +490,11 @@ func _pace_mult() -> float:
 	return _attr_mult(data.pace * ability if data != null else 50.0, PACE_SPREAD)
 
 
+## The same for a dash, where a light build helps too.
+func _dash_mult() -> float:
+	return _pace_mult() * DashRules.build_speed(PlayerStyle.strength_of(look))
+
+
 ## Walking/off-ball running speed, scaled by pace.
 func _run_speed() -> float:
 	return WALK_SPEED * _pace_mult()
@@ -633,13 +640,12 @@ func _update_tackle_engagement(delta: float) -> void:
 	var carrier := _current_enemy_carrier()
 	if carrier != null and not carrier.shakes_off_tacklers() and _tackle_cd <= 0.0:
 		var distance := global_position.distance_to(carrier.global_position)
+		var rate := carrier.tackle_rate() * Referee.tackle_speed(data, carrier.data, ability, carrier.ability)
 		if is_human_controlled:
-			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill(),
-					carrier.tackle_rate())
+			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill(), rate)
 		else:
 			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance,
-					tackle_degrees(carrier), difficulty.tackle_time,
-					carrier.tackle_rate())
+					tackle_degrees(carrier), difficulty.tackle_time, rate)
 	else:
 		_tackle_ring = 0.0
 	if carrier != null \
@@ -1066,7 +1072,7 @@ func _maybe_dash(dir: Vector2) -> void:
 func _start_dash(dir: Vector2) -> float:
 	var strength := DashRules.strength(stamina)
 	_dash_time  = DashRules.duration(strength)
-	_dash_speed = DashRules.speed(strength)
+	_dash_speed = DashRules.speed(strength) * _dash_mult()
 	_dash_cd    = DashRules.GAP
 	_dash_dir   = dir.normalized()
 	stamina     = DashRules.spend(stamina)
@@ -1473,12 +1479,24 @@ func _bend(dir: Vector2) -> float:
 func _shot_spread(dir: Vector2, power: float, bend: float, effort := 1.0) -> float:
 	var error := ShotRules.error(_goal_centre - global_position, dir, _nearest_enemy_distance(), bend,
 			data.foot if data != null else PlayerData.Foot.RIGHT, effort, is_set_piece_taker)
-	return (error + KickPower.spread(power)) * _shot_accuracy()
+	return (error + KickPower.spread(power, _kicking(true))) * _shot_accuracy()
 
 
 ## Multiplier on this player's aim error: a better shooter sprays less.
 func _shot_accuracy() -> float:
-	return _attr_mult(data.shooting * ability if data != null else 50.0, -SHOOT_ACCURACY_SPREAD)
+	return _attr_mult(_kicking(true), -SHOOT_ACCURACY_SPREAD)
+
+
+## How good they are now at a shot, or at a kick pass (0–100).
+func _kicking(is_shot: bool) -> float:
+	if data == null:
+		return 50.0
+	return (data.shooting if is_shot else data.passing) * ability
+
+
+## The power at which the kick a person is charging starts to stray.
+func green_ends() -> float:
+	return KickPower.risky_from(_kicking(_shot != &""))
 
 
 ## Near enough to the end line for a shot to be lined up, and not only launched.
@@ -1488,7 +1506,7 @@ func _is_in_shooting_range() -> bool:
 
 ## Aim error (radians) for a kick pass: none unless it is charged past the green.
 func _pass_spread(power: float) -> float:
-	return KickPower.spread(power) * _attr_mult(data.passing * ability if data != null else 50.0, -PASS_ACCURACY_SPREAD)
+	return KickPower.spread(power, _kicking(false)) * _attr_mult(_kicking(false), -PASS_ACCURACY_SPREAD)
 
 
 ## Release a kick pass in `dir`, straying by its aim error. Shared by AI and human passes.

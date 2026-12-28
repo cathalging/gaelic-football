@@ -697,6 +697,14 @@ tunables, with their home file:
 - **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
   difficulty, and settles for longer (`SHOT_SETTLE`). Without that, anything that makes AI players release the ball
   sooner leaves them tapping over every chance of a goal. Four or five goals a match is usual.
+- **Players who stand out.** `PlayerFactory.give_standout()` makes most players better at one thing and worse at another
+  for the same rating, and `give_side()` does it for the made-up sides of Quick Play, which all have the same players in
+  other places. `PlayerStyle` (`systems/match/player_style.gd`) says what somebody is known for, always worked out and
+  never stored; `StyleBadge` draws it over the person's player and whoever has the ball. Strength is how somebody is built
+  (`strength_of()`): it counts in tackles through `Referee.tackle_speed()`, `tackle_contest()` and `stay_up_chance()`, and
+  costs a little in a dash. Passing and shooting move the end of the green (`KickPower.risky_from()`). A difference has to
+  be big enough to feel: under about 5% of anybody's speed nobody can tell. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/player_style_test_cli.gd`, which prints how big each one is.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
   passes, the HUD bar and the preview alike. `ShotRules` has a shot's own difficulty. While

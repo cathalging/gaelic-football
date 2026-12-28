@@ -63,6 +63,7 @@ var call_wait := 0.0
 var dash_time := 0.0
 var dash_cd := 0.0
 var dash_dir := Vector2.RIGHT
+var dash_mult := 1.0         # how fast they dash, for their pace and build
 
 ## Goal centre this player attacks and the unit attack direction (set on spawn).
 var goal_centre := Vector2.ZERO

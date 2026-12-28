@@ -63,6 +63,10 @@ const MECHANICS := [
 		"[b]Sprint[/b] is a dash burst that uses one block of the stamina bar at your player's feet. The bar refills by itself, even while you run. You can always dash, but with no [color=#5CE666]green[/color] block left it is shorter and slower. A player you switch to or pass to always has a full dash ready. On defence, [b]switch player[/b] hands you whoever is nearest the ball, so you can chase down the play without micromanaging the whole team.",
 	],
 	[
+		"Players who stand out",
+		"The badge over your player and whoever has the ball says what they are known for. [b]Flyers[/b] run and dash faster. [b]Powerhouses[/b], the broad ones, are slow to be tackled and quick to tackle, but dash a little slower. [b]Ball winners[/b] get tackles ready quicker. [b]Sharpshooters[/b] and [b]playmakers[/b] have more green on the power bar, for shots and for kick passes, and stray less. [b]Engines[/b] dash again sooner, and [b]high fielders[/b] get up higher for a high ball. Nobody is best at everything, so get the ball to the right player.",
+	],
+	[
 		"Set pieces & kickouts",
 		"When you take a free, sideline or kickout, there is no countdown — the set piece arms immediately, so aim and go. At a free you can also press [b]solo[/b] to play it to yourself and run. A kickout has to leave the 40 m arc before your team can play it, so the shortest one drops just outside. When the AI takes one, it waits a beat before kicking to give you time to react and set up. A long pass from outside the 45, caught without a bounce inside the 20 m line, is a [b]mark[/b]: a free from there.",
 	],

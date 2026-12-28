@@ -18,6 +18,8 @@ const SPRITE_HEIGHT := 36.0
 const SEL_Y   := -SPRITE_HEIGHT - 2.0     # selection-triangle tip, just above the head
 const DOTS_Y  := -SPRITE_HEIGHT - 18.0    # step dots / stun stars, above the head
 
+const BADGE_BESIDE := 20.0                # px from the selection triangle to the badge of what they are known for
+
 const GLOW_WIDTH := 2.0                   # outline thickness, in art pixels
 
 const C_CHEVRON    := Color(1.0, 1.0, 1.0, 0.5)      # ground facing chevron
@@ -145,6 +147,9 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([left, right, tip]), _p.marker_color)
 		if _p.is_open and not _p.replay:
 			_draw_open(left, right, tip)
+		StyleBadge.draw(self, _p.style, Vector2(BADGE_BESIDE, SEL_Y - 6.5))
+	elif _p.is_carrying:
+		StyleBadge.draw(self, _p.style, Vector2(0.0, SEL_Y - 7.0))
 	if _p._stun_timer > 0.0 and not _p.is_down():
 		_draw_stun_stars()
 	if _p.tackle_windup > 0.0 and not _p.replay:

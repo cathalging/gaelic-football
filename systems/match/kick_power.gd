@@ -22,17 +22,27 @@ const RISKY_SPREAD := 0.05
 const WILD_SPREAD  := 0.16
 
 
-static func stage(power: float) -> Stage:
-	if power <= RISKY_FROM:
+## How much longer the green is for a kicker with 100 for this kind of kick, and shorter for one with 0.
+const SKILL_GREEN := 0.22
+
+
+## The power at which the amber begins for somebody with this much `skill` (0–100): passing for a kick
+## pass and shooting for a shot.
+static func risky_from(skill := 50.0) -> float:
+	return minf(RISKY_FROM + (clampf(skill, 0.0, 100.0) - 50.0) / 50.0 * SKILL_GREEN, WILD_FROM - 0.03)
+
+
+static func stage(power: float, skill := 50.0) -> Stage:
+	if power <= risky_from(skill):
 		return Stage.SAFE
 	return Stage.RISKY if power <= WILD_FROM else Stage.WILD
 
 
 ## Aim error in radians either way from charging to `power`. Rises steadily, with no jump
 ## between stages.
-static func spread(power: float) -> float:
+static func spread(power: float, skill := 50.0) -> float:
 	if power <= WILD_FROM:
-		return RISKY_SPREAD * clampf(inverse_lerp(RISKY_FROM, WILD_FROM, power), 0.0, 1.0)
+		return RISKY_SPREAD * clampf(inverse_lerp(risky_from(skill), WILD_FROM, power), 0.0, 1.0)
 	return lerpf(RISKY_SPREAD, WILD_SPREAD, clampf(inverse_lerp(WILD_FROM, 1.0, power), 0.0, 1.0))
 
 
