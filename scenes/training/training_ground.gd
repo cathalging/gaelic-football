@@ -21,7 +21,7 @@ var drills: Array[Drill] = [
 	ShootingDrill.two_points(), SetPieceDrill.free_kick(), SoloGoDrill.new(),
 	PenaltyDrill.taking(),
 	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
-	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
+	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), SaveDrill.new(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
 	LinkDrill.one_two(), LinkDrill.called_run(),
 	GameDrill.attack(), GameDrill.defend(),
 ]
@@ -75,7 +75,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	if _ring_at.is_finite() and trainee != null:
+	if _ring_at.is_finite() and trainee != null and trainee.has_to_save():
+		_ring.show_now(trainee.global_position, _ring_at)
+	elif _ring_at.is_finite() and trainee != null:
 		_ring.show_place(trainee.global_position, _ring_at, C_RING, delta)
 	else:
 		_ring.clear()
@@ -136,6 +138,7 @@ func field(ours: Array[int], theirs: Array[int]) -> void:
 			var is_on := p.jersey in jerseys
 			p.process_mode = Node.PROCESS_MODE_INHERIT if is_on else Node.PROCESS_MODE_DISABLED
 			p.visible = is_on
+			p.learns_saving = false
 			p.reset_for_restart(p.brief.home)
 	for p in _all_players():
 		var ai := p as AIPlayer

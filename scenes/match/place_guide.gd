@@ -10,6 +10,7 @@ const FADES_OVER := 50.0      # …and this much farther out it shows fully
 const MOST_ALPHA := 0.75
 const RADIUS := 17.0
 const FLATNESS := 0.55        # as the rings under players
+const C_NOW := Color(1.0, 0.85, 0.2)   # for where a shot will pass a goalkeeper
 const DOT_SPACING := 30.0
 const DOT_SIZE := 4.0
 
@@ -28,6 +29,15 @@ func show_place(from: Vector2, to: Vector2, colour: Color, delta: float) -> void
 	_to = to if not _to.is_finite() else _to.lerp(to, clampf(EASE * delta, 0.0, 1.0))
 	_colour = colour
 	modulate.a = MOST_ALPHA * clampf((_from.distance_to(_to) - NEAR) / FADES_OVER, 0.0, 1.0)
+	queue_redraw()
+
+
+## Show `to` at once, as plain as can be: there is no time to lose.
+func show_now(from: Vector2, to: Vector2) -> void:
+	_from = from
+	_to = to
+	_colour = C_NOW
+	modulate.a = 1.0
 	queue_redraw()
 
 

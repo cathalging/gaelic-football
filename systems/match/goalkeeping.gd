@@ -37,6 +37,14 @@ const ROUND_POST   := 0.5     # share of the goal's half width past which it goe
 const TIP_SPEED    := 320.0
 const PARRY_SPEED  := 290.0
 
+# A person who dives by hand picks the side and the moment, so nothing is left to chance: they stop
+# whatever they reach.
+const HAND_TELL    := 0.10    # seconds before an AI's shot that they are shown its side, times Difficulty.tackle_warning
+const HAND_SPEED   := 190.0   # they leave their feet later than an AI, which knew all along
+const HAND_STRETCH := 28.0    # reach with 50 for saving …
+const HAND_SKILL   := 8.0     # … and this much more with 100, or less with 0
+const HAND_FRESH   := 0.5     # seconds into a dive after which they are flat, and reach only HANDS
+
 # Reading a shot at goal that a person is lining up.
 const READ_RANGE   := 330.0   # px from goal
 const READ_TIME    := 0.30    # seconds they are behind the aim. Difficulty scales it
@@ -125,6 +133,19 @@ static func save_chance(gap: float, skill: float = 50.0, is_diving := false) -> 
 		return 0.0
 	return minf(lerpf(SAVE_CLOSE, SAVE_STRETCH, gap / reach) * (1.0 + (skill - 50.0) / 50.0 * SAVE_SKILL),
 			SAVE_BEST)
+
+
+## The velocity of a dive told to go the way of `steer`: across the line of a ball coming from
+## `ball_pos`, or ZERO if it is steered straight at the ball or away from it.
+static func dive_by_hand(keeper: Vector2, ball_pos: Vector2, steer: Vector2) -> Vector2:
+	var across := keeper.direction_to(ball_pos).orthogonal()
+	var side := across.dot(steer)
+	return across * signf(side) * HAND_SPEED if absf(side) > 0.3 else Vector2.ZERO
+
+
+## How near a ball has to pass to be saved `spent` seconds into a dive by hand.
+static func hand_reach(skill: float, spent: float) -> float:
+	return HAND_STRETCH + (skill - 50.0) / 50.0 * HAND_SKILL if spent <= HAND_FRESH else HANDS
 
 
 static func is_held(gap: float, is_diving: bool) -> bool:

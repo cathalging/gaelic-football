@@ -7,6 +7,8 @@ extends RefCounted
 const SLOWEST := 0.7
 const LONGEST := 1.2   # real seconds
 const EASE    := 0.15  # real seconds to slow down, or speed up again
+## Real seconds more, once the ball is on its way to a person who has to dive for it.
+const TO_SAVE := 0.8
 
 ## Times the usual speed.
 var pace := 1.0
@@ -16,7 +18,7 @@ var _spent := 0.0
 
 ## Move on by `seconds` of real time. `is_wanted` is true while a shot that a person takes, or could
 ## stop, is being lined up.
-func advance(seconds: float, is_wanted: bool) -> void:
+func advance(seconds: float, is_wanted: bool, longest := LONGEST) -> void:
 	_spent = _spent + seconds if is_wanted else 0.0
-	var aim := SLOWEST if is_wanted and _spent < LONGEST else 1.0
+	var aim := SLOWEST if is_wanted and _spent < longest else 1.0
 	pace = move_toward(pace, aim, seconds * (1.0 - SLOWEST) / EASE)

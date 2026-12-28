@@ -17,8 +17,9 @@ func _run() -> void:
 	await _check_far_end()
 	await _check_place_kicks()
 	await _check_back_pass()
+	await _check_saves()
 	_check_targets()
-	_check("every part ran to the end", _finished == 6)
+	_check("every part ran to the end", _finished == 7)
 	DirAccess.remove_absolute(SAVE)
 	print("Keeper career checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -156,6 +157,63 @@ func _check_back_pass() -> void:
 	scene._leave()
 	await _frames(3)
 	_finished += 1
+
+
+## They only dive when told to, and the right way is what counts. Each shot has a match of its own, as a goal
+## is followed by a replay.
+func _check_saves() -> void:
+	for way: float in [1.0, -1.0, 0.0]:
+		for side: float in [1.0, -1.0]:
+			var scene := await _open_match(0)
+			scene._end_throw_in()
+			var is_saved := await _face_shot(scene, side, way)
+			if way == 0.0:
+				_check("nobody dives for them", not is_saved and not _own(scene).is_down())
+			else:
+				_check("a dive to the %s side %s" % ["right" if way > 0.0 else "wrong",
+						"saves" if way > 0.0 else "doesn't"], is_saved == (way > 0.0))
+			scene._leave()
+			await _frames(3)
+	_check("better hands reach further", Goalkeeping.hand_reach(90.0, 0.1) > Goalkeeping.hand_reach(40.0, 0.1) + 5.0
+			and Goalkeeping.hand_reach(90.0, 0.7) == Goalkeeping.HANDS)
+	_finished += 1
+
+
+## A low shot past one `side` of them, or the other. True if it was kept out. `way` is 1 to dive at it.
+func _face_shot(scene: Node, side: float, way: float) -> bool:
+	var own := _own(scene)
+	var ball: Ball = scene._ball
+	var goal := -own._goal_centre
+	var saves := own.stats.saves
+	var from := goal + own._attack_dir * 200.0
+	for p: AIPlayer in scene._all_players():
+		if p != own:
+			p.global_position = from + own._attack_dir * (150.0 + p.jersey * 20.0) + Vector2(0.0, 40.0 * p.team)
+	own.global_position = goal + own._attack_dir * 30.0
+	var foe: AIPlayer = own.enemies[13]
+	scene._give_ball_to(foe, from)
+	foe.global_position = from
+	foe.is_carrying = false
+	foe._shoot_ball(from.direction_to(goal + Vector2(0.0, 34.0 * side)), AIPlayer.AI_GOAL_POWER, true, 0.0)
+	scene._slots[0]._pressed["tackle"] = way != 0.0
+	_steer("move_down" if side * way > 0.0 else "move_up", way != 0.0)
+	for step in 45:
+		await physics_frame
+		if ball.shooter == null or own.stats.saves > saves:
+			break
+	scene._slots[0]._pressed["tackle"] = false
+	_steer("move_up", false)
+	_steer("move_down", false)
+	return own.stats.saves > saves
+
+
+## Hold the key for `action`, or let it go. The match asks the keyboard itself for these.
+func _steer(action: String, is_held: bool) -> void:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			var key := event.duplicate() as InputEventKey
+			key.pressed = is_held
+			Input.parse_input_event(key)
 
 
 func _check_targets() -> void:

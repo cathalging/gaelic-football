@@ -150,6 +150,16 @@ A kickout is taken from the 20 metre line and has to leave the arc before your o
 - A team-mate who gathers it on or past the 45 has a **mark**: a free from there.
 
 ### Playing in goal (Player Career)
+When a shot comes in, **steer to the side it is going and press Tackle to dive** (**F / right bumper**). Nobody dives for
+you, but a ball straight at you is saved standing.
+
+- A ring shows where the ball will pass, from just before the kick. The harder the difficulty, the later it comes.
+- Play slows a little while the shot is on, as it does when you shoot.
+- Hold **Tackle** first and pick the side after, if that is easier.
+- What you reach in time you stop. Better **Saving** is a longer reach.
+- Leave the controls alone and your keeper keeps to the right place between shots.
+- Practise it with **Save a shot** in the Training Ground.
+
 You take every kickout. While the ball is in the other half, hold **Switch player** (**Q / left bumper**) to hurry play
 along until it comes back. A keeper with 45 shooting or better comes up for the 45s and the long frees.
 

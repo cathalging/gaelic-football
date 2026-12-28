@@ -23,11 +23,11 @@ const _DRILLS: Array[Array] = [
 ]
 ## The same for a goalkeeper.
 const _KEEPER_DRILLS: Array[Array] = [
-	[&"save", &"kickout", &"catch", &"kick_pass", &"contest", &"hand_pass"],
+	[&"save_shot", &"kickout", &"catch", &"kick_pass", &"contest", &"hand_pass"],
 	[&"dash"],
 	[&"kickout", &"kick_pass", &"hand_pass"],
 	[&"free", &"points", &"two_points"],
-	[&"save", &"catch", &"contest"],
+	[&"save_shot", &"catch", &"save", &"contest"],
 	[&"carry", &"dash"],
 ]
 

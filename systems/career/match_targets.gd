@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## The target follows from the week, so it is worked out and never stored. The amounts were set
 ## from what players in each position do in simulated matches: about four in five manage the
-## first, half the second and a quarter the third.
+## first, half the second and a quarter the third. A goalkeeper's are from played matches, by a script that
+## dives 0.4 to 0.5 s late: about 2 saves, 1.4 goals let in and 9 of 14 kickouts kept.
 
 enum Kind { NONE = -1, SCORE, ASSISTS, WIN_BALL, CATCHES, PASSES, SAVES, KICKOUTS, LET_IN }
 enum Level { SAFE, ASKED, BOLD }
@@ -23,7 +24,7 @@ const _ASKS: Dictionary[String, Array] = {
 	"DEF": [[Kind.WIN_BALL, [2, 4, 6]], [Kind.PASSES, [6, 9, 12]], [Kind.WIN_BALL, [2, 4, 6]]],
 	"MID": [[Kind.ASSISTS, [1, 2, 3]], [Kind.PASSES, [12, 15, 19]], [Kind.WIN_BALL, [3, 5, 7]]],
 	"FWD": [[Kind.SCORE, [1, 3, 5]], [Kind.PASSES, [1, 3, 5]], [Kind.SCORE, [1, 3, 5]]],
-	"GK": [[Kind.SAVES, [2, 4, 5]], [Kind.KICKOUTS, [8, 11, 13]], [Kind.LET_IN, [3, 2, 1]]],
+	"GK": [[Kind.SAVES, [1, 2, 4]], [Kind.KICKOUTS, [7, 9, 11]], [Kind.LET_IN, [3, 2, 1]]],
 }
 ## Kind → one of it, and several.
 const _TEXTS: Dictionary[Kind, Array] = {

@@ -312,6 +312,8 @@ var goals_only := false
 ## A person in goal for a penalty in a shoot-out: they keep to the line and dive when told to,
 ## where any other keeper goes for a shot by themselves.
 var keeps_line := false
+## A person who dives for every shot themselves, as whoever plays as a goalkeeper does (see saves_by_hand).
+var learns_saving := false
 
 ## Set by match_scene while a human holds the ball: the team-mate the kick preview says will
 ## gather the pass, or null.
@@ -596,15 +598,13 @@ func _physics_process(delta: float) -> void:
 
 	if keeps_line and is_human_controlled:
 		_keep_line()
+	elif saves_by_hand():
+		if not _dive_by_hand():
+			_be_steered(delta)
 	elif is_keeper and not is_carrying and _go_for_shot(delta):
 		pass   # a keeper goes for a shot by themselves, even if a person has them
 	elif is_human_controlled:
-		_update_aim()
-		if not _follow_play(delta):
-			_process_human_movement(delta)
-		_process_human_actions(delta)
-		if is_carrying:
-			_process_carry(delta)
+		_be_steered(delta)
 	else:
 		if is_keeper and not is_carrying:
 			_run_keeper(delta)
@@ -625,6 +625,15 @@ func is_steered() -> bool:
 	return is_human_controlled and not frozen and not replay and not is_down() and _stun_timer <= 0.0 \
 			and block_time <= 0.0 and _lunge_time <= 0.0 and not ordered_to.is_finite() and not running_onto_ball \
 			and not is_keeper and not (is_own_player and _finds_own_way)
+
+
+func _be_steered(delta: float) -> void:
+	_update_aim()
+	if not _follow_play(delta):
+		_process_human_movement(delta)
+	_process_human_actions(delta)
+	if is_carrying:
+		_process_carry(delta)
 
 
 ## For a puppet that is steered from this computer: move on by `delta` as _physics_process()
@@ -1048,13 +1057,44 @@ func _read_shooter(stand_y: float, delta: float) -> float:
 	return Goalkeeping.lean(_aim_read, stand_y)
 
 
+## True while a shot by the other team is on its way into the goal this keeper minds, or just past a post.
+func is_shot_coming() -> bool:
+	var shooter := ball.shooter as AIPlayer
+	return shooter != null and (shooter.team != team or is_puppet) and ball.ball_state == Ball.State.FLYING \
+			and Goalkeeping.is_on_target(ball.global_position, ball.velocity, ball.height,
+					ball.vertical_speed, ball.drift(), -_goal_centre.x, true, Goalkeeping.DIVE_WIDE)
+
+
+## True for a person's goalkeeper who never dives by themselves.
+func saves_by_hand() -> bool:
+	return is_keeper and is_human_controlled and input != null and (is_own_player or learns_saving)
+
+
+## True while a person in goal can see where a shot is going, or is about to. A guest's computer isn't
+## told who shot, or that somebody is about to.
+func has_to_save() -> bool:
+	var shooter := ball.carrier as AIPlayer
+	return saves_by_hand() and not is_down() and (is_shot_coming() or (shooter != null and shooter.team != team \
+			and shooter.shows_side(difficulty.tackle_warning)))
+
+
+## Dive the way a person is steering, once a shot is on its way. Holding the button first and then choosing
+## a side works too, as it does for a penalty.
+func _dive_by_hand() -> bool:
+	if is_carrying or not input.pressed("tackle") or not is_shot_coming():
+		return false
+	var way := Goalkeeping.dive_by_hand(global_position, ball.global_position, input.move_vector())
+	if way == Vector2.ZERO:
+		return false
+	var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
+	dive(way, Goalkeeping.is_high(ball.height, ball.vertical_speed, maxf(meeting.z, 0.0)))
+	return true
+
+
 ## Go for a shot that is on its way into this keeper's goal: react, run for its line, then
 ## dive. Returns false if there isn't one. match_scene decides whether they stop it.
 func _go_for_shot(delta: float) -> bool:
-	var shooter := ball.shooter as AIPlayer
-	if shooter == null or shooter.team == team or ball.ball_state != Ball.State.FLYING \
-			or not Goalkeeping.is_on_target(ball.global_position, ball.velocity, ball.height,
-					ball.vertical_speed, ball.drift(), -_goal_centre.x, true, Goalkeeping.DIVE_WIDE):
+	if not is_shot_coming():
 		_shot_seen = 0.0
 		return false
 	_shot_seen += delta
@@ -2034,6 +2074,12 @@ func _follow_by_themselves(delta: float) -> bool:
 ## Where a person's own player is needed, for them to see. Vector2.INF when that is no help:
 ## they are there because they were left alone, or have the ball or one on its way.
 func place_to_be() -> Vector2:
+	if has_to_save() and is_shot_coming():   # where to be to stop it
+		var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
+		return Vector2(meeting.x, meeting.y) if meeting.z > 0.0 else Vector2.INF
+	if has_to_save():
+		var shooter := ball.carrier as AIPlayer
+		return Geometry2D.get_closest_point_to_segment(global_position, shooter.global_position, shooter._goal_aim_point())
 	if is_carrying or is_down() or _left_alone >= LEFT_ALONE_TIME \
 			or (ball.ball_state == Ball.State.FLYING and ball.intended_receiver == self):
 		return Vector2.INF
@@ -2407,6 +2453,17 @@ func is_shooting() -> bool:
 ## True while a person holds a shot at goal.
 func is_aiming_for_goal() -> bool:
 	return _shot != &"" and _is_going_for_goal()
+
+
+## True while lining up a shot at goal, for a person or an AI.
+func is_going_for_goal() -> bool:
+	return is_aiming_for_goal() or _ai_kick == KickForecast.GOAL
+
+
+## True for an AI about to go for goal, so close to it that the side is plain to see. `warning` is
+## Difficulty.tackle_warning.
+func shows_side(warning: float) -> bool:
+	return _ai_kick == KickForecast.GOAL and time_to_kick() <= Goalkeeping.HAND_TELL * warning
 
 
 ## Where the way they aim crosses the end line they attack.
