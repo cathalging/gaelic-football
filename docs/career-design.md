@@ -282,10 +282,12 @@ outside servers, and friends join by the same address as now.
 
 Found by going through what Football Manager has and this did not, biggest gap first: the dressing room (characters,
 captain, leaders, learning from older players), looking back (awards, records, past seasons), building and asking the
-board, a talk at half time, and a page on the next team.
+board, a talk at half time, and a page on the next team. Then, after going through a season as somebody new would: weekly
+jobs an assistant can take over, fewer jobs asked for on the front page, derbies, and where a signing would stand in the squad.
 
 *Tried and left out:* telling one player to mark an opponent. Over 56 matches it gained nothing that could be measured.
-*Not done:* promises to players about games, players who fall out with each other, clubs run by the computer that build.
+Promises of games were there already (`SquadLife.answer_wants_games()`).
+*Not done:* players who fall out with each other, clubs run by the computer that build.
 
 ## Open questions for Cathal
 

@@ -212,6 +212,8 @@ func _show_match(career: Career, f: FixtureData) -> void:
 			else f.competition if f.is_final \
 			else "%s: round %d of %d" % [Calendar.date_text(career, f.day), f.round_number,
 			LeagueRules.league_rounds(career)]
+	if Derbies.are_rivals(f.home, f.away):
+		%Heading.text += ", a derby"
 	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name]
 	var detail := "%s\nTeam ratings: %s %d, %s %d." % [Occasions.forecast(career, f), club.club_name, SquadRules.team_rating(club),
 			opponent.club_name, SquadRules.team_rating(opponent)]

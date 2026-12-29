@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_history()
 	_test_building()
 	_test_delegation()
+	_test_derbies()
 	print("bainisteoir test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -399,6 +400,28 @@ func _test_delegation() -> void:
 		WeekRules.finish_week(career)
 		_check(manager.team_talk == -1, "%s, and then it is the manager's again" % world)
 		_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career))) == CareerStore.to_text(career), "it saves")
+
+
+## Rivals are rivals of each other, and a derby counts for more.
+func _test_derbies() -> void:
+	for world: String in [Career.PRO, Career.COUNTY]:
+		var career := CareerFactory.create("Kerry" if world == Career.COUNTY else "Dunlarkin", 5, world)
+		var without := 0
+		for club in career.clubs:
+			var found := career.clubs.filter(func(other: ClubData) -> bool: return Derbies.are_rivals(club, other))
+			_check(found.size() == Derbies.rivals_of(club).size() and found.all(func(other: ClubData) -> bool:
+				return Derbies.are_rivals(other, club)), "%s's rivals are real" % club.club_name)
+			without += int(found.is_empty())
+			for p in club.squad.slice(0, 3):
+				_check(PlayerWords.place_in_squad(career, p, club) != "", "a place in the squad")
+		_check(without <= 1, "nearly everybody has one (%d)" % without)
+		while not LeagueRules.is_season_over(career):
+			WeekRules.finish_week(career)
+		var derbies := career.fixtures.filter(func(f: FixtureData) -> bool:
+			return f.played and career.managed_club in [f.home, f.away] and Derbies.are_rivals(f.home, f.away)).size()
+		var record := career.managers[0].derbies
+		_check((record.is_empty() and derbies == 0) or record[0] + record[1] + record[2] == derbies, "%s, %d derbies" % [world, derbies])
+		_check(world == Career.COUNTY or derbies == 2, "two a season")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

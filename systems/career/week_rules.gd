@@ -47,6 +47,7 @@ static func finish_week(career: Career) -> void:
 		Managers.each_in_turn(career, func() -> void:
 			Bainisteoir.after_week(career)
 			CareerHistory.after_week(career)
+			Derbies.after_week(career)
 			JobRules.after_week(career, confidence[career.seat]))
 		SeasonAwards.after_week(career, appearances)
 	else:
