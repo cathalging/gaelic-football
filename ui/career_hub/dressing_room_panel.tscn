@@ -1,0 +1,125 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_hub/dressing_room_panel.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/player_table/player_table.tscn" id="2"]
+[ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="3"]
+
+[node name="DressingRoomPanel" type="VBoxContainer"]
+theme_override_constants/separation = 12
+script = ExtResource("1")
+
+[node name="Top" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Portrait" type="Control" parent="Top"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(130, 130)
+script = ExtResource("3")
+close_up = true
+
+[node name="CaptainSide" type="VBoxContainer" parent="Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Captain" type="Label" parent="Top/CaptainSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+clip_text = true
+
+[node name="CaptainHelp" type="Label" parent="Top/CaptainSide"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="RoomSide" type="VBoxContainer" parent="Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Leaders" type="Label" parent="Top/RoomSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Mood" type="Label" parent="Top/RoomSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Pairs" type="Label" parent="Top/RoomSide"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
+[node name="Players" parent="." instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+shown = PackedStringArray("name", "position", "age", "rating", "nature", "standing", "morale", "learning")
+
+[node name="Chosen" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 200)
+theme_override_constants/separation = 24
+
+[node name="About" type="VBoxContainer" parent="Chosen"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Name" type="Label" parent="Chosen/About"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+autowrap_mode = 2
+
+[node name="Nature" type="Label" parent="Chosen/About"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="Leading" type="VBoxContainer" parent="Chosen"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MakeCaptain" type="Button" parent="Chosen/Leading"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(300, 56)
+text = "Make captain"
+
+[node name="CaptainNote" type="Label" parent="Chosen/Leading"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Learning" type="VBoxContainer" parent="Chosen"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LearnsFrom" type="Label" parent="Chosen/Learning"]
+layout_mode = 2
+text = "Learns from"
+
+[node name="Teacher" type="OptionButton" parent="Chosen/Learning"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(380, 0)
+clip_text = true
+
+[node name="TeacherNote" type="Label" parent="Chosen/Learning"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[connection signal="player_selected" from="Players" to="." method="_on_player_selected"]
+[connection signal="pressed" from="Chosen/Leading/MakeCaptain" to="." method="_on_make_captain_pressed"]
+[connection signal="item_selected" from="Chosen/Learning/Teacher" to="." method="_on_teacher_selected"]

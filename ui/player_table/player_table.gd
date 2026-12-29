@@ -22,6 +22,9 @@ const COLUMNS := {
 	"status": ["", 184, true],
 	"club": ["   Club", 290, true],
 	"price": ["Price", 116, false],
+	"nature": ["   Character", 260, true],
+	"standing": ["Standing", 210, true],
+	"learning": ["Learns from", 220, true],
 }
 const GOOD := Color8(122, 214, 110)
 const BAD := Color8(255, 120, 100)
@@ -114,6 +117,15 @@ func _fill_cell(item: TreeItem, i: int, p: PlayerData) -> void:
 		"condition":
 			item.set_text(i, "%d%%" % p.condition)
 			color = BAD if p.condition < 80 else Color.TRANSPARENT
+		"nature":
+			item.set_text(i, "   " + Nature.name_of(p))
+		"standing":
+			item.set_text(i, "Captain" if p.id == _career.managed_club.captain \
+					else DressingRoom.standing_text(_number(p, "standing")))
+			color = GOOD if p.id == _career.managed_club.captain else Color.TRANSPARENT
+		"learning":
+			var teacher := DressingRoom.teacher_of(_career.managed_club, p)
+			item.set_text(i, teacher.display_name.get_slice(" ", 1) if teacher != null else "")
 		"position":
 			item.set_text(i, p.position)
 		"rating":
@@ -165,6 +177,12 @@ func _number(p: PlayerData, column: String) -> int:
 			return p.contract_until
 		"status":
 			return p.injury_weeks
+		"nature":
+			return -Nature.of(p)
+		"standing":
+			return DressingRoom.standing(_career, _career.managed_club, p)
+		"learning":
+			return int(DressingRoom.teacher_of(_career.managed_club, p) != null)
 	return 0
 
 

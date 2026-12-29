@@ -378,6 +378,10 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Talking and helpers.** `ManManagement` has words with players and the team talk; `Backroom` the people a manager hires
   (`ClubData.staff`). Both change nothing where nobody uses them, which is every computer's club. A screen explains
   how somebody will play with `SquadLife.match_reasons()`, which must add up to `match_factor()`.
+- **The dressing room.** `Nature` is what a player is like, worked out from their id, with the same small effects at every
+  club that come out level over everybody. `DressingRoom` has standing, the captain (`ClubData.captain`), leaders and who learns from
+  whom (`PlayerData.teacher`). Where nobody has picked a captain or a pair, which is every computer's club, nothing changes.
+  `SquadLife.morale_settles()` is where a squad's morale goes by itself.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby

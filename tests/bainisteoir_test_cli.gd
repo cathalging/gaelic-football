@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_test_mail()
 	_test_man_management()
 	_test_backroom()
+	_test_dressing_room()
 	print("bainisteoir test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -162,7 +163,7 @@ func _test_man_management() -> void:
 	for part in SquadLife.match_reasons(p):
 		sum += part
 	_check(is_equal_approx(SquadLife.match_factor(p), sum), "the reasons add up")
-	var expected: Dictionary = ManManagement.reaction(p, ManManagement.Talk.WARN)[0]
+	var expected: Dictionary = ManManagement.reaction(career, p, ManManagement.Talk.WARN)[0]
 	_check(_decide(career, DecisionRules.TALK, [p.id, ManManagement.Talk.WARN])
 			and p.form == 20 + expected[MailEvents.Effect.PLAYER_FORM], "a hard word wakes up a player in poor form")
 	_check(not _decide(career, DecisionRules.TALK, [p.id, 0]) and not _decide(career, DecisionRules.TALK, [club.squad[5].id, 9])
@@ -216,6 +217,66 @@ func _test_backroom() -> void:
 	WeekRules.finish_week(other)
 	_check(club.accounts.upkeep - upkeep == other.managed_club.accounts.upkeep + Backroom.weekly_cost(club), "paid every week")
 	_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(pro))) == CareerStore.to_text(pro), "it saves")
+
+
+
+## What players are like, the captain, and learning from each other.
+func _test_dressing_room() -> void:
+	var kinds := {}
+	var pace := 0.0
+	var career := CareerFactory.create("Glenvarra", 21, Career.PRO)
+	var everybody := 0
+	for club in career.clubs:
+		for p in club.squad:
+			kinds[Nature.of(p)] = kinds.get(Nature.of(p), 0) + 1
+			pace += Nature.training_rate(p)
+			everybody += 1
+	_check(kinds.size() == Nature.KINDS.size() and absf(pace / everybody - 1.0) < 0.005, "every character is there, and they come out level")
+
+	var club := career.managed_club
+	var usual := SquadLife.morale_settles(career, club)
+	var order := DressingRoom.by_standing(career, club)
+	var starters := order.filter(func(p: PlayerData) -> bool: return club.squad.find(p) < SquadRules.STARTERS)
+	var best: PlayerData = starters[0]
+	var worst: PlayerData = starters[-1]
+	_check(DressingRoom.captain(club) == null and DressingRoom.blow(career, club) == 1.0, "nobody is captain at first")
+	_check(not _decide(career, DecisionRules.SET_CAPTAIN, [999999]) and not _decide(career, DecisionRules.SET_CAPTAIN, [0]), "a captain is at the club")
+	best.morale = 50
+	_check(_decide(career, DecisionRules.SET_CAPTAIN, [best.id]) and best.morale == 50 + DressingRoom.NEW_CAPTAIN, "a captain is proud")
+	_check(DressingRoom.suits(career, club, best) == DressingRoom.Suits.PERFECTLY
+			and SquadLife.morale_settles(career, club) == usual + 4 and DressingRoom.blow(career, club) < 0.5, "a good captain helps")
+	_check(_decide(career, DecisionRules.SET_CAPTAIN, [worst.id]) and best.morale < 50, "losing it hurts")
+	_check(DressingRoom.suits(career, club, worst) != DressingRoom.Suits.PERFECTLY
+			and SquadLife.morale_settles(career, club) < usual + 4, "not everybody is cut out for it")
+	var place := club.squad.find(worst)
+	_decide(career, DecisionRules.SWAP_PLAYERS, [worst.id, club.squad[20].id])
+	_check(club.squad.find(worst) == place or SquadLife.morale_settles(career, club) == usual, "a captain has to play")
+
+	var pairs := 0
+	for pupil in club.squad.duplicate():
+		var teachers := DressingRoom.teachers_for(club, pupil)
+		if pupil.age > DressingRoom.PUPIL_AGE:
+			_check(teachers.is_empty() and not _decide(career, DecisionRules.SET_TEACHER, [pupil.id, best.id]), "only the young learn")
+		elif not teachers.is_empty():
+			var worked := _decide(career, DecisionRules.SET_TEACHER, [pupil.id, teachers[0].id])
+			_check(worked == (pairs < DressingRoom.MOST_PAIRS), "so many pairs and no more")
+			pairs += int(worked)
+			if worked:
+				_check(DressingRoom.learning_rate(teachers[0], DressingRoom.lesson(teachers[0])) >= 1.5, "a lesson")
+	_check(pairs > 0 and DressingRoom.pupils(club).size() == pairs, "some of them learn (%d)" % pairs)
+	var pupil := DressingRoom.pupils(club)[0]
+	_check(_decide(career, DecisionRules.SET_TEACHER, [pupil.id, 0]) and DressingRoom.teacher_of(club, pupil) == null, "and stop")
+	for each in club.squad:
+		for talk: int in ManManagement.Talk.values():
+			for form: int in [20, 50, 80]:
+				each.form = form
+				var result := ManManagement.reaction(career, each, talk)
+				_check(result[0].has(MailEvents.Effect.PLAYER) and result[1] != "", "%s answers" % each.display_name)
+	_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career))) == CareerStore.to_text(career), "it all saves")
+	while not LeagueRules.is_season_over(career):
+		WeekRules.finish_week(career)
+	CareerFactory.start_next_season(career)
+	_check(DressingRoom.by_standing(career, club).size() == club.squad.size(), "and goes on next season")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

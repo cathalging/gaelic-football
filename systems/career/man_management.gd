@@ -16,6 +16,11 @@ const TALKS: Array[Array] = [
 ]
 ## Weeks before the same player will listen again.
 const REST := 3
+## How much more a quiet player makes of what is said to them.
+const _TO_HEART := 1.5
+## A change in the morale of a leader that the others notice, and what it does to them.
+const _WORTH_TELLING := 9
+const _WORD_GETS_ROUND := 2
 const _DOWN := 42
 const _UP := 58
 
@@ -32,8 +37,25 @@ const _GAP := 3
 
 # ── One player ─────────────────────────────────────────────────────────────────
 
-## What a talk would do now: its changes, as MailEvents effects, and how the player took it.
-static func reaction(p: PlayerData, talk: Talk) -> Array:
+## What a talk would do now: its changes, as MailEvents effects, and how the player took it. It depends on what
+## they are like, and the others hear about it if they are one of those they look up to.
+static func reaction(career: Career, p: PlayerData, talk: Talk) -> Array:
+	var out := _usual_reaction(p, talk)
+	var changes: Dictionary = out[0]
+	match Nature.of(p):
+		Nature.Kind.FIERY when talk == Talk.WARN and p.form >= _DOWN and p.form < _UP:
+			changes[Effect.PLAYER_FORM] = 9
+			changes[Effect.PLAYER] = -3
+			out[1] = "%s was raging, and took it out on everybody at training." % p.display_name.get_slice(" ", 1)
+		Nature.Kind.QUIET:
+			changes[Effect.PLAYER] = roundi(changes[Effect.PLAYER] * _TO_HEART)
+	if absi(changes[Effect.PLAYER]) >= _WORTH_TELLING and p in DressingRoom.leaders(career, career.managed_club):
+		changes[Effect.SQUAD] = _WORD_GETS_ROUND * signi(changes[Effect.PLAYER])
+		out[1] += " The others heard about it."
+	return out
+
+
+static func _usual_reaction(p: PlayerData, talk: Talk) -> Array:
 	var surname := p.display_name.get_slice(" ", 1)
 	match talk:
 		Talk.PRAISE:
@@ -59,7 +81,7 @@ static func reaction(p: PlayerData, talk: Talk) -> Array:
 static func talk_to(career: Career, p: PlayerData, talk: int) -> bool:
 	if talk not in Talk.values() or p.talk_rest > 0:
 		return false
-	var changes: Dictionary = reaction(p, talk)[0]
+	var changes: Dictionary = reaction(career, p, talk)[0]
 	for effect: Effect in changes:
 		Mail.change(career, effect, changes[effect], p)
 	p.talk_rest = REST

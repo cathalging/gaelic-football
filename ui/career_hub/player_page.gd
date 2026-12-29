@@ -10,6 +10,7 @@ const BAR := Vector2(150, 24)
 
 var _player: PlayerData = null
 var _club: ClubData = null
+var _career: Career = null
 ## What came of the last talk, and with whom.
 var _reaction := ""
 var _reaction_of := 0
@@ -33,6 +34,7 @@ func _ready() -> void:
 
 func show_player(career: Career, p: PlayerData) -> void:
 	_player = p
+	_career = career
 	_club = career.managed_club
 	var place := _club.squad.find(p)
 	%Look.show_look(Appearance.look_of(p), Appearance.home_kit_of(_club), place + 1)
@@ -41,6 +43,7 @@ func show_player(career: Career, p: PlayerData) -> void:
 			PlayerWords.in_the_air(p), PlayerWords.promise(p)]
 	%KnownFor.text = PlayerStyle.text(p)   # beside the numbers, as there is no room for it under the rest
 	%KnownFor.visible = %KnownFor.text != ""
+	%Nature.text = "%s. %s" % [Nature.name_of(p), Nature.about(p)]
 	if p.injury_weeks > 0:
 		%About.text += "\nOut for %s with %s" % [SquadLife.weeks_text(p.injury_weeks), p.injury]
 	%Season.text = _season_text(career, p)
@@ -115,7 +118,7 @@ func focus_first() -> void:
 
 
 func _on_talk_pressed(talk: int) -> void:
-	var result := ManManagement.reaction(_player, talk)
+	var result := ManManagement.reaction(_career, _player, talk)
 	_reaction = "%s %s." % [result[1], Mail.effects_text(result[0], _player)]
 	_reaction_of = _player.id
 	talked.emit(_player.id, talk)   # comes back through show_player()
