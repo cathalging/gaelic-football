@@ -876,7 +876,9 @@ tunables, with their home file:
   their back or refusing to kick under pressure made AI carriers easier to tackle. These are the
   main difficulty settings.
 - **Difficulty** is `Difficulty` (`systems/match/difficulty.gd`): multipliers on the settings
-  above and on the AI's tackle and keeper timings, the same for every AI player on both teams.
+  above and on the AI's tackle, block and keeper timings, one for each team (`AIPlayer.difficulty`). The chosen level is
+  for the other side: with people on one team only, their team-mates play at Normal (`MatchConfig.level_of()`), as sharing
+  it made All-Ireland the easiest level to win. Use the difficulty of whoever acts, never one for the match.
   Normal is all 1.0, so tune the game itself first and the other levels follow. It must never
   change speed, skill or odds. It reaches the match in `MatchConfig.difficulty`, which
   `GameManager.start_match()` fills in, and doesn't affect simulated matches.

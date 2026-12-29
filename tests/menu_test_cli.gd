@@ -153,7 +153,7 @@ func _check_lobby() -> void:
 	await _click(current_scene.get_node("%StartButton"))
 	await _frames(3)
 	_check("a click starts the match", current_scene.name == "MatchScene")
-	_check("both teams play at the chosen difficulty",
+	_check("both teams play at the chosen difficulty with a person on each",
 			current_scene._team_a[3].difficulty.level == Difficulty.Level.HARD
 			and current_scene._team_b[3].difficulty.level == Difficulty.Level.HARD
 			and current_scene._tactics_a.press_patience == current_scene._tactics_b.press_patience)

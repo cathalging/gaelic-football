@@ -86,10 +86,10 @@ static func reach_of(height: float, jump: float) -> float:
 
 
 ## The contest for a ball that was just kicked, or null if it isn't a high one or is going out.
-## `reaches` holds each player's reach_of().
+## `reaches` holds each player's reach_of(), and `spread_scales` how much each AI's timing is out, times the usual.
 static func begin(pos: Vector2, velocity: Vector2, wind: Vector2, height: float, vertical_speed: float,
 		teams: PackedInt32Array, reaches: PackedFloat32Array, rng: RandomNumberGenerator,
-		spread_scale := 1.0) -> HighBall:
+		spread_scales := PackedFloat32Array()) -> HighBall:
 	if peak(height, vertical_speed) < MIN_PEAK:
 		return null
 	var landing := BallPhysics.landing_point(pos, velocity, wind, height, vertical_speed)
@@ -103,7 +103,7 @@ static func begin(pos: Vector2, velocity: Vector2, wind: Vector2, height: float,
 	out._teams = teams
 	out._reaches = reaches
 	for i in teams.size():
-		out._ai_offsets.append(rng.randfn(0.0, AI_SPREAD * spread_scale))
+		out._ai_offsets.append(rng.randfn(0.0, AI_SPREAD * (1.0 if spread_scales.is_empty() else spread_scales[i])))
 	return out
 
 

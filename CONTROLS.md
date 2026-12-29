@@ -205,7 +205,7 @@ another from each waiting at the sidelines. Yours is under it, and nobody can mo
 **Advanced mark.** Kick a pass from outside the other side's 45 to a team-mate on or inside their 20 metre
 line, and if they catch it without a bounce they get a free from there.
 
-AI players time their jump too, on both teams. They are better at it on harder difficulty levels.
+AI players time their jump too, on both teams. The other side is better at it on harder difficulty levels.
 
 ### Tackling
 Play never stops for a tackle. Get near the ball carrier and a ring on them starts to
