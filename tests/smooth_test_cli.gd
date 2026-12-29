@@ -1,6 +1,6 @@
 extends SceneTree
-## Checks the things that keep a match smooth: nothing is loaded from disk during play, and the grass is
-## painted again a slice at a time.
+## Checks the things that keep a match smooth: nothing is loaded from disk during play, the grass is
+## painted again a slice at a time, and people move evenly on a screen faster than the match.
 ## Run: godot --headless --fixed-fps 60 --path . -s tests/smooth_test_cli.gd
 ## Exits with code 1 if any check fails.
 
@@ -20,6 +20,7 @@ func _run() -> void:
 	root.add_child(_match)
 	_check_loaded()
 	await _check_grass()
+	await _check_even()
 	print("Smoothness checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -48,6 +49,37 @@ func _check_grass() -> void:
 		widest = maxf(widest, grass._window.size.x)
 	_check("all of it, with no gaps", is_equal_approx(painted, grass._view.size.x))
 	_check("but never much in one frame (%d of %d px)" % [widest, grass._view.size.x], widest < grass._view.size.x * 0.1)
+
+
+## Fewer steps than pictures, as on a 144 Hz screen: everything still has to move a little for each picture.
+func _check_even() -> void:
+	Engine.physics_ticks_per_second = 25
+	await process_frame
+	var players: Array = _match._all_players()
+	var before: Array[Vector2] = []
+	var where: Array[Vector2] = []
+	var stops := 0
+	var moves := 0
+	var astray := 0.0
+	for i in 300:
+		await process_frame
+		for n in players.size():
+			var p: AIPlayer = players[n]
+			var seen := PitchProjection.ground(p.drawn_spot())
+			if i > 0 and p.velocity.length() > 100.0:
+				moves += 1
+				stops += int(seen.distance_to(before[n]) < 0.2)
+				if p.global_position.distance_to(where[n]) < StepMotion.JUMP:
+					astray = maxf(astray, seen.distance_to(PitchProjection.ground(p.global_position)))
+			if i == 0:
+				before.append(seen)
+				where.append(p.global_position)
+			before[n] = seen
+			where[n] = p.global_position
+	_check("a running player is seen to move in every picture (%d stops in %d)" % [stops, moves],
+			moves > 500 and stops < moves * 0.05)
+	_check("and never far from where the match has them (%.1f px)" % astray, astray < StepMotion.JUMP)
+	Engine.physics_ticks_per_second = 60
 
 
 func _check(what: String, passed: bool) -> void:

@@ -351,6 +351,7 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 		ai.ring_fill   = now.ring_fill
 		if ai._stun_timer > 0.0 and ai.is_winding_up():
 			ai.cancel_windup()
+		ai.is_steered_here = ai == _own
 		var pose := now.poses[i] if now.poses[i] >> 7 < PlayerFrames.ANIMATIONS.size() else 0
 		if ai == _own:
 			ai.show_steered_pose(pose, delta)
