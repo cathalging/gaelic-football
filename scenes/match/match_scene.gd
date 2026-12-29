@@ -608,6 +608,7 @@ func _physics_process(delta: float) -> void:
 		_tick_whistle(delta)
 		return
 	if _play_state == Play.SET_PIECE:
+		_goal_replay.record()   # a free or a penalty may go straight in
 		_tick_set_piece(delta)
 		return
 	if _play_state == Play.SHOOTOUT:
@@ -705,15 +706,24 @@ func _process(delta: float) -> void:
 func _tick_clock(delta: float) -> void:
 	if _clock_frozen or _play_state != Play.LIVE:
 		return
-	_match_time += delta * CLOCK_SPEED
+	_match_time = minf(_match_time + delta * CLOCK_SPEED, MatchEnding.seconds(_half))
 	var before := _recorder.minute
 	_recorder.set_clock(_half, _match_time)
 	if _recorder.minute != before:
 		_tire()
 	_recorder.hold(_ball.carrier.team if _ball.carrier != null else -1, delta)
 	_update_clock_display()
-	if _match_time >= MatchEnding.seconds(_half):
+	if _is_time_up() and not _is_shot_in_air():
 		_on_half_over()
+
+
+func _is_time_up() -> bool:
+	return _match_time >= MatchEnding.seconds(_half)
+
+
+## The referee lets a shot that is on its way finish before blowing for the end of a half.
+func _is_shot_in_air() -> bool:
+	return _ball.ball_state == Ball.State.FLYING and _ball.shooter != null
 
 
 # ── Spawning ───────────────────────────────────────────────────────────────────
@@ -887,22 +897,8 @@ func _setup_slots() -> void:
 	var used := {0: 0, 1: 0}   # next start-slot index per team
 	for i in cfg.slots.size():
 		var slot_data: MatchPlayerSlot = cfg.slots[i]
-		var pi := _make_input(slot_data)
-		pi.peer          = slot_data.peer
-		pi.any_device    = slot_data.any_device
-		pi.is_keyboard   = slot_data.is_keyboard
-		pi.device        = slot_data.device_id
-		pi.team          = slot_data.team
-		pi.marker_color  = SEAT_COLORS[i % SEAT_COLORS.size()]
-		pi.label         = slot_data.person if slot_data.person != "" else "P%d" % (i + 1)
-		pi.player_id     = slot_data.player_id
-		pi.target        = slot_data.target
-		pi.target_amount = slot_data.target_amount
-		add_child(pi)
+		var pi := _make_seat(slot_data, i)
 		if pi.player_id != 0:
-			for p in _club_of(pi.team).squad:
-				if p.id == pi.player_id:
-					pi.label = p.display_name.get_slice(" ", 1)
 			_slots.append(pi)
 			continue   # _seat_own_players() finds their player
 		var roster: Array = _team_a if slot_data.team == 0 else _team_b
@@ -913,6 +909,26 @@ func _setup_slots() -> void:
 	_all_seats = _slots.duplicate()
 	_seat_own_players()
 	_hud.setup_player_hud(_slots)
+
+
+## The input for `seat`, which has `place` in the match's list of them.
+func _make_seat(seat: MatchPlayerSlot, place: int) -> PlayerInput:
+	var pi := _make_input(seat)
+	pi.peer          = seat.peer
+	pi.any_device    = seat.any_device
+	pi.is_keyboard   = seat.is_keyboard
+	pi.device        = seat.device_id
+	pi.team          = seat.team
+	pi.marker_color  = SEAT_COLORS[place % SEAT_COLORS.size()]
+	pi.label         = seat.person if seat.person != "" else "P%d" % (place + 1)
+	pi.player_id     = seat.player_id
+	pi.target        = seat.target
+	pi.target_amount = seat.target_amount
+	add_child(pi)
+	for p in _club_of(pi.team).squad:
+		if pi.player_id != 0 and p.id == pi.player_id:
+			pi.label = p.display_name.get_slice(" ", 1)
+	return pi
 
 
 func _make_input(seat: MatchPlayerSlot) -> PlayerInput:
@@ -930,6 +946,20 @@ func remove_seat(slot: PlayerInput) -> void:
 	slot.queue_free()
 	_hud.setup_player_hud(_slots)
 	_show_own_view()
+
+
+## Somebody whose seat was taken away is back in it.
+func return_seat(place: int) -> void:
+	if _all_seats[place] != null:
+		return
+	var slot := _make_seat(GameManager.match_config.slots[place], place)
+	_all_seats[place] = slot
+	_slots.assign(_all_seats.filter(func(s: Variant) -> bool: return s != null))
+	_hud.setup_player_hud(_slots)
+	if slot.player_id != 0:
+		_seat_own_players()
+	else:
+		_assign(slot, _nearest_free_teammate(slot, _ball.global_position))
 
 
 ## Give each seat that plays as one person that person, or nobody while they are off the pitch.
@@ -2307,7 +2337,10 @@ func _reset_to_centre() -> void:
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
 	_ball.last_touch_team = -1
-	_ball.shooter         = null
+	_ball.clear_kick()
+	_kickout_pending = false   # or whoever won the throw-in would have a mark
+	_advanced_mark.cancel()
+	_goal_replay.forget()
 	_prev_ball_pos        = Vector2.ZERO
 	_prev_ball_height     = 0.0
 
@@ -3052,6 +3085,10 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 
 
 func _award_kickout(team: int) -> void:
+	if _is_time_up():   # the shot was the last act of the half
+		_play_state = Play.LIVE
+		_on_half_over()
+		return
 	# The conceding/defending keeper restarts from the 20 m line (see KickoutRules).
 	var roster: Array = _team_a if team == 0 else _team_b
 	var keeper := roster[0] as AIPlayer
@@ -3156,6 +3193,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	else:
 		_hud.set_status("%s — %d" % [label, int(ceil(_sp_countdown))])
 	_hud.hide_power()
+	_goal_replay.forget()   # everybody has been moved
 	_begin_restart_runs(reset_home)   # last, once it is known who the people control
 
 

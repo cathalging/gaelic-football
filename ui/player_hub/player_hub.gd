@@ -125,8 +125,7 @@ func _show_home(career: Career) -> void:
 	_show_guide(career)
 	%HomePanel.show_career(career, CareerManager.managed_fixture(), CareerManager.can_kick_off(),
 			CareerManager.managers_here().any(func(m: ManagerData) -> bool:
-				return not m.is_ready and m != career.managers[career.seat]),
-			not CareerManager.is_sharing() and not CareerManager.is_guest())
+				return not m.is_ready and m != career.managers[career.seat]))
 
 
 func _show_people(career: Career) -> void:
@@ -289,7 +288,9 @@ func _show_invite() -> void:
 
 ## When several people here are asked, find out who plays with what.
 func _on_invite_answered(how: String) -> void:
-	var asked := CareerManager.invite.everyone() if CareerManager.invite != null else []
+	if CareerManager.invite == null:
+		return   # it was called off as they pressed
+	var asked := CareerManager.invite.everyone()
 	if how != Meetings.PLAY or asked.size() < 2:
 		CareerManager.answer_invite(how)
 		return

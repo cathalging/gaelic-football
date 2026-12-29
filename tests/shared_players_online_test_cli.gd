@@ -72,6 +72,12 @@ func _be_host() -> void:
 	_careers.decide_as_player(PlayerDecisions.PLAN_WEEK, [1, 0, 1] as Array[int])
 	_check("and the host's plan is the host's", ann.life.effort == 0 and ben.life.effort == 2)
 	await _compare("host-planned", "on both sides")
+	await _train(3)
+	_check("the host can train while a guest does", ann.life.session_score == 3
+			and await _until(func() -> bool: return ben.life.session_score == 8))
+	await _compare("trained", "and both know how it went")
+	home = current_scene.get_node("%HomePanel")
+	hub = current_scene
 
 	# Ann finishes. Ben is the last of the two in the match, so he plays it.
 	_put_in_team(career)
@@ -153,6 +159,22 @@ func _be_host() -> void:
 	_is_finished = true
 
 
+## Go to this week's training session, and come back with `score` good tries.
+func _train(score: int) -> void:
+	var button: Button = current_scene.get_node("%HomePanel/%Practise")
+	current_scene.get_node("%HomeButton").pressed.emit()
+	await _frames(2)
+	_check("there is training this week", button.is_visible_in_tree() and not button.disabled)
+	button.pressed.emit()
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "MatchScene" and current_scene.get("drills") != null)
+	await _frames(20)
+	current_scene.drill = current_scene.drills[0]
+	current_scene.done = score
+	current_scene._leave()
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "PlayerHub")
+	await _frames(3)
+
+
 ## Beginners seldom make the team, so make sure of it.
 func _put_in_team(career: Career) -> void:
 	for i in career.managers.size():
@@ -223,6 +245,10 @@ func _play_as_guest() -> void:
 	await _show_host("planned")
 	await _until(func() -> bool: return _career().managers[0].life.effort == 0)
 	await _show_host("host-planned")
+	await _train(8)
+	await _until(func() -> bool: return _career().player_life.session_score == 8 and _career().managers[0].life.session_score == 3)
+	await _show_host("trained")
+	hub = current_scene
 
 	await _until(func() -> bool: return _has_note("ready") and _career().managers[0].is_ready)
 	await _frames(2)

@@ -1966,8 +1966,10 @@ func _reset_to_centre() -> void:
 	b.shooter = null
 	b.intended_receiver = null
 	b.is_goal_attempt = false
+	b.curl = Vector2.ZERO
 	b.kickout_team = -1
 	_kickout_team = -1
+	_advanced_mark.cancel()
 	_restart_runs = null
 	_play = Play.LIVE
 	_sp_taker = null

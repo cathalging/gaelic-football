@@ -20,7 +20,9 @@ func show_invite(invite: MatchInvite) -> void:
 		return
 	var is_question := invite.kind == MatchInvite.Kind.ASKED
 	var can_sit_out := invite.can_sit_out()
-	%Play.visible = is_question
+	var is_still_on := invite.kind == MatchInvite.Kind.STILL_ON
+	%Play.visible = is_question or is_still_on
+	%Play.text = "Go back" if is_still_on else "Play"
 	%Watch.visible = is_question and not can_sit_out
 	%Start.visible = invite.kind == MatchInvite.Kind.WAITING and can_sit_out
 	match invite.kind:
@@ -44,6 +46,11 @@ func show_invite(invite: MatchInvite) -> void:
 			%Detail.text = invite.why if can_sit_out \
 					else "%s\nFinish your week to have it simulated, or ask again." % invite.why
 			%Close.text = "OK"
+		MatchInvite.Kind.STILL_ON:
+			%Heading.text = "Your match is still on"
+			%Detail.text = "The computer is playing for you until you are back." if can_sit_out \
+					else "The computer is in charge until you are back."
+			%Close.text = "Leave it"
 	_keep_focus_inside()
 	if invite.kind == MatchInvite.Kind.WAITING:
 		%Close.grab_focus()   # pressing Play twice must not start it without them

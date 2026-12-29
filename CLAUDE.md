@@ -540,7 +540,7 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   question is one of those too: `Press` and its interviews are for managers.
 - **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
 - **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
-  tries and leaves `TrainingProgress` alone. Not offered while a career is shared between computers.
+  tries and leaves `TrainingProgress` alone. In a shared career it is only for those who haven't finished their week.
 - **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
   `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
 - **Decisions** are `PlayerDecisions` kinds, sent with `CareerManager.decide_as_player()`. `DecisionRules`
@@ -711,6 +711,10 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
   there is in it, and otherwise at a guest's, with `CareerSession` passing on what is said. The week waits for it.
   In a Player Career anybody can sit it out (`Meeting.can_sit_out`), so it never needs everybody's yes. `_own_players_here()`
   is who the camera, the intro and `PlaceGuide` are for; `_own_player_seats()` is all of them, at every computer.
+- **Coming back.** Somebody who left a career's match, or lost the connection to the career, is asked back
+  (`MatchInvite.Kind.STILL_ON`) while it goes on. `CareerSession.bring_back()` sends them the match as it started, and
+  `MatchBroadcast._bring_back()` what they missed. So anything new a guest keeps for itself, and that isn't in a snapshot, has
+  to be sent there too (`HUD.as_it_is()`). Check with `tests/live_return_test_cli.gd`.
 - **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
   network; `LiveSession` makes one for a match on its own, and `CareerSession` for one in a career. `systems/network/` must not name an autoload.
 
@@ -728,6 +732,7 @@ tunables, with their home file:
 - **Match length.** The clock counts a fixed game-minute span; the real:game
   ratio is `CLOCK_SPEED` in `match_scene.gd` (lower = longer real matches). Do
   not shorten the game clock to change match length — slow the ratio instead.
+  A shot in the air when the time is up may finish (`_is_shot_in_air()`), and the half ends with it.
 - **Scoring is accurate and slightly generous.** `_check_scoring()` sweeps the
   ball path between frames (interpolating where it crosses the goal line) so fast
   or just-landed shots can't slip through, with `SCORE_MARGIN` px of leeway
