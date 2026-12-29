@@ -868,7 +868,11 @@ tunables, with their home file:
   stand and `reach_of()` them (`LookData.height` and `PlayerData.jump`), and `PlayerVisual` draws it as a ring
   closing on them; `KickPreview` marks the landing spot with arrows. The white must last over 0.3 s, or nobody
   can react to it. Catch is the `tackle` action and punch is
-  `pass`, which do nothing else while nobody has the ball. `match_scene.gd` hands a person the
+  `pass`, which do nothing else while nobody has the ball. An AI goes up for a ball kicked to an opponent nearer
+  to it if it can be there with `CONTEST_SPARE` to spare (`goes_up()`, decided once, as it is kicked), and otherwise holds off. That is what makes
+  long passes a contest: about 8 a match from open play between AI teams, and 26 with kickouts. It costs them a point or so each, and 0.3 instead of 0.5 costs more.
+  Kickouts dropping short of midfield are left to a free receiver: contesting those too cost a scripted person three quarters of their points. A clean catch leaves
+  opponents who went up `BEATEN_TIME` behind. Anything that says who may play the ball must let both teams press at the same time (`_is_kept_off_kickout()`). `match_scene.gd` hands a person the
   player who can reach the ball, who runs onto it until steered, and switching player goes by where it lands.
   Check with `godot --headless --fixed-fps 60 --path . -s tests/high_ball_test_cli.gd`.
 - **Weight in contact.** `MatchImpacts` (`scenes/match/match_impacts.gd`) is what is seen and felt when players meet:

@@ -366,6 +366,8 @@ var ordered_to := Vector2.INF
 
 ## Where a high ball in the air will land, or Vector2.INF. Set by match_scene.
 var high_ball_spot := Vector2.INF
+## Whether they go up for it although an opponent is nearer (HighBall.goes_up).
+var goes_up := false
 ## True while a person's player runs onto a high ball by themselves, until the person steers.
 var running_onto_ball := false
 var _steer_at_switch := Vector2.ZERO   # what the person was holding when they got this player
@@ -1185,8 +1187,10 @@ func _cut_out_spot() -> Vector2:
 			PassCut.READ_TIME * difficulty.pass_reading - ball.air_time)
 
 
-## True when the ball is on its way to an opponent who will get there first.
+## True when the ball is on its way to an opponent who will get there first, and it isn't one to fight for in the air.
 func _is_beaten_to_pass(landing: Vector2) -> bool:
+	if high_ball_spot.is_finite() and goes_up:
+		return false
 	var receiver := ball.intended_receiver as AIPlayer
 	return receiver != null and receiver.team != team \
 			and receiver.global_position.distance_to(landing) < global_position.distance_to(landing)
@@ -2664,7 +2668,13 @@ func reset_for_restart(pos: Vector2) -> void:
 ## decided once for both teams in match_scene._resolve_pickups.
 func can_pick_up() -> bool:
 	return not is_carrying and not frozen and not is_down() and _stun_timer <= 0.0 and block_time <= 0.0 \
-			and _fumble_time <= 0.0 and ball.kickout_team != team and not ball.dead and ball.skid_time <= 0.0
+			and _fumble_time <= 0.0 and not _is_kept_off_kickout() and not ball.dead and ball.skid_time <= 0.0
+
+
+## True while their own team's kickout is still inside the arc. One dropping outside it can be gone for at once, or only
+## the other team could time their catch.
+func _is_kept_off_kickout() -> bool:
+	return ball.kickout_team == team and not (high_ball_spot.is_finite() and KickoutRules.is_out(team, high_ball_spot))
 
 
 ## Take possession of the ball.

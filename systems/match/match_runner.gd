@@ -443,8 +443,10 @@ func _cut_out_spot(p: SimPlayer) -> Vector2:
 			BallPhysics.time_of_flight(b.height, b.vertical_speed), PassCut.READ_TIME - b.air_time)
 
 
-## True when the ball is on its way to an opponent who will get there first.
+## True when the ball is on its way to an opponent who will get there first, and it isn't one to fight for in the air.
 func _is_beaten_to_pass(p: SimPlayer, landing: Vector2) -> bool:
+	if _high_ball != null and p.goes_up:
+		return false
 	var receiver := _st.ball.intended_receiver
 	return _st.ball.state == SimBall.State.FLYING and receiver != null and receiver.team != p.team \
 			and receiver.pos.distance_to(landing) < p.pos.distance_to(landing)
@@ -1300,7 +1302,9 @@ func _integrate_ball(dt: float) -> void:
 
 
 func _can_pick_up(p: SimPlayer) -> bool:
-	return not p.is_carrying and p.team != _st.ball.kickout_team and p.stun_timer <= 0.0 and p.block_time <= 0.0 \
+	var is_kept_off := p.team == _st.ball.kickout_team \
+			and not (_high_ball != null and KickoutRules.is_out(p.team, _high_ball.spot))
+	return not p.is_carrying and not is_kept_off and p.stun_timer <= 0.0 and p.block_time <= 0.0 \
 			and p.down_time <= 0.0 and p.fumble_time <= 0.0
 
 
@@ -1326,6 +1330,10 @@ func _update_high_ball() -> void:
 		_high_ball = HighBall.begin(b.pos, b.vel, b.drift(), b.height, b.vertical_speed, teams, reaches, _st.rng)
 		if _high_ball == null:
 			return
+		var is_short := _kickout_team != -1 and not KickoutRules.is_mark(_kickout_team, _high_ball.spot)
+		for p in _st.players:
+			p.goes_up = HighBall.goes_up(p.pos.distance_to(_high_ball.spot), AIPlayer.CHASE_SPEED * _pace_mult(p),
+					_high_ball.time_left, is_short)
 	var landed := b.state == SimBall.State.FREE
 	if landed and b.pos.distance_to(_high_ball.spot) > HighBall.CONTEST_RANGE:
 		_high_ball = null
@@ -1357,6 +1365,10 @@ func _settle_high_ball(landed: bool, result: Dictionary, positions: PackedVector
 		return
 	var winner := _st.players[index]
 	if outcome == HighBall.Outcome.CATCH:
+		for p in _st.players:
+			if p.team != winner.team and contest.has_pressed(p.index) and contest.in_reach(p.pos):
+				p.cancel_kick()
+				p.stun_timer = maxf(p.stun_timer, HighBall.BEATEN_TIME)
 		winner.stats.catches += 1
 	if outcome == HighBall.Outcome.CATCH or outcome == HighBall.Outcome.POSITION:
 		_pick_up(winner)

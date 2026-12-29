@@ -35,6 +35,9 @@ const TOUCH_EARLY := 0.40   # earlier than this is a miss; any press after LATE 
 
 const REACH         := AIPlayer.PICK_RADIUS + 4.0   # px from the landing spot
 const CONTEST_RANGE := 60.0   # an opponent this near makes it a contest
+## Seconds an AI must have in hand to go up for a ball kicked to an opponent who is nearer to it. Lower means more
+## contests, and more long passes lost: at 0.3 a match had about 3 points fewer between the teams.
+const CONTEST_SPARE := 0.5
 
 # What position is worth, against 1.0 for a press at the very edge of its window.
 const FAR_COST    := 0.8   # at the edge of REACH
@@ -50,6 +53,7 @@ const JUMP_RANGE   := 20.0         # … and PlayerData.jump either side of 50
 const AI_SPREAD := 0.18
 
 const FUMBLE_TIME := 0.35    # seconds after landing before someone who pressed and lost can gather it
+const BEATEN_TIME := 0.5     # seconds an opponent who went up for a ball somebody else caught needs to land and turn
 const BREAK_SPEED := 260.0   # px/s of a ball broken loose …
 const BREAK_SKID  := 0.25    # … which nobody can gather for this long
 const BREAK_SPREAD := 1.0    # radians either side of the way it was going
@@ -101,6 +105,13 @@ static func begin(pos: Vector2, velocity: Vector2, wind: Vector2, height: float,
 	for i in teams.size():
 		out._ai_offsets.append(rng.randfn(0.0, AI_SPREAD * spread_scale))
 	return out
+
+
+## Whether an AI `distance` px from where a ball will land in `time` seconds, running at `speed`, goes up for it though
+## an opponent is nearer. Otherwise they hold off, goalside. Asked once, as it is kicked. `is_short_kickout` is for one
+## that comes down short of midfield (KickoutRules.is_mark), which a free receiver is left to take.
+static func goes_up(distance: float, speed: float, time: float, is_short_kickout: bool) -> bool:
+	return not is_short_kickout and distance - REACH <= speed * (time - CONTEST_SPARE)
 
 
 ## How high a ball in the air will still get.
