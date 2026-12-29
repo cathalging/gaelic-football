@@ -20,6 +20,7 @@ func _run() -> void:
 	_check_exhibitions()
 	_check_weather()
 	await _check_changes_nothing()
+	await _check_wear()
 	print("Occasion checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -130,6 +131,39 @@ func _check_changes_nothing() -> void:
 		places.append(where)
 	_check("a match is the same in every ground and weather", places.all(
 			func(where: PackedVector2Array) -> bool: return where == places[0]))
+
+
+## The grass wears where the players run, sooner in the rain, and is painted again as it does.
+func _check_wear() -> void:
+	var wear: PitchWear = current_scene.get_node("Pitch/Wear")
+	var most := Array(wear._cells).max() as float
+	_check("the grass wears as they play (%.3f)" % most, most > 0.0 and most < 0.5)
+	var runner: AIPlayer = current_scene._team_a[5]
+	var spot := Vector2(-300.0, 500.0)
+	current_scene.process_mode = Node.PROCESS_MODE_DISABLED
+	var run := func(times: int) -> void:
+		for i in times:
+			runner.global_position = spot + Vector2(3.0 * (i % 2), 0.0)
+			wear._look()
+	run.call(1)
+	var before := wear.at(spot)
+	run.call(200)
+	_check("where somebody runs (%.2f)" % wear.at(spot), wear.at(spot) > before + 0.2)
+	before = wear.at(spot)
+	runner.replay = true
+	run.call(50)
+	_check("but not in a replay", wear.at(spot) == before)
+	runner.replay = false
+	runner.global_position = Vector2(5000.0, 0.0)
+	wear._look()
+	_check("nor off the map", wear._cells.size() == wear._size.x * wear._size.y)
+	var dry := PitchWear.new([], PitchWear.SOFTNESS[MatchOccasion.Weather.CLEAR])
+	var wet := PitchWear.new([], PitchWear.SOFTNESS[MatchOccasion.Weather.RAIN])
+	dry.tread(Vector2.ZERO, 100.0)
+	wet.tread(Vector2.ZERO, 100.0)
+	_check("wet ground cuts up sooner", wet.at(Vector2.ZERO) > dry.at(Vector2.ZERO))
+	for node: Node in [dry, wet]:
+		node.free()
 
 
 func _club(club_name: String, strength: int) -> ClubData:

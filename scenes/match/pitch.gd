@@ -3,7 +3,8 @@ extends Node2D
 ## "broadcast" perspective (see PitchProjection). The geometry is defined in the flat world
 ## plane exactly as the simulation sees it and projected when it is painted, so the surface
 ## becomes a trapezoid and the goals stand up as true verticals. Scale ~13 px/m.
-## Painted once at load into a PixelLayer each, so nothing here is redrawn during play.
+## Painted into a PixelLayer each at load. Only the grass is painted again, every few seconds, as it wears
+## (see PitchWear).
 
 # Pitch half-extents, centred on origin — single source of truth in PitchGeometry.
 const HALF_LENGTH := PitchGeometry.HALF_LENGTH   # goal-to-goal
@@ -39,6 +40,12 @@ const GRASS_COLOURS: Dictionary = {
 	"outside_b": Color8(42, 108, 54),
 	"worn":      Color8(110, 124, 62),
 }
+## The ground under the grass. No darker than the light allows: shadows, kits and the ball have to show on it.
+const C_DRY := Color8(130, 122, 76)
+const C_MUD := Color8(116, 104, 60)
+
+var _grass: PixelLayer = null
+var _grass_paint: ShaderMaterial = null
 
 
 func _ready() -> void:
@@ -47,10 +54,24 @@ func _ready() -> void:
 	for p: Vector2 in [Vector2(corner.x, -corner.y), corner, Vector2(-corner.x, corner.y)]:
 		area = area.expand(_g(p))
 
-	add_child(PixelLayer.new(area, _paint_grass))
+	_grass_paint = _grass_material()
+	_grass = PixelLayer.new(area, _paint_grass)
+	add_child(_grass)
 	add_child(PixelLayer.new(area, _paint_lines))
 	for end_x: float in [-HALF_LENGTH, HALF_LENGTH]:
 		add_child(PixelLayer.new(GoalArt.ground_area(end_x), GoalArt.paint_ground.bind(end_x)))
+
+
+## Have the grass wear under `players` as they run on it.
+func wear_under(players: Array, weather: MatchOccasion.Weather) -> void:
+	_grass_paint.set_shader_parameter("bare", C_MUD if weather == MatchOccasion.Weather.RAIN else C_DRY)
+	_grass_paint.set_shader_parameter("wear_area", PitchWear.HALF)
+	var wear := PitchWear.new(players, PitchWear.SOFTNESS[weather])
+	wear.name = "Wear"
+	wear.worn.connect(func(map: Texture2D) -> void:
+		_grass_paint.set_shader_parameter("wear_map", map)
+		_grass.repaint())
+	add_child(wear)
 
 
 func _g(world: Vector2) -> Vector2:
@@ -60,7 +81,7 @@ func _g(world: Vector2) -> Vector2:
 # ── Grass ─────────────────────────────────────────────────────────────────────
 
 func _paint_grass(on: CanvasItem) -> void:
-	on.material = _grass_material()
+	on.material = _grass_paint
 	var x := HALF_LENGTH + MARGIN
 	var y := HALF_WIDTH + MARGIN
 	on.draw_colored_polygon(PackedVector2Array([
