@@ -289,7 +289,9 @@ func _show_invite() -> void:
 
 ## When several people here are asked, find out who plays with what.
 func _on_invite_answered(how: String) -> void:
-	var asked := CareerManager.invite.everyone() if CareerManager.invite != null else []
+	if CareerManager.invite == null:
+		return   # it was called off as they pressed
+	var asked := CareerManager.invite.everyone()
 	if how != Meetings.PLAY or asked.size() < 2:
 		CareerManager.answer_invite(how)
 		return
