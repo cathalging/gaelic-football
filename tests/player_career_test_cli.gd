@@ -18,6 +18,7 @@ const CAREERS: Array[Array] = [
 const ALL_SEASONS := 18
 
 var _failures := 0
+var _asked := {}   # kinds of ambition picked
 
 
 func _initialize() -> void:
@@ -66,8 +67,35 @@ func _play_career(plan: Array, career_seed: int, seasons: int) -> void:
 	for r in career.player_life.records:
 		matches += r.appearances
 	_check(PlayerLife.totals(career).appearances == matches, "every match counts towards the totals")
+	_check_story(career, matches)
 	print("owns %s, best friends with %s" % [career.player_life.owned, PlayerCircle.friendship_text(career.player_life.friendship)])
 	print("messages answered: %s" % answers)
+
+
+## What they look back on agrees with what they did.
+func _check_story(career: Career, matches: int) -> void:
+	var life := career.player_life
+	_check(PlayerStory.has(career, "First match") and life.bests.size() == PlayerStory.BESTS.size(), "a first match, and best ones")
+	for round_number in [50, 100, 200]:
+		_check(PlayerStory.has(career, "%d matches" % round_number) == (matches >= round_number), "%d matches are remembered" % round_number)
+	var titles := {}
+	for m in life.moments:
+		var is_medal := life.records.any(func(r: PlayerCareerRecord) -> bool: return m.title in r.honours)
+		_check(is_medal or m.title.begins_with("Joined") or m.title.begins_with("Did what") or not titles.has(m.title),
+				"%s happens once" % m.title)
+		titles[m.title] = true
+	var for_clubs := 0
+	for club in career.clubs:
+		for spell in ClubLegends.spells(career, club):
+			for_clubs += spell.appearances
+	_check(for_clubs == matches - PlayerLife.caps(career), "matches for clubs and caps make up all of them")
+	print("met %d of %d ambitions, asked for %s" % [life.moments.filter(func(m: CareerMoment) -> bool:
+			return m.title.begins_with("Did what")).size(), life.records.size(), _asked])
+	print("known as %s, stories: %s" % [Persona.KINDS[Persona.of(life)][0], life.stories_told])
+	print("captain of: %s, managers they saw off: %d" % [life.moments.filter(func(m: CareerMoment) -> bool:
+			return m.title.begins_with("Captain of")).map(func(m: CareerMoment) -> String: return "%s in %d" % [m.title.trim_prefix("Captain of "), m.season]),
+			career.clubs.reduce(func(sum: int, c: ClubData) -> int: return sum + c.manager_terms, 0)])
+	print("records: %s" % ", ".join(titles.keys().filter(func(t: String) -> bool: return " record: " in t)))
 
 
 func _new_career(plan: Array, career_seed: int) -> Career:
@@ -83,10 +111,15 @@ func _decide_things(career: Career, plan: Array, answers: Dictionary) -> void:
 		_check(m.sender != "" or m.kind != Inbox.LIFE or m.event not in PlayerEvents.FROM, "%s is signed" % m.event)
 		_check(m.event not in PlayerEvents.BEFORE_A_MATCH or LeagueRules.club_fixture(career,
 				SeriesRules.team_of(career), career.current_round) != null, "%s has a match to be about" % m.event)
+		if m.kind == Inbox.STORY:
+			_check(m.sender != "" and "{" not in m.title + m.text, "%s is signed and filled in" % m.event)
 		if m.kind == Inbox.OWN_CONTRACT:
 			choice = m.id % 2
 		elif m.kind == Inbox.TRANSFER_OFFER:
 			choice = 0 if plan[4] else 2
+		elif m.kind == Inbox.AMBITION:
+			var kind: String = Ambitions.Kind.keys()[m.offers[choice * 3]]
+			_asked[kind] = _asked.get(kind, 0) + 1
 		var ok := _decide(career, DecisionRules.ANSWER, [m.id, choice])
 		_check(ok, "%s can be answered" % m.kind)
 		_check(not _decide(career, DecisionRules.ANSWER, [m.id, choice]), "but only once")

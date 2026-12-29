@@ -92,6 +92,12 @@ func start_manager_career() -> void:
 	change_scene(SCENE_CAREER_START)
 
 
+## A player has gone into management: on to the home screen of the Manager Career it has become.
+func open_manager_hub() -> void:
+	career_mode = CareerMode.MANAGER
+	open_career_hub()
+
+
 ## The home screen of the career, whichever mode it is. CareerManager must have an active career.
 func open_career_hub() -> void:
 	if career_mode == CareerMode.CHAMPIONSHIP:

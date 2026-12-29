@@ -334,7 +334,8 @@ func _ready() -> void:
 	%BreakBoard.stay_above = %WatchBar
 	_setup_slots()
 	_ceremony.prompt = _break_prompt()
-	if _managed_team != -1 and _club_of(_managed_team) != null and _club_of(_managed_team).id > 0:
+	if _managed_team != -1 and _club_of(_managed_team) != null and _club_of(_managed_team).id > 0 \
+			or _captains_team_here() != -1:
 		_ceremony.talk_prompt = "%s to talk to your team" % ControlNames.of("pause", _slots.is_empty() or _slots[0].is_keyboard)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
@@ -490,6 +491,25 @@ func _show_managed_team() -> void:
 		if not _both_managed:
 			%MatchMenu.show_opponent(_club_of(1 - _managed_team).club_name,
 					_squads[1 - _managed_team].tactics_now())
+	elif _captains_team_here() != -1:
+		%MatchMenu.show_talk(_squads[_captains_team_here()])
+
+
+## The team of somebody at this computer who is on the pitch as its captain, in a Player Career, or -1.
+func _captains_team_here() -> int:
+	return _captains_team(_own_players_here())
+
+
+func _captains_team(seats: Array[PlayerInput]) -> int:
+	for seat in seats:
+		if seat.controlled != null and _club_of(seat.team) != null and _club_of(seat.team).captain == seat.player_id:
+			return seat.team
+	return -1
+
+
+## The same for the computer `peer`.
+func captains_team_at(peer: int) -> int:
+	return _captains_team(_own_player_seats().filter(func(s: PlayerInput) -> bool: return s.peer == peer))
 
 
 ## The other manager has a turn at the menu.
@@ -816,7 +836,10 @@ func _take_up_tactics() -> void:
 
 ## An order from the manager in the match menu (see MatchSquad).
 func _on_order_given(kind: String, numbers: Array[int]) -> void:
-	give_order(_managed_team, kind, numbers)
+	if _managed_team != -1:
+		give_order(_managed_team, kind, numbers)
+	elif kind == MatchSquad.HALF_TIME_TALK and _captains_team_here() != -1:
+		give_order(_captains_team_here(), kind, numbers)
 	_show_managed_team()
 
 
@@ -2077,6 +2100,7 @@ func _check_keeper_save() -> void:
 	_save_rolled = true
 	var skill := keeper.data.tackling * keeper.ability if keeper.data != null else 50.0
 	var is_saved := gap <= Goalkeeping.hand_reach(skill, keeper.down_time_spent()) + _late_dive(keeper) \
+			+ Trademarks.reach(keeper.data) \
 			if keeper.saves_by_hand() and keeper.is_diving() \
 			else _rng.randf() < Goalkeeping.save_chance(gap, skill, keeper.is_diving())
 	if not is_saved:
@@ -2756,7 +2780,7 @@ func _foot_words(shooter: AIPlayer) -> String:
 	var bend: float = shooter.next_kick()["bend"] if shooter.is_lining_up() else 0.0
 	if absf(bend) < 0.25:
 		return ""
-	return "Curling, strong foot" if ShotRules.is_strong_foot(bend, shooter.data.foot) else "Curling, weak foot"
+	return "Curling, strong foot" if ShotRules.is_strong_foot(bend, Trademarks.foot(shooter.data)) else "Curling, weak foot"
 
 
 ## Remind whoever plays at this computer what they can press. With several people here there is no one

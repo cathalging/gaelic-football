@@ -1,8 +1,6 @@
 extends VBoxContainer
 ## What there is to look back on: the manager's seasons, who won the awards, records, and past champions.
 
-## The rows of a team on the field, from the goalkeeper out.
-const LINES: Array[int] = [1, 3, 3, 2, 3, 3]
 const TABS: Array[String] = ["Your seasons", "Awards", "Records", "Champions"]
 const SEASON_TITLES: Array[String] = ["Season", "Team", "League", "W-D-L", "Cup"]
 const SEASON_WIDTHS: Array[int] = [90, 260, 440, 110, 400]
@@ -12,8 +10,6 @@ const MOST_SERVANTS := 15
 const OURS := Color8(122, 214, 110)
 
 var _career: Career = null
-var _pages: Array[int] = []   # seasons with awards, newest first; 0 = the latest week
-var _page := 0
 
 @onready var _tabs: Array[Control] = [%SeasonsTab, %AwardsTab, %RecordsTab, %ChampionsTab]
 
@@ -23,7 +19,6 @@ func _ready() -> void:
 	%Tabs.chosen.connect(_open)
 	_set_columns(%Seasons, SEASON_TITLES, SEASON_WIDTHS)
 	_set_columns(%Servants, SERVANT_TITLES, [260, 100, 120])
-	%AwardList.set_column_clip_content(0, true)
 	_open(0)
 
 
@@ -32,14 +27,7 @@ func show_career(career: Career) -> void:
 	_fill_seasons()
 	_fill_records()
 	_fill_champions()
-	var weeks := career.awards.filter(func(a: AwardRecord) -> bool: return a.kind == AwardRecord.Kind.WEEK)
-	_pages.assign([0] if not weeks.is_empty() else [])
-	for i in range(career.awards.size() - 1, -1, -1):
-		var a := career.awards[i]
-		if a.kind != AwardRecord.Kind.WEEK and a.season not in _pages:
-			_pages.append(a.season)
-	_page = 0
-	_show_awards()
+	%AwardsTab.show_career(career)
 
 
 func _open(tab: int) -> void:
@@ -103,82 +91,6 @@ func _add_season(s: ManagerSeason, is_now: bool) -> void:
 	var tip := "Tipped for %s" % PlayerWords.ordinal(s.tipped) if s.tipped > 0 else ""
 	if s.best_player != "":
 		_add_row(%Seasons, ["", "Best: " + s.best_player, "Top scorer: " + s.top_scorer, "", tip], false, is_now)
-
-
-# ── Awards ─────────────────────────────────────────────────────────────────────
-
-func _show_awards() -> void:
-	%NoAwards.visible = _pages.is_empty()
-	%AwardsBody.visible = not _pages.is_empty()
-	%Stepper.visible = _pages.size() > 1
-	if _pages.is_empty():
-		return
-	var season := _pages[_page]
-	var seen: Array[AwardRecord] = []
-	for a in _career.awards:
-		if (a.kind == AwardRecord.Kind.WEEK) == (season == 0) and (season == 0 or a.season == season):
-			seen.append(a)
-	var own := CountyClubs.own_county(_career).division
-	var team := seen.filter(func(a: AwardRecord) -> bool: return a.kind in [AwardRecord.Kind.WEEK, AwardRecord.Kind.TEAM])
-	if team.any(func(a: AwardRecord) -> bool: return a.league == own):
-		team = team.filter(func(a: AwardRecord) -> bool: return a.league == own)
-	%PageName.text = "This week" if season == 0 else "%d" % season
-	if season == 0 and not team.is_empty():
-		%PageName.text = LeagueRules.round_name(_career, team[0].week) if team[0].season == _career.season \
-				else "%d" % team[0].season
-	_show_team(team.slice(0, SquadRules.STARTERS))
-	var list: Tree = %AwardList
-	list.clear()
-	list.create_item()
-	for a in seen.filter(func(b: AwardRecord) -> bool: return b.kind == AwardRecord.Kind.AWARD) \
-			+ seen.filter(func(b: AwardRecord) -> bool: return b.kind == AwardRecord.Kind.MONTH):
-		_add_row(list, [a.title + (": " + a.note if a.note != "" else "")], true)
-		_add_row(list, ["   %s, %s" % [a.winner, a.club_name]], false, _is_ours(a))
-	%AwardList.visible = season != 0
-
-
-func _is_ours(a: AwardRecord) -> bool:
-	return a.club_id == CountyClubs.own_county(_career).id
-
-
-func _show_team(team: Array) -> void:
-	for old in %Field.get_children():
-		%Field.remove_child(old)
-		old.queue_free()
-	%TeamName.text = team[0].title if not team.is_empty() else "The team of the season is picked when it ends."
-	if team.size() < SquadRules.STARTERS:
-		return
-	var next := 0
-	for size in LINES:
-		var line := HBoxContainer.new()
-		line.alignment = BoxContainer.ALIGNMENT_CENTER
-		line.add_theme_constant_override(&"separation", 10)
-		for i in size:
-			line.add_child(_player_box(team[next]))
-			next += 1
-		%Field.add_child(line)
-
-
-func _player_box(a: AwardRecord) -> PanelContainer:
-	var box := PanelContainer.new()
-	box.theme_type_variation = &"HighlightPanel" if _is_ours(a) else &"WellPanel"
-	box.custom_minimum_size = Vector2(272, 0)
-	var words := VBoxContainer.new()
-	words.add_theme_constant_override(&"separation", -4)
-	for text: String in [a.winner, "%s, %s" % [a.club_name, a.note]]:
-		var label := Label.new()
-		label.text = text
-		label.clip_text = true
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.theme_type_variation = &"" if words.get_child_count() == 0 else &"SmallLabel"
-		words.add_child(label)
-	box.add_child(words)
-	return box
-
-
-func _step(by: int) -> void:
-	_page = wrapi(_page + by, 0, _pages.size())
-	_show_awards()
 
 
 # ── Records ────────────────────────────────────────────────────────────────────

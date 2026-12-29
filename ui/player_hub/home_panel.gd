@@ -2,6 +2,8 @@ extends HBoxContainer
 ## The front page of a Player Career: the next match and whether the player is in the team, what
 ## last week changed, and the table. At the end of a season, or of the career, it sums it up.
 
+## ClubData.id of the club to manage, once they have retired.
+signal job_picked(club_id: int)
 signal play_requested
 signal simulate_requested
 signal next_season_requested
@@ -74,8 +76,10 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 	var is_over := PlayerLife.is_over(career)
 	var must_choose := PlayerDeals.must_choose(career)
 	var between_seasons := LeagueRules.is_season_over(career)
+	%Jobs.visible = false
 	if is_over:
 		_show_career_over(career)
+		_show_jobs(career)
 	elif must_choose:
 		%Heading.text = "Your contract is up"
 		%Match.text = "Time to choose a club"
@@ -150,7 +154,9 @@ func _show_target(career: Career, fixture: FixtureData) -> void:
 	%Asked.text = "Your target: %s. %s" % [MatchTargets.text(what, MatchTargets.amount(career, level)).to_lower(),
 			MatchTargets.help(what)]
 	%Aim.selected = level
-	%AimHelp.text = MatchTargets.LEVEL_HELP[level]
+	%AimHelp.text = ClubManagers.aim_help(career, level)
+	if %AimHelp.text == "":
+		%AimHelp.text = MatchTargets.LEVEL_HELP[level]
 
 
 ## How they are, in a line. The You screen has all of it.
@@ -222,6 +228,8 @@ func _first_action() -> Button:
 	for button: Button in [%Play, %NextSeason, %Choose, %Skip, %Simulate]:
 		if button.visible:
 			return button
+	if %Jobs.visible:
+		return %Clubs.get_child(0) as Button
 	return null
 
 
@@ -285,6 +293,21 @@ func _show_season_over(career: Career) -> void:
 		lines.append("You are %d. If you have had enough, you can retire on the You screen." \
 				% career.controlled_player.age)
 	%Detail.text = "\n".join(lines)
+
+
+## Clubs that would have them as a manager, now that they have finished playing.
+func _show_jobs(career: Career) -> void:
+	for old in %Clubs.get_children():
+		%Clubs.remove_child(old)
+		old.queue_free()
+	for club in SecondCareer.clubs(career):
+		var button := Button.new()
+		button.custom_minimum_size.y = 64
+		button.text = "Manage %s, %s in the %s league" % [club.club_name, PlayerWords.ordinal(LeagueRules.position_of(career, club)),
+				LeagueRules.league_of(career, club).league_name]
+		button.pressed.connect(func() -> void: job_picked.emit(club.id))
+		%Clubs.add_child(button)
+	%Jobs.visible = %Clubs.get_child_count() > 0
 
 
 func _show_career_over(career: Career) -> void:

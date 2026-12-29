@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/career_hub/history_panel.gd" id="1"]
 [ext_resource type="Script" path="res://ui/choice_row/choice_row.gd" id="2"]
+[ext_resource type="PackedScene" path="res://ui/awards_view/awards_view.tscn" id="3"]
 
 [node name="HistoryPanel" type="VBoxContainer"]
 theme_override_constants/separation = 14
@@ -35,78 +36,9 @@ focus_mode = 0
 hide_root = true
 select_mode = 1
 
-[node name="AwardsTab" type="VBoxContainer" parent="."]
+[node name="AwardsTab" parent="." instance=ExtResource("3")]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 10
-
-[node name="Stepper" type="HBoxContainer" parent="AwardsTab"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
-
-[node name="Previous" type="Button" parent="AwardsTab/Stepper"]
-layout_mode = 2
-custom_minimum_size = Vector2(72, 50)
-text = "<"
-
-[node name="PageName" type="Label" parent="AwardsTab/Stepper"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(340, 0)
-horizontal_alignment = 1
-theme_type_variation = &"HeadingLabel"
-
-[node name="Next" type="Button" parent="AwardsTab/Stepper"]
-layout_mode = 2
-custom_minimum_size = Vector2(72, 50)
-text = ">"
-
-[node name="NoAwards" type="Label" parent="AwardsTab"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-text = "The first team of the week is picked after your next match."
-autowrap_mode = 2
-
-[node name="AwardsBody" type="HBoxContainer" parent="AwardsTab"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 24
-
-[node name="AwardList" type="Tree" parent="AwardsTab/AwardsBody"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-focus_mode = 0
-hide_root = true
-select_mode = 1
-
-[node name="Team" type="VBoxContainer" parent="AwardsTab/AwardsBody"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 10
-size_flags_stretch_ratio = 1.3
-
-[node name="TeamName" type="Label" parent="AwardsTab/AwardsBody/Team"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"HeadingLabel"
-autowrap_mode = 2
-
-[node name="Field" type="VBoxContainer" parent="AwardsTab/AwardsBody/Team"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 10
 
 [node name="RecordsTab" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -168,6 +100,3 @@ columns = 2
 focus_mode = 0
 hide_root = true
 select_mode = 1
-
-[connection signal="pressed" from="AwardsTab/Stepper/Previous" to="." method="_step" binds= [-1]]
-[connection signal="pressed" from="AwardsTab/Stepper/Next" to="." method="_step" binds= [1]]

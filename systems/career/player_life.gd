@@ -83,7 +83,9 @@ static func is_everyone_over(career: Career) -> bool:
 static func retire_if_over(career: Career) -> void:
 	if is_over(career):
 		career.player_life.has_retired = true
-		SquadRules.remove(TransferRules.club_of(career, career.controlled_player.id), career.controlled_player)
+		var club := TransferRules.club_of(career, career.controlled_player.id)
+		if club != null:   # or they left it in an earlier season
+			SquadRules.remove(club, career.controlled_player)
 
 
 ## FOCUS_NAMES in the words for a position.
@@ -103,7 +105,8 @@ static func helpers_cost(life: PlayerLifeData) -> int:
 
 ## What sponsors pay each week.
 static func sponsorship(life: PlayerLifeData) -> int:
-	return PlayerMarket.rounded(life.fame * life.fame * 0.6) if life.fame >= 15 else 0
+	return PlayerMarket.rounded(life.fame * life.fame * 0.6 * (Persona.SPONSORS if Persona.of(life) == Persona.Kind.SHOWMAN \
+			else 1.0)) if life.fame >= 15 else 0
 
 
 ## World Series matches played, over the whole career.
@@ -244,12 +247,21 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	life.last_week.clear()
 	life.talk_wait = maxi(life.talk_wait - 1, 0)
 	_judge(career, stats, rng)
+	PlayerStory.after_week(career, stats)
+	ClubLegends.after_week(career, stats)
 	PlayerCircle.after_week(career, appearances, _rng(career, "circle"))
+	_count_team_of_the_week(career)
+	Ambitions.after_week(career)
+	Ambitions.ask(career)
 	_spend_week(career, rng)
 	PlayerBelongings.after_week(career)
+	_tell_of_trademarks(career)
 	_pay(career, 1)
-	PlayerEvents.after_week(career, stats)
+	Persona.after_week(career, _rng(career, "persona"))
+	if not StoryLines.after_week(career, stats):
+		PlayerEvents.after_week(career, stats)
 	PlayerDeals.after_week(career)
+	Captaincy.after_week(career)
 	if career.current_round == LeagueRules.last_round(career):
 		_end_season(career)
 
@@ -260,11 +272,14 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 	var life := career.player_life
 	var trust_before := p.trust
 	var target := MatchTargets.judge(career, stats, _rng(career, "target"))
-	var trust := (50 - p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort]
+	var trust := (ClubManagers.settles_at(career) + (Persona.EXTRA_TRUST if Persona.of(life) == Persona.Kind.PROFESSIONAL else 0) \
+			- p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort] \
+			+ ClubManagers.extra_for_week(career)
 	var fame := -life.fame * _FAME_FADES * PlayerBelongings.fame_fades(life)
 	if stats != null:
 		var share := clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
-		trust += (stats.rating - _USUAL_RATING) * _TRUST_PER_MARK * maxf(share, 0.4)
+		trust += ClubManagers.for_match(career,
+				(stats.rating - _USUAL_RATING) * _TRUST_PER_MARK * maxf(share, 0.4))
 		# The same match makes a bigger name in a bigger league.
 		var stage := SeriesRules.team_of(career).reputation / 60.0
 		fame += maxf(stats.rating - 7.0, 0.0) * stage * share
@@ -283,6 +298,19 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 			life.last_week.append(target)
 	if absi(p.trust - trust_before) >= 2:
 		life.last_week.append("The manager thinks %s of you." % ("more" if p.trust > trust_before else "less"))
+
+
+## A place in the team of the week, which SeasonAwards has just picked.
+static func _count_team_of_the_week(career: Career) -> void:
+	var life := career.player_life
+	for a in career.awards:
+		if a.kind == AwardRecord.Kind.WEEK and a.season == career.season and a.week == career.current_round \
+				and a.club_id == career.managed_club.id and a.winner == career.controlled_player.display_name:
+			life.weeks_in_team += 1
+			life.fame = mini(life.fame + 1, 100)
+			career.controlled_player.morale = mini(career.controlled_player.morale + 2, 100)
+			life.last_week.append("You are in the team of the week, for the %s time this season." % PlayerWords.ordinal(life.weeks_in_team))
+			return
 
 
 ## "Won 2-14 to 1-10 against Port Eskin."
@@ -314,6 +342,19 @@ static func _match_text(stats: PlayerMatchStats) -> String:
 	var minutes := "" if stats.minutes >= MatchRatings.FULL_MATCH \
 			else " in %d minutes" % stats.minutes
 	return "You %s%s." % [Managers.names_text(did), minutes]
+
+
+## There is something new to pick.
+static func _tell_of_trademarks(career: Career) -> void:
+	var p := career.controlled_player
+	var slots := Trademarks.slots(p)
+	if slots <= career.player_life.trademarks_told:
+		return
+	career.player_life.trademarks_told = slots
+	if slots > p.trademarks.size():
+		Inbox.post(career, Inbox.NEWS, "Something to be known for", "You are rated %d now, and players that good have something of their own. Pick a trademark on the You screen, under Trademarks. You will feel it in your next match, and you can change it whenever you like.%s" % [
+				SquadRules.natural_rating(p), "\n\nYou can have another at %d." % Trademarks.SLOTS_AT[slots] \
+				if slots < Trademarks.SLOTS_AT.size() else ""], People.COACH)
 
 
 ## Effort, free time and helpers: what they do to energy, spirits, form and injuries.
@@ -368,10 +409,14 @@ static func _end_season(career: Career) -> void:
 			record.clean_sheets += total.clean_sheets
 			marks += total.rating_total
 	record.caps = _caps_this_season(career)
+	record.spells = ClubLegends.this_season(career)
 	record.targets_met = career.player_life.targets_met
 	career.player_life.targets_met = 0
 	record.average = roundf(marks / maxi(record.appearances, 1) * 100.0) / 100.0
+	career.player_life.weeks_in_team = 0
 	record.honours = AwardRules.give(career)
+	for honour in record.honours:
+		PlayerStory.remember(career, honour, "With %s." % club.club_name)
 	career.player_life.records.append(record)
 	career.player_life.fame = mini(career.player_life.fame + record.honours.size() * 4, 100)
 	_pay(career, Finance.WEEKS_IN_YEAR - LeagueRules.last_round(career))

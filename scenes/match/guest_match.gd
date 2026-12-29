@@ -195,8 +195,9 @@ func _show_menu(score: String, report: MatchReport) -> void:
 
 
 func _take_team(message: Dictionary) -> void:
-	if _managed_team != -1 and message.get("team") is Dictionary:
-		_squads[_managed_team].take_data(message["team"])
+	var team := _managed_team if _managed_team != -1 else _captains_team_here()
+	if team != -1 and message.get("team") is Dictionary:
+		_squads[team].take_data(message["team"])
 
 
 func _on_order_given(kind: String, numbers: Array[int]) -> void:

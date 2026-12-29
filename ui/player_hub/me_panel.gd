@@ -1,16 +1,31 @@
-extends HBoxContainer
-## The player themselves: how good they are, how things stand, and what they can ask for.
+extends VBoxContainer
+## The player themselves: how good they are, how things stand, what they can ask for, and what they are
+## known for.
 
 signal games_requested
 signal loan_requested
 ## Whether they want to leave, or have changed their mind.
 signal leave_requested(wants_to: bool)
 signal retire_requested
+## A Trademarks.Kind to have from now on, or to give up.
+signal mark_picked(kind: int)
+signal mark_dropped(kind: int)
 
 const RETIRE_TEXT := "Retire"
 const CONFIRM_TEXT := "Really retire?"
 
 var _career: Career = null
+
+
+func _ready() -> void:
+	%Tabs.set_options(["How you stand", "Trademarks"] as Array[String], true)
+	%Tabs.chosen.connect(_open)
+	_open(0)
+
+
+func _open(tab: int) -> void:
+	%You.visible = tab == 0
+	%Marks.visible = tab == 1
 
 
 func show_career(career: Career) -> void:
@@ -21,9 +36,13 @@ func show_career(career: Career) -> void:
 	%Look.show_look(Appearance.look_of(p), Appearance.home_kit_of(club), place + 1)
 	%PlayerName.text = p.display_name
 	%Who.text = "%s, age %d, %s" % [PlayerWords.ROLE_NAMES[p.position], p.age, p.nationality]
+	var known := Persona.of(career.player_life)
+	%KnownAs.visible = known != Persona.Kind.NONE
+	%KnownAs.text = "%s. %s" % [Persona.KINDS[known][0], Persona.KINDS[known][2]]
 	_show_abilities(p)
 	_show_standing(career)
 	_show_requests(career)
+	_show_marks(p, not PlayerLife.is_over(career))
 
 
 func _show_abilities(p: PlayerData) -> void:
@@ -55,9 +74,8 @@ func _show_standing(career: Career) -> void:
 	var sponsors := PlayerLife.sponsorship(life)
 	_empty(%Standing)
 	for line: Array in [
-		["Manager", PlayerLife.trust_text(p.trust)],
-		["Form", PlayerWords.form(p)],
-		["Spirits", PlayerWords.morale(p)],
+		["Manager", PlayerLife.trust_text(p.trust) + (", you are captain" if Captaincy.is_captain(career) else "")],
+		["Form", "%s, spirits %s" % [PlayerWords.form(p), PlayerWords.morale(p).to_lower()]],
 		["Energy", "%d%%" % p.condition],
 		["Fame", PlayerLife.fame_text(life.fame)],
 		["Contract", contract],
@@ -88,7 +106,40 @@ func _show_requests(career: Career) -> void:
 	%Retire.visible = PlayerDecisions.can_retire(career)
 	%Retire.text = RETIRE_TEXT
 	%RetireHelp.visible = %Retire.visible
-	%RetireHelp.text = "This ends the career for good."
+	%RetireHelp.text = "This ends your playing days for good. What comes after is on the front page."
+
+
+## What they are known for, and what they could be.
+func _show_marks(p: PlayerData, is_playing: bool) -> void:
+	var slots := Trademarks.slots(p)
+	var free := slots - p.trademarks.size()
+	var next := "" if slots >= Trademarks.SLOTS_AT.size() \
+			else " You can have %s when you are rated %d." % ["one" if slots == 0 else "another", Trademarks.SLOTS_AT[slots]]
+	%MarksText.text = "What the crowd comes to see. A trademark counts in every match, and you can change it whenever you like. %s%s" % [
+			"Pick one now." if free == 1 else "Pick %d now." % free if free > 1 \
+			else "Give one up to pick something else." if slots > 0 else "", next]
+	var held := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var place := %MarkList.get_children().find(held)   # so that a controller stays where it is
+	_empty(%MarkList)
+	for kind in Trademarks.for_position(p.position):
+		var is_theirs := kind in p.trademarks
+		var title := _label(Trademarks.NAMES[kind])
+		if is_theirs:
+			title.add_theme_color_override(&"font_color", AwardsView.OURS)
+		%MarkList.add_child(title)
+		var help := _label(Trademarks.HELP[kind])
+		help.theme_type_variation = &"SmallLabel"
+		help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		%MarkList.add_child(help)
+		var button := Button.new()
+		button.theme_type_variation = &"SmallButton"
+		button.custom_minimum_size.x = 150
+		button.text = "Give up" if is_theirs else "Pick"
+		button.disabled = not is_playing or not (is_theirs or Trademarks.can_pick(p, kind))
+		button.pressed.connect(func() -> void: (mark_dropped if is_theirs else mark_picked).emit(kind))
+		%MarkList.add_child(button)
+	if place != -1:
+		(%MarkList.get_child(place) as Control).grab_focus()
 
 
 func _label(text: String) -> Label:

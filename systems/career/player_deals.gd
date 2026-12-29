@@ -95,6 +95,7 @@ static func start_season(career: Career) -> void:
 		_out_of_contract(career)
 	else:
 		_look_for_bids(career, "pre-season")
+	Ambitions.ask(career)
 
 
 static func _look_for_bids(career: Career, tick: String) -> void:
@@ -166,10 +167,10 @@ static func _wage_at(career: Career, club: ClubData, seasons: int) -> int:
 
 
 static func _describe(career: Career, club: ClubData, wage: int, until: int) -> String:
-	return "%s play in the %s league, and their team is rated %d. They offer %s a week until %d, and %s." % [
+	return "%s play in the %s league, and their team is rated %d. They offer %s a week until %d, and %s. Their manager: %s." % [
 			club.club_name, LeagueRules.league_of(career, club).league_name,
 			SquadRules.team_rating(club), PlayerMarket.money_text(wage), until,
-			_prospects_at(career, club)]
+			_prospects_at(career, club), ClubManagers.character(career, club).to_lower()]
 
 
 # ── The club they are at ───────────────────────────────────────────────────────
@@ -325,20 +326,23 @@ static func _sign(career: Career, club: ClubData, wage: int, until: int, fee: in
 	SquadRules.pick_best(club)
 	if club != old:
 		Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name,
-				"You have signed until %d for %s a week. %s\n\nThe club aims to %s." % [until,
+				"You have signed until %d for %s a week. %s\n\nThe club aims to %s.\n\n\"%s\"" % [until,
 				PlayerMarket.money_text(wage), PlayerLife.selection_text(career),
-				Finance.aim_text(club).to_lower()], People.MANAGER)
+				Finance.aim_text(club).to_lower(), ClubManagers.KINDS[ClubManagers.kind_of(career, club)][1]], People.MANAGER)
 
 
 ## Settle in at another club: the manager there has no opinion of them yet.
 static func _arrive(career: Career, club: ClubData) -> void:
+	Captaincy.give_up(career.managed_club, career.controlled_player)
 	career.managed_club = club
 	career.controlled_player.trust = 50
 	cover_in_goal(career)
 	PlayerCircle.catch_up(career)
 	career.player_life.talk_wait = 0
+	PlayerStory.remember(career, "Joined %s" % club.club_name, LeagueRules.league_of(career, club).league_name + ".")
+	StoryLines.change_club(career.player_life)
 	for m in career.inbox:   # matters for the old club
-		if Inbox.can_answer(m):
+		if Inbox.can_answer(m) and m.kind != Inbox.AMBITION and not (m.kind == Inbox.STORY and m.event == career.player_life.story):
 			m.weeks_left = 0
 
 

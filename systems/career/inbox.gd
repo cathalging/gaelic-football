@@ -32,6 +32,15 @@ const OUT_OF_CONTRACT := "out_of_contract"
 ## Life around the game (see PlayerEvents), with the answers of the event.
 const LIFE := "life"
 
+## A step of a longer story (see StoryLines), with the answers of the step.
+const STORY := "story"
+
+## What they want from the season (see Ambitions). Answers: three things to go for.
+const AMBITION := "ambition"
+
+## The manager wants them to be captain (see Captaincy). Answers: yes, or no.
+const CAPTAIN := "captain"
+
 ## Who has been injured and who is fit again, all of a week's in one message.
 const TEAM_NEWS := "team_news"
 
@@ -160,6 +169,15 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 				return false
 		LIFE:
 			if not PlayerEvents.answer(career, m, choice):
+				return false
+		STORY:
+			if not StoryLines.answer(career, m, choice):
+				return false
+		AMBITION:
+			if not Ambitions.answer(career, m, choice):
+				return false
+		CAPTAIN:
+			if not Captaincy.answer(career, m, choice):
 				return false
 		OFFICE:
 			if not Mail.answer(career, m, choice):

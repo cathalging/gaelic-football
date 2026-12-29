@@ -8,7 +8,7 @@ extends RefCounted
 ## first, half the second and a quarter the third. A goalkeeper's are from played matches, by a script that
 ## dives 0.4 to 0.5 s late: about 2 saves, 1.4 goals let in and 9 of 14 kickouts kept.
 
-enum Kind { NONE = -1, SCORE, ASSISTS, WIN_BALL, CATCHES, PASSES, SAVES, KICKOUTS, LET_IN }
+enum Kind { NONE = -1, SCORE, ASSISTS, WIN_BALL, CATCHES, PASSES, SAVES, KICKOUTS, LET_IN, HAND, CUT_OUT }
 enum Level { SAFE, ASKED, BOLD }
 
 const LEVEL_NAMES: Array[String] = ["Play it safe", "As asked", "Aim higher"]
@@ -19,11 +19,12 @@ const LEVEL_HELP: Array[String] = [
 ]
 
 ## Position → what the manager may ask for, and how much of it at each Level. Nobody is asked for
-## CATCHES while so few passes go high: most players win none in a match.
+## CATCHES, as half of the players win none in a match, or for ASSISTS, as three in ten midfielders set up two.
 const _ASKS: Dictionary[String, Array] = {
-	"DEF": [[Kind.WIN_BALL, [2, 4, 6]], [Kind.PASSES, [6, 9, 12]], [Kind.WIN_BALL, [2, 4, 6]]],
-	"MID": [[Kind.ASSISTS, [1, 2, 3]], [Kind.PASSES, [12, 15, 19]], [Kind.WIN_BALL, [3, 5, 7]]],
-	"FWD": [[Kind.SCORE, [1, 3, 5]], [Kind.PASSES, [1, 3, 5]], [Kind.SCORE, [1, 3, 5]]],
+	"DEF": [[Kind.WIN_BALL, [2, 4, 6]], [Kind.PASSES, [6, 9, 12]], [Kind.CUT_OUT, [2, 3, 4]]],
+	"MID": [[Kind.HAND, [1, 2, 4]], [Kind.PASSES, [12, 15, 19]], [Kind.WIN_BALL, [3, 5, 7]], [Kind.CUT_OUT, [2, 4, 6]]],
+	"FWD": [[Kind.SCORE, [1, 3, 5]], [Kind.PASSES, [1, 3, 5]], [Kind.HAND, [1, 2, 4]], [Kind.SCORE, [1, 3, 5]],
+			[Kind.WIN_BALL, [1, 2, 4]]],
 	"GK": [[Kind.SAVES, [1, 2, 4]], [Kind.KICKOUTS, [7, 9, 11]], [Kind.LET_IN, [3, 2, 1]]],
 }
 ## Kind → one of it, and several.
@@ -35,6 +36,8 @@ const _TEXTS: Dictionary[Kind, Array] = {
 	Kind.PASSES: ["Find a team-mate once", "Find a team-mate %d times"],
 	Kind.SAVES: ["Make a save", "Make %d saves"],
 	Kind.KICKOUTS: ["Keep a kickout", "Keep %d kickouts"],
+	Kind.HAND: ["Score, or set up a score", "Score or set up %d scores"],
+	Kind.CUT_OUT: ["Cut out a pass", "Cut out %d passes"],
 	Kind.LET_IN: ["Let in no more than one goal", "Let in no more than %d goals"],
 }
 const _UNITS: Dictionary[Kind, Array] = {
@@ -45,6 +48,8 @@ const _UNITS: Dictionary[Kind, Array] = {
 	Kind.PASSES: ["pass found a team-mate", "passes found a team-mate"],
 	Kind.SAVES: ["save", "saves"],
 	Kind.KICKOUTS: ["kickout kept", "kickouts kept"],
+	Kind.HAND: ["score", "scores"],
+	Kind.CUT_OUT: ["pass cut out", "passes cut out"],
 	Kind.LET_IN: ["goal let in", "goals let in"],
 }
 ## What counts, where the words above don't say.
@@ -52,6 +57,8 @@ const _HELP: Dictionary[Kind, String] = {
 	Kind.WIN_BALL: "Tackles, blocks, passes cut out and high balls won all count.",
 	Kind.CATCHES: "Catches and punches both count.",
 	Kind.PASSES: "Hand passes and kick passes both count.",
+	Kind.HAND: "A point and a goal count the same here.",
+	Kind.CUT_OUT: "Blocked shots count too.",
 	Kind.KICKOUTS: "It counts when one of your own team gets the ball first.",
 }
 
@@ -105,6 +112,8 @@ static func done(what: Kind, stats: PlayerMatchStats) -> int:
 		Kind.SAVES:    return stats.saves
 		Kind.KICKOUTS: return stats.kickouts_kept
 		Kind.LET_IN:   return stats.conceded
+		Kind.HAND:     return stats.scores() + stats.assists
+		Kind.CUT_OUT:  return stats.interceptions
 	return 0
 
 
@@ -142,14 +151,14 @@ static func judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGene
 		return ""
 	if is_met(what, wanted, did):
 		life.targets_met += 1
-		p.trust = clampi(p.trust + PlayerLife.roll(_TRUST_MET[level], rng), 0, 100)
+		p.trust = clampi(p.trust + PlayerLife.roll(ClubManagers.for_target(career, level, _TRUST_MET[level]), rng), 0, 100)
 		p.form = mini(p.form + _FORM_MET[level], 100)
 		if p.age < PlayerLife.LAST_LEARNS:
 			p.potential = mini(p.potential + PlayerLife.roll(_POTENTIAL_MET[level], rng), PlayerLife.TOP)
 		return "Target met: %d %s." % [did, _UNITS[what][int(did != 1)]]
 	if stats.minutes < _FAIR_CHANCE:
 		return ""
-	p.trust = clampi(p.trust + PlayerLife.roll(_TRUST_MISSED[level], rng), 0, 100)
+	p.trust = clampi(p.trust + PlayerLife.roll(ClubManagers.for_target(career, level, _TRUST_MISSED[level]), rng), 0, 100)
 	return "Target missed: %d %s." % [did, _UNITS[what][int(did != 1)]] if what == Kind.LET_IN \
 			else "Target missed: %d of %d %s." % [did, wanted, _UNITS[what][int(wanted != 1)]]
 

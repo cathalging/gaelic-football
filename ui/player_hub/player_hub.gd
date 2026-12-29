@@ -43,6 +43,7 @@ func _ready() -> void:
 	%HomePanel.aim_chosen.connect(func(level: int) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.SET_AIM, [level]))
 	%HomePanel.session_requested.connect(CareerManager.start_session)
+	%HomePanel.job_picked.connect(_on_job_picked)
 	%HomePanel.skip_requested.connect(CareerManager.skip_to_match)
 	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
@@ -67,6 +68,10 @@ func _ready() -> void:
 	%MePanel.loan_requested.connect(_ask.bind(PlayerDecisions.ASK_FOR_LOAN))
 	%MePanel.leave_requested.connect(func(wants_to: bool) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.ASK_TO_LEAVE, [int(wants_to)]))
+	%MePanel.mark_picked.connect(func(kind: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.PICK_TRADEMARK, [kind]))
+	%MePanel.mark_dropped.connect(func(kind: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.DROP_TRADEMARK, [kind]))
 	%MePanel.retire_requested.connect(_on_retire_requested)
 	%HomePanel/%WeekGuide.turned_off.connect(_on_tips_turned_off)
 	%PageTip.shown_changed.connect(_on_tip_shown)
@@ -236,6 +241,11 @@ func _ask(kind: String) -> void:
 	_open(%InboxButton)
 	%InboxButton.grab_focus()
 	CareerManager.decide_as_player(kind)
+
+
+func _on_job_picked(club_id: int) -> void:
+	CareerManager.go_into_management(club_id)
+	GameManager.open_manager_hub()
 
 
 func _on_retire_requested() -> void:

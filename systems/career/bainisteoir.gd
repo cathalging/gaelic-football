@@ -27,6 +27,7 @@ const BACKGROUNDS := {
 	"selector": ["Career coach", "You were a selector under five managers, and took notes on all of them.", [3, 1, 1, 1, 0]],
 	"scientist": ["Sports scientist", "You know what everyone had for breakfast, and what they should have had.", [1, 1, 0, 4, 0]],
 	"teacher": ["Schoolteacher", "Teenagers don't frighten you. After a wet Friday with third years, nothing does.", [1, 3, 2, 0, 0]],
+	"player": ["Former player", "The dressing room is where you grew up. Now you are the one they go quiet for.", [1, 0, 3, 1, 1]],
 	"pundit": ["TV pundit", "You have told managers what to do for years. Now it is your turn.", [1, 0, 1, 0, 4]],
 }
 ## Name, and the tops, trim and bottoms. A null colour is one of the club's own.

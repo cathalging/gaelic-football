@@ -486,7 +486,8 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 func _update_stamina(p: SimPlayer, dt: float) -> void:
 	if p.dash_cd <= 0.0:
 		p.stamina = DashRules.refill(p.stamina, dt,
-				_attr_mult(p.data.stamina * p.ability if p.data != null else 50.0, AIPlayer.STAMINA_SPREAD))
+				_attr_mult(p.data.stamina * p.ability if p.data != null else 50.0, AIPlayer.STAMINA_SPREAD) \
+				* Trademarks.refill(p.data))
 
 
 # ── Goalkeeper movement (mirrors AIPlayer._run_keeper) ────────────────────────────--
@@ -722,12 +723,12 @@ func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> voi
 
 func _shot_spread(p: SimPlayer, dir: Vector2, power: float, bend: float) -> float:
 	var error := ShotRules.error(p.goal_centre - p.pos, dir, _nearest_enemy_distance(p), bend,
-			p.data.foot if p.data != null else PlayerData.Foot.RIGHT, power, _play == Play.SET_PIECE)
-	return (error + KickPower.spread(power, p.data.shooting * p.ability if p.data != null else 50.0)) * _shot_accuracy(p)
+			Trademarks.foot(p.data), power, _play == Play.SET_PIECE, Trademarks.far(p.data))
+	return (error + KickPower.spread(power, Trademarks.kicking(p.data, true) * p.ability if p.data != null else 50.0)) * _shot_accuracy(p)
 
 
 func _shot_accuracy(p: SimPlayer) -> float:
-	return _attr_mult(p.data.shooting * p.ability if p.data != null else 50.0, -AIPlayer.SHOOT_ACCURACY_SPREAD)
+	return _attr_mult(Trademarks.kicking(p.data, true) * p.ability if p.data != null else 50.0, -AIPlayer.SHOOT_ACCURACY_SPREAD)
 
 
 func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
@@ -740,8 +741,8 @@ func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
 	var dist := p.pos.distance_to(spot)
 	if dist > AIPlayer.HAND_PASS_RANGE:
 		var power := BallPhysics.kick_pass_power_for_distance(dist)
-		var spread := KickPower.spread(power, p.data.passing * p.ability if p.data != null else 50.0) \
-				* _attr_mult(p.data.passing * p.ability if p.data != null else 50.0, -AIPlayer.PASS_ACCURACY_SPREAD)
+		var spread := KickPower.spread(power, Trademarks.kicking(p.data, false) * p.ability if p.data != null else 50.0) \
+				* _attr_mult(Trademarks.kicking(p.data, false) * p.ability if p.data != null else 50.0, -AIPlayer.PASS_ACCURACY_SPREAD)
 		if spread > 0.0:
 			dir = dir.rotated(_st.rng.randf_range(-spread, spread))
 		_launch_kick_pass(dir, power, target)
@@ -1325,7 +1326,7 @@ func _update_high_ball() -> void:
 		var reaches := PackedFloat32Array()
 		for p in _st.players:
 			teams.append(p.team)
-			reaches.append(HighBall.reach_of(Appearance.look_of(p.data).height, p.data.jump * p.ability)
+			reaches.append(HighBall.reach_of(Appearance.look_of(p.data).height, Trademarks.jump(p.data) * p.ability)
 					if p.data != null else 0.0)
 		_high_ball = HighBall.begin(b.pos, b.vel, b.drift(), b.height, b.vertical_speed, teams, reaches, _st.rng)
 		if _high_ball == null:
