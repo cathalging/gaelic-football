@@ -150,7 +150,9 @@ func _show_target(career: Career, fixture: FixtureData) -> void:
 	%Asked.text = "Your target: %s. %s" % [MatchTargets.text(what, MatchTargets.amount(career, level)).to_lower(),
 			MatchTargets.help(what)]
 	%Aim.selected = level
-	%AimHelp.text = MatchTargets.LEVEL_HELP[level]
+	%AimHelp.text = ClubManagers.aim_help(career, level)
+	if %AimHelp.text == "":
+		%AimHelp.text = MatchTargets.LEVEL_HELP[level]
 
 
 ## How they are, in a line. The You screen has all of it.

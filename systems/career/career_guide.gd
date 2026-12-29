@@ -42,7 +42,7 @@ const PLAYER_PAGES: Dictionary[String, String] = {
 	"InboxButton": "Messages marked ! have a question for you, and some only wait a week or two for an answer. Offers from other clubs come here too.",
 	"WeekButton": "How you spend every week until you change it. Working on one thing improves it faster and the rest slower. Extra sessions and little rest leave you tired for the match.",
 	"MeButton": "What you are good at, and what the manager thinks of you. If you aren't getting games you can ask for more, or to go on loan to a smaller club. Under Trademarks you pick what you are known for.",
-	"LifeButton": "Your friend at the club, the rival for your place, and what your money can buy. Everything you buy helps a little every week, for good.",
+	"LifeButton": "What your manager likes, your friend at the club, the rival for your place, and what money can buy. Everything you buy helps a little every week, for good.",
 	"HistoryButton": "What you are going for this season, the records at your club, and everything you have won. Your first match and your hundredth are kept in Your story.",
 	"TeamButton": "The team the manager has picked for the next match, with you in green. The manager looks at rating, energy, form and trust.",
 	"TableButton": "A win is worth two points and a draw one. For teams on the same points, the difference between scores for and against decides.",

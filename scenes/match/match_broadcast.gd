@@ -161,6 +161,8 @@ func _team_of(peer: int) -> int:
 ## Their team as it is now, for them to change, or {}.
 func _team_data_for(peer: int) -> Dictionary:
 	var team := _team_of(peer)
+	if team == -1:
+		team = _scene.captains_team_at(peer)
 	return (_scene._squads[team] as MatchSquad).to_data() if team != -1 else {}
 
 
@@ -203,14 +205,17 @@ func _on_heard(peer: int, message: Dictionary, _text: String) -> void:
 ## A manager at another computer changes their team.
 func _take_order(peer: int, message: Dictionary) -> void:
 	var numbers: Array[int] = []
-	if _team_of(peer) == -1 or not message.get("kind") is String or not message.get("numbers") is Array \
+	var team := _team_of(peer)
+	if team == -1 and message.get("kind") == MatchSquad.HALF_TIME_TALK:
+		team = _scene.captains_team_at(peer)   # who may say something, and nothing else
+	if team == -1 or not message.get("kind") is String or not message.get("numbers") is Array \
 			or message["numbers"].size() > MatchSnapshot.PLAYERS:
 		return
 	for n: Variant in message["numbers"]:
 		if not n is float:
 			return
 		numbers.append(int(n))
-	_scene.give_order(_team_of(peer), message["kind"], numbers)
+	_scene.give_order(team, message["kind"], numbers)
 	_line.send(peer, {"is": "team", "team": _team_data_for(peer)})
 
 

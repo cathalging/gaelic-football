@@ -71,14 +71,14 @@ func _show_standing(career: Career) -> void:
 	var sponsors := PlayerLife.sponsorship(life)
 	_empty(%Standing)
 	for line: Array in [
-		["Manager", PlayerLife.trust_text(p.trust)],
+		["Manager", PlayerLife.trust_text(p.trust) + (", you are captain" if Captaincy.is_captain(career) else "")],
 		["Form", PlayerWords.form(p)],
 		["Spirits", PlayerWords.morale(p)],
 		["Energy", "%d%%" % p.condition],
 		["Fame", PlayerLife.fame_text(life.fame)],
 		["Contract", contract],
-		["Sponsors", "None yet" if sponsors == 0 else "%s a week" % PlayerMarket.money_text(sponsors)],
-		["Savings", PlayerMarket.money_text(life.savings)],
+		["Savings", PlayerMarket.money_text(life.savings) + ("" if sponsors == 0 \
+				else ", sponsors pay %s a week" % PlayerMarket.money_text(sponsors))],
 	]:
 		var title := _label(line[0])
 		title.theme_type_variation = &"SmallLabel"

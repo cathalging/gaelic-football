@@ -11,7 +11,7 @@ const _CHANCE := 0.5
 const _NOT_AGAIN := 7
 
 ## What an answer can change. MONEY is in weeks of the player's wages, INJURY in weeks out.
-enum Change { MORALE, TRUST, FAME, FORM, ENERGY, MONEY, INJURY, POTENTIAL, FRIENDSHIP }
+enum Change { MORALE, TRUST, FAME, FORM, ENERGY, MONEY, INJURY, POTENTIAL, FRIENDSHIP, SQUAD }
 
 ## Name, when it can happen (see _can_happen), title, text, and the answers: what it says, what
 ## it changes, and what came of it. "%s" in a text is the friend at the club, unless WHO says otherwise.
@@ -114,6 +114,22 @@ const EVENTS: Array[Array] = [
 		["\"We will, and I'll play well.\"", {Change.FAME: 4, Change.FORM: 3, Change.ENERGY: -3}, "You said it out loud. Now for the easy part."],
 		["\"It will be tight.\"", {Change.TRUST: 1}, "Nobody could argue with that."],
 		["\"I only think about my own game.\"", {Change.FORM: 3, Change.MORALE: -2}, "The others read it over breakfast."]]],
+	["home_truths", "captain_lost", "The dressing room is flat", "That defeat is still in the room. They'll listen to their captain sooner than to me. Will you say something?", [
+		["Tell them a few home truths", {Change.SQUAD: 6, Change.TRUST: 3, Change.MORALE: -4}, "It was quiet for a minute, and then it was very loud."],
+		["Take them all to dinner", {Change.SQUAD: 9, Change.MONEY: -1, Change.ENERGY: -4}, "Nobody mentioned the match until dessert."],
+		["Leave it to the manager", {Change.TRUST: -4, Change.ENERGY: 2}, "The manager said it. It wasn't the same."]]],
+	["bonuses", "captain", "The players want a word", "None of us has seen the bonus we were promised. You're the captain. Will you take it up with the club?", [
+		["Knock on the door today", {Change.SQUAD: 8, Change.TRUST: -5, Change.MORALE: 2}, "It was paid by Friday. The manager would sooner have heard it first."],
+		["Ask the manager to do it", {Change.SQUAD: 3, Change.TRUST: 2}, "It took three weeks, but nobody fell out."],
+		["Tell them to wait", {Change.SQUAD: -6, Change.TRUST: 4}, "They are waiting, and they aren't happy."]]],
+	["new_face", "captain", "Somebody is far from home", "One of the young ones hasn't said a word in a week. They miss home. They might talk to you.", [
+		["Have them over for the week", {Change.SQUAD: 5, Change.ENERGY: -5, Change.MORALE: 3}, "They ate everything in the house, and scored in training."],
+		["Have a quiet word", {Change.SQUAD: 2}, "It helped that somebody noticed."],
+		["They have to toughen up", {Change.SQUAD: -4, Change.ENERGY: 2}, "Word of that got around."]]],
+	["armband", "captain", "Who do you play for?", "You're the captain now. Do you lead by talking, or by example?", [
+		["\"I say what needs saying.\"", {Change.SQUAD: 3, Change.FAME: 3, Change.FORM: -2}, "They could hear you from the back of the stand."],
+		["\"Watch me on the pitch.\"", {Change.FORM: 5, Change.SQUAD: 1}, "They did."],
+		["\"There are fifteen captains here.\"", {Change.SQUAD: 5, Change.FAME: -1}, "It is written on the dressing-room wall now."]]],
 ]
 ## Events that talk about the match at the end of the week, so there has to be one.
 const BEFORE_A_MATCH: Array[String] = ["night_out", "family", "race", "advice", "beat_them"]
@@ -128,7 +144,7 @@ const FROM: Dictionary[String, String] = {
 	"teach": People.MANAGER, "target": People.MANAGER, "knock": People.PHYSIO, "diet": "Nutritionist",
 	"song": People.SUPPORTER, "interview": "reporter", "praise": "reporter", "quote": "reporter",
 	"first_words": "reporter", "how_good": "reporter", "staying": "reporter", "beat_them": "reporter",
-	"online": People.ASSISTANT, "benched": "them",
+	"online": People.ASSISTANT, "home_truths": People.ASSISTANT, "bonuses": "them", "new_face": People.COACH, "armband": "reporter", "benched": "them",
 }
 
 
@@ -184,7 +200,7 @@ static func effects_text(changes: Dictionary) -> String:
 			continue   # the text says enough
 		var amount: float = changes[change]
 		var is_big := absf(amount) >= 8.0 if change != Change.MONEY else absf(amount) >= 5.0
-		parts.append("%s %s%s" % [["Morale", "Trust", "Fame", "Form", "Energy", "Money", "", "", "Friendship"][change],
+		parts.append("%s %s%s" % [["Morale", "Trust", "Fame", "Form", "Energy", "Money", "", "", "Friendship", "Team spirit"][change],
 				"well " if is_big else "", "up" if amount > 0.0 else "down"])
 	return ", ".join(parts)
 
@@ -202,6 +218,10 @@ static func _change(career: Career, change: Change, amount: float) -> void:
 		Change.MONEY:     life.savings = maxi(life.savings + roundi(p.wage * amount), 0)
 		Change.POTENTIAL: p.potential = mini(p.potential + by, 96)
 		Change.FRIENDSHIP: life.friendship = clampi(life.friendship + by, 0, 100)
+		Change.SQUAD:
+			for other in career.managed_club.squad:
+				if other != p:
+					other.morale = clampi(other.morale + by, 0, 100)
 		Change.INJURY:
 			p.injury = "a sore knee"
 			p.injury_weeks = maxi(p.injury_weeks, by)
@@ -218,6 +238,8 @@ static func _can_happen(career: Career, when: String, stats: PlayerMatchStats) -
 		"friend":     return PlayerCircle.friend(career) != null
 		"close_friend": return PlayerCircle.is_close(career)
 		"rival":      return PlayerCircle.rival(career) != null
+		"captain":    return Captaincy.is_captain(career)
+		"captain_lost": return Captaincy.is_captain(career) and stats != null and _lost(career)
 		"known":      return life.fame >= 20
 		"liked":      return life.fame >= 30 and p.trust >= 50
 		"early":      return career.player_life.records.is_empty()

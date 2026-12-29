@@ -30,6 +30,8 @@ class_name ClubData
 @export var tactics: TacticsData
 ## PlayerData.id of the captain a manager picked (see DressingRoom). 0 = nobody.
 @export var captain: int = 0
+## How often the computer's manager has changed, in a Player Career (see ClubManagers).
+@export var manager_terms: int = 0
 ## Tactics the manager has kept, each with a name in TacticsData.title.
 @export var saved_tactics: Array[TacticsData] = []
 ## How the club trains: a SquadLife.Intensity, and a place in SquadLife.FOCUS_NAMES.
