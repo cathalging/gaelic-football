@@ -86,7 +86,7 @@ const _ATTACK_PUSH := {Line.FULL_BACK: 160.0, Line.HALF_BACK: 200.0, Line.MIDFIE
 const _HOLD_BACK := {
 	Line.FULL_BACK: 120.0, Line.HALF_BACK: 90.0, Line.MIDFIELD: 140.0, Line.HALF_FORWARD: 150.0, Line.FULL_FORWARD: 100.0,
 }
-const _HOLD_HELP := {Line.HALF_FORWARD: 200.0, Line.FULL_FORWARD: 170.0}
+const _HOLD_HELP := {Line.HALF_FORWARD: 200.0, Line.FULL_FORWARD: 60.0}
 
 ## What being one line out costs when working out who lines out against whom, in px.
 const _LINE_COST := 200.0

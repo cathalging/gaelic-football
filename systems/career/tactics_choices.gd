@@ -17,15 +17,15 @@ const CHOICES: Array[Dictionary] = [
 		"group": 1,
 		"options": ["Stand off", "Balanced", "Press hard"],
 		"does": [
-			"Your nearest defender holds off and keeps goalside, and the rest stay close to their players. The player on the ball gets time, but no easy way through.",
+			"Your nearest defender holds off and keeps goalside, and the rest drop off towards your goal. The player on the ball gets time, but no easy way through.",
 			"Your nearest defender holds off for a second, then goes in.",
 			"Your nearest defender stays tight to the player on the ball and goes in sooner, all over the pitch, and a second one joins in.",
 		],
 		"values": {
 			"press_patience": [1.9, 1.1, 0.9],
-			"contain_distance": [115.0, 90.0, 65.0],
+			"contain_distance": [100.0, 90.0, 65.0],
 			"double_up": [0.0, 0.0, 0.7],
-			"mark_goalside_far": [100.0, 125.0, 125.0],
+			"mark_goalside_far": [150.0, 125.0, 125.0],
 		},
 	},
 	{
