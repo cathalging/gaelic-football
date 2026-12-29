@@ -5,7 +5,8 @@
 - **First Match**, on the main menu, is a match on Easy that stops the first time each control is of use, says how it
   works, and carries on when you press it.
 - **Along the bottom of a match** is a line with what you can press at that moment, for the device you are
-  using. Turn it off with **Control reminders** in Settings. It isn't shown when several people share a computer.
+  using. Each reminder goes once you have done it a few times; **Show them all again**, under
+  Controls in the match menu, brings them back. **Control reminders** in Settings turns the line off, or keeps all of it. It isn't shown when several people share a computer.
 - **Esc / Start** in a match, then **Controls**, lists every control.
 
 ## Match

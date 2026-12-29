@@ -4,9 +4,11 @@ extends ScrollContainer
 ## screen and the match menu both show it.
 
 const COLUMNS := 4
+const FADING := "The reminders at the bottom of a match go as you learn each control."
 
 
 func _ready() -> void:
+	%Note.text = FADING
 	for text: String in ["", "Keyboard", "Controller", ""]:
 		_add(text)
 	for part: Array in ControlGuide.ALL:
@@ -19,6 +21,16 @@ func _ready() -> void:
 			_add(ControlGuide.press(line[1], line[2], true), ControlNames.COLOUR)
 			_add(ControlGuide.press(line[1], line[2], false), ControlNames.COLOUR)
 			_add(line[3])
+
+
+## Start the reminders again from the first, in the match behind this too.
+func _on_remind_pressed() -> void:
+	var settings := GameManager.settings
+	settings.hints.forget()
+	if settings.reminders == GameSettings.Reminders.OFF:
+		settings.reminders = GameSettings.Reminders.UNTIL_LEARNT
+		settings.save()
+	%Note.text = "Done. Every reminder will be shown again."
 
 
 func _add(text: String, colour := Color.TRANSPARENT) -> void:

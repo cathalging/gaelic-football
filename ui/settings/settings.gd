@@ -3,6 +3,11 @@ extends Control
 ## (see GameSettings), so there is nothing to confirm on the way out.
 
 const VOLUME_STEPS := 10
+const REMINDERS: Array[String] = [
+	"Nothing at the bottom of a match about what you can press.",
+	"A line at the bottom of a match with what you can press. Each control goes once you know it.",
+	"A line at the bottom of a match with everything you can press at that moment.",
+]
 const LOCKED_NOTE := "Run the game in its own window to change this."
 
 var _settings: GameSettings = null
@@ -17,8 +22,8 @@ func _ready() -> void:
 	_settings = GameManager.settings
 	%Difficulty.options  = PackedStringArray(Difficulty.NAMES)
 	%Difficulty.selected = _settings.difficulty
-	%ControlBar.options  = PackedStringArray(["Off", "On"])
-	%ControlBar.selected = 1 if _settings.control_bar else 0
+	%ControlBar.options  = PackedStringArray(["Off", "Until learnt", "Always"])
+	%ControlBar.selected = _settings.reminders
 	%CareerTips.options  = PackedStringArray(["Off", "On"])
 	%CareerTips.selected = 1 if _settings.career_tips else 0
 	_show_display()
@@ -60,7 +65,7 @@ func _describe(row: SettingRow) -> void:
 		text = Difficulty.DESCRIPTIONS[row.selected] \
 				+ "\nIt changes how AI players on both teams react, never their speed, skill or luck."
 	elif row == %ControlBar:
-		text = "A line at the bottom of a match with what you can press at that moment.\nEvery control is in the match menu too, under Controls."
+		text = REMINDERS[row.selected] + "\nEvery control is in the match menu too, under Controls."
 	elif row == %CareerTips:
 		text = "Says what each page of a career is for, the first time you open it.\nTurn it off and on again to start from the first tip."
 	elif row == %Screen or row == %WindowSize:
@@ -78,8 +83,9 @@ func _on_difficulty_changed(index: int) -> void:
 
 
 func _on_control_bar_changed(index: int) -> void:
-	_settings.control_bar = index == 1
+	_settings.reminders = index as GameSettings.Reminders
 	_settings.save()
+	_describe(%ControlBar)
 
 
 func _on_career_tips_changed(index: int) -> void:
