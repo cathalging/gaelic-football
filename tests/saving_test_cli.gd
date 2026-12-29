@@ -38,6 +38,15 @@ func _run() -> void:
 	await _frames(2)
 	_check("a deleted career stays deleted", not FileAccess.file_exists(first))
 	_careers.delete_save(second)
+
+	var third := _start(5)
+	_careers.simulate_round()
+	_game.return_to_main_menu()   # as somebody would to get to the list
+	await _frames(2)
+	_careers.delete_save(third)
+	await _frames(2)
+	_check("deleting a career while its week is being played ends the week",
+			not _careers.is_closing_round())
 	print("Saving checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
