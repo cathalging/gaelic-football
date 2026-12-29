@@ -137,13 +137,17 @@ static func pupils(club: ClubData) -> Array[PlayerData]:
 	return club.squad.filter(func(p: PlayerData) -> bool: return teacher_of(club, p) != null)
 
 
-## Those who could teach a player: older, in the same line, better, and not teaching anybody else.
+## Those who could teach a player: older, in the same line, better, and not teaching anybody else. Whoever does
+## already is one of them, though the pupil may be the better player by now.
 static func teachers_for(club: ClubData, pupil: PlayerData) -> Array[PlayerData]:
 	var out: Array[PlayerData] = []
 	if pupil.age > PUPIL_AGE:
 		return out
+	var now := teacher_of(club, pupil)
 	for p in club.squad:
-		if p.age >= TEACHER_AGE and p.position == pupil.position \
+		if p == now:
+			out.append(p)
+		elif p.age >= TEACHER_AGE and p.position == pupil.position \
 				and SquadRules.natural_rating(p) > SquadRules.natural_rating(pupil) \
 				and not club.squad.any(func(other: PlayerData) -> bool:
 					return other != pupil and teacher_of(club, other) == p):

@@ -265,6 +265,9 @@ func _test_dressing_room() -> void:
 				_check(DressingRoom.learning_rate(teachers[0], DressingRoom.lesson(teachers[0])) >= 1.5, "a lesson")
 	_check(pairs > 0 and DressingRoom.pupils(club).size() == pairs, "some of them learn (%d)" % pairs)
 	var pupil := DressingRoom.pupils(club)[0]
+	var teacher := DressingRoom.teacher_of(club, pupil)
+	PlayerFactory.bring_to(pupil, SquadRules.natural_rating(teacher) + 3)
+	_check(teacher in DressingRoom.teachers_for(club, pupil), "a pupil who is now better is still seen to have a teacher")
 	_check(_decide(career, DecisionRules.SET_TEACHER, [pupil.id, 0]) and DressingRoom.teacher_of(club, pupil) == null, "and stop")
 	for each in club.squad:
 		for talk: int in ManManagement.Talk.values():
