@@ -14,6 +14,7 @@
 
 [ext_resource type="PackedScene" path="res://ui/break_board/break_board.tscn" id="12_break"]
 [ext_resource type="Script" path="res://scenes/match/match_ceremony.gd"  id="13_ceremony"]
+[ext_resource type="Script" path="res://scenes/match/match_impacts.gd"   id="14_impacts"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ball"]
 radius = 7.0
@@ -181,6 +182,12 @@ unique_name_in_owner = true
 [node name="Ceremony" type="Node2D" parent="."]
 y_sort_enabled = true
 script = ExtResource("13_ceremony")
+
+; ── Contact ───────────────────────────────────────────────────────────────────
+; Turf and sparks where players meet, sorted with them.
+[node name="Impacts" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("14_impacts")
 
 ; ── Match menu ────────────────────────────────────────────────────────────────
 ; Over everything, and still working while the game is paused.

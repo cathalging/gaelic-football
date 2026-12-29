@@ -14,6 +14,7 @@ const BUS := &"Effects"
 const LEVELS := {
 	&"kick": -1.0, &"hand_pass": -8.0, &"solo": -9.0, &"bounce": -7.0,
 	&"catch": -8.0, &"pickup": -14.0, &"tackle": 0.0, &"fall": 0.0, &"block": -1.0,
+	&"shoulder": -4.0,
 	&"save": 0.0, &"post": -3.0, &"net": -8.0,
 	&"whistle_short": -17.0, &"whistle_foul": -11.0, &"whistle_half": -10.0, &"whistle_full": -10.0,
 }

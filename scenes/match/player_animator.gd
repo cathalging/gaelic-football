@@ -33,6 +33,7 @@ const TURN_SLACK := 0.12    # rad past a direction's edge before the sprite turn
 const ONE_SHOT_FPS: Dictionary = {
 	&"solo": 16.0, &"bounce": 16.0, &"kick": 14.0, &"hand_pass": 16.0,
 	&"catch": 14.0, &"pickup": 16.0, &"tackle": 16.0,
+	&"stagger_forward": 14.0, &"stagger_back": 14.0,
 }
 
 ## The frame to draw now.
@@ -61,6 +62,11 @@ var _last_tackle_cd := 0.0
 func strike(kind: StringName, ball_direction: Vector2) -> void:
 	_play(&"hand_pass" if kind == Ball.HAND_PASS else &"kick", STRIKE_FRAME)
 	_locked_facing = ball_direction
+
+
+## They have been hit hard, from behind if `forward`, and nearly go over.
+func stagger(forward: bool) -> void:
+	_play(&"stagger_forward" if forward else &"stagger_back")
 
 
 ## Advance by `delta` and choose the frame for the player's current state.
@@ -161,6 +167,8 @@ func _is_cut_short(p: AIPlayer) -> bool:
 			return not p.is_carrying
 		&"kick", &"hand_pass":
 			return p.is_carrying or p._stun_timer > 0.0
+		&"stagger_forward", &"stagger_back":
+			return p.is_carrying or (p._stun_timer <= 0.0 and _moving)
 	return false
 
 

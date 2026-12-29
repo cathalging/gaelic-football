@@ -2831,6 +2831,14 @@ func show_steered_pose(pose: int, delta: float) -> void:
 	_render.animator.run_on(self, delta)
 
 
+## Be seen to take a knock along `push`, up to 1 hard, and to stagger from it if `staggers`. Only how they are
+## drawn changes.
+func rock(push: Vector2, strength: float, staggers: bool) -> void:
+	_render.rock(push, strength)
+	if staggers:
+		_render.animator.stagger(facing.dot(push) >= 0.0)
+
+
 ## What is going on with this player, as MatchSnapshot.Mark bits.
 func marks() -> int:
 	var out := roundi(clampf(leap_left / LEAP_TIME, 0.0, 1.0) * MatchSnapshot.LEAP_STEPS) * MatchSnapshot.Mark.LEAP

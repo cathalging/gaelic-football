@@ -328,6 +328,36 @@ def block(i):
     return pose
 
 
+def stagger(i, way):
+    """Rocked by a tackle and just staying up: hit (0-1), a foot thrown out to save themselves (2-3),
+    a second step, low (4-5), and upright again (6-7). way is 1 for a push from behind, -1 from in front."""
+    rock = (0.75, 1.0, 0.95, 0.75, 0.50, 0.30, 0.14, 0.04)[i]
+    low = (0.03, 0.08, 0.16, 0.20, 0.19, 0.13, 0.06, 0.01)[i]
+    pose = Pose(pelvis=(0.10 * way * rock, 0, 0.90 - low), lean=(0.95 if way > 0 else -0.62) * rock + 0.08)
+    pose.head = (-0.35 if way > 0 else 0.55) * rock      # the head follows late
+    pose.twist = (0.35, 0.50, 0.30, -0.10, -0.25, -0.15, -0.05, 0.0)[i]
+    # First the left foot goes out the way they are thrown, then the right comes past it.
+    left = keyed([(0, 0.0), (2, 0.52), (4, 0.30), (7, 0.0)], i) * way
+    right = keyed([(0, -0.12), (2, -0.34), (3, -0.30), (5, 0.34), (7, 0.0)], i) * way
+    pose.foot_l = (left, 0.19, ANKLE + (0.05, 0.16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)[i])
+    pose.foot_r = (right, -0.19, ANKLE + (0.0, 0.02, 0.05, 0.14, 0.12, 0.0, 0.0, 0.0)[i])
+    pose.toe_l = 0.5 * way * (0.4, 0.8, 0.0, 0.0, 0.2, 0.2, 0.0, 0.0)[i]
+    pose.toe_r = 0.6 * way * (0.2, 0.6, 0.9, 0.5, 0.0, 0.0, 0.0, 0.0)[i]
+    # The arms are left behind by the blow and then flung out wide for balance.
+    wide = (0.55, 0.95, 1.0, 0.95, 0.75, 0.45, 0.20, 0.04)[i]
+    pose.hand_l = lerp((0.12, 0.34, 0.94), ((0.05 if way > 0 else 0.42), 0.66, 1.42), wide)
+    pose.hand_r = lerp((0.12, -0.34, 0.94), ((0.20 if way > 0 else 0.50), -0.64, 1.22), wide)
+    return pose
+
+
+def stagger_forward(i):
+    return stagger(i, 1)
+
+
+def stagger_back(i):
+    return stagger(i, -1)
+
+
 # -- After the whistle -----------------------------------------------------------
 
 def celebrate(i):
@@ -437,4 +467,5 @@ def ref_card(i):
 ANIMATIONS = {f.__name__: f for f in (
     idle, run, carry, carry_run, solo, bounce, kick, hand_pass, catch, pickup, tackle, jockey, stunned,
     knocked_forward, knocked_back, celebrate, dejected, applaud, lift, walk, march,
-    dive_left, dive_right, dive_high_left, dive_high_right, block, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}
+    dive_left, dive_right, dive_high_left, dive_high_right, block,
+    stagger_forward, stagger_back, ref_idle, ref_run, ref_advantage, ref_free, ref_card)}

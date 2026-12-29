@@ -198,6 +198,12 @@ func aim_spot(player: CanvasItem) -> Vector2:
 	return PitchProjection.unproject(player.get_global_mouse_position())
 
 
+## Shake the controller, from 0 to 1 for each of its motors. Nothing for a keyboard.
+func rumble(weak: float, strong: float, seconds: float) -> void:
+	if not is_keyboard and not is_away:
+		Input.start_joy_vibration(device, weak, strong, seconds)
+
+
 ## Right-stick vector for a joypad seat (zero for the keyboard seat — its switch
 ## uses the button only). Used by the match scene for the flick-to-switch.
 func right_stick() -> Vector2:

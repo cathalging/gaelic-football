@@ -20,6 +20,8 @@ enum Reminders { OFF, UNTIL_LEARNT, ALWAYS }
 var reminders := Reminders.UNTIL_LEARNT
 ## Which have been learnt. In a file of its own; one made here is never saved.
 var hints := HintProgress.new()
+## Shake controllers when players meet (see MatchImpacts).
+var rumble := true
 ## Say what each page of a career is for the first time it is opened, and what is worth a look in the first
 ## weeks (see CareerGuide). `seen_pages` is what has been said already.
 var career_tips := true
@@ -46,6 +48,7 @@ static func load_saved(path: String = PATH) -> GameSettings:
 	# It used to be only on or off.
 	var usual := "UNTIL_LEARNT" if file.get_value("match", "control_bar", true) != false else "OFF"
 	s.reminders = Reminders.get(file.get_value("match", "reminders", usual), Reminders.UNTIL_LEARNT)
+	s.rumble = file.get_value("match", "rumble", true) != false
 	s.career_tips = file.get_value("careers", "tips", true) != false
 	var seen: Variant = file.get_value("careers", "seen", [])
 	if seen is Array:
@@ -68,6 +71,7 @@ func save(path: String = PATH) -> void:
 	var file := ConfigFile.new()
 	file.set_value("match", "difficulty", Difficulty.Level.find_key(difficulty))
 	file.set_value("match", "reminders", Reminders.find_key(reminders))
+	file.set_value("match", "rumble", rumble)
 	file.set_value("careers", "tips", career_tips)
 	file.set_value("careers", "seen", Array(seen_pages))
 	file.set_value("display", "fullscreen", fullscreen)
