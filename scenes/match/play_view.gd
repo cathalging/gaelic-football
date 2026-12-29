@@ -43,13 +43,14 @@ static func show(camera: BroadcastCamera, ball: Ball, own: Array[AIPlayer], is_k
 	if is_kickout:
 		camera.frame([], KICKOUT, KICKOUT, 0.0)
 		return
-	var at := ball.global_position
+	var seen := ball.drawn_at()
+	var at := Vector2(seen.x, seen.y)
 	var is_high := ball.ball_state == Ball.State.FLYING and landing.is_finite()
 	var points: Array[Vector2] = []
 	if ball.shooter != null and ball.ball_state != Ball.State.CARRIED:
 		_add_goal(points, at)
 		if absf(at.x) < PitchGeometry.HALF_LENGTH:
-			points.append(PitchProjection.at_height(at, ball.height))
+			points.append(PitchProjection.at_height(at, seen.z))
 		camera.frame(points, 1.0, SHOT, 1.0)
 		return
 	var focus := landing if is_high else at
@@ -62,7 +63,7 @@ static func show(camera: BroadcastCamera, ball: Ball, own: Array[AIPlayer], is_k
 	var has_ball := false
 	for player in own:
 		if close > 0.0:
-			points.append(PitchProjection.ground(player.global_position))
+			points.append(PitchProjection.ground(player.drawn_spot()))
 		has_ball = has_ball or player.is_carrying
 	camera.frame(points, HIGH if is_high else 1.0, lerpf(1.0, ON_BALL if has_ball else ATTACK, close), close)
 

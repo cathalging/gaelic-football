@@ -2768,9 +2768,9 @@ func _update_place_guides(delta: float) -> void:
 func _update_place_guide(guide: PlaceGuide, own: AIPlayer, delta: float) -> void:
 	var place := _place_wanted(own)
 	if place.is_finite() and own.has_to_save():
-		guide.show_now(own.global_position, place)
+		guide.show_now(own.drawn_spot(), place)
 	elif place.is_finite():
-		guide.show_place(own.global_position, place, own.marker_color, delta)
+		guide.show_place(own.drawn_spot(), place, own.marker_color, delta)
 	else:
 		guide.clear()
 
@@ -2793,7 +2793,7 @@ func _update_kick_preview() -> void:
 	if not on.is_empty():   # between them, if there are several
 		_camera.look_at_spot = Vector2.ZERO
 		for seat: PlayerInput in on:
-			_camera.look_at_spot += (seat.controlled as AIPlayer).global_position / on.size()
+			_camera.look_at_spot += (seat.controlled as AIPlayer).drawn_spot() / on.size()
 	if _halftime_pause or _play_state not in [Play.LIVE, Play.SET_PIECE, Play.SHOOTOUT]:
 		_kick_preview.clear()
 		return
@@ -2833,7 +2833,7 @@ func _update_kick_preview() -> void:
 		_kick_preview.clear()
 		return
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
-			kick["spread"], kick["committed"], _is_two_from(kicker))
+			kick["spread"], kick["committed"], _is_two_from(kicker), kicker)
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
 	if kicker.windup_power() >= 0.0:
 		_camera.look_at_spot = forecast.landing
