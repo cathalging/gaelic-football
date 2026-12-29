@@ -305,6 +305,7 @@ func _ready() -> void:
 	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
 	_rng.seed = 0x6AA11 ^ _match_seed
 
+	_pitch.wear_under(_all_players(), cfg.occasion.weather if cfg.occasion != null else MatchOccasion.Weather.CLOUDY)
 	_audio.follow(_ball)
 	_crowd_audio.follow(_ball)
 	if cfg.occasion != null:
@@ -416,6 +417,7 @@ func _stop_for_seat(words: String) -> void:
 
 func _exit_tree() -> void:
 	_set_speed(1)
+	GameManager.settings.hints.save()
 
 
 # ── Match menu and speed ───────────────────────────────────────────────────────
@@ -2596,11 +2598,15 @@ func _foot_words(shooter: AIPlayer) -> String:
 ## answer, and the match menu lists the controls.
 func _update_control_bar(delta: float) -> void:
 	var here := _slots.filter(func(s: PlayerInput) -> bool: return not s.is_away)
-	if here.size() != 1 or not GameManager.settings.control_bar:
+	var settings := GameManager.settings
+	if here.size() != 1 or settings.reminders == GameSettings.Reminders.OFF:
 		_hud.control_bar.follow(ControlGuide.Moment.NONE, true, delta)
 		return
 	var seat := here[0] as PlayerInput
-	_hud.control_bar.follow(_moment_of(seat.controlled as AIPlayer), _is_at_keyboard(seat), delta)
+	var is_keyboard := _is_at_keyboard(seat)
+	_hud.control_bar.watch(seat, settings.hints, is_keyboard, delta)
+	_hud.control_bar.follow(_moment_of(seat.controlled as AIPlayer), is_keyboard, delta,
+			settings.hints if settings.reminders == GameSettings.Reminders.UNTIL_LEARNT else null)
 
 
 func _is_at_keyboard(seat: PlayerInput) -> bool:

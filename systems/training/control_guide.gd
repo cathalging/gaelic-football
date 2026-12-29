@@ -9,6 +9,9 @@ extends RefCounted
 enum Moment { NONE, ON_BALL, SHOOTING, KICKING, TEAM_BALL, DEFENDING, BLOCKING, LOOSE_BALL, HIGH_BALL, FREE, SOLO_FREE,
 		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING }
 
+## Pressing these isn't doing them: it only counts once it wins the ball (see HintProgress).
+const TO_WIN_THE_BALL: Array[String] = ["{tackle} tackle on the white flash", "{tackle} catch on the white ring"]
+
 ## Moment → what to press, most useful first.
 const AT: Dictionary[Moment, Array] = {
 	Moment.NONE: [],

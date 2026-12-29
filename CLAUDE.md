@@ -131,7 +131,8 @@ mouse, a keyboard and a controller, so give one control the focus in `_ready()`.
 
 **Controls in words.** `ControlGuide` (`systems/training/`) is the one list of controls and what they do, for
 `ControlsPage` (How to Play and the match menu) and for `ControlBar`, the line at the foot of a match, which
-`match_scene._moment_of()` picks (the `OWN` moments are for a Player Career, where nobody changes player). When a control changes, change it there, in the drills, `tutorial.gd` and `CONTROLS.md`.
+`match_scene._moment_of()` picks (the `OWN` moments are for a Player Career, where nobody changes player). `HintProgress` counts what somebody has done, and each reminder
+goes once they know it (`GameSettings.reminders`); it goes by the words, so changing them shows it again. When a control changes, change it there, in the drills, `tutorial.gd` and `CONTROLS.md`.
 
 **Settings.** `GameManager.settings` is a `GameSettings` (`systems/settings/`), saved in
 `user://settings.cfg`, for choices that belong to this computer rather than to a career. For
@@ -931,6 +932,10 @@ tunables, with their home file:
   lays out each size of ground as data, `crowd.gd` builds it and `GroundOutside` paints what lies beyond. The
   stands are empty until `crowd.dress()` is called. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
+- **Wear.** `PitchWear` (`scenes/match/pitch_wear.gd`) counts where players are seen to run, and `pitch.gd` paints the grass
+  again with it every few seconds, so it costs nothing in between and guests need nothing sent. For show only. Lines are painted
+  over it, and bare ground (`C_DRY`, `C_MUD`) must stay light enough for shadows and kits to show. `TO_BARE` is how much
+  running it takes. It is measured to be half worn on the busiest twentieth of the pitch by full time.
 - **Breaks.** `MatchCeremony` is all that is seen while there is no play: `BreakBoard`, both teams walking off, huddles
   and celebrations, with a parade before a final and a cup after it. The players of the match stay put, hidden, while `PitchActor`s stand in, so
   nothing there can change the match. How long a break lasts is `match_scene._hold_break()`, in steps. Everything it

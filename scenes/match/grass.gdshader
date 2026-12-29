@@ -18,6 +18,10 @@ uniform vec3 dark_b : source_color;
 uniform vec3 outside_a : source_color;
 uniform vec3 outside_b : source_color;
 uniform vec3 worn : source_color;
+uniform vec3 bare : source_color;
+
+uniform sampler2D wear_map : filter_linear, repeat_disable, hint_default_black;   // see PitchWear
+uniform vec2 wear_area = vec2(1.0);    // half the size of what the map covers, world px
 
 varying vec2 canvas;
 
@@ -60,5 +64,18 @@ void fragment() {
 	float wear = 1.0 - length(from_goal) / goal_wear;
 	if (inside && wear * 0.75 + noise(world / 14.0) * 0.35 - 0.38 > grain * 0.55) {
 		COLOR.rgb = worn;
+	}
+
+	// Wear from this match: scuffed grass, then thin grass, then bare ground, always with some grass left.
+	float used = texture(wear_map, world / wear_area * 0.5 + 0.5).r;
+	if (used > 0.0) {
+		float patchy = used * (0.55 + 0.9 * noise(world / 9.0)) - grain * 0.5;
+		if (patchy > 0.42) {
+			COLOR.rgb = bare;
+		} else if (patchy > 0.2) {
+			COLOR.rgb = worn;
+		} else if (patchy > 0.05) {
+			COLOR.rgb = mix(COLOR.rgb, worn, 0.45);
+		}
 	}
 }
