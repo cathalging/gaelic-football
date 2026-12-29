@@ -15,6 +15,9 @@ func _run() -> void:
 	var waited := await _check_half_time(false)
 	var skipped := await _check_half_time(true)
 	_check("the second half is the same however long the break was", waited == skipped)
+	await _check_kickout_at_the_whistle()
+	for is_wide: bool in [false, true]:
+		await _check_shot_at_the_whistle(is_wide)
 	await _check_parade()
 	await _check_extra_time()
 	await _check_ending("an ordinary win", 0, false)
@@ -22,6 +25,49 @@ func _run() -> void:
 	await _check_ending("a drawn final", -1, true)
 	print("Break checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## A half can end with a kickout in the air. Whoever wins the throw-in after it has no mark.
+func _check_kickout_at_the_whistle() -> void:
+	var scene := await _open(false, MatchEnding.Rule.DRAW)
+	await _steps(120)
+	scene._award_kickout(1)
+	var steps := 0
+	while scene._play_state != scene.Play.LIVE and steps < 900:
+		await _steps(1)
+		steps += 1
+	_check("a kickout is in the air", scene._ball.kickout_team == 1 and scene._kickout_pending)
+	scene._ball.curl = Vector2(0.0, 60.0)
+	await _end_period(scene, 1)
+	scene._break_left = 0.01
+	await _steps(4)
+	_check("the throw-in is a new start", scene._half == 2 and scene._throwing_in and not scene._kickout_pending
+			and scene._ball.kickout_team == -1 and scene._ball.curl == Vector2.ZERO)
+
+
+## A shot on its way when the time is up counts, and nothing else follows it.
+func _check_shot_at_the_whistle(is_wide: bool) -> void:
+	var scene := await _open(false, MatchEnding.Rule.DRAW)
+	await _steps(120)
+	scene._end_high_ball()
+	scene._end_throw_in()
+	var shooter: AIPlayer = scene._team_a[13]
+	shooter.global_position = Vector2(shooter._attack_dir.x * 620.0, 0.0)
+	scene._give_ball_to(shooter, shooter.global_position)
+	shooter.is_carrying = false
+	scene._ball.shooter = shooter
+	scene._ball.release_kick(shooter._attack_dir.rotated(0.5 if is_wide else 0.0), 1.0, false)
+	scene._match_time = MatchEnding.seconds(1) - 0.2
+	await _steps(6)
+	_check("the referee waits for a shot", not scene._halftime_pause and scene._match_time == MatchEnding.seconds(1))
+	var steps := 0
+	var restarts := 0
+	while not scene._halftime_pause and steps < 600:
+		await _steps(1)
+		steps += 1
+		restarts += int(scene._play_state == scene.Play.SET_PIECE)
+	_check("half time comes straight after it, %s (%d steps)" % ["wide as it is" if is_wide else "and it counts", steps],
+			steps < 300 and restarts == 0 and scene._home_goals * 3 + scene._home_points == (0 if is_wide else 1))
 
 
 ## Go through half time, and return where everyone is a while after it.

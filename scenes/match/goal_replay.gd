@@ -48,6 +48,11 @@ func record() -> void:
 		_frames.pop_front()
 
 
+## Start afresh, because everybody has been put somewhere else: a replay across that would jump.
+func forget() -> void:
+	_frames.clear()
+
+
 func is_worth_showing() -> bool:
 	return _frames.size() >= LEAST_FRAMES
 

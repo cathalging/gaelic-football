@@ -313,6 +313,21 @@ func is_flat_pass() -> bool:
 			and maxf(_flight_peak, HighBall.peak(height, vertical_speed)) < HighBall.MIN_PEAK
 
 
+## Forget how the ball was last struck, before a throw-in.
+func clear_kick() -> void:
+	shooter           = null
+	intended_receiver = null
+	is_goal_attempt   = false
+	is_two            = false
+	is_45             = false
+	is_kicked         = false
+	kickout_team      = -1
+	curl              = Vector2.ZERO
+	skid_time         = 0.0
+	dead              = false
+	in_net            = false
+
+
 func _begin_flight() -> void:
 	ball_state  = State.FLYING
 	struck_from = global_position
