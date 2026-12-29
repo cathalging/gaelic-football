@@ -70,6 +70,7 @@ func _run() -> void:
 		await _check_screen("%s, a long target" % world)
 		await _check_every_role(world)
 		await _check_every_player(world)
+		await _check_every_rival(world)
 	await _check_match()
 	_game.start_player_career()
 	await _check_screen("player start")
@@ -178,6 +179,31 @@ func _check_every_player(label: String) -> void:
 		await _frames(2)
 		most = most.max(margin.get_combined_minimum_size())
 	_check("%s, every player fits on their page (%s)" % [label, most], most.x <= root.size.x and most.y <= root.size.y)
+
+
+## What there is to say of the next team differs too.
+func _check_every_rival(label: String) -> void:
+	var career: Career = _careers.active_career
+	var panel: Node = current_scene.get_node("%OppositionPanel")
+	current_scene.get_node("%OppositionButton").pressed.emit()
+	var margin := current_scene.get_node("%Margin") as Control
+	var most := Vector2.ZERO
+	var now := career.current_round
+	for week in range(1, LeagueRules.league_rounds(career) + 1):
+		career.current_round = week
+		var rival := ManManagement.rival_of(career)
+		if rival == null:
+			continue
+		for p in rival.squad.slice(20, 23):   # three who are missed
+			p.injury_weeks = 2
+			p.shooting = 95
+			p.passing = 95
+			p.tackling = 95
+		panel.show_career(career)
+		await _frames(2)
+		most = most.max(margin.get_combined_minimum_size())
+	career.current_round = now
+	_check("%s, every rival fits on the page (%s)" % [label, most], most.x <= root.size.x and most.y <= root.size.y)
 
 
 ## The menu over a watched match.

@@ -25,6 +25,7 @@ var _is_over := false
 	%ControlsButton: %Controls,
 	%BenchButton: %Bench,
 	%TacticsButton: %Tactics,
+	%TalkButton: %Talk,
 }
 
 
@@ -33,6 +34,7 @@ func _ready() -> void:
 	for button in _panels:
 		button.pressed.connect(_open.bind(button))
 	%Bench.ordered.connect(func(kind: String, numbers: Array[int]) -> void: ordered.emit(kind, numbers))
+	%Talk.talked.connect(func(talk: int) -> void: ordered.emit(MatchSquad.HALF_TIME_TALK, [talk] as Array[int]))
 	%Tactics.edited.connect(func(kind: String, numbers: Array[int], _words: Array[String]) -> void:
 		ordered.emit(kind, numbers))
 
@@ -64,8 +66,17 @@ func show_team(squad: MatchSquad, minute: int, kits: Array[KitData], club_name: 
 	%OtherTeamButton.visible = club_name != ""
 	%BenchButton.visible = true
 	%TacticsButton.visible = true
+	%TalkButton.visible = squad.can_talk() or squad.talk != -1
+	%Talk.show_squad(squad)
 	%Bench.show_squad(squad, minute)
 	%Tactics.show_team(squad.tactics, squad.players, kits, squad.saved_tactics, false)
+
+
+## Go straight to the talk, if there is still something to say. Call after show_team().
+func open_talk() -> void:
+	if %TalkButton.visible and %Talk.can_talk():
+		_open(%TalkButton)
+		%Talk.focus_first()
 
 
 ## Let the manager practise against how the other team is playing.
@@ -83,6 +94,7 @@ func show_full_time(score: String, report: MatchReport, colors: Array[Color], te
 	%ControlsButton.visible = false
 	%BenchButton.visible = false
 	%TacticsButton.visible = false
+	%TalkButton.visible = false
 	%Team.visible = false
 	%OtherTeamButton.visible = false
 	%LeaveButton.text = "Continue"

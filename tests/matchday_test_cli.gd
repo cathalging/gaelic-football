@@ -131,6 +131,38 @@ func _check_report() -> void:
 
 
 ## Change the team and the tactics from the match menu of a watched match.
+## The talk at half time, in the menu, and that it lasts.
+func _check_talk(scene: Node, side: int, club: ClubData) -> void:
+	var squad: MatchSquad = scene._squads[side]
+	var menu: Node = scene.get_node("%MatchMenu")
+	var talk := ManagerDecision.make(MatchSquad.HALF_TIME_TALK, club, [1])
+	_check("no talk before half time", not squad.can_talk() and not squad.order(talk, 5))
+	for lead in [-9, -2, 0, 2, 9]:
+		for better in [-6, 0, 6]:
+			var best := -9
+			for i in HalfTimeTalk.TALKS.size():
+				best = maxi(best, HalfTimeTalk.reaction(i, lead, better)[0])
+			_check("there is a good thing to say at %d, %d" % [lead, better], best >= 1)
+	squad.reach_half_time(-4, scene._squads[1 - side])
+	scene._squads[1 - side].reach_half_time(4, squad)
+	scene.get_node("%BreakBoard").visible = true
+	await _press("pause")
+	var page: Node = menu.get_node("%Talk")
+	_check("at half time the menu opens at the talk", page.visible and page.is_ancestor_of(root.gui_get_focus_owner()))
+	var before := squad.ability(3, 30)
+	var did: int = HalfTimeTalk.reaction(1, -4, squad.half_time.y)[0]
+	(page.get_node("%Talks").get_child(2) as Button).pressed.emit()
+	await _frames(2)
+	_check("what is said counts (%d%%)" % did, squad.talk == 1 and absf(squad.ability(3, 30) - before - did * 0.01) < 0.0001)
+	_check("once, and it says how it went", not squad.order(talk, 31) and page.get_node("%Said").visible)
+	var copy := MatchSquad.of(club, side, squad.players)
+	copy.line_out(MatchRecorder.new())
+	copy.take_data(squad.to_data())
+	_check("another computer sees it", copy.talk == 1 and copy.half_time == squad.half_time)
+	scene.get_node("%BreakBoard").visible = false
+	await _press("pause")
+
+
 func _check_managing() -> void:
 	await _open_hub()
 	_careers.watch_match()
@@ -175,6 +207,7 @@ func _check_managing() -> void:
 	var noted := report.events.any(func(e: MatchEvent) -> bool:
 		return e.player_id == on.id and e.other_id == off.id)
 	_check("the report has the substitution and the orders", noted and report.orders.size() == 3)
+	await _check_talk(scene, side, club)
 	_check("the club's own line-up is left alone", club.squad == usual)
 	var text := CareerStore.to_text(_careers.active_career)
 	_check("the career still saves", CareerStore.from_text(text) != null)
