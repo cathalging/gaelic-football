@@ -122,15 +122,27 @@ def pickup(rng):
 
 
 def tackle(rng):
-    """Bodies meeting, a slap at the ball and a scuff of the shirt."""
-    total = 0.32
+    """Bodies meeting hard: a deep thud with a crack on the front of it, a second, softer one as the
+    weight follows, a slap at the ball and a scuff of the shirt."""
+    total = 0.42
     t = times(total)
     k = rng.uniform(0.9, 1.1)
     scuff = noise(rng, total, 900, 3600) * hit(t, 0.03, 0.05)
-    return (0.95 * thump(t, 140 * k, 62 * k, 0.03, 0.065)
-            + 0.24 * noise(rng, total, 250, 1300) * hit(t, 0.002, 0.03)
+    return (1.0 * thump(t, 165 * k, 50 * k, 0.03, 0.085)
+            + 0.38 * noise(rng, total, 180, 1100) * hit(t, 0.001, 0.022)
+            + later(0.42 * thump(t, 120 * k, 46 * k, 0.03, 0.07), rng.uniform(0.045, 0.065), total)
             + later(0.22 * noise(rng, total, 700, 3000) * hit(t, 0.001, 0.012), 0.022, total)
             + 0.09 * scuff)
+
+
+def shoulder(rng):
+    """Two shoulders: a short, dull thud through cloth."""
+    total = 0.26
+    t = times(total)
+    k = rng.uniform(0.9, 1.1)
+    return (0.95 * thump(t, 130 * k, 58 * k, 0.025, 0.055)
+            + 0.30 * noise(rng, total, 150, 800) * hit(t, 0.003, 0.03)
+            + 0.05 * noise(rng, total, 900, 2800) * hit(t, 0.02, 0.04))
 
 
 def fall(rng):
@@ -459,7 +471,7 @@ def weather_wind(rng):
 # name: (maker, takes)
 EFFECTS = {
     "kick": (kick, 4), "hand_pass": (hand_pass, 4), "solo": (solo, 4), "bounce": (bounce, 4),
-    "catch": (catch, 4), "pickup": (pickup, 3), "tackle": (tackle, 4), "fall": (fall, 2),
+    "catch": (catch, 4), "pickup": (pickup, 3), "tackle": (tackle, 4), "shoulder": (shoulder, 4), "fall": (fall, 2),
     "block": (block, 2), "save": (save, 2), "post": (post, 2), "net": (net, 2),
     "whistle_short": (lambda rng: whistle(rng, [0.22]), 2),
     "whistle_foul": (lambda rng: whistle(rng, [0.55]), 2),

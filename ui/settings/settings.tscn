@@ -27,6 +27,7 @@ grow_vertical = 2
 
 [node name="Page" type="VBoxContainer" parent="Center"]
 layout_mode = 2
+theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="Center/Page"]
 layout_mode = 2
@@ -39,7 +40,7 @@ layout_mode = 2
 
 [node name="Rows" type="VBoxContainer" parent="Center/Page/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 0
 
 [node name="MatchHeading" type="Label" parent="Center/Page/Panel/Rows"]
 layout_mode = 2
@@ -55,6 +56,11 @@ title = "Difficulty"
 unique_name_in_owner = true
 layout_mode = 2
 title = "Control reminders"
+
+[node name="Rumble" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Controller rumble"
 
 [node name="CareerTips" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
 unique_name_in_owner = true
@@ -116,6 +122,7 @@ text = "Back"
 
 [connection signal="changed" from="Center/Page/Panel/Rows/Difficulty" to="." method="_on_difficulty_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/ControlBar" to="." method="_on_control_bar_changed"]
+[connection signal="changed" from="Center/Page/Panel/Rows/Rumble" to="." method="_on_rumble_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/CareerTips" to="." method="_on_career_tips_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/Screen" to="." method="_on_screen_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/WindowSize" to="." method="_on_window_size_changed"]

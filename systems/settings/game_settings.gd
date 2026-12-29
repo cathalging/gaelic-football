@@ -16,6 +16,8 @@ const BUSES: Array[StringName] = [&"Master", &"Effects", &"Crowd"]
 var difficulty := Difficulty.Level.NORMAL
 ## Show what can be pressed along the bottom of a match (see ControlBar).
 var control_bar := true
+## Shake controllers when players meet (see MatchImpacts).
+var rumble := true
 ## Say what each page of a career is for the first time it is opened, and what is worth a look in the first
 ## weeks (see CareerGuide). `seen_pages` is what has been said already.
 var career_tips := true
@@ -38,6 +40,7 @@ static func load_saved(path: String = PATH) -> GameSettings:
 	# Saved by name, so adding a level later doesn't change what a player chose.
 	s.difficulty = Difficulty.Level.get(file.get_value("match", "difficulty", ""), Difficulty.Level.NORMAL)
 	s.control_bar = file.get_value("match", "control_bar", true) != false
+	s.rumble = file.get_value("match", "rumble", true) != false
 	s.career_tips = file.get_value("careers", "tips", true) != false
 	var seen: Variant = file.get_value("careers", "seen", [])
 	if seen is Array:
@@ -60,6 +63,7 @@ func save(path: String = PATH) -> void:
 	var file := ConfigFile.new()
 	file.set_value("match", "difficulty", Difficulty.Level.find_key(difficulty))
 	file.set_value("match", "control_bar", control_bar)
+	file.set_value("match", "rumble", rumble)
 	file.set_value("careers", "tips", career_tips)
 	file.set_value("careers", "seen", Array(seen_pages))
 	file.set_value("display", "fullscreen", fullscreen)
