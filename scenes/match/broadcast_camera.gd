@@ -17,6 +17,8 @@ const CAM_VERT_BIAS := 0.55   # only drift this fraction toward the ball's scree
 const CAM_MAX_ROT   := 0.06   # rad of pan/turn at the extremes of the pitch
 const CAM_ROT_LERP  := 2.5    # how quickly the pan eases toward its target angle
 const LOOK_AHEAD_LIMIT := 0.7  # share of the half-screen the view may shift for a long kick
+const PAST_GOAL   := 60.0   # flat px the view follows a ball over the end line
+const HOLD_LERP   := 2.5    # how quickly it turns to what frame() asks for
 const REST_LERP   := 1.8    # how quickly it settles on a spot during a break
 const SHAKE_DECAY   := 34.0   # px/sec the shake magnitude bleeds off
 
@@ -39,15 +41,23 @@ var is_hurried := false
 ## shot is lined up. Vector2.INF for none. match_scene sets it every frame.
 var also_show := Vector2.INF
 const WIDEST     := 0.6   # times the usual zoom
-const PULL_BACK  := 0.87  # … and at least this much, to see what is around the goal
+const PULL_BACK  := 0.95  # … and at least this much, to see what is around the goal
 const WIDEN_EDGE := 0.8   # share of the screen the ball and that spot may take up
 const WIDEN_LERP := 5.0
-var _widened := 1.0
+const CLOSER_LERP := 1.6  # … and going closer, which is only for looks, so it is gentle
+var _usual := 1.0
+var _widened := 1.0       # times the usual zoom; over 1 is closer
+
+# Set every frame with frame().
+var _points: Array[Vector2] = []
+var _widest := 1.0
+var _closest := 1.0
+var _hold := 0.0          # how much the middle of the points counts, against the usual view
+var _held := 0.0          # … eased
 
 # While there is no play: a spot on the flat pitch to rest on, and the zoom for it.
 var _rest_spot := Vector2.INF
 var _rest_zoom := 1.0
-var _play_zoom := Vector2.ONE
 
 ## Set by move_in(): shown in place of look_at_spot until pull_back().
 var _close_up := Vector2.INF
@@ -60,6 +70,7 @@ var _shake_mag := 0.0
 
 func _ready() -> void:
 	_fx_rng.randomize()
+	_usual = zoom.x
 
 
 ## Request a shake of at least `mag` pixels (the strongest pending request wins).
@@ -70,9 +81,6 @@ func add_shake(mag: float) -> void:
 
 ## Leave the ball and settle on a spot of the flat pitch, until follow_play().
 func rest_on(spot: Vector2, zoomed: float) -> void:
-	if not _rest_spot.is_finite():
-		_play_zoom = zoom / _widened
-		_widened = 1.0
 	_rest_spot = spot
 	_rest_zoom = zoomed
 
@@ -82,21 +90,44 @@ func follow_play() -> void:
 	if not _rest_spot.is_finite():
 		return
 	_rest_spot = Vector2.INF
-	show_play_at(_play_zoom.x)
+	_stop_framing()
 	rotation = 0.0
 	global_position = PitchProjection.ground(ball.global_position) * Vector2(1.0, CAM_VERT_BIAS)
 
 
 ## Show play from this close.
 func show_play_at(how_close: float) -> void:
+	_usual = how_close
+	if not _rest_spot.is_finite():
+		zoom = Vector2.ONE * _usual * _widened
+
+
+## How close play is shown, leaving out what frame() makes of it.
+func usual_zoom() -> float:
+	return _usual
+
+
+## Go as close as `closest` times the usual zoom while every one of `points` stays on screen, but no
+## farther out than `widest`. They are canvas points. `hold` (0 to 1) is how far to turn from the usual
+## view to the middle of them. Call it every frame; also_show comes before it.
+func frame(points: Array[Vector2], widest: float, closest: float, hold: float) -> void:
+	_points = points
+	_widest = widest
+	_closest = closest
+	_hold = hold
+
+
+func _stop_framing() -> void:
 	_widened = 1.0
-	zoom = Vector2.ONE * how_close
+	zoom = Vector2.ONE * _usual
+	_held = 0.0
 
 
 ## Go close, for a penalty, and lean towards (x, y) on the flat pitch. Numbers, because a cue can
 ## only carry those.
 func move_in(how_close: float, x: float, y: float) -> void:
 	cued.emit(&"move_in", [how_close, x, y])
+	_stop_framing()
 	show_play_at(how_close)
 	_close_up = Vector2(x, y)
 
@@ -104,6 +135,7 @@ func move_in(how_close: float, x: float, y: float) -> void:
 ## Back to how play is shown.
 func pull_back(how_close: float) -> void:
 	cued.emit(&"pull_back", [how_close])
+	_stop_framing()
 	show_play_at(how_close)
 	_close_up = Vector2.INF
 
@@ -133,34 +165,71 @@ func _settle(delta: float) -> void:
 func _follow(delta: float) -> void:
 	if ball == null:
 		return
-	var target := PitchProjection.ground(ball.global_position)
-	_widen(target, delta)
+	# A ball that has gone over the bar is left to fly on, with the goal still on screen.
+	var most := PitchGeometry.HALF_LENGTH + PAST_GOAL
+	var target := PitchProjection.ground(ball.global_position * Vector2(0.0, 1.0)
+			+ Vector2(clampf(ball.global_position.x, -most, most), 0.0))
+	var fit := _fit()
+	_widen(target, fit, delta)
 	var look_ahead := Vector2.ZERO
 	var spot := _close_up if is_close_up() else look_at_spot
 	if spot.is_finite():
 		look_ahead = _look_ahead(target, PitchProjection.ground(spot))
+	var wanted := Vector2(target.x, target.y * CAM_VERT_BIAS) + look_ahead
+	# Points that don't fit can't be held in view, so then it is as if there were none.
+	var hold := _hold * smoothstep(0.85, 1.1, fit) if not _points.is_empty() and not is_close_up() else 0.0
+	_held = lerpf(_held, hold, clampf(HOLD_LERP * delta, 0.0, 1.0))
+	if not _points.is_empty():
+		wanted = _on_screen(wanted.lerp(_box().get_center(), _held), target, _held)
 	var cam := global_position
-	var fx := lerpf(cam.x, target.x + look_ahead.x, clampf(CAM_FOLLOW_X * delta, 0.0, 1.0))
-	var fy := lerpf(cam.y, target.y * CAM_VERT_BIAS + look_ahead.y, clampf((CAM_HURRY_Y if is_hurried else CAM_FOLLOW_Y) * delta, 0.0, 1.0))
-	global_position = Vector2(fx, fy)
+	var follow_y := maxf(CAM_HURRY_Y if is_hurried else CAM_FOLLOW_Y, CAM_FOLLOW_X * _held)
+	global_position = Vector2(lerpf(cam.x, wanted.x, clampf(CAM_FOLLOW_X * delta, 0.0, 1.0)),
+			lerpf(cam.y, wanted.y, clampf(follow_y * delta, 0.0, 1.0)))
 	# Pan/turn slightly toward whichever end the play is at — the broadcast "the
 	# camera swings to follow the ball downfield" feel.
 	var pan := clampf(ball.global_position.x / PitchGeometry.HALF_LENGTH, -1.0, 1.0)
 	rotation = lerpf(rotation, pan * CAM_MAX_ROT, clampf(CAM_ROT_LERP * delta, 0.0, 1.0))
 
 
-## Pull back until `also_show` is in view as well as the ball at `from`, or return to the usual zoom.
-func _widen(from: Vector2, delta: float) -> void:
+## Pull back until `also_show` is in view as well as the ball at `from`, or go as close as frame() allows
+## when its points could take `fit` times the usual zoom.
+func _widen(from: Vector2, fit: float, delta: float) -> void:
 	var wanted := 1.0
-	if also_show.is_finite() and not is_close_up():
+	if is_close_up():
+		pass
+	elif also_show.is_finite():
 		var gap := (PitchProjection.ground(also_show) - from).abs()
-		var usual := get_viewport_rect().size / (zoom / _widened) * WIDEN_EDGE
-		wanted = clampf(minf(usual.x / maxf(gap.x, 1.0), usual.y / maxf(gap.y, 1.0)), WIDEST, PULL_BACK)
-	var now := lerpf(_widened, wanted, clampf(WIDEN_LERP * delta, 0.0, 1.0))
-	if absf(now - wanted) < 0.001:
-		now = wanted
-	zoom *= now / _widened
-	_widened = now
+		wanted = clampf(_room_for(gap), WIDEST, PULL_BACK)
+	else:
+		wanted = clampf(fit, _widest, _closest)
+	var pace := WIDEN_LERP if wanted < _widened else CLOSER_LERP
+	_widened = lerpf(_widened, wanted, clampf(pace * delta, 0.0, 1.0))
+	if absf(_widened - wanted) < 0.001:
+		_widened = wanted
+	zoom = Vector2.ONE * _usual * _widened
+
+
+## The most times the usual zoom at which something this size is on screen.
+func _room_for(area: Vector2) -> float:
+	var usual := get_viewport_rect().size / _usual * WIDEN_EDGE
+	return minf(usual.x / maxf(area.x, 1.0), usual.y / maxf(area.y, 1.0))
+
+
+func _fit() -> float:
+	return _room_for(_box().size) if not _points.is_empty() else _closest
+
+
+func _box() -> Rect2:
+	var out := Rect2(_points[0], Vector2.ZERO)
+	for point in _points:
+		out = out.expand(point)
+	return out
+
+
+## `view` moved, by as much as `part` says, so that `spot` isn't near the edge of the screen.
+func _on_screen(view: Vector2, spot: Vector2, part: float) -> Vector2:
+	var most := get_viewport_rect().size / zoom * 0.5 * WIDEN_EDGE
+	return view.lerp(view.clamp(spot - most, spot + most), part)
 
 
 ## How far to shift the view so `spot` shows too: halfway there, but never so far that the

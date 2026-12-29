@@ -207,7 +207,7 @@ func _check_taking_penalties() -> void:
 		await physics_frame
 	# It is on its way to the celebrations already, from how play is shown.
 	_check("the camera goes back afterwards", not scene._camera.is_close_up()
-			and scene._camera._play_zoom.x == scene._usual_zoom)
+			and scene._camera.usual_zoom() == scene._usual_zoom)
 	var against: Array = scene._shootout.kicks[1]
 	_check("…and is in goal for the others (saved %d of %d)" % [against.count(false), against.size()],
 			in_goal > 60 and against.count(false) * 2 > against.size())

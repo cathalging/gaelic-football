@@ -939,6 +939,11 @@ tunables, with their home file:
   stands, shadows (`CastShadow`), rain, fog, frost, floodlights and their sounds. It changes only how a match looks and
   sounds. Never tint the players, ball or goals, and keep whatever is drawn over them thin. The wind that moves the
   ball is the match's own (`_setup_wind()`).
+- **What the camera shows.** `PlayView` (`scenes/match/play_view.gd`) says how close, and `BroadcastCamera.frame()` does it: closer near
+  the goals, back out for kickouts and long balls. Whatever people need to see is a point that has to fit: if it can't, the
+  view stays as usual. It is less close while a person has the ball (`ON_BALL`), so they see who is free. Zooms are times
+  `usual_zoom()`, which a Player Career sets. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/view_test_cli.gd`.
 - **Kick preview.** `KickForecast` (`systems/match/kick_forecast.gd`) steps the ball ahead
   with `BallPhysics`, and `KickPreview` (`scenes/match/kick_preview.gd`) draws it. The kick
   comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.
