@@ -8,14 +8,14 @@ extends RefCounted
 
 const HEAD: Dictionary = {
 	&"idle": [
-		Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26),
-		Vector2i(1, -25), Vector2i(1, -25), Vector2i(1, -25), Vector2i(1, -25), Vector2i(1, -25), Vector2i(1, -25), Vector2i(1, -25), Vector2i(1, -25),
-		Vector2i(0, -25), Vector2i(0, -25), Vector2i(0, -25), Vector2i(0, -25), Vector2i(0, -25), Vector2i(0, -25), Vector2i(0, -25), Vector2i(0, -25),
-		Vector2i(-1, -25), Vector2i(-1, -25), Vector2i(-1, -25), Vector2i(-1, -25), Vector2i(-1, -25), Vector2i(-1, -25), Vector2i(-1, -25), Vector2i(-1, -25),
-		Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26),
-		Vector2i(-1, -26), Vector2i(-1, -26), Vector2i(-1, -26), Vector2i(-1, -26), Vector2i(-1, -26), Vector2i(-1, -26), Vector2i(-1, -26), Vector2i(-1, -26),
-		Vector2i(0, -27), Vector2i(0, -27), Vector2i(0, -27), Vector2i(0, -27), Vector2i(0, -27), Vector2i(0, -26), Vector2i(0, -26), Vector2i(0, -26),
-		Vector2i(1, -26), Vector2i(1, -26), Vector2i(1, -26), Vector2i(1, -26), Vector2i(1, -26), Vector2i(1, -26), Vector2i(1, -26), Vector2i(1, -26),
+		Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -25), Vector2i(3, -25), Vector2i(3, -25), Vector2i(3, -25), Vector2i(2, -25), Vector2i(2, -25),
+		Vector2i(1, -25), Vector2i(2, -25), Vector2i(2, -24), Vector2i(2, -24), Vector2i(2, -24), Vector2i(2, -24), Vector2i(2, -24), Vector2i(1, -25),
+		Vector2i(0, -25), Vector2i(0, -24), Vector2i(0, -24), Vector2i(0, -23), Vector2i(0, -23), Vector2i(0, -23), Vector2i(0, -24), Vector2i(0, -24),
+		Vector2i(-1, -25), Vector2i(-1, -25), Vector2i(-2, -24), Vector2i(-2, -24), Vector2i(-2, -24), Vector2i(-2, -24), Vector2i(-2, -24), Vector2i(-2, -25),
+		Vector2i(-2, -26), Vector2i(-2, -25), Vector2i(-2, -25), Vector2i(-3, -25), Vector2i(-3, -25), Vector2i(-3, -25), Vector2i(-2, -25), Vector2i(-2, -26),
+		Vector2i(-1, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-2, -26), Vector2i(-1, -26),
+		Vector2i(0, -27), Vector2i(0, -27), Vector2i(0, -26), Vector2i(0, -26), Vector2i(0, -26), Vector2i(0, -26), Vector2i(0, -26), Vector2i(0, -27),
+		Vector2i(1, -26), Vector2i(1, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26), Vector2i(2, -26),
 	],
 	&"run": [
 		Vector2i(3, -26), Vector2i(3, -25), Vector2i(3, -25), Vector2i(3, -26), Vector2i(3, -26), Vector2i(3, -25), Vector2i(3, -25), Vector2i(3, -26),
@@ -341,11 +341,11 @@ const HEAD: Dictionary = {
 
 const NUMBER: Dictionary = {
 	&"idle": [
-		Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
-		Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
-		Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
-		Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
-		Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
+		Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
+		Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -18, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
+		Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -18, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
+		Vector3i(0, -20, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -18, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
+		Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0), Vector3i(0, -19, 0),
 		Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1),
 		Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1),
 		Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1), Vector3i(0, -19, 1),

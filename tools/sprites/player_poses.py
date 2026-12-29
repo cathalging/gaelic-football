@@ -88,11 +88,22 @@ def hold(pose, x=0.31, z=1.13, y=0.0):
     return pose
 
 
-def idle(i):
-    b = sin(2 * pi * i / FRAMES)
+def standing(b=0.0):
     return Pose(pelvis=(0, 0, 0.88 + 0.008 * b), lean=0.10,
                 foot_l=(0.05, 0.16, ANKLE), foot_r=(-0.05, -0.16, ANKLE),
                 hand_l=(0.16, 0.33, 0.98 + 0.015 * b), hand_r=(0.14, -0.33, 0.98 + 0.015 * b))
+
+
+def idle(i):
+    """On their toes, ready to go: a small dip of the knees, with the arms a little behind it. One pixel is
+    5 cm, so anything less than that doesn't show."""
+    b, late = cos(2 * pi * i / FRAMES), cos(2 * pi * (i - 1) / FRAMES)
+    pose = standing()
+    pose.pelvis = (0, 0.012 * sin(2 * pi * i / FRAMES), 0.855 + 0.030 * b)
+    pose.lean = 0.16 - 0.03 * b
+    pose.hand_l = (0.24 - 0.03 * late, 0.32, 1.02 + 0.045 * late)
+    pose.hand_r = (0.20 - 0.03 * late, -0.32, 1.02 + 0.045 * late)
+    return pose
 
 
 def run(i):
@@ -100,13 +111,15 @@ def run(i):
     p = run_legs(pose, i)
     s = cos(2 * pi * p)               # left foot forward at p = 0
     pose.twist = 0.22 * s
-    pose.hand_l = (0.12 - 0.34 * s, 0.27, 1.10 - 0.12 * s)
-    pose.hand_r = (0.12 + 0.34 * s, -0.27, 1.10 + 0.12 * s)
+    # The hand in front comes up to the chest and in, and the one behind goes down past the hip. The view is from
+    # above, so anything less and the arms look still to somebody in front of them.
+    pose.hand_l = (0.10 - 0.34 * s, 0.27 + 0.07 * s, 1.10 - 0.23 * s)
+    pose.hand_r = (0.10 + 0.34 * s, -0.27 + 0.07 * s, 1.10 + 0.23 * s)
     return pose
 
 
 def carry(i):
-    pose = idle(i)
+    pose = standing(sin(2 * pi * i / FRAMES))
     return hold(pose, z=1.11 + 0.008 * sin(2 * pi * i / FRAMES))
 
 
@@ -426,7 +439,7 @@ def march(i):
 # Animations named ref_* are drawn in the referee's strip (see render_player.py).
 
 def ref_idle(i):
-    pose = idle(i)
+    pose = standing(sin(2 * pi * i / FRAMES))
     pose.lean = 0.04
     pose.hand_l = (0.02, 0.27, 0.88)
     pose.hand_r = (0.02, -0.27, 0.88)
