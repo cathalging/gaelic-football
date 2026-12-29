@@ -109,6 +109,7 @@ static func start_next_season(career: Career) -> void:
 	if is_managed:
 		for m in career.managers:
 			SquadRules.replace_unavailable(m.club)
+		Managers.each_in_turn(career, SeasonPreview.publish.bind(career))
 		Managers.each_in_turn(career, JobRules.start_season.bind(career))
 	else:
 		Managers.each_playing(career, PlayerDeals.start_season.bind(career))

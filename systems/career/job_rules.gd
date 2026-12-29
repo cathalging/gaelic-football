@@ -190,6 +190,7 @@ static func _move_to(career: Career, club: ClubData) -> void:
 	var old := career.managed_club
 	var staff := old.staff
 	leave_club(career.managers[career.seat])
+	career.managers[career.seat].tipped = 0
 	career.managed_club = club
 	club.staff = staff   # they come along
 	ManManagement.new_week(career)
@@ -217,6 +218,7 @@ static func first_day(career: Career) -> void:
 	else:
 		text += "\nClubs: where your players come from, and where to find more of them."
 	text += "\n\nWhen you are ready, play your match, watch it from the sideline or simulate it. The game is saved after every week."
+	SeasonPreview.publish(career)
 	Mail.brief(career)   # so that the welcome is on top
 	Inbox.post(career, Inbox.NEWS, "Welcome to %s" % club.club_name, text, People.CHAIR)
 	Press.book(career)

@@ -56,6 +56,7 @@ static func this_season(career: Career) -> ManagerSeason:
 	out.club_name = club.club_name
 	out.league_name = LeagueRules.league_of(career, club).league_name
 	out.position = LeagueRules.position_of(career, club)
+	out.tipped = career.managers[career.seat].tipped
 	for f in LeagueRules.club_fixtures(career, club):
 		if f.played:
 			var outcome := LeagueRules.outcome(f, club)

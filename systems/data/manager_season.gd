@@ -6,6 +6,7 @@ class_name ManagerSeason
 @export var club_name: String = ""
 @export var league_name: String = ""
 @export var position: int = 0
+@export var tipped: int = 0   ## where a newspaper said they would finish, or 0
 ## How far they got in the championship or the cup, in words. "" = not in one.
 @export var cup_run: String = ""
 @export var won: int = 0

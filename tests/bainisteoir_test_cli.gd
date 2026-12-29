@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_test_building()
 	_test_delegation()
 	_test_derbies()
+	_test_preview()
 	print("bainisteoir test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -422,6 +423,23 @@ func _test_derbies() -> void:
 		var record := career.managers[0].derbies
 		_check((record.is_empty() and derbies == 0) or record[0] + record[1] + record[2] == derbies, "%s, %d derbies" % [world, derbies])
 		_check(world == Career.COUNTY or derbies == 2, "two a season")
+
+
+## The paper names every team once, tells the manager, and is remembered with the season.
+func _test_preview() -> void:
+	var career := CareerFactory.create("Dunlarkin", 5, Career.PRO)
+	JobRules.first_day(career)
+	var order := SeasonPreview.predicted(career, career.managed_club.division)
+	_check(order.size() == LeagueRules.clubs_in(career, 1).size(), "every team is in the preview")
+	_check(career.managers[0].tipped == order.find(career.managed_club) + 1 and career.managers[0].tipped > 0, "a place is tipped")
+	_check(career.inbox.any(func(m: InboxMessage) -> bool: return m.sender_job == People.PAPER), "the preview arrives")
+	var tipped := career.managers[0].tipped
+	while not LeagueRules.is_season_over(career):
+		WeekRules.finish_week(career)
+	CareerFactory.start_next_season(career)
+	_check(career.managers[0].seasons[0].tipped == tipped, "the tip is kept with the season")
+	_check(career.inbox.filter(func(m: InboxMessage) -> bool:
+		return m.sender_job == People.PAPER and m.season == career.season).size() == 1, "one preview for the new season")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:
