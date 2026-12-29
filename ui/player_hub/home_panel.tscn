@@ -32,6 +32,27 @@ unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 2
 
+[node name="Jobs" type="VBoxContainer" parent="Next"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="JobsHeading" type="Label" parent="Next/Jobs"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "What next?"
+
+[node name="JobsHelp" type="Label" parent="Next/Jobs"]
+layout_mode = 2
+autowrap_mode = 2
+text = "You could go into management. These clubs would have you, in the same world a season on. This career is kept as it is."
+
+[node name="Clubs" type="VBoxContainer" parent="Next/Jobs"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
 [node name="Target" type="VBoxContainer" parent="Next"]
 unique_name_in_owner = true
 layout_mode = 2

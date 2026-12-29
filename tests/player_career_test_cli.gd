@@ -91,6 +91,7 @@ func _check_story(career: Career, matches: int) -> void:
 	_check(for_clubs == matches - PlayerLife.caps(career), "matches for clubs and caps make up all of them")
 	print("met %d of %d ambitions, asked for %s" % [life.moments.filter(func(m: CareerMoment) -> bool:
 			return m.title.begins_with("Did what")).size(), life.records.size(), _asked])
+	print("known as %s, stories: %s" % [Persona.KINDS[Persona.of(life)][0], life.stories_told])
 	print("captain of: %s, managers they saw off: %d" % [life.moments.filter(func(m: CareerMoment) -> bool:
 			return m.title.begins_with("Captain of")).map(func(m: CareerMoment) -> String: return "%s in %d" % [m.title.trim_prefix("Captain of "), m.season]),
 			career.clubs.reduce(func(sum: int, c: ClubData) -> int: return sum + c.manager_terms, 0)])
@@ -110,6 +111,8 @@ func _decide_things(career: Career, plan: Array, answers: Dictionary) -> void:
 		_check(m.sender != "" or m.kind != Inbox.LIFE or m.event not in PlayerEvents.FROM, "%s is signed" % m.event)
 		_check(m.event not in PlayerEvents.BEFORE_A_MATCH or LeagueRules.club_fixture(career,
 				SeriesRules.team_of(career), career.current_round) != null, "%s has a match to be about" % m.event)
+		if m.kind == Inbox.STORY:
+			_check(m.sender != "" and "{" not in m.title + m.text, "%s is signed and filled in" % m.event)
 		if m.kind == Inbox.OWN_CONTRACT:
 			choice = m.id % 2
 		elif m.kind == Inbox.TRANSFER_OFFER:

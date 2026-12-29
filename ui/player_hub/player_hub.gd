@@ -43,6 +43,7 @@ func _ready() -> void:
 	%HomePanel.aim_chosen.connect(func(level: int) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.SET_AIM, [level]))
 	%HomePanel.session_requested.connect(CareerManager.start_session)
+	%HomePanel.job_picked.connect(_on_job_picked)
 	%HomePanel.skip_requested.connect(CareerManager.skip_to_match)
 	%PeoplePanel.sharing_wanted.connect(_on_sharing_wanted)
 	%Handover.taken.connect(_on_turn_taken)
@@ -240,6 +241,11 @@ func _ask(kind: String) -> void:
 	_open(%InboxButton)
 	%InboxButton.grab_focus()
 	CareerManager.decide_as_player(kind)
+
+
+func _on_job_picked(club_id: int) -> void:
+	CareerManager.go_into_management(club_id)
+	GameManager.open_manager_hub()
 
 
 func _on_retire_requested() -> void:

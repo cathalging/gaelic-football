@@ -36,6 +36,9 @@ func show_career(career: Career) -> void:
 	%Look.show_look(Appearance.look_of(p), Appearance.home_kit_of(club), place + 1)
 	%PlayerName.text = p.display_name
 	%Who.text = "%s, age %d, %s" % [PlayerWords.ROLE_NAMES[p.position], p.age, p.nationality]
+	var known := Persona.of(career.player_life)
+	%KnownAs.visible = known != Persona.Kind.NONE
+	%KnownAs.text = "%s. %s" % [Persona.KINDS[known][0], Persona.KINDS[known][2]]
 	_show_abilities(p)
 	_show_standing(career)
 	_show_requests(career)
@@ -72,13 +75,12 @@ func _show_standing(career: Career) -> void:
 	_empty(%Standing)
 	for line: Array in [
 		["Manager", PlayerLife.trust_text(p.trust) + (", you are captain" if Captaincy.is_captain(career) else "")],
-		["Form", PlayerWords.form(p)],
-		["Spirits", PlayerWords.morale(p)],
+		["Form", "%s, spirits %s" % [PlayerWords.form(p), PlayerWords.morale(p).to_lower()]],
 		["Energy", "%d%%" % p.condition],
 		["Fame", PlayerLife.fame_text(life.fame)],
 		["Contract", contract],
-		["Savings", PlayerMarket.money_text(life.savings) + ("" if sponsors == 0 \
-				else ", sponsors pay %s a week" % PlayerMarket.money_text(sponsors))],
+		["Sponsors", "None yet" if sponsors == 0 else "%s a week" % PlayerMarket.money_text(sponsors)],
+		["Savings", PlayerMarket.money_text(life.savings)],
 	]:
 		var title := _label(line[0])
 		title.theme_type_variation = &"SmallLabel"
@@ -104,7 +106,7 @@ func _show_requests(career: Career) -> void:
 	%Retire.visible = PlayerDecisions.can_retire(career)
 	%Retire.text = RETIRE_TEXT
 	%RetireHelp.visible = %Retire.visible
-	%RetireHelp.text = "This ends the career for good."
+	%RetireHelp.text = "This ends your playing days for good. What comes after is on the front page."
 
 
 ## What they are known for, and what they could be.
