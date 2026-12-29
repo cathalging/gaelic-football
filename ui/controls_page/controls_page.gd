@@ -6,9 +6,13 @@ extends ScrollContainer
 const COLUMNS := 4
 const FADING := "The reminders at the bottom of a match go as you learn each control."
 
+## Whether to say how the reminders work, with a button to bring them back. Only in the match menu.
+@export var is_in_match := false
+
 
 func _ready() -> void:
 	%Note.text = FADING
+	%Note.get_parent().visible = is_in_match
 	for text: String in ["", "Keyboard", "Controller", ""]:
 		_add(text)
 	for part: Array in ControlGuide.ALL:
