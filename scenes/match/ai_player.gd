@@ -274,6 +274,8 @@ var replay := false
 var is_puppet := false
 ## For a puppet that a person here has in goal: has_to_save(), as the computer that runs the match sees it.
 var told_to_save := false
+## A puppet that is moved every step from what the person at this computer presses.
+var is_steered_here := false
 
 ## Set by match_scene during the pre-set-piece countdown. While true the taker may
 ## aim but not yet kick; cleared when the countdown ends and play resumes.
@@ -2831,6 +2833,11 @@ func _avoid_offset(desired_dir: Vector2, max_along: float = INF) -> Vector2:
 func redraw() -> void:
 	if _render != null:
 		_render.queue_redraw()
+
+
+## Where they are seen to be on the flat pitch, for drawing something with them (see StepMotion). No rule may ask.
+func drawn_spot() -> Vector2:
+	return _render.drawn_spot() if _render != null else global_position
 
 
 ## The figure's current animation frame packed into an int, for the goal replay buffer.

@@ -116,10 +116,11 @@ func _ready() -> void:
 ## Show a kick that has not been made yet. `colour` is the kicking seat's, `receiver` the
 ## teammate likely to gather it (or null), `lost` that the other side would. `spread` is a
 ## kick's aim error in radians either way. `committed` is false while no button is down.
-## `is_two` is whether it would be worth two over the bar.
+## `is_two` is whether it would be worth two over the bar. All of it moves with `kicker` as they are drawn.
 func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: bool,
-		spread: float, committed: bool, is_two: bool) -> void:
+		spread: float, committed: bool, is_two: bool, kicker: AIPlayer) -> void:
 	_set_marks(forecast, C_LOST if lost else colour, receiver, lost, spread, is_two)
+	position = PitchProjection.ground(kicker.drawn_spot()) - PitchProjection.ground(kicker.global_position)
 	_show_path = true
 	modulate.a = 1.0 if committed else IDLE_ALPHA
 
@@ -150,6 +151,7 @@ func _set_marks(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost:
 	_lost     = lost
 	_spread   = spread
 	_is_high = false
+	position = Vector2.ZERO
 	queue_redraw()
 	_air.queue_redraw()
 
@@ -166,7 +168,7 @@ func _draw() -> void:
 		_stamp(self, &"cross" if _lost else &"drop" if is_drop else &"landing", _forecast.landing, 0.0,
 				C_DROP if is_drop else _colour)
 	if _receiver != null:
-		_stamp(self, &"receiver", _receiver.global_position, 0.0)
+		_stamp(self, &"receiver", _receiver.drawn_spot(), 0.0, _colour, position)
 
 
 ## Small dots from the landing spot to where the ball stops rolling.
@@ -215,7 +217,7 @@ func _draw_air() -> void:
 		if _is_two:
 			_stamp(_air, &"two", _forecast.landing, up + TWO_ABOVE, C_TWO)
 	if _receiver != null:
-		_stamp(_air, &"arrow", _receiver.global_position, PlayerVisual.SPRITE_HEIGHT + 10.0)
+		_stamp(_air, &"arrow", _receiver.drawn_spot(), PlayerVisual.SPRITE_HEIGHT + 10.0, _colour, position)
 
 
 ## An outlined square dot, `size` art pixels across.
@@ -226,12 +228,14 @@ func _dot(on: CanvasItem, at: Vector2, depth: float, size: int) -> void:
 	on.draw_rect(Rect2(at - inner * 0.5, inner), _colour)
 
 
-## Draw a mark centred on the projected ground at `world`, raised `up` px, sized by depth.
-func _stamp(on: CanvasItem, mark: StringName, world: Vector2, up: float, colour: Color = _colour) -> void:
+## Draw a mark centred on the projected ground at `world`, raised `up` px, sized by depth. `moved` is how far
+## `on` has been moved with the kicker, for a mark that doesn't go with them.
+func _stamp(on: CanvasItem, mark: StringName, world: Vector2, up: float, colour: Color = _colour,
+		moved := Vector2.ZERO) -> void:
 	var depth := PitchProjection.scale_at(world.y)
 	var tex := _texture(mark)
 	var size := tex.get_size() * PIXEL * depth
-	var at := PitchProjection.ground(world) - Vector2(0.0, up * depth)
+	var at := PitchProjection.ground(world) - Vector2(0.0, up * depth) - moved
 	on.draw_texture_rect(tex, Rect2(at - size * 0.5, size), false, colour)
 
 
