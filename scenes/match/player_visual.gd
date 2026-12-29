@@ -41,6 +41,10 @@ const CATCH_RING   := 20.0                           # px: the ring a closing on
 const CATCH_CLOSES := 105.0                          # … and how fast that closes, px/s
 const CATCH_THIN   := 2.0                            # px it stops at, long past the moment
 const CATCH_FAR    := 0.5                            # how faint both are while too far from the ball
+const ROCK_TIME    := 0.34                           # seconds a player is off balance on screen after a knock …
+const ROCK_PEAK    := 0.05                           # … soonest at its worst
+const ROCK_SHOVE   := 6.0                            # px they are drawn off their spot …
+const ROCK_TILT    := 0.24                           # … and rad they lean, at most
 const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 
 ## The player this renders. Set by AIPlayer right after add_child; also resolved from
@@ -53,9 +57,12 @@ var animator := PlayerAnimator.new()
 var _glow: PlayerGlow = null
 var _figure: PlayerFigure = null
 var _shadow: CastShadow = null
+var _rock := Vector2.ZERO    # the last knock: which way on the flat pitch, and how hard
+var _rock_time := ROCK_TIME  # seconds since it
 
 
 func _ready() -> void:
+	set_process(false)
 	if _p == null:
 		_p = get_parent() as AIPlayer
 	dress()
@@ -81,6 +88,33 @@ func _physics_process(delta: float) -> void:
 		return   # match_scene shows the recorded poses
 	animator.update(_p, delta)
 	queue_redraw()
+
+
+## Draw them knocked along `push` on the flat pitch for a moment. They stay where they are.
+func rock(push: Vector2, strength: float) -> void:
+	if strength <= 0.0:
+		return
+	_rock = push.normalized() * minf(strength, 1.0)
+	_rock_time = 0.0
+	set_process(true)
+
+
+## Only while a knock is on show.
+func _process(delta: float) -> void:
+	_rock_time += delta
+	if _rock_time >= ROCK_TIME:
+		set_process(false)
+	queue_redraw()
+
+
+## How far into the last knock they are drawn: quickly out, and slowly back.
+func _rock_now() -> Vector2:
+	if _rock_time >= ROCK_TIME or _p.replay:
+		return Vector2.ZERO
+	if _rock_time < ROCK_PEAK:
+		return _rock * _rock_time / ROCK_PEAK
+	var back := (ROCK_TIME - _rock_time) / (ROCK_TIME - ROCK_PEAK)
+	return _rock * back * back
 
 
 func _on_ball_released(by: Node2D, kind: StringName, direction: Vector2) -> void:
@@ -132,8 +166,11 @@ func _draw() -> void:
 
 	# ── Upright billboard ───────────────────────────────────────────────────────
 	var leap := LEAP_HEIGHT * s * sin(PI * _p.leap_left / AIPlayer.LEAP_TIME) if not _p.replay else 0.0
-	var standing := Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base - Vector2(0.0, leap))
-	_shadow.transform = Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, base)
+	var rocked := _rock_now()
+	var feet := base + rocked * Vector2(1.0, 0.5) * ROCK_SHOVE * s
+	var tilt := rocked.x * ROCK_TILT if not _p.is_down() else 0.0
+	var standing := Transform2D(tilt, Vector2(s, s) * _p.look.height, 0.0, feet - Vector2(0.0, leap))
+	_shadow.transform = Transform2D(0.0, Vector2(s, s) * _p.look.height, 0.0, feet)
 	_shadow.show_frame(animator.anim, animator.direction, animator.frame)
 	_glow.transform = standing
 	_glow.show_frame(glow, GLOW_WIDTH, animator.anim, animator.direction, animator.frame)

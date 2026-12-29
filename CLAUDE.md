@@ -863,6 +863,12 @@ tunables, with their home file:
   `pass`, which do nothing else while nobody has the ball. `match_scene.gd` hands a person the
   player who can reach the ball, who runs onto it until steered, and switching player goes by where it lands.
   Check with `godot --headless --fixed-fps 60 --path . -s tests/high_ball_test_cli.gd`.
+- **Weight in contact.** `MatchImpacts` (`scenes/match/match_impacts.gd`) is what is seen and felt when players meet:
+  they are rocked (`PlayerVisual.rock()`) or stagger, `TurfBurst` flies up, and controllers rumble. `FEELS` has the
+  amounts for each kind. Call `strike()` for a new kind of contact; shoulders and falls are spotted by `watch()`. It only shows
+  things: bodies never move for it, its chance is its own, and play is never slowed. Whose controller shakes is
+  `match_scene._on_impact_felt()`. The staggers are `stagger()` in `player_poses.py`. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/impact_test_cli.gd`, which plays a minute with and without it.
 - **Fouls.** A foul knocks the carrier over, or they ride it and keep the ball
   (`Referee.STAY_UP_CHANCE`). `FoulAdvantage` (`systems/match/foul_advantage.gd`) then rules:
   play on only if the fouled team has the ball, called back for the free if they lose it

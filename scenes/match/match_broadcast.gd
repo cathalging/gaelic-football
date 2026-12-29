@@ -16,6 +16,7 @@ const CUES: Dictionary[String, Array] = {
 	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card",
 			&"show_goal", &"hide_goal"],
 	"MatchAudio": [&"play"],
+	"Impacts": [&"hit"],
 	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break",
 			&"react_win"],
 	"Crowd": [&"cheer"],
