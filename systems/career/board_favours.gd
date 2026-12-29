@@ -11,7 +11,7 @@ const FAVOURS: Array[Array] = [
 	["Money for players", "The owners put money in, all of it for transfers.", 60, 10],
 	["Room for wages", "10% more a week for wages, for this season.", 55, 8],
 	["One more helper", "The board pays for one more level in the backroom, for good.", 70, 12],
-	["A weekend away together", "Everyone gets 12 energy and 5 morale.", 50, 6],
+	["A weekend away", "Everyone gets 12 energy and 5 morale.", 50, 6],
 	["Go easy on us", "Lower targets for this season.", 45, 10],
 ]
 ## As a share of a year's ordinary wages.
