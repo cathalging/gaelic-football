@@ -71,6 +71,7 @@ static func start_next_season(career: Career) -> void:
 	var is_managed := not career.is_player_career()
 	if is_managed:
 		Managers.each_in_turn(career, CareerHistory.file_season.bind(career))
+		Facilities.after_weeks(career, Finance.WEEKS_IN_YEAR - LeagueRules.last_round(career))
 	var reputations := career.managers.map(func(m: ManagerData) -> int: return m.club.reputation)
 	if is_pro:
 		Finance.end_season(career)

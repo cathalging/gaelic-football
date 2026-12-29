@@ -26,13 +26,13 @@ const MANAGER_PAGES: Dictionary[String, String] = {
 	"HistoryButton": "Your seasons one by one, the best team of each week, who won the awards, and the matches and players to remember. A team of the season is picked when the matches are over.",
 	"ManagersButton": "For playing with friends: each takes a club in this same career, at this computer or their own. On your own, there is nothing you need here.",
 	"BainisteoirButton": "You as a manager. Skills work by themselves all the time. At the end of each season you get points to improve them with.",
-	"ClubButton": "The club's money, and what the board thinks of you. Keep near the board's aim: a board that loses patience can sack you, unless you turn that off here.",
+	"ClubButton": "The club's money, what the board thinks of you, and what you can build or ask for. Keep near the board's aim: a board that loses patience can sack you, unless you turn that off here.",
 	"TransfersButton": "Pick a player to bid for them. First you agree a fee with their club, then a wage with the player. Ratings are a guess until you send a scout. Most teams do fine without buying anybody.",
 	"BackroomButton": "People who work away by themselves once you hire them. Each has levels, and each level costs money every week. A coach is a good first one, as everybody improves faster.",
 }
 ## Pages that are different when managing a county.
 const COUNTY_PAGES: Dictionary[String, String] = {
-	"ClubButton": "What the county board asks for in the league and in the championship, and how it feels about you. A board that loses patience can sack you, unless you turn that off here.",
+	"ClubButton": "What the county board asks for, how it feels about you, and what you can ask of it. A board that loses patience can sack you, unless you turn that off here.",
 	"TransfersButton": "Your players come from these clubs. Call up anybody who would improve your panel, at any time and for nothing. Nobody is bought or sold in a county career.",
 	"BackroomButton": "People who work away by themselves once you give them levels. The board pays for a few levels, and you choose who gets them. A coach is a good first one, as everybody improves faster.",
 }

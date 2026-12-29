@@ -231,7 +231,7 @@ func _test_dealings() -> void:
 			"no bids outside a window")
 	var academy := club.academy
 	club.balance = 100000000
-	_check(_decide(career, DecisionRules.BUILD_ACADEMY, []) and club.academy == academy + 1, "academy")
+	_check(_decide(career, DecisionRules.BUILD, [Facilities.Work.ACADEMY]) and club.academy == academy, "an academy takes time")
 	var county := CareerFactory.create("Kerry", 1)
 	_check(not _decide(county, DecisionRules.RELEASE, [county.managed_club.squad[20].id]),
 			"counties have no transfers")

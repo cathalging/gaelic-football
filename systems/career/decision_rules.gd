@@ -42,6 +42,10 @@ const HIRE := "hire"
 const SET_CAPTAIN := "set_captain"
 ## The id of a young player, and of who they learn from, or 0 for nobody.
 const SET_TEACHER := "set_teacher"
+## A Facilities.Work.
+const BUILD := "build"
+## A BoardFavours.Favour.
+const ASK_BOARD := "ask_board"
 # TacticsEdits.KINDS are kinds too: changes to the club's tactics.
 
 const MAX_SAVED := 8
@@ -58,8 +62,6 @@ const LOAN_IN := "loan_in"
 ## To the club that suits the player best.
 const LOAN_OUT := "loan_out"
 const SCOUT := "scout"                ## and 1 to have them watched, or 0 to stop
-## Nothing with it: build the academy up a level.
-const BUILD_ACADEMY := "build_academy"
 
 # In county careers. Each has a player id (see CountyClubs).
 const CALL_UP := "call_up"
@@ -135,6 +137,10 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 			return d.numbers.size() == 2 and DressingRoom.set_teacher(club, d.numbers[0], d.numbers[1])
 		HIRE:
 			return d.numbers.size() == 2 and Backroom.hire(club, d.numbers[0], d.numbers[1])
+		BUILD:
+			return d.numbers.size() == 1 and Facilities.build(CountyClubs.own_county(career), d.numbers[0])
+		ASK_BOARD:
+			return d.numbers.size() == 1 and BoardFavours.ask(career, CountyClubs.own_county(career), d.numbers[0])
 		READY:
 			return d.numbers.size() == 1 and set_ready(career, d.numbers[0] == 1)
 	return career.world == Career.PRO and _deal(career, club, d)
@@ -149,8 +155,6 @@ static func set_ready(career: Career, is_ready: bool) -> bool:
 
 
 static func _deal(career: Career, club: ClubData, d: ManagerDecision) -> bool:
-	if d.kind == BUILD_ACADEMY:
-		return Finance.build_academy(club)
 	if d.numbers.is_empty():
 		return false
 	var p := TransferRules.player_by_id(career, d.numbers[0])

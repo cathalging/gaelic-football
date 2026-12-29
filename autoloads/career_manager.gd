@@ -639,10 +639,6 @@ func drop_player(player_id: int) -> void:
 	_deal(DecisionRules.DROP_PLAYER, [player_id])
 
 
-func build_academy() -> void:
-	_deal(DecisionRules.BUILD_ACADEMY, [])
-
-
 func _deal(kind: String, numbers: Array[int]) -> void:
 	decide(ManagerDecision.make(kind, active_career.managed_club, numbers))
 
@@ -701,6 +697,16 @@ func set_teacher(pupil_id: int, teacher_id: int) -> void:
 ## Change the level of a job in the backroom team.
 func hire(job: int, level: int) -> void:
 	decide(ManagerDecision.make(DecisionRules.HIRE, active_career.managed_club, [job, level]))
+
+
+## Start building something, a Facilities.Work.
+func build(work: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.BUILD, active_career.managed_club, [work]))
+
+
+## Ask for a BoardFavours.Favour.
+func ask_board(favour: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.ASK_BOARD, active_career.managed_club, [favour]))
 
 
 ## Not a decision, as it changes nothing about the game.

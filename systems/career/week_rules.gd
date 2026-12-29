@@ -43,6 +43,7 @@ static func finish_week(career: Career) -> void:
 	else:
 		CountyBoard.after_week(career)
 	if is_managed:
+		Facilities.after_weeks(career)
 		Managers.each_in_turn(career, func() -> void:
 			Bainisteoir.after_week(career)
 			CareerHistory.after_week(career)

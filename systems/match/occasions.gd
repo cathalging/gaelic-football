@@ -94,7 +94,7 @@ static func forecast(career: Career, f: FixtureData) -> String:
 
 ## The ground a team plays its home matches in.
 static func ground_of(club: ClubData) -> MatchOccasion.Ground:
-	var size := maxi(club.reputation, club.strength)
+	var size := maxi(club.reputation, club.strength) + club.stand * Facilities.STAND_SIZE
 	if size >= _COUNTY_FROM:
 		return MatchOccasion.Ground.COUNTY
 	return MatchOccasion.Ground.TOWN if size >= _TOWN_FROM else MatchOccasion.Ground.PARISH

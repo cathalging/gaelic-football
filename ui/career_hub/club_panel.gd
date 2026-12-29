@@ -1,14 +1,15 @@
 extends HBoxContainer
-## The club's money this season and last, its budgets, what the board wants, and the academy.
+## The club's money this season and last, its budgets, what the board wants, and what to
+## build or ask for.
 
-signal academy_requested
 signal sacking_chosen(allowed: bool)
 
 ## Lines of the accounts: name, and the ClubAccounts field.
 const IN: Array[Array] = [["Sponsors", &"sponsors"], ["Gate receipts", &"gates"],
-		["Prize money", &"prizes"], ["Players sold", &"sales"]]
+		["Prize money", &"prizes"], ["Players sold", &"sales"],
+		["From the owners", &"owners"]]
 const OUT: Array[Array] = [["Wages", &"wages"], ["Staff and upkeep", &"upkeep"],
-		["Players bought", &"fees"], ["Paid off", &"payoffs"], ["Paid to owners", &"dividends"]]
+		["Building", &"building"], ["Players bought", &"fees"], ["Paid off", &"payoffs"], ["Paid to owners", &"dividends"]]
 
 
 func show_career(career: Career) -> void:
@@ -23,16 +24,20 @@ func show_career(career: Career) -> void:
 	%Board.text = "Aim: %s\nThe board is: %s\nA happy board gives bigger budgets." % [
 			Finance.aim_text(club).to_lower(), Finance.confidence_text(club).to_lower()]
 	%Sacking.set_pressed_no_signal(career.can_be_sacked)
-	%Academy.text = "Level %d of %d. A better academy brings through better youngsters each season, and costs more to run." % [
-			club.academy, Finance.MAX_ACADEMY]
-	var cost := Finance.academy_cost(club)
-	%Build.visible = club.academy < Finance.MAX_ACADEMY
-	%Build.disabled = cost > club.balance
-	%Build.text = "Improve it for %s" % PlayerMarket.money_text(cost)
+	%Requests.show_club(career, club)
 
 
 func _ready() -> void:
 	%Accounts.set_column_expand_ratio(0, 2)
+	%Tabs.set_options(["Money", "Build and ask"] as Array[String], true)
+	%Tabs.chosen.connect(_open)
+	_open(0)
+
+
+func _open(tab: int) -> void:
+	%Accounts.visible = tab == 0
+	%Side.visible = tab == 0
+	%Requests.visible = tab == 1
 
 
 func _fill_accounts(club: ClubData) -> void:
@@ -62,6 +67,3 @@ func _add_line(cells: Array[String], is_total: bool = false) -> void:
 func _on_sacking_toggled(on: bool) -> void:
 	sacking_chosen.emit(on)
 
-
-func _on_build_pressed() -> void:
-	academy_requested.emit()
