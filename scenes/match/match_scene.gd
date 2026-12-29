@@ -250,6 +250,7 @@ var _watched := false   # a manager is watching, and the AI plays for both teams
 
 
 func _ready() -> void:
+	PlayerFrames.load_all()
 	var cfg: MatchConfig = GameManager.match_config
 	if cfg == null:
 		cfg = MatchConfig.single_player()
@@ -373,6 +374,9 @@ func _ready() -> void:
 	_camera.ball = _ball
 	_camera.make_current()
 	_camera.global_position = PitchProjection.ground(_ball.global_position)
+	var first := FirstUse.new()
+	first.position = _camera.global_position
+	add_child(first)
 	_connect_computers()
 
 
