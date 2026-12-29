@@ -699,6 +699,11 @@ func hire(job: int, level: int) -> void:
 	decide(ManagerDecision.make(DecisionRules.HIRE, active_career.managed_club, [job, level]))
 
 
+## Hand a Delegation.Task to the assistant, or take it back.
+func leave_to_assistant(task: int, on: bool) -> void:
+	decide(ManagerDecision.make(DecisionRules.LEAVE_TO_ASSISTANT, active_career.managed_club, [task, int(on)]))
+
+
 ## Start building something, a Facilities.Work.
 func build(work: int) -> void:
 	decide(ManagerDecision.make(DecisionRules.BUILD, active_career.managed_club, [work]))

@@ -2,13 +2,35 @@ extends VBoxContainer
 ## The backroom team: who does each job, how good they are, what that does, and what it costs.
 
 signal hire_requested(job: int, level: int)
+signal left_to_assistant(task: int, on: bool)
 
 var _career: Career = null
+
+
+func _ready() -> void:
+	for task in Delegation.TASKS.size():
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override(&"separation", 0)
+		var box := CheckBox.new()
+		box.text = Delegation.TASKS[task][0]
+		box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		box.toggled.connect(func(on: bool) -> void: left_to_assistant.emit(task, on))
+		cell.add_child(box)
+		var help := Label.new()
+		help.text = Delegation.TASKS[task][1]
+		help.theme_type_variation = &"SmallLabel"
+		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cell.add_child(help)
+		%Tasks.add_child(cell)
 
 
 func show_career(career: Career) -> void:
 	_career = career
 	var club := career.managed_club
+	for task in %Tasks.get_child_count():
+		(%Tasks.get_child(task).get_child(0) as CheckBox).set_pressed_no_signal(
+				Delegation.is_left(career.managers[career.seat], task))
 	if club.county_id != 0:
 		%Cost.text = "Your helpers are with the county. They will be there when you go back."
 	elif club.is_county:

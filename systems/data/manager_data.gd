@@ -36,6 +36,9 @@ class_name ManagerData
 @export var drawn: int = 0
 @export var lost: int = 0
 
+## Jobs they leave to their assistant, each a Delegation.Task.
+@export var left_to_assistant: Array[int] = []
+
 # What they can look back on (see CareerHistory).
 @export var seasons: Array[ManagerSeason] = []
 ## By CareerHistory.Record.

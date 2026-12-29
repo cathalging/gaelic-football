@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_dressing_room()
 	_test_history()
 	_test_building()
+	_test_delegation()
 	print("bainisteoir test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -373,6 +374,31 @@ func _test_building() -> void:
 					and not _decide(career, DecisionRules.BUILD, [Facilities.Work.STAND]), "a county builds for goodwill")
 			Facilities.after_weeks(career, 30)
 			_check(club.training_ground == 1 and club.building_weeks == 0, "and it is finished by next season")
+
+
+## Jobs left to the assistant are done every week, and can be taken back.
+func _test_delegation() -> void:
+	for world: String in [Career.PRO, Career.COUNTY]:
+		var career := CareerFactory.create(CareerFactory.clubs_of(world)[3].club_name, 5, world)
+		var manager := career.managers[0]
+		for task: int in Delegation.Task.values():
+			_check(_decide(career, DecisionRules.LEAVE_TO_ASSISTANT, [task, 1])
+					and not _decide(career, DecisionRules.LEAVE_TO_ASSISTANT, [task, 1]), "handed over once")
+		_check(not _decide(career, DecisionRules.LEAVE_TO_ASSISTANT, [9, 1]), "only what there is")
+		for i in 12:
+			var plays := ManManagement.rival_of(career) != null
+			var team := career.managed_club.squad.slice(0, SquadRules.STARTERS)
+			SquadRules.pick_best(career.managed_club)
+			_check(team == career.managed_club.squad.slice(0, SquadRules.STARTERS), "%s, the best team is picked" % world)
+			_check(manager.interview == null and manager.press >= 50, "%s, no interviews, and no harm" % world)
+			_check(manager.team_talk_did == int(plays) and not ManManagement.can_talk_to_team(career), "%s, the talk is given" % world)
+			_check(not career.inbox.any(func(m: InboxMessage) -> bool:
+				return m.kind == Inbox.OFFICE and Inbox.can_answer(m)), "%s, no everyday mail" % world)
+			WeekRules.finish_week(career)
+		_check(_decide(career, DecisionRules.LEAVE_TO_ASSISTANT, [Delegation.Task.TEAM_TALK, 0]), "taken back")
+		WeekRules.finish_week(career)
+		_check(manager.team_talk == -1, "%s, and then it is the manager's again" % world)
+		_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career))) == CareerStore.to_text(career), "it saves")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

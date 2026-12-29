@@ -41,7 +41,7 @@ static func new_week(career: Career) -> void:
 	if manager.interview != null:   # the assistant went instead
 		_change_standing(manager, _NO_SHOW)
 		manager.interview = null
-	if career.is_sacked or LeagueRules.is_season_over(career) \
+	if career.is_sacked or LeagueRules.is_season_over(career) or Delegation.is_left(manager, Delegation.Task.PRESS) \
 			or LeagueRules.club_fixture(career, career.managed_club, career.current_round) == null:
 		return
 	if _is_big_week(career) or _rng(career).randf() < _QUIET_WEEK:

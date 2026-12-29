@@ -385,6 +385,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Building and asking.** `Facilities` is what a manager has built (stand, training ground, academy; a county only a training
   ground), one at a time over weeks. `BoardFavours` is what they can ask the board for, once a season each. Neither has any luck in
   it: `problem()` says why not, and favours, and a county's building, are paid for in `board_confidence`. Computer clubs do neither.
+- **Not a chore.** A weekly job must be one that `Delegation` can hand to the assistant, who does it safely every week. The front page
+  asks for at most one thing to set up at a time.
 - **The next team.** `ui/career_hub/opposition_panel` shows who is played next, from `Scouting`, `Mail` and `SquadRules.line_ratings()`.
   Another person's line-up and tactics are never shown.
 - **Looking back.** `CareerHistory` keeps each manager's seasons, records and longest servants, by name, and

@@ -69,6 +69,7 @@ static func finish_week(career: Career) -> void:
 		Managers.each_in_turn(career, func() -> void:
 			ManManagement.new_week(career)
 			Press.new_week(career)
+			Delegation.new_week(career)
 			Mail.new_week(career))
 
 
