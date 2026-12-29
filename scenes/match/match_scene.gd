@@ -1642,8 +1642,12 @@ func _begin_high_ball() -> void:
 	_contest_pressed.clear()
 	if _high_ball == null:
 		return
+	var is_short := _kickout_pending and not KickoutRules.is_mark(_ball.last_touch_team, _high_ball.spot)
 	for t in _all_players():
-		(t as AIPlayer).high_ball_spot = _high_ball.spot
+		var ai := t as AIPlayer
+		ai.high_ball_spot = _high_ball.spot
+		ai.goes_up = HighBall.goes_up(ai.global_position.distance_to(_high_ball.spot),
+				AIPlayer.CHASE_SPEED * ai._pace_mult(), _high_ball.time_left, is_short)
 	for team in [0, 1]:
 		_send_human_to_high_ball(team)
 
@@ -1716,6 +1720,8 @@ func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
 		var ai := players[i] as AIPlayer
 		if ai != winner and contest.has_pressed(i) and contest.is_contested(ai.team, positions):
 			ai.fumble(HighBall.FUMBLE_TIME)
+			if outcome == HighBall.Outcome.CATCH and ai.team != winner.team and contest.in_reach(positions[i]):
+				ai.apply_stun(HighBall.BEATEN_TIME)   # so a clean catch wins some space
 	match outcome:
 		HighBall.Outcome.CATCH:
 			winner.stats.catches += 1

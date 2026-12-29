@@ -25,6 +25,8 @@ func _run() -> void:
 	await _check_spam()
 	await _check_handover()
 	await _check_switching()
+	await _check_contesting()
+	await _check_own_kickout()
 	await _check_view()
 	_check_mark_rule()
 	await _check_mark()
@@ -217,6 +219,49 @@ func _check_switching() -> void:
 	await _frames(2)
 	_seat._pressed["switch_player"] = false
 	_check("…but not off the player under it", _seat.controlled == under)
+
+
+## An AI goes up for a ball kicked to an opponent nearer to it if there is time, and otherwise holds off.
+func _check_contesting() -> void:
+	_check("no time to get there, no contest", not HighBall.goes_up(150.0, 180.0, 1.0, false)
+			and HighBall.goes_up(150.0, 180.0, 1.4, false))
+	_check("a short kickout to a free player is left alone", not HighBall.goes_up(50.0, 180.0, 1.4, true))
+	var mate: AIPlayer = _match._team_a[9]
+	var foe: AIPlayer = _match._team_b[4]
+	for near: bool in [true, false]:
+		await _kick(KICK_FROM, _match._team_a[7], func() -> void:
+			mate.global_position = SPOT
+			foe.global_position = SPOT + Vector2(90.0 if near else 330.0, 0.0), mate)
+		while _match._ball.ball_state != Ball.State.FLYING or _match._high_ball == null:
+			await physics_frame
+		var contest: HighBall = _match._high_ball
+		contest._ai_offsets.fill(-0.05 if near else 9.0)
+		var gap := INF
+		while _match._high_ball == contest:
+			gap = foe.global_position.distance_to(contest.spot)
+			_seat._pressed["tackle"] = near and contest.time_until(9, mate.global_position) <= 0.0
+			await physics_frame
+		_seat._pressed["tackle"] = false
+		if near:
+			_check("a defender close by goes up for it", gap <= HighBall.REACH)
+			_check("a clean catch leaves them behind", mate.is_carrying and foe._stun_timer > 0.0)
+		else:
+			_check("one too far away holds off", gap > HighBall.CONTEST_RANGE)
+
+
+## Both teams can time a catch under a kickout dropping outside the arc, before it has left the arc.
+func _check_own_kickout() -> void:
+	await _kick(Vector2(-600.0, 0.0), _match._team_a[7])
+	var ball: Ball = _match._ball
+	var mate: AIPlayer = _match._team_a[9]
+	ball.kickout_team = 0
+	mate.high_ball_spot = Vector2(-300.0, 0.0)
+	_check("your own kickout can be gone for if it drops outside the arc", mate.can_pick_up())
+	mate.high_ball_spot = Vector2(-800.0, 0.0)
+	_check("…and not if it drops inside", not mate.can_pick_up())
+	mate.high_ball_spot = Vector2.INF
+	_check("…nor off the ground", not mate.can_pick_up())
+	ball.kickout_team = -1
 
 
 ## Where a kickout to the wing lands is on screen well before the ball gets there.

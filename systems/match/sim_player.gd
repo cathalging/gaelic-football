@@ -44,6 +44,7 @@ var kick_time := 0.0
 
 var stun_timer := 0.0
 var fumble_time := 0.0       # >0 after losing a contest for a high ball: can't gather it
+var goes_up := false         # mirrors AIPlayer.goes_up
 var block_time := 0.0        # mirrors AIPlayer.block_time
 var down_time := 0.0         # >0 while a keeper is on the ground after a dive
 var shot_seen := 0.0         # keeper: seconds the current shot on target has been in flight

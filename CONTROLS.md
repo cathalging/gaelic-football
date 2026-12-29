@@ -191,6 +191,8 @@ a second, long enough to wait for it, but the nearer to the moment the rings mee
 - If both of you time it well, the better timing wins, helped by being **on the spot**, **in front** of
   your opponent, **taller** and with a **better jump**. There is no luck in it.
 - If nobody presses well enough, the better placed player gets it.
+- **Expect company.** Defenders go up for a long pass whenever they can get there, even if your player is nearer. A short
+  kickout to a free player is the safe one. Catch it cleanly and whoever went up against you takes half a second to turn.
 - You get **one press** per ball, so tapping or holding the button doesn't work.
 - With no opponent near, there is nothing to time: just be there.
 - If you can't get to the ball, you are given the teammate who can, and they run onto it until
