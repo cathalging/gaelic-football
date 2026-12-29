@@ -67,10 +67,9 @@ func _action_text(button: Button) -> String:
 
 
 ## `can_kick_off` = the match can be played now, which in a shared career the last person in it does.
-## `can_practise` = the training ground can be opened from here.
 ## `can_hand_over` = somebody else at this computer still has something to do.
 func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
-		can_hand_over: bool = false, can_practise: bool = false) -> void:
+		can_hand_over: bool = false) -> void:
 	var club := SeriesRules.team_of(career)
 	var is_over := PlayerLife.is_over(career)
 	var must_choose := PlayerDeals.must_choose(career)
@@ -102,7 +101,7 @@ func show_career(career: Career, fixture: FixtureData, can_kick_off: bool,
 	%Simulate.visible = can_go_on and not between_seasons
 	%Simulate.text = "Finish my week" if is_shared and not can_kick_off \
 			else "Simulate" if fixture != null else "Next week"
-	%Practise.visible = can_go_on and can_practise \
+	%Practise.visible = can_go_on \
 			and (PlayerSession.can_train(career) or PlayerSession.has_trained(career))
 	%Practise.disabled = PlayerSession.has_trained(career)
 	%Practise.text = "Trained: %d of %d" % [career.player_life.session_score, PlayerSession.TRIES] \

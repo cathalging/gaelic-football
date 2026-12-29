@@ -537,7 +537,7 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   question is one of those too: `Press` and its interviews are for managers.
 - **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
 - **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
-  tries and leaves `TrainingProgress` alone. Not offered while a career is shared between computers.
+  tries and leaves `TrainingProgress` alone. In a shared career it is only for those who haven't finished their week.
 - **Trust.** `PlayerData.trust` is what the manager thinks of a player, 50 for everyone else. It is worth up to
   `SquadRules.TRUST_WORTH` when picking the team and when an assistant makes substitutions.
 - **Decisions** are `PlayerDecisions` kinds, sent with `CareerManager.decide_as_player()`. `DecisionRules`
