@@ -309,9 +309,10 @@ func _managed_side() -> int:
 	return 0 if _playing.home == SeriesRules.team_of(active_career) else 1
 
 
-## Go to the training ground for this week's session in a Player Career.
+## Go to the training ground for this week's session in a Player Career. While they are there they haven't
+## finished their week, so in a shared career it can't end, and no match can start with them in it.
 func start_session() -> void:
-	if PlayerSession.can_train(active_career):
+	if PlayerSession.can_train(active_career) and not active_career.managers[active_career.seat].is_ready:
 		pause_background()
 		GameManager.open_session(PlayerSession.drill(active_career), active_career.controlled_player,
 				active_career.managed_club)
