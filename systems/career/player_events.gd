@@ -165,11 +165,11 @@ static func after_week(career: Career, stats: PlayerMatchStats) -> void:
 			career.current_round + 1) != null
 	var possible: Array[Array] = EVENTS.filter(func(row: Array) -> bool:
 		return row[0] not in lately and (has_match or row[0] not in BEFORE_A_MATCH) \
-				and _can_happen(career, row[1], stats))
+				and can_happen(career, row[1], stats))
 	if possible.is_empty():
 		return
 	var row: Array = possible[rng.randi_range(0, possible.size() - 1)]
-	var them := _who(career, WHO.get(row[0], "friend"), rng)
+	var them := who(career, WHO.get(row[0], "friend"), rng)
 	var friend := them.display_name if them != null else "One of the coaches"
 	var choices: Array[String] = []
 	for option: Array in row[4]:
@@ -177,7 +177,7 @@ static func after_week(career: Career, stats: PlayerMatchStats) -> void:
 	var m := Inbox.ask(career, Inbox.LIFE, _named(row[2], friend), _named(row[3], friend), choices, 1)
 	m.event = row[0]
 	m.player_id = career.controlled_player.id
-	_sign(career, m, FROM.get(row[0], ""), them, rng)
+	sign_from(career, m, FROM.get(row[0], ""), them, rng)
 
 
 ## Carry out an answer. Returns false, having changed nothing, if the event isn't known.
@@ -185,11 +185,17 @@ static func answer(career: Career, m: InboxMessage, choice: int) -> bool:
 	for row in EVENTS:
 		if row[0] == m.event and choice < row[4].size():
 			var option: Array = row[4][choice]
-			for change: Change in option[1]:
-				_change(career, change, option[1][change])
+			apply(career, option[1])
 			m.text += "\n\n%s\n\n%s" % [option[2], effects_text(option[1])]
 			return true
 	return false
+
+
+## Change what an answer changes, and what kind of person it makes them.
+static func apply(career: Career, changes: Dictionary) -> void:
+	for change: Change in changes:
+		_change(career, change, changes[change])
+	Persona.count(career.player_life, changes)
 
 
 ## "Morale up, energy well down".
@@ -217,19 +223,21 @@ static func _change(career: Career, change: Change, amount: float) -> void:
 		Change.ENERGY:    p.condition = clampi(p.condition + by, 1, 100)
 		Change.MONEY:     life.savings = maxi(life.savings + roundi(p.wage * amount), 0)
 		Change.POTENTIAL: p.potential = mini(p.potential + by, 96)
-		Change.FRIENDSHIP: life.friendship = clampi(life.friendship + by, 0, 100)
+		Change.FRIENDSHIP: life.friendship = clampi(life.friendship + (roundi(amount * Persona.FRIENDSHIP) \
+				if by > 0 and Persona.of(life) == Persona.Kind.HEART else by), 0, 100)
 		Change.SQUAD:
 			for other in career.managed_club.squad:
 				if other != p:
 					other.morale = clampi(other.morale + by, 0, 100)
 		Change.INJURY:
-			p.injury = "a sore knee"
+			p.injury = "a sore knee" if by == 1 else "an ankle operation"
 			p.injury_weeks = maxi(p.injury_weeks, by)
 			SquadRules.pick_best(career.managed_club)
 			SeriesRules.replace_injured(career)
 
 
-static func _can_happen(career: Career, when: String, stats: PlayerMatchStats) -> bool:
+## Whether something with a condition from the lists could happen to them this week.
+static func can_happen(career: Career, when: String, stats: PlayerMatchStats) -> bool:
 	var p := career.controlled_player
 	var life := career.player_life
 	if p.injury_weeks > 0:
@@ -244,6 +252,10 @@ static func _can_happen(career: Career, when: String, stats: PlayerMatchStats) -
 		"liked":      return life.fame >= 30 and p.trust >= 50
 		"early":      return career.player_life.records.is_empty()
 		"wanted":     return p.trust >= 65 and life.fame >= 20
+		"veteran":    # with enough of their last season left
+			return career.current_round <= LeagueRules.last_round(career) - 15 \
+					and career.managed_club.squad.any(func(o: PlayerData) -> bool: return o != p and o.age >= PlayerGrowth.RETIRES_AT - 1)
+		"settled":    return p.age >= 21 and p.trust >= 50
 		"rich":       return life.savings >= p.wage * 8
 		"young":      return p.age <= 22
 		"old":        return p.age >= 30
@@ -265,20 +277,21 @@ static func _lost(career: Career) -> bool:
 	return lead < 0 if f.home == team else lead > 0
 
 
-## Who it is about: the friend, the rival, or an older player who can teach them something.
-static func _who(career: Career, which: String, rng: RandomNumberGenerator) -> PlayerData:
+## Who it is about: the friend, the rival, an older player who can teach them something, or a
+## veteran in their last season.
+static func who(career: Career, which: String, rng: RandomNumberGenerator) -> PlayerData:
 	var them := PlayerCircle.friend(career) if which == "friend" else PlayerCircle.rival(career)
-	if which != "older" and them != null:
+	if which not in ["older", "veteran"] and them != null:
 		return them
 	var me := career.controlled_player
-	var others := career.managed_club.squad.filter(func(p: PlayerData) -> bool:
-		return p != me and (which != "older" or p.age >= 29))
+	var least: int = {"older": 29, "veteran": PlayerGrowth.RETIRES_AT - 1}.get(which, 0)
+	var others := career.managed_club.squad.filter(func(p: PlayerData) -> bool: return p != me and p.age >= least)
 	if others.is_empty():
 		return null
 	return others[rng.randi_range(0, others.size() - 1)]
 
 
-static func _sign(career: Career, m: InboxMessage, from: String, them: PlayerData,
+static func sign_from(career: Career, m: InboxMessage, from: String, them: PlayerData,
 		rng: RandomNumberGenerator) -> void:
 	match from:
 		"":

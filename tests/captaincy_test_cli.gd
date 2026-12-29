@@ -127,7 +127,7 @@ func _check_captain() -> void:
 	SquadRules.pick_best(club)
 	_check("it lifts the squad", SquadLife.morale_settles(career, club) > settled)
 	var captains := PlayerEvents.EVENTS.filter(func(row: Array) -> bool: return row[1] == "captain")
-	_check("things happen to captains", captains.size() >= 3 and PlayerEvents._can_happen(career, "captain", null))
+	_check("things happen to captains", captains.size() >= 3 and PlayerEvents.can_happen(career, "captain", null))
 	var spirit := club.squad.reduce(func(sum: int, p: PlayerData) -> int: return sum + p.morale, 0) as int
 	PlayerEvents._change(career, PlayerEvents.Change.SQUAD, 5)
 	_check("that reach everybody", club.squad.reduce(func(sum: int, p: PlayerData) -> int: return sum + p.morale, 0) > spirit)

@@ -82,7 +82,7 @@ static func start_next_season(career: Career) -> void:
 			JobRules.judge_season(career, reputations[career.seat]))
 	var next := LeagueRules.next_divisions(career)
 	if not is_managed:
-		Managers.each_playing(career, PlayerLife.retire_if_over.bind(career))
+		Managers.each_in_turn(career, PlayerLife.retire_if_over.bind(career))
 	career.season += 1
 	career.current_round = 1
 	career.current_day = 0

@@ -43,6 +43,16 @@ class_name PlayerLifeData
 @export var wants_move: bool = false
 ## The province of Ireland they would play for, if they are Irish (see SeriesRules).
 @export var province: String = ""
+## The longer story going on (see StoryLines), "" for none: the step it is at, the weeks until that comes, and
+## who it is about. And those that have been told.
+@export var story: String = ""
+@export var story_step: int = 0
+@export var story_wait: int = 0
+@export var story_about: int = 0
+@export var stories_told: Array[String] = []
+## What their answers say of them, by Persona.Kind, in hundredths, and which of those they are known as.
+@export var persona: Array[int] = []
+@export var known_as: int = 0
 ## The season they were last asked to be captain, or lost it (see Captaincy).
 @export var captain_asked: int = 0
 ## They have finished playing.

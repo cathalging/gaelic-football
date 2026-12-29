@@ -564,6 +564,13 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   sacked or leave only at clubs people play for. `Captaincy` is being asked to be captain and losing it; what a captain does is
   `DressingRoom`'s, and one on the pitch can give the half-time talk from the match menu (`match_scene.captains_team_at()`). Check with
   `godot --headless --fixed-fps 60 --path . -s tests/captaincy_test_cli.gd`.
+- **Longer stories.** `StoryLines.STORIES` is data, like `PlayerEvents.EVENTS`, but each answer leads to a later step or an end. One goes on at a
+  time, each once a career, and a week with a step in it has no other event. `Persona` is the kind of person their answers make them,
+  counted in `PlayerEvents.apply()`, so carry out any new kind of answer through that. Check with
+  `godot --headless --path . -s tests/story_lines_test_cli.gd`, which takes every answer of every story.
+- **After playing.** `SecondCareer` turns the Player Career of somebody on their own who has retired into a Manager Career in the same
+  world, a season on, saved in a file of its own. Whatever a Manager Career comes to need from its first day has to be set there too. Check
+  with `godot --headless --fixed-fps 60 --path . -s tests/second_career_test_cli.gd`.
 - **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
 - **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
   tries and leaves `TrainingProgress` alone. In a shared career it is only for those who haven't finished their week.

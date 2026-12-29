@@ -340,8 +340,9 @@ static func _arrive(career: Career, club: ClubData) -> void:
 	PlayerCircle.catch_up(career)
 	career.player_life.talk_wait = 0
 	PlayerStory.remember(career, "Joined %s" % club.club_name, LeagueRules.league_of(career, club).league_name + ".")
+	StoryLines.change_club(career.player_life)
 	for m in career.inbox:   # matters for the old club
-		if Inbox.can_answer(m) and m.kind != Inbox.AMBITION:
+		if Inbox.can_answer(m) and m.kind != Inbox.AMBITION and not (m.kind == Inbox.STORY and m.event == career.player_life.story):
 			m.weeks_left = 0
 
 

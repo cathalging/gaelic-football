@@ -83,7 +83,9 @@ static func is_everyone_over(career: Career) -> bool:
 static func retire_if_over(career: Career) -> void:
 	if is_over(career):
 		career.player_life.has_retired = true
-		SquadRules.remove(TransferRules.club_of(career, career.controlled_player.id), career.controlled_player)
+		var club := TransferRules.club_of(career, career.controlled_player.id)
+		if club != null:   # or they left it in an earlier season
+			SquadRules.remove(club, career.controlled_player)
 
 
 ## FOCUS_NAMES in the words for a position.
@@ -103,7 +105,8 @@ static func helpers_cost(life: PlayerLifeData) -> int:
 
 ## What sponsors pay each week.
 static func sponsorship(life: PlayerLifeData) -> int:
-	return PlayerMarket.rounded(life.fame * life.fame * 0.6) if life.fame >= 15 else 0
+	return PlayerMarket.rounded(life.fame * life.fame * 0.6 * (Persona.SPONSORS if Persona.of(life) == Persona.Kind.SHOWMAN \
+			else 1.0)) if life.fame >= 15 else 0
 
 
 ## World Series matches played, over the whole career.
@@ -254,7 +257,9 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	PlayerBelongings.after_week(career)
 	_tell_of_trademarks(career)
 	_pay(career, 1)
-	PlayerEvents.after_week(career, stats)
+	Persona.after_week(career, _rng(career, "persona"))
+	if not StoryLines.after_week(career, stats):
+		PlayerEvents.after_week(career, stats)
 	PlayerDeals.after_week(career)
 	Captaincy.after_week(career)
 	if career.current_round == LeagueRules.last_round(career):
@@ -267,7 +272,8 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 	var life := career.player_life
 	var trust_before := p.trust
 	var target := MatchTargets.judge(career, stats, _rng(career, "target"))
-	var trust := (ClubManagers.settles_at(career) - p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort] \
+	var trust := (ClubManagers.settles_at(career) + (Persona.EXTRA_TRUST if Persona.of(life) == Persona.Kind.PROFESSIONAL else 0) \
+			- p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort] \
 			+ ClubManagers.extra_for_week(career)
 	var fame := -life.fame * _FAME_FADES * PlayerBelongings.fame_fades(life)
 	if stats != null:

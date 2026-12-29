@@ -128,6 +128,20 @@ func new_player_career(club_name: String, career_seed: int, form: PlayerForm) ->
 	career_started.emit()
 
 
+## The person's own player has retired, and now manages a club in the same world, in a save file of its own.
+## The Player Career is kept as it was.
+func go_into_management(club_id: int) -> void:
+	save_career()
+	var career := CareerStore.from_text(CareerStore.to_text(active_career))
+	if not SecondCareer.begin(career, club_id):
+		return
+	pause_background()
+	save_path = _free_path()
+	_set_career(career)
+	save_career()
+	career_started.emit()
+
+
 ## Start a championship on its own with a county, in place of the last one.
 func new_championship(county: String, career_seed: int) -> void:
 	pause_background()   # the open career goes in its own file
