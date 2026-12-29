@@ -103,13 +103,15 @@ func run(home: ClubData, away: ClubData, seed: int = 0,
 
 
 ## Set up a match to be advanced with step(). Lets a caller spread a match over several
-## frames; the result is identical to run() however the ticks are sliced.
+## frames; the result is identical to run() however the ticks are sliced. `reacting` says which teams
+## (home, away) change with the score near the end: the ones the computer runs (see LateGame).
 func begin(home: ClubData, away: ClubData, seed: int = 0,
-		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW) -> void:
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, reacting: Array[bool] = [false, false]) -> void:
 	_ending = ending
 	_st = MatchState.create(home, away, seed)
 	_recorder = MatchRecorder.new()
 	for squad in _st.squads:
+		squad.reacts = reacting[squad.team]
 		squad.line_out(_recorder)
 		for p in _st.roster(squad.team):
 			p.stats = squad.stats[p.jersey - 1]
@@ -161,10 +163,14 @@ func run_of(p: SimPlayer) -> int:
 ## Change how a team plays from here on.
 func change_tactics(team: int, tactics: TacticsData) -> void:
 	_st.squads[team].tactics = tactics
+	_use_tactics(team)
+
+
+func _use_tactics(team: int) -> void:
 	if team == 0:
-		_st.tactics_a = tactics
+		_st.tactics_a = _st.squads[0].tactics_now()
 	else:
-		_st.tactics_b = tactics
+		_st.tactics_b = _st.squads[1].tactics_now()
 	_st.take_up_tactics()
 
 
@@ -271,6 +277,10 @@ func _on_half_over() -> void:
 
 ## The ball is dead: each team makes its changes.
 func _make_changes() -> void:
+	var lead := _st.home_goals * 3 + _st.home_points - _st.away_goals * 3 - _st.away_points
+	for squad in _st.squads:
+		if squad.read_score(lead if squad.team == 0 else -lead, _recorder.minute):
+			_use_tactics(squad.team)
 	for squad in _st.squads:
 		for place in squad.make_changes(_recorder):
 			var p := _st.roster(squad.team)[place]
@@ -530,11 +540,15 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		return
 
 	if dist_goal < AIPlayer.SHOOT_RANGE:
-		p.shoots_through = AIBrain.shoots_through(_st.rng.randf())
+		p.shoots_through = AIBrain.shoots_through(_st.rng.randf(), _tactics(p).goal_appetite)
 		_begin_shot(p, p.shoots_through or _goal_lane_clear(p))
 		return
 	if dist_goal < AIBrain.easy_point_range(_tactics(p)) and not _goal_lane_clear(p):
 		_begin_shot(p, false)
+		return
+
+	if LateGame.is_keeping(_tactics(p), _possession_age, dist_goal):
+		_keep_ball(p, dt)
 		return
 
 	if _goes_for_two(p):
@@ -568,6 +582,27 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if pressured:
 		_maybe_dash(p, steer)
 	_move_dir(p, steer, _carry_speed(p), dt)
+
+
+## Mirrors AIPlayer._keep_ball.
+func _keep_ball(p: SimPlayer, dt: float) -> void:
+	if _nearest_enemy_distance(p) < _tactics(p).press_trigger_distance * LateGame.KEEP_WARY and p.pass_cd <= 0.0:
+		var best: SimPlayer = null
+		var best_score := -INF
+		for t in _st.teammates_of(p):
+			if t == p or t.is_keeper:
+				continue
+			var score := LateGame.keep_pass_score(_pass_spot(p, t), p.pos, p.attack_dir, _st.enemy_positions(p))
+			if score > best_score:
+				best_score = score
+				best = t
+		if best == null:
+			best = _hurried_pass_target(p)
+		if best != null:
+			_begin_pass(p, best)
+			return
+	if not _solo(p):
+		_move_dir(p, _carry_steer_dir(p), _carry_speed(p) * LateGame.KEEP_PACE, dt)
 
 
 ## Mirrors AIPlayer._goes_for_two.

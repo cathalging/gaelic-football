@@ -261,6 +261,8 @@ func _ready() -> void:
 	_difficulty = Difficulty.of(cfg.difficulty)
 	_squads = [MatchSquad.of(_home_club, 0, _resolve_squad(_home_club, 0)),
 			MatchSquad.of(_away_club, 1, _resolve_squad(_away_club, 1))]
+	for squad in _squads:
+		squad.reacts = cfg.is_run_by_computer(squad.team)
 	if _managed_team != -1 and _watched:
 		_squads[_managed_team].has_assistant = false
 		if _both_managed:
@@ -450,7 +452,7 @@ func _show_managed_team() -> void:
 				_club_of(_managed_team).club_name if _both_managed else "")
 		if not _both_managed:
 			%MatchMenu.show_opponent(_club_of(1 - _managed_team).club_name,
-					_squads[1 - _managed_team].tactics)
+					_squads[1 - _managed_team].tactics_now())
 
 
 ## The other manager has a turn at the menu.
@@ -775,20 +777,29 @@ func give_order(team: int, kind: String, numbers: Array[int]) -> void:
 	if not squad.order(d, _recorder.minute):
 		return
 	_recorder.report.orders.append(d)
-	if team == 0:
-		_tactics_a = _difficulty.adjusted(squad.tactics)
-	else:
-		_tactics_b = _difficulty.adjusted(squad.tactics)
-	for t in _all_players():
-		(t as AIPlayer).tactics = _tactics_a if (t as AIPlayer).team == 0 else _tactics_b
-	_take_up_tactics()
+	_use_tactics(team)
 	if _play_state == Play.SET_PIECE:
 		_make_changes()
 		_report()   # gives the new players a rating
 
 
+## Play from here on as the team's tactics now are.
+func _use_tactics(team: int) -> void:
+	var squad := _squads[team]
+	var now := squad.tactics_now(_difficulty.adjusted(squad.tactics))
+	if team == 0:
+		_tactics_a = now
+	else:
+		_tactics_b = now
+	for t in _all_players():
+		(t as AIPlayer).tactics = _tactics_a if (t as AIPlayer).team == 0 else _tactics_b
+	_take_up_tactics()
+
+
 ## The ball is dead: each team makes its changes.
 func _make_changes() -> void:
+	var lead := _home_goals * 3 + _home_points - _away_goals * 3 - _away_points
+	var all_news: PackedStringArray = []
 	for squad in _squads:
 		var roster: Array = _team_a if squad.team == 0 else _team_b
 		var seen := _recorder.report.events.size()
@@ -797,11 +808,17 @@ func _make_changes() -> void:
 			(roster[place] as AIPlayer).become(p, squad.stats[place], squad.shirt_of(p))
 			(roster[place] as AIPlayer).ability = squad.ability(place, _recorder.minute)
 		var news: PackedStringArray = []
+		if squad.read_score(lead if squad.team == 0 else -lead, _recorder.minute):
+			_use_tactics(squad.team)
+			if squad.stance != LateGame.Stance.USUAL:
+				news.append(LateGame.words(squad.stance))
 		for event in _recorder.report.events.slice(seen):
 			news.append("%s on for %s" % [event.player_name.get_slice(" ", 1),
 					event.other_name.get_slice(" ", 1)])
 		if not news.is_empty():
-			_hud.show_event("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)], 3.5)
+			all_news.append("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)])
+	if not all_news.is_empty():
+		_hud.show_event("\n".join(all_news), 3.5)
 	_know_styles()
 	if _live != null:
 		_live.tell_line_up()

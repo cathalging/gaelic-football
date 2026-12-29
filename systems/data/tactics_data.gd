@@ -74,6 +74,13 @@ class_name TacticsData
 ## How often they work one-twos and send a team-mate on a run for a long ball (see LinkPlay).
 ## 1 is the usual, 0 never.
 @export_range(0.0, 2.0, 0.05) var link_play: float = 1.0
+## Seconds of each possession spent keeping the ball before attacking. Only LateGame sets this and the
+## next two, for a team that is ahead or behind near the end.
+@export var hold_ball: float = 0.0
+## How much readier than usual they are to go for two points.
+@export var two_appetite: float = 1.0
+## 0 is the usual; at 1 they pass up every simple point to go for goal.
+@export_range(0.0, 1.0, 0.05) var goal_appetite: float = 0.0
 
 # ── Tackling and tracking back ────────────────────────────────────────────────
 ## How hard they go into tackles: multiplies the odds of winning the ball and raises

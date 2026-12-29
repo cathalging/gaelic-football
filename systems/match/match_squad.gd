@@ -48,6 +48,9 @@ var waiting: Array[ManagerDecision] = []
 var orders: Array[ManagerDecision] = []
 ## An assistant makes the substitutions, for AI teams and for a manager who leaves it to them.
 var has_assistant := true
+## The computer runs the team, so it changes with the score near the end (see LateGame).
+var reacts := false
+var stance := LateGame.Stance.USUAL
 ## Named tactics the manager can switch to.
 var saved_tactics: Array[TacticsData] = []
 
@@ -117,7 +120,7 @@ func order(d: ManagerDecision, minute: int) -> bool:
 		return false
 	d.minute = minute
 	orders.append(d)
-	_efforts.append(Vector2(minute, effort(tactics)))
+	_efforts.append(Vector2(minute, effort(tactics_now())))
 	return true
 
 
@@ -155,6 +158,26 @@ func _take(d: ManagerDecision) -> bool:
 			waiting.remove_at(d.numbers[0])
 			return true
 	return false
+
+
+## The ball is dead with the team `margin` points ahead. Returns true if that changes how it plays:
+## then take up tactics_now().
+func read_score(margin: int, minute: int) -> bool:
+	var now := LateGame.stance(margin, LateGame.minutes_left(minute)) if reacts else LateGame.Stance.USUAL
+	if now == stance:
+		return false
+	stance = now
+	_efforts.append(Vector2(minute, effort(tactics_now())))
+	return true
+
+
+## The tactics as the score has changed them. At a difficulty level, pass what Difficulty made of them.
+func tactics_now(from: TacticsData = tactics) -> TacticsData:
+	if stance == LateGame.Stance.USUAL:
+		return from
+	var out := from.duplicate() as TacticsData
+	LateGame.apply(out, stance)
+	return out
 
 
 ## The ball is dead: make the changes that are waiting. Returns the places that have somebody

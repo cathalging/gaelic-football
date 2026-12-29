@@ -78,6 +78,15 @@ func is_watched() -> bool:
 	return slots.is_empty() and managed_team != -1
 
 
+## True if no person decides how a team plays. That goes for a Player Career's own club too, as they are
+## one of its players.
+func is_run_by_computer(team: int) -> bool:
+	if not manager_peers.is_empty():
+		return manager_peers[team] == -1
+	return not both_managed and managed_team != team \
+			and not slots.any(func(s: MatchPlayerSlot) -> bool: return s.team == team and s.player_id == 0)
+
+
 ## Human seats on a given team, in seat order.
 func slots_for_team(team: int) -> Array[MatchPlayerSlot]:
 	var out: Array[MatchPlayerSlot] = []

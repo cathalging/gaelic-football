@@ -214,8 +214,8 @@ static func goal_lane_clear(pos: Vector2, aim: Vector2, outfield_enemy_positions
 ## True if a shooter close to goal goes for it even with somebody in the way, rather than tapping
 ## over a point. `roll` is 0 to 1, made once as they draw back, so that they don't change their
 ## mind. It is what makes getting in front of a shot worth it: a low ball is the easiest to block.
-static func shoots_through(roll: float) -> bool:
-	return roll < BRAVE_SHOT_CHANCE
+static func shoots_through(roll: float, goal_appetite: float = 0.0) -> bool:
+	return roll < lerpf(BRAVE_SHOT_CHANCE, 1.0, goal_appetite)
 
 
 ## Goalside marking spot — stand between the marked man (`mark_target_pos`) and our
@@ -390,13 +390,13 @@ static func is_kickout_option(candidate: Vector2, from: Vector2, enemy_positions
 
 ## How far from goal a carrier taps over a simple point, unless the way to goal is open.
 static func easy_point_range(tactics: TacticsData) -> float:
-	return AIPlayer.EASY_POINT_RANGE * tactics.shot_range
+	return AIPlayer.EASY_POINT_RANGE * tactics.shot_range * (1.0 - tactics.goal_appetite)
 
 
 ## How far from goal a carrier under pressure with no pass on takes a point. A team told to
 ## work the ball closer won't shoot from right out here.
 static func hurried_point_range(tactics: TacticsData) -> float:
-	return AIPlayer.POINT_RANGE * minf(tactics.shot_range, 1.0)
+	return AIPlayer.POINT_RANGE * minf(tactics.shot_range, 1.0) * (1.0 - tactics.goal_appetite)
 
 
 ## Power for an AI's point attempt from `dist_goal`: more from further out, never past the green.

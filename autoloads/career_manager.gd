@@ -359,7 +359,8 @@ func simulate_round() -> void:
 	Managers.each_in_turn(active_career, func() -> void: fixtures.append(managed_fixture()))
 	for fixture in fixtures:
 		if fixture != null and not fixture.played:
-			_simulator.add(fixture)
+			_simulator.add(fixture, [not Managers.is_run_by_a_person(active_career, fixture.home),
+					not Managers.is_run_by_a_person(active_career, fixture.away)] as Array[bool])
 	_close_round()
 
 

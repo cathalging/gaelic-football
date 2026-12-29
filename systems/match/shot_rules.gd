@@ -129,7 +129,8 @@ static func two_chance(pos: Vector2, goal_centre: Vector2, opponent: float, accu
 		tactics: TacticsData) -> float:
 	var stray := _straight(goal_centre - pos, opponent, false) * accuracy
 	var worth := 2.0 * chance(pos, goal_centre, stray)
-	return clampf((worth - TWO_WORTH_FROM) * TWO_EAGERNESS, 0.0, 1.0) * pow(tactics.shot_range, TWO_INSTRUCTION)
+	return clampf((worth - TWO_WORTH_FROM) * TWO_EAGERNESS, 0.0, 1.0) * pow(tactics.shot_range, TWO_INSTRUCTION) \
+			* tactics.two_appetite
 
 
 ## True if a set piece at `pos` is one for a place-kicker: a 45, or a free out where it is worth two and

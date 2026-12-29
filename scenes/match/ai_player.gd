@@ -1266,12 +1266,16 @@ func _run_with_ball(delta: float) -> void:
 	# In close — go for goal if there's a clear lane to the corner, otherwise take the point
 	# on (it clears the bar and can't be charged down), or now and then go low all the same.
 	if dist_goal < SHOOT_RANGE:
-		_ai_shoots_through = AIBrain.shoots_through(_shot_rng.randf())
+		_ai_shoots_through = AIBrain.shoots_through(_shot_rng.randf(), _tactics().goal_appetite)
 		_begin_ai_shot(_ai_shoots_through or _goal_lane_clear())
 		return
 	# A little further out, tap the point over unless the way to goal is open.
 	if dist_goal < AIBrain.easy_point_range(_tactics()) and not _goal_lane_clear():
 		_begin_ai_shot(false)
+		return
+
+	if LateGame.is_keeping(_tactics(), possession_age, dist_goal):
+		_keep_ball(delta)
 		return
 
 	if _goes_for_two():
@@ -1313,6 +1317,32 @@ func _run_with_ball(delta: float) -> void:
 	if pressured and not _nearest_enemy_node().is_human_controlled:
 		_maybe_dash(steer)   # against a person they keep it to break the tackle
 	_move_dir(steer, _carry_speed(), delta)
+
+
+## Ahead near the end: take it slowly, and give the ball to somebody free when an opponent comes.
+func _keep_ball(delta: float) -> void:
+	if _nearest_enemy_distance() < _tactics().press_trigger_distance * LateGame.KEEP_WARY and _pass_cd <= 0.0:
+		var best: AIPlayer = null
+		var best_score := -INF
+		var enemy_pos := _enemy_positions()
+		for t in teammates:
+			var tm := t as AIPlayer
+			if tm == self or tm.is_keeper or (tm.is_human_controlled and not tm.is_own_player):
+				continue
+			var score := LateGame.keep_pass_score(_pass_spot(tm), global_position, _attack_dir, enemy_pos,
+					PassCut.EXPECTED_READ * difficulty.pass_reading)
+			if tm.is_own_player and tm.calling > 0.0 and score > -INF:
+				score += CALLED_FOR
+			if score > best_score:
+				best_score = score
+				best = tm
+		if best == null:
+			best = _hurried_pass_target()
+		if best != null:
+			_begin_ai_pass(best)
+			return
+	if not _ai_solo():
+		_move_dir(_carry_steer_dir(), _carry_speed() * LateGame.KEEP_PACE, delta)
 
 
 ## Whether to have a go for two points from here. They make up their mind once in each run with the ball.
