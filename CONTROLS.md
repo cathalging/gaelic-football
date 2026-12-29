@@ -5,7 +5,8 @@
 - **First Match**, on the main menu, is a match on Easy that stops the first time each control is of use, says how it
   works, and carries on when you press it.
 - **Along the bottom of a match** is a line with what you can press at that moment, for the device you are
-  using. Turn it off with **Control reminders** in Settings. It isn't shown when several people share a computer.
+  using. Each reminder goes once you have done it a few times; **Show them all again**, under
+  Controls in the match menu, brings them back. **Control reminders** in Settings turns the line off, or keeps all of it. It isn't shown when several people share a computer.
 - **Esc / Start** in a match, then **Controls**, lists every control.
 
 ## Match
@@ -53,7 +54,7 @@ Hold `shoot` or `goal` within 50 m of the end line and:
 - Your player keeps running the way they were going, at three quarters of their speed.
 - **Stick or D-pad:** up and down now slide your aim along the goal line. It starts from where you were
   facing. A mouse aims at the cursor, as ever.
-- The camera pulls back, and play slows to 0.7 of its speed for up to 1.2 seconds. That is for everybody, and
+- The camera pulls back enough to show the goal, and play slows to 0.7 of its speed for up to 1.2 seconds. That is for everybody, and
   it happens too when a computer player lines one up close to you.
 - Defenders get their tackle ready 2.1 times as fast. **Dash** to pull out of the shot (or out of a kick pass).
 

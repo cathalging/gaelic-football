@@ -61,7 +61,7 @@ func _start_one(career: Career) -> void:
 	var scene := current_scene
 	_check("Ann and Ben each have their player", scene._slots.size() == 2 and _own(scene, 0) == career.managers[0].player
 			and _own(scene, 1) == career.managers[1].player and scene._slots[1].is_away and not scene._slots[0].is_away)
-	_check("the camera is close to hers", is_equal_approx(scene._camera.zoom.x, scene.OWN_PLAYER_ZOOM) and scene._place_guides.size() == 1)
+	_check("the camera is close to hers", is_equal_approx(scene._camera.usual_zoom(), scene.OWN_PLAYER_ZOOM) and scene._place_guides.size() == 1)
 	var bens: AIPlayer = scene._slots[1].controlled
 	var mate: AIPlayer = _mate(scene, bens)
 	var called := [false]
@@ -145,7 +145,7 @@ func _play_with_dara(career: Career) -> void:
 	_check("four play, two of them here", away.count(true) == 2 and away.count(false) == 2)
 	_check("each as themselves", range(4).all(func(i: int) -> bool: return scene._slots.any(func(s: PlayerInput) -> bool:
 		return s.controlled != null and s.controlled.data == career.managers[i].player)))
-	_check("with the camera on those two", is_equal_approx(scene._camera.zoom.x, scene.OWN_PLAYERS_ZOOM) and scene._place_guides.size() == 2)
+	_check("with the camera on those two", is_equal_approx(scene._camera.usual_zoom(), scene.OWN_PLAYERS_ZOOM) and scene._place_guides.size() == 2)
 	await _until(func() -> bool: return _has_note("cian-four"))
 	scene._wait_for_parade(MatchOccasion.new())   # as before a final
 	await _until(func() -> bool: return scene._parade_note == "")
@@ -229,7 +229,7 @@ func _be_ben() -> void:
 	await _until(func() -> bool: return _in("GuestMatch"))
 	var scene := current_scene
 	_check("Ben has his own player", _own(scene, 1).display_name == "Ben Murphy" and scene._seat_number == 1)
-	_check("and the camera is close to him", is_equal_approx(scene._camera.zoom.x, scene.OWN_PLAYER_ZOOM) and scene._place_guides.size() == 1)
+	_check("and the camera is close to him", is_equal_approx(scene._camera.usual_zoom(), scene.OWN_PLAYER_ZOOM) and scene._place_guides.size() == 1)
 	await _picture("live-player-guest")
 	var asked := scene._slots[1] as PlayerInput
 	_check("his target is on show", asked.target != MatchTargets.Kind.NONE and asked.target_amount > 0
@@ -250,7 +250,7 @@ func _be_ben() -> void:
 	_check("and how far he has got", await _until(func() -> bool: return "done" in _target_text(scene, 1)))
 	await _until(func() -> bool: return _has_note("ben-off"))
 	_check("taken off, he watches", await _until(func() -> bool: return scene._slots[1].controlled == null)
-			and is_equal_approx(scene._camera.zoom.x, scene._usual_zoom) and not scene.get_node("%WatchBar").visible)
+			and is_equal_approx(scene._camera.usual_zoom(), scene._usual_zoom) and not scene.get_node("%WatchBar").visible)
 	_leave_note("seen-off", "")
 	_check("and has the speed controls once Ann is off", await _until(func() -> bool: return scene.get_node("%WatchBar").visible))
 	scene.get_node("%WatchBar").speed_chosen.emit(4)

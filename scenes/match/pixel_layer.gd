@@ -44,6 +44,11 @@ func _ready() -> void:
 	add_child(_view)
 
 
+## Paint it again, after something the painter uses has changed.
+func repaint() -> void:
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _draw() -> void:
 	draw_texture_rect(_view.get_texture(), _area, false)
 

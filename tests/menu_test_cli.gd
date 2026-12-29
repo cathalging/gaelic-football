@@ -53,6 +53,11 @@ func _check_saving() -> void:
 	var odd := GameSettings.load_saved(SCRATCH)
 	_check("bad values fall back to the defaults", odd.difficulty == Difficulty.Level.NORMAL
 			and odd.window_size == GameSettings.DEFAULT_WINDOW and odd.volumes[&"Master"] == 1.0)
+	for old: Array in [["false", GameSettings.Reminders.OFF], ["true", GameSettings.Reminders.UNTIL_LEARNT]]:
+		file = FileAccess.open(SCRATCH, FileAccess.WRITE)
+		file.store_string("[match]\ncontrol_bar=%s\n" % old[0])
+		file.close()
+		_check("reminders saved as %s before are understood" % old[0], GameSettings.load_saved(SCRATCH).reminders == old[1])
 	DirAccess.remove_absolute(SCRATCH)
 	_check("no file gives Normal", GameSettings.load_saved(SCRATCH).difficulty == Difficulty.Level.NORMAL)
 	_finished += 1
