@@ -19,14 +19,24 @@ const SHOT     := 1.5
 const KICKOUT  := 0.88
 const HIGH     := 0.88   # at most this far out, for a ball in the air and where it lands
 
+const REPLAY   := 4.6    # not times the usual zoom, but this close for everybody …
+const REPLAY_WIDEST := 3.0
+
 const GOAL_TOP := 90.0   # height over the goal line to keep in view
 const TOO_FAST := 2.0    # times the usual speed: from here on a moving view is only a blur
 
 
 ## Tell `camera` what to show. `own` are the players people at this computer have, `is_kickout` is true
 ## until it is taken, `landing` is where a high ball or a charged kick comes down, or Vector2.INF.
+##
+## `is_replay` is for a goal being shown again.
 static func show(camera: BroadcastCamera, ball: Ball, own: Array[AIPlayer], is_kickout: bool,
-		landing: Vector2) -> void:
+		landing: Vector2, is_replay := false) -> void:
+	if is_replay:
+		var usual := camera.usual_zoom()
+		camera.frame([PitchProjection.at_height(ball.global_position, ball.height),
+				PitchProjection.ground(_goal_at(ball.global_position))], REPLAY_WIDEST / usual, REPLAY / usual, 1.0)
+		return
 	if Engine.time_scale > TOO_FAST:
 		camera.frame([], 1.0, 1.0, 0.0)
 		return

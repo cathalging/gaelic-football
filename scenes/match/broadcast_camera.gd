@@ -58,6 +58,8 @@ var _held := 0.0          # … eased
 # While there is no play: a spot on the flat pitch to rest on, and the zoom for it.
 var _rest_spot := Vector2.INF
 var _rest_zoom := 1.0
+var _rest_pace := REST_LERP
+var _cuts := false
 
 ## Set by move_in(): shown in place of look_at_spot until pull_back().
 var _close_up := Vector2.INF
@@ -80,7 +82,8 @@ func add_shake(mag: float) -> void:
 
 
 ## Leave the ball and settle on a spot of the flat pitch, until follow_play().
-func rest_on(spot: Vector2, zoomed: float) -> void:
+func rest_on(spot: Vector2, zoomed: float, pace := REST_LERP) -> void:
+	_rest_pace = pace
 	_rest_spot = spot
 	_rest_zoom = zoomed
 
@@ -140,6 +143,11 @@ func pull_back(how_close: float) -> void:
 	_close_up = Vector2.INF
 
 
+## Go straight to what there is to see on the next frame, as a cut and not a move.
+func cut() -> void:
+	_cuts = true
+
+
 func is_close_up() -> bool:
 	return _close_up.is_finite()
 
@@ -148,12 +156,13 @@ func _process(delta: float) -> void:
 	if _rest_spot.is_finite():
 		_settle(delta)
 	else:
-		_follow(delta)
+		_follow(delta if not _cuts else 1000.0)
+		_cuts = false
 	_update_shake(delta)
 
 
 func _settle(delta: float) -> void:
-	var step := clampf(REST_LERP * delta, 0.0, 1.0)
+	var step := clampf(_rest_pace * delta, 0.0, 1.0)
 	global_position = global_position.lerp(PitchProjection.ground(_rest_spot), step)
 	zoom = zoom.lerp(Vector2.ONE * _rest_zoom, step)
 	rotation = lerpf(rotation, 0.0, step)

@@ -120,6 +120,12 @@ func _be_host() -> void:
 		return scene._half == 2 and not scene._halftime_pause))
 	_check("by a press (after %.1f s)" % scene._break_age, scene._break_age < scene.HALF_TIME_LENGTH - 2.0)
 	await _until(func() -> bool: return _has_note("second-half"))
+	await _until(func() -> bool: return scene._play_state == scene.Play.LIVE and not scene._throwing_in)
+	scene._ball.shooter = scene._team_a[13]
+	scene._score_for_home(true)
+	_check("the guest can skip a replay", await _until(func() -> bool:
+		return scene._play_state == scene.Play.SET_PIECE and scene._goal_age < 6.0))
+	await _until(func() -> bool: return _has_note("goal"))
 	scene._play_state = scene.Play.LIVE
 	scene._on_half_over()
 	_check("they both get to full time", await _until(func() -> bool: return _has_note("full-time")))
@@ -276,6 +282,17 @@ func _play_as_guest() -> void:
 	_mouse(MOUSE_BUTTON_LEFT, false)
 	_check("then the second half", await _until(func() -> bool: return not board.visible) and own.visible)
 	_leave_note("second-half", "")
+	var hud: HUD = scene.get_node("HUD")
+	_check("a goal is seen, with celebrations", await _until(func() -> bool:
+		return hud._goal_banner.is_open and scene._ceremony.get_child_count() == 30) and not own.visible)
+	_check("then the replay, close up", await _until(func() -> bool:
+		return hud._replay_bars.visible and scene._camera.zoom.x >= PlayView.REPLAY_WIDEST - 0.01)
+			and scene._ceremony.get_child_count() == 0 and own.visible and not hud._goal_banner.is_open)
+	_mouse(MOUSE_BUTTON_LEFT, true)
+	await create_timer(0.1).timeout
+	_mouse(MOUSE_BUTTON_LEFT, false)
+	_check("and play goes on", await _until(func() -> bool: return not hud._replay_bars.visible))
+	_leave_note("goal", "")
 	_check("the winners are seen celebrating", await _until(func() -> bool:
 		return board.visible and board.get_node("%Title").text == "Full time") and scene._ceremony._winner == 0)
 	_check("full time comes with the report", await _until(func() -> bool:

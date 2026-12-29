@@ -47,6 +47,10 @@ const C_POWER_STAGES: Array[Color] = [
 	Color(0.36, 0.80, 0.36), Color(1.0, 0.72, 0.10), Color(0.92, 0.25, 0.20),
 ]
 
+const REPLAY_BAR := 76.0   # px of black over and under a replay
+var _replay_bars: Control = null
+var _goal_banner := GoalBanner.new()
+
 const OCCASION_TIME := 6.0   # seconds the ground and the attendance are shown
 
 var _green_ends := KickPower.RISKY_FROM
@@ -72,6 +76,7 @@ func _ready() -> void:
 	_setup_possession()
 	_setup_card()
 	$UIRoot.add_child(control_bar)
+	_setup_goal()
 
 
 ## Give all HUD text a dark outline, so it reads over white lines and the crowd.
@@ -283,6 +288,50 @@ func show_words(text: String, duration: float) -> void:
 	await get_tree().create_timer(duration, false).timeout
 	if shown == _event_count:   # a later message keeps its own time
 		_event_label.visible = false
+
+
+## A goal: a banner across the screen in the team's colour, with who scored it, until hide_goal().
+func show_goal(team: int, who: String, score: String) -> void:
+	cued.emit(&"show_goal", [team, who, score])
+	_goal_banner.open(_team_colors[clampi(team, 0, 1)], who, score)
+
+
+func hide_goal() -> void:
+	if _goal_banner.is_open:
+		cued.emit(&"hide_goal", [])
+		_goal_banner.close()
+
+
+## Black bars for a replay, and only the picture between them. `prompt` says how to skip it, or is "".
+func set_replay(on: bool, prompt := "") -> void:
+	set_break(on)
+	_replay_bars.modulate.a = 1.0
+	_replay_bars.visible = on
+	(_replay_bars.get_node("Prompt") as Label).text = prompt
+
+
+func _setup_goal() -> void:
+	_replay_bars = Control.new()
+	_replay_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_replay_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_replay_bars.visible = false
+	_replay_bars.draw.connect(func() -> void:
+		_replay_bars.draw_rect(Rect2(0.0, 0.0, _replay_bars.size.x, REPLAY_BAR), Color.BLACK)
+		_replay_bars.draw_rect(Rect2(0.0, _replay_bars.size.y - REPLAY_BAR, _replay_bars.size.x, REPLAY_BAR), Color.BLACK))
+	$UIRoot.add_child(_replay_bars)
+	for label_name: String in ["Title", "Prompt"]:
+		var label := Label.new()
+		label.name = label_name
+		var is_title := label_name == "Title"
+		label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if is_title else Control.PRESET_BOTTOM_WIDE)
+		label.offset_top = 0.0 if is_title else -REPLAY_BAR
+		label.offset_bottom = REPLAY_BAR if is_title else 0.0
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.text = "REPLAY" if is_title else ""
+		label.add_theme_font_size_override("font_size", 40 if is_title else 26)
+		_replay_bars.add_child(label)
+	$UIRoot.add_child(_goal_banner)
 
 
 ## Say where the match is, what it is and how many came, for a few seconds.

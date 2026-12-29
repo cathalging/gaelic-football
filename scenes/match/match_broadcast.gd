@@ -13,14 +13,16 @@ extends Node
 
 ## Node in the match scene → what a cue can ask of it.
 const CUES: Dictionary[String, Array] = {
-	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card"],
+	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card",
+			&"show_goal", &"hide_goal"],
 	"MatchAudio": [&"play"],
 	"Impacts": [&"hit"],
 	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break",
 			&"react_win"],
 	"Crowd": [&"cheer"],
 	"BroadcastCamera": [&"add_shake", &"move_in", &"pull_back"],
-	"Ceremony": [&"show_parade", &"show_half_time", &"show_huddles", &"show_ending", &"fade_out", &"go_on"],
+	"Ceremony": [&"show_parade", &"show_half_time", &"show_huddles", &"show_ending", &"fade_out", &"go_on",
+			&"show_goal", &"end_goal"],
 }
 ## Longest to wait for a computer that is still loading.
 const LOADING_SECONDS := 20.0

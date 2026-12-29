@@ -40,6 +40,15 @@ const WIN_ZOOM  := 2.3
 const CUP_ZOOM  := 3.2
 const FADE := 0.4
 
+# After a goal.
+const GOAL_ZOOM := 4.2
+const GOAL_PACE := 3.5          # how quickly the camera gets to the scorer
+const GOAL_RUN := 150.0         # flat px the scorer runs
+const GOAL_FRIENDS := 5         # who run to them
+const GOAL_GATHER := 1.1        # seconds they have to get there, if …
+const GOAL_FASTEST := 300.0     # … they can
+const GOAL_GROUP := 30.0        # how near they get
+
 ## This was shown, so that a computer that only shows the match can do the same (see
 ## MatchBroadcast.CUES).
 signal cued(what: StringName, args: Array)
@@ -116,6 +125,43 @@ func show_ending(title: String, scores: Array, note: String, winner: int, has_cu
 		_start_break(spot, CUP_ZOOM if has_cup else WIN_ZOOM)
 	else:
 		_start_break(VIEW, VIEW_ZOOM)
+
+
+## A goal by the player at `scorer` in the list of everybody: they run off, those near them follow, and
+## heads go down on the other side.
+func show_goal(scorer: int) -> void:
+	cued.emit(&"show_goal", [scorer])
+	if scorer < 0 or scorer >= _players.size():
+		return
+	_take_places()
+	var hero := _players[scorer] as AIPlayer
+	var actor: PitchActor = _actors[hero.team][hero.jersey - 1]
+	# Towards the camera if there is room, and away from the goal.
+	var way := Vector2(-0.6 * signf(hero.global_position.x), 1.0 if hero.global_position.y < 220.0 else -0.25)
+	var spot := actor.position + way.normalized() * GOAL_RUN
+	actor.go_to(spot, DASH, &"celebrate", spot + Vector2(0.0, 100.0))
+	var friends := _actors[hero.team].filter(func(a: PitchActor) -> bool:
+		return a != actor and a != _actors[hero.team][0])
+	friends.sort_custom(func(a: PitchActor, b: PitchActor) -> bool:
+		return a.position.distance_squared_to(spot) < b.position.distance_squared_to(spot))
+	for i in friends.size():
+		var friend := friends[i] as PitchActor
+		if i < GOAL_FRIENDS:   # behind and beside, so that the scorer is seen
+			var at := spot + Vector2.LEFT.rotated(PI * i / (GOAL_FRIENDS - 1.0)) * GOAL_GROUP
+			var pace := clampf(friend.position.distance_to(at) / GOAL_GATHER, DASH, GOAL_FASTEST)
+			friend.go_to(at, pace * _rng.randf_range(1.0, 1.1), &"celebrate", spot, _rng.randf_range(0.0, 0.2))
+		else:
+			friend.perform(&"celebrate" if _rng.randf() < 0.6 else &"applaud", spot)
+	for other: PitchActor in _actors[1 - hero.team]:
+		other.perform(&"dejected")
+	_camera.rest_on(spot + Vector2(0.0, -50.0), GOAL_ZOOM, GOAL_PACE)
+
+
+## The replay or the kickout comes next.
+func end_goal() -> void:
+	cued.emit(&"end_goal", [])
+	_clear()
+	_camera.follow_play()
 
 
 ## Go dark, FADE seconds before go_on().
