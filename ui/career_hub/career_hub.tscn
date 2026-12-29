@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://ui/career_hub/team_talk_panel.tscn" id="talk"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/backroom_panel.tscn" id="backroom"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/dressing_room_panel.tscn" id="room"]
 [ext_resource type="Script" path="res://ui/career_hub/career_hub.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/overview_panel.tscn" id="3"]
@@ -181,6 +182,15 @@ theme_type_variation = &"SmallButton"
 custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Team talk"
+
+[node name="DressingRoomButton" type="Button" parent="Margin/Page/Body/Nav/Team"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 50)
+toggle_mode = true
+text = "People"
 
 [node name="SeasonHeading" type="Label" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
@@ -369,6 +379,11 @@ layout_mode = 2
 visible = false
 
 [node name="BackroomPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("backroom")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="DressingRoomPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("room")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

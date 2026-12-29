@@ -38,6 +38,10 @@ const TEAM_TALK := "team_talk"
 const OWN_TRAINING := "own_training"
 ## A place in Backroom.JOBS, and its new level.
 const HIRE := "hire"
+## A player id, or 0 for nobody.
+const SET_CAPTAIN := "set_captain"
+## The id of a young player, and of who they learn from, or 0 for nobody.
+const SET_TEACHER := "set_teacher"
 # TacticsEdits.KINDS are kinds too: changes to the club's tactics.
 
 const MAX_SAVED := 8
@@ -125,6 +129,10 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 				return false
 			club.squad[place].own_training = d.numbers[1]
 			return true
+		SET_CAPTAIN:
+			return d.numbers.size() == 1 and DressingRoom.set_captain(club, d.numbers[0])
+		SET_TEACHER:
+			return d.numbers.size() == 2 and DressingRoom.set_teacher(club, d.numbers[0], d.numbers[1])
 		HIRE:
 			return d.numbers.size() == 2 and Backroom.hire(club, d.numbers[0], d.numbers[1])
 		READY:

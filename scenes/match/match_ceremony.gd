@@ -13,7 +13,7 @@ const DASH := 190.0
 const TUNNEL := Vector2(46.0, -PitchGeometry.HALF_WIDTH - 14.0)   # one each side of the middle
 const HUDDLE_AT := 230.0        # from halfway, in each team's own half
 const HUDDLE_RADIUS := 44.0
-const CAPTAIN := 7              # place in the team
+const USUAL_CAPTAIN := 7        # place in the team, where nobody has picked one
 const PODIUM_Y := -PitchGeometry.HALF_WIDTH + 62.0   # a cup is lifted in front of the main stand
 const ROOM := 170.0             # losers keep this far from the winners
 const CUP_AFTER := 5.0          # seconds from the final whistle until the cup goes up
@@ -62,6 +62,8 @@ var _camera: BroadcastCamera
 var _hud: HUD
 var _board: BreakBoard
 var _rng := RandomNumberGenerator.new()   # its own, so that the match's is left alone
+## The place in the team of each captain, who leads the parade and lifts the cup.
+var captains: Array[int] = [USUAL_CAPTAIN, USUAL_CAPTAIN]
 var _hidden: Array = []
 var _actors: Array[Array] = [[], []]      # PitchActors, home and away
 var _winner := -1
@@ -207,7 +209,7 @@ func _parade() -> void:
 			_march(player, row, (file - (BAND_FILES - 1) * 0.5) * BAND_GAP, &"march")
 	for team in 2:
 		var line: Array = _actors[team].slice(0, _players.size() / 2)
-		line.push_front(line.pop_at(CAPTAIN))
+		line.push_front(line.pop_at(captains[team]))
 		for i in line.size():
 			_march(line[i], BAND_ROWS + 1 + i, (team - 0.5) * TEAM_GAP, &"walk")
 
@@ -284,7 +286,7 @@ func _process(delta: float) -> void:
 	var before := _cup_in
 	_cup_in -= delta
 	if _cup_in <= 0.0 and before > 0.0:
-		var captain: PitchActor = _actors[_winner][CAPTAIN]
+		var captain: PitchActor = _actors[_winner][captains[_winner]]
 		captain.held = MatchSprites.cup()
 		captain.perform(&"lift", captain.position + Vector2(0.0, 100.0))
 		_confetti.emitting = true
@@ -309,12 +311,12 @@ func _gather(team: Array, middle: Vector2) -> void:
 		var across := (i / 2 - (team.size() - 2) / 4.0) * 27.0 + row * 13.0
 		places.append(middle + Vector2(across, -26.0 - 22.0 * row + absf(across) * 0.16))
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-	var others := team.filter(func(a: PitchActor) -> bool: return a != team[CAPTAIN])
+	var others := team.filter(func(a: PitchActor) -> bool: return a != team[captains[_winner]])
 	others.sort_custom(func(a: PitchActor, b: PitchActor) -> bool: return a.position.x < b.position.x)
 	for i in others.size():
 		(others[i] as PitchActor).go_to(places[i], DASH, &"celebrate", places[i] + Vector2(0.0, 100.0),
 				_rng.randf_range(0.0, 0.4))
-	(team[CAPTAIN] as PitchActor).go_to(middle, DASH, &"celebrate", middle + Vector2(0.0, 100.0), 0.1)
+	(team[captains[_winner]] as PitchActor).go_to(middle, DASH, &"celebrate", middle + Vector2(0.0, 100.0), 0.1)
 
 
 func _kit_of(team: int) -> KitData:

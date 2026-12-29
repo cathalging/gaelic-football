@@ -61,6 +61,8 @@ enum Foot { RIGHT, LEFT, BOTH }
 @export var lift: int = 0
 ## What they work on by themselves: a place in PlayerFactory.ATTRIBUTES, from 1. 0 = with everyone else.
 @export var own_training: int = 0
+## PlayerData.id of the older player they learn from (see DressingRoom). 0 = nobody.
+@export var teacher: int = 0
 ## Their rating when the season began, to show how they have come on. 0 = not known.
 @export var season_start_rating: int = 0
 
