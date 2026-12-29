@@ -10,11 +10,15 @@ extends Node2D
 
 ## Canvas px per art pixel: the same as a player at the near touchline.
 const PIXEL := PlayerFrames.DRAW_SCALE
+## Slices that repaint_in_slices() paints it in, one a frame, so that no frame has the whole of it to do.
+const SLICES := 24
 
 var _area := Rect2()
 var _paint := Callable()
 var _view: SubViewport = null
 var _painter := Node2D.new()
+var _window := Control.new()   # what of it is painted now
+var _slice := SLICES
 
 
 ## `area` is the canvas area to cover. `paint` takes the CanvasItem to draw on, plus this
@@ -40,8 +44,12 @@ func _ready() -> void:
 	_painter.scale    = Vector2.ONE / PIXEL
 	_painter.position = -_area.position / PIXEL
 	_painter.draw.connect(_paint.bind(_painter))
-	_view.add_child(_painter)
+	_window.size = _view.size
+	_window.clip_contents = true
+	_window.add_child(_painter)
+	_view.add_child(_window)
 	add_child(_view)
+	set_process(false)
 
 
 ## Paint it again, after something the painter uses has changed. `is_moved` if it now draws in other
@@ -50,6 +58,24 @@ func repaint(is_moved := false) -> void:
 	if is_moved:
 		_painter.queue_redraw()
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## The same a slice at a time, from left to right. Only for a painter that fills the whole area with solid
+## colour, as each slice goes over what was there.
+func repaint_in_slices() -> void:
+	_view.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	_slice = 0
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	var from := _view.size.x * _slice / SLICES
+	_window.position.x = from
+	_window.size.x = _view.size.x * (_slice + 1) / SLICES - from
+	_painter.position.x = -_area.position.x / PIXEL - from
+	repaint()
+	_slice += 1
+	set_process(_slice < SLICES)
 
 
 func _draw() -> void:

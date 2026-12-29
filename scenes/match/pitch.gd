@@ -4,7 +4,8 @@ extends Node2D
 ## plane exactly as the simulation sees it and projected when it is painted, so the surface
 ## becomes a trapezoid and the goals stand up as true verticals. Scale ~13 px/m.
 ## Painted into a PixelLayer each at load. Only the grass is painted again, every few seconds, as it wears
-## (see PitchWear).
+## (see PitchWear),
+## and a slice at a time, so that it never holds up a frame.
 
 # Pitch half-extents, centred on origin — single source of truth in PitchGeometry.
 const HALF_LENGTH := PitchGeometry.HALF_LENGTH   # goal-to-goal
@@ -68,9 +69,9 @@ func wear_under(players: Array, weather: MatchOccasion.Weather) -> void:
 	_grass_paint.set_shader_parameter("wear_area", PitchWear.HALF)
 	var wear := PitchWear.new(players, PitchWear.SOFTNESS[weather])
 	wear.name = "Wear"
-	wear.worn.connect(func(map: Texture2D) -> void:
-		_grass_paint.set_shader_parameter("wear_map", map)
-		_grass.repaint())
+	_grass_paint.set_shader_parameter("wear_map", wear.map())   # now, as a shader's first use of one can take a while
+	_grass.repaint()
+	wear.worn.connect(_grass.repaint_in_slices)
 	add_child(wear)
 
 
