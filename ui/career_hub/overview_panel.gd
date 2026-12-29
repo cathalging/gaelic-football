@@ -145,6 +145,8 @@ func _jobs(career: Career) -> Array[Array]:
 		out.append(["InboxButton", "Answer a question" if questions == 1 else "Answer %d questions" % questions])
 	if ManManagement.can_talk_to_team(career):
 		out.append(["TeamTalkButton", "Give the team talk"])
+	if DressingRoom.captain(club) == null:
+		out.append(["DressingRoomButton", "Pick a captain"])
 	var tired := club.squad.slice(0, SquadRules.STARTERS).filter(func(p: PlayerData) -> bool:
 		return p.condition < TIRED).size()
 	if tired > 0:

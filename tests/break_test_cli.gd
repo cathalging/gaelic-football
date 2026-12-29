@@ -117,7 +117,7 @@ func _check_parade() -> void:
 			and "Attendance" in scene.get_node("%BreakBoard").get_node("%Note").text and ceremony._band != null)
 	await _steps(200)
 	_check("everybody walks, the band in front", band[0]._drawn == &"march" and ceremony._actors[1][0]._drawn == &"walk"
-			and band[-1].position.x > ceremony._actors[1][MatchCeremony.CAPTAIN].position.x)
+			and band[-1].position.x > ceremony._actors[1][MatchCeremony.USUAL_CAPTAIN].position.x)
 	_check("the clock hasn't started", scene._match_time == 0.0)
 	var steps := 0
 	while scene._halftime_pause and steps < 900:
@@ -181,7 +181,7 @@ func _check_ending(what: String, winner: int, is_final: bool) -> void:
 	_check("%s: the board says \"%s\"" % [what, title], ("champions" in title) == has_cup)
 	await _steps(330 if has_cup else 200)
 	if has_cup:
-		var captain: PitchActor = scene._ceremony._actors[winner][MatchCeremony.CAPTAIN]
+		var captain: PitchActor = scene._ceremony._actors[winner][MatchCeremony.USUAL_CAPTAIN]
 		_check("%s: the captain lifts the cup" % what, captain.held != null and captain._drawn == &"lift")
 		_check("%s: time to enjoy it" % what, not scene.get_node("%MatchMenu").visible)
 	elif winner != -1:

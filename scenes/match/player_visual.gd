@@ -57,17 +57,18 @@ var animator := PlayerAnimator.new()
 var _glow: PlayerGlow = null
 var _figure: PlayerFigure = null
 var _shadow: CastShadow = null
+var _motion := StepMotion.new()
 var _rock := Vector2.ZERO    # the last knock: which way on the flat pitch, and how hard
 var _rock_time := ROCK_TIME  # seconds since it
 
 
 func _ready() -> void:
-	set_process(false)
 	if _p == null:
 		_p = get_parent() as AIPlayer
 	dress()
 	if _p.ball != null:
 		_p.ball.released.connect(_on_ball_released)
+	_motion.put_at(_p.global_position)
 
 
 ## Draw whoever the player is now.
@@ -84,10 +85,24 @@ func dress() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _moves_in_steps():
+		_motion.step_to(_p.global_position)
+	else:
+		_motion.put_at(_p.global_position)
 	if _p.replay or _p.is_puppet:
 		return   # match_scene shows the recorded poses
 	animator.update(_p, delta)
 	queue_redraw()
+
+
+## False when they are put in a new place for every picture, as in a replay.
+func _moves_in_steps() -> bool:
+	return not _p.replay and (not _p.is_puppet or _p.is_steered_here)
+
+
+## Where they are seen to be, on the flat pitch.
+func drawn_spot() -> Vector2:
+	return _motion.spot() if _moves_in_steps() else _p.global_position
 
 
 ## Draw them knocked along `push` on the flat pitch for a moment. They stay where they are.
@@ -96,15 +111,15 @@ func rock(push: Vector2, strength: float) -> void:
 		return
 	_rock = push.normalized() * minf(strength, 1.0)
 	_rock_time = 0.0
-	set_process(true)
 
 
-## Only while a knock is on show.
+## Everything is drawn from where they are, and this moves the whole of it, so that it isn't drawn again for
+## every picture.
 func _process(delta: float) -> void:
-	_rock_time += delta
-	if _rock_time >= ROCK_TIME:
-		set_process(false)
-	queue_redraw()
+	position = PitchProjection.ground(drawn_spot()) - PitchProjection.ground(_p.global_position)
+	if _rock_time < ROCK_TIME:
+		_rock_time += delta
+		queue_redraw()
 
 
 ## How far into the last knock they are drawn: quickly out, and slowly back.

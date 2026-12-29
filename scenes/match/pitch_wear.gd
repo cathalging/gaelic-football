@@ -24,7 +24,8 @@ const SOFTNESS := {
 	MatchOccasion.Weather.FOG: 1.15, MatchOccasion.Weather.FROST: 0.7,
 }
 
-signal worn(map: Texture2D)
+## map() has changed.
+signal worn
 
 var _players: Array = []
 var _softness := 1.0
@@ -44,13 +45,18 @@ func _init(players: Array, softness: float) -> void:
 	_texture = ImageTexture.create_from_image(_image())
 
 
+## How worn each cell is, as a picture to paint the grass with.
+func map() -> Texture2D:
+	return _texture
+
+
 func _physics_process(_delta: float) -> void:
 	_steps += 1
 	if _steps % EVERY == 0:
 		_look()
 	if _steps % int(REPAINT_TIME * Engine.physics_ticks_per_second) == 0:
 		_texture.update(_image())
-		worn.emit(_texture)
+		worn.emit()
 
 
 func _look() -> void:

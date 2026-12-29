@@ -11,7 +11,7 @@ signal card_shown(is_red: bool)
 
 enum _Sign { NONE, ADVANTAGE, FREE, CARD }
 
-const _ANIMATIONS: Array[StringName] = [&"ref_idle", &"ref_run", &"ref_advantage", &"ref_free", &"ref_card"]
+const ANIMATIONS: Array[StringName] = [&"ref_idle", &"ref_run", &"ref_advantage", &"ref_free", &"ref_card"]
 const CARD_COLORS := {Referee.Card.YELLOW: Color(0.98, 0.84, 0.16), Referee.Card.RED: Color(0.88, 0.14, 0.14)}
 
 # Where to stand: behind the attack and on the far side, out of the way of the play.
@@ -53,6 +53,7 @@ var _direction := 0
 var _frame := 0
 var _phase := 0.0
 var _look := LookData.new()
+var _motion := StepMotion.new()
 var _figure: PlayerFigure = null
 var _shadow: CastShadow = null
 
@@ -106,17 +107,23 @@ func _tick_signal(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if replay or ball == null:
+		_motion.put_at(global_position)
 		return
 	_tick_signal(delta)
 	var standing := _sign == _Sign.FREE or _sign == _Sign.CARD
 	_run_to(global_position if standing else _best_position(), delta)
 	_choose_frame(delta)
-	queue_redraw()
+	_motion.step_to(global_position)
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()   # on the way from one step to the next
 
 
 ## Go straight to the best position, for a restart.
 func take_position() -> void:
 	global_position = _best_position()
+	_motion.put_at(global_position)
 	_velocity = Vector2.ZERO
 
 
@@ -183,9 +190,9 @@ func _choose_frame(delta: float) -> void:
 
 
 func _draw() -> void:
-	var gp   := global_position
+	var gp   := global_position if replay else _motion.spot()
 	var s    := PitchProjection.scale_at(gp.y)
-	var base := PitchProjection.ground(gp) - gp
+	var base := PitchProjection.ground(gp) - global_position
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
 	_figure.transform = Transform2D(0.0, Vector2(s, s), 0.0, base)
@@ -213,11 +220,11 @@ func show_recorded(shot: Array) -> void:
 
 ## What is on show now in one number, for a computer that only shows the match.
 func pack() -> int:
-	return maxi(_ANIMATIONS.find(_anim), 0) << 8 | _direction << 5 | _frame << 2 | _card
+	return maxi(ANIMATIONS.find(_anim), 0) << 8 | _direction << 5 | _frame << 2 | _card
 
 
 func unpack(pose: int) -> void:
-	_anim      = _ANIMATIONS[mini(pose >> 8, _ANIMATIONS.size() - 1)]
+	_anim      = ANIMATIONS[mini(pose >> 8, ANIMATIONS.size() - 1)]
 	_direction = pose >> 5 & 7
 	_frame     = pose >> 2 & 7
 	_card      = mini(pose & 3, Referee.Card.size() - 1) as Referee.Card

@@ -184,7 +184,7 @@ func _can_send_to(peer: int) -> bool:
 
 ## Send what is waiting to go now, and not at the next poll().
 func flush() -> void:
-	if _peer.host != null:
+	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED and _peer.host != null:
 		_peer.host.flush()
 
 

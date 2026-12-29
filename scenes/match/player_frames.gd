@@ -76,6 +76,12 @@ static func ball_anchor(anim: StringName, direction: int, frame: int) -> Vector3
 	return Vector3(a.x * DRAW_SCALE, a.y * DRAW_SCALE, a.z)
 
 
+## Load every sheet now, so that nothing waits for one the first time somebody dives or is fouled.
+static func load_all() -> void:
+	for anim in ANIMATIONS + MatchOfficial.ANIMATIONS:
+		_sheets_for(anim)
+
+
 static func _sheets_for(anim: StringName) -> Array:
 	if not _sheets.has(anim):
 		_sheets[anim] = [load(SHEET_DIR + anim + ".png"), load(SHEET_DIR + anim + "_kit.png"),

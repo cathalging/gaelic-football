@@ -687,6 +687,16 @@ func set_own_training(player_id: int, attribute: int) -> void:
 	decide(ManagerDecision.make(DecisionRules.OWN_TRAINING, active_career.managed_club, [player_id, attribute]))
 
 
+## Make a player captain.
+func set_captain(player_id: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.SET_CAPTAIN, active_career.managed_club, [player_id]))
+
+
+## Have a young player learn from an older one, or from nobody with 0.
+func set_teacher(pupil_id: int, teacher_id: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.SET_TEACHER, active_career.managed_club, [pupil_id, teacher_id]))
+
+
 ## Change the level of a job in the backroom team.
 func hire(job: int, level: int) -> void:
 	decide(ManagerDecision.make(DecisionRules.HIRE, active_career.managed_club, [job, level]))

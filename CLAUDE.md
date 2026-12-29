@@ -378,6 +378,10 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Talking and helpers.** `ManManagement` has words with players and the team talk; `Backroom` the people a manager hires
   (`ClubData.staff`). Both change nothing where nobody uses them, which is every computer's club. A screen explains
   how somebody will play with `SquadLife.match_reasons()`, which must add up to `match_factor()`.
+- **The dressing room.** `Nature` is what a player is like, worked out from their id, with the same small effects at every
+  club that come out level over everybody. `DressingRoom` has standing, the captain (`ClubData.captain`), leaders and who learns from
+  whom (`PlayerData.teacher`). Where nobody has picked a captain or a pair, which is every computer's club, nothing changes.
+  `SquadLife.morale_settles()` is where a squad's morale goes by itself.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby
@@ -692,6 +696,10 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
   host hasn't used yet (`AIPlayer.foretell()`), so how a steered player moves must depend only on the `PlayerInput`
   and what a snapshot's `Seat` holds. `FrameInput.tackle_seen()` and `HighBall.press()` judge a guest's press by what
   was on their screen.
+- **What a guest has to react to** is shown sooner by `input.lag`, which is the whole delay there and back: wind-ups, blocks,
+  the ring before a shot (`AIPlayer.has_to_save()`), a penalty taker's turn (`PenaltyDuel`). Without it a guest's goalkeeper saved 1 shot
+  in 10 that the same reactions stop 10 of at the host's. A person's shot has no wind-up to show sooner, so their dive counts from when they
+  pressed (`_late_dive()`). Anything new that is timed needs the same.
 - **Stopping.** Anybody can hold the match (`MatchBroadcast.hold()`), and it runs when nobody does.
 - **In a shared career** the people in a match agree to it first. `Meetings` is where that stands, at the host's;
   `CareerManager.invite` is what the hub's `InvitePanel` shows. `play_match()` and `watch_match()` ask instead of starting when
@@ -705,7 +713,7 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
 
 Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
 the game in real time, over a connection made slow and lossy. `tests/live_career_test_cli.gd` and
-`tests/live_player_career_test_cli.gd` do the same for careers, with three. Run them on their own, as a busy computer upsets their timing.
+`tests/live_player_career_test_cli.gd` do the same for careers, with three. `tests/live_keeper_test_cli.gd` is a guest in goal. Run them on their own, as a busy computer upsets their timing.
 
 ---
 
@@ -951,9 +959,16 @@ tunables, with their home file:
   stands are empty until `crowd.dress()` is called. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
 - **Wear.** `PitchWear` (`scenes/match/pitch_wear.gd`) counts where players are seen to run, and `pitch.gd` paints the grass
-  again with it every few seconds, so it costs nothing in between and guests need nothing sent. For show only. Lines are painted
+  again with it every few seconds, a slice at a time, so guests need nothing sent. For show only. Lines are painted
   over it, and bare ground (`C_DRY`, `C_MUD`) must stay light enough for shadows and kits to show. `TO_BARE` is how much
   running it takes. It is measured to be half worn on the busiest twentieth of the pitch by full time.
+- **Between steps.** Screens show more pictures than the match has steps, so players, the ball and the referee are drawn on the
+  way from one step to the next by `StepMotion`. Anything drawn with them each frame (camera, preview, guides) must use
+  `drawn_spot()` or `Ball.drawn_at()`, not `global_position`, or it judders beside them. No rule may ask for either.
+- **No stutter.** Nothing may be loaded or first drawn in the middle of play: `PlayerFrames.load_all()` loads every sheet as a
+  match opens, and `FirstUse` draws one of each kind of thing, out of sight. Something with a new shader or style needs a
+  line there. Spread anything big over frames (`PixelLayer.repaint_in_slices()`). Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/smooth_test_cli.gd`.
 - **Breaks.** `MatchCeremony` is all that is seen while there is no play: `BreakBoard`, both teams walking off, huddles
   and celebrations, with a parade before a final and a cup after it. The players of the match stay put, hidden, while `PitchActor`s stand in, so
   nothing there can change the match. How long a break lasts is `match_scene._hold_break()`, in steps. Everything it

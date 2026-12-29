@@ -19,6 +19,7 @@ const MANAGER_PAGES: Dictionary[String, String] = {
 	"TacticsButton": "The usual tactics are fine to start with. Each choice shows what it gains and costs, measured over many matches. Most are worth a point or two a match, so good players matter more.",
 	"TrainingButton": "One plan for the whole squad, which stays until you change it. Harder training improves players faster, but it costs energy for the match and more of them get hurt.",
 	"TeamTalkButton": "One talk before each match, for that match only. Pick what suits the moment: which team is stronger, how the players feel, and how the last match went.",
+	"DressingRoomButton": "What your players are like, and who the others look up to. Pick a captain once and it keeps working. Up to three young players can learn from older ones in their position.",
 	"TableButton": "A win is worth two points and a draw one. For teams on the same points, the difference between scores for and against decides.",
 	"FixturesButton": "Your season on one side, and everybody's matches in one round on the other. For how your players did in a match, see Match reports under Stats.",
 	"StatsButton": "How your players are doing this season and who is best in the league. Match reports say how each of your matches was won or lost, and whether your tactics worked.",
