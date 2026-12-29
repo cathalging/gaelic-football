@@ -287,12 +287,12 @@ func _make_changes() -> void:
 			p.data    = squad.players[place]
 			p.stats   = squad.stats[place]
 			p.stamina = 1.0
-			p.ability = squad.ability(place, _recorder.minute)
+			p.ability = squad.ability_in_play(place, _recorder.minute)
 
 
 func _tire() -> void:
 	for p in _st.players:
-		p.ability = _st.squads[p.team].ability(p.jersey - 1, _recorder.minute)
+		p.ability = _st.squads[p.team].ability_in_play(p.jersey - 1, _recorder.minute)
 
 
 # ── Ball-chaser assignment (mirrors match_scene._assign_chaser) ───────────────────--

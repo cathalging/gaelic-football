@@ -265,6 +265,7 @@ func _ready() -> void:
 	_difficulty = Difficulty.of(cfg.difficulty)
 	_squads = [MatchSquad.of(_home_club, 0, _resolve_squad(_home_club, 0)),
 			MatchSquad.of(_away_club, 1, _resolve_squad(_away_club, 1))]
+	MatchSquad.even_out(_squads[0], _squads[1])
 	for squad in _squads:
 		squad.reacts = cfg.is_run_by_computer(squad.team)
 	if _managed_team != -1 and _watched:
@@ -855,7 +856,7 @@ func _make_changes() -> void:
 		for place in squad.make_changes(_recorder):
 			var p := squad.players[place]
 			(roster[place] as AIPlayer).become(p, squad.stats[place], squad.shirt_of(p))
-			(roster[place] as AIPlayer).ability = squad.ability(place, _recorder.minute)
+			(roster[place] as AIPlayer).ability = squad.ability_in_play(place, _recorder.minute)
 		var news: PackedStringArray = []
 		if squad.read_score(lead if squad.team == 0 else -lead, _recorder.minute):
 			_use_tactics(squad.team)
@@ -886,7 +887,7 @@ func _know_styles() -> void:
 func _tire() -> void:
 	for t in _all_players():
 		var ai := t as AIPlayer
-		ai.ability = _squads[ai.team].ability(ai.jersey - 1, _recorder.minute)
+		ai.ability = _squads[ai.team].ability_in_play(ai.jersey - 1, _recorder.minute)
 
 
 # ── Human seats & control ──────────────────────────────────────────────────────

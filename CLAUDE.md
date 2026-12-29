@@ -477,7 +477,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `MatchSimulator`, whose scores and effect of ratings are set to match `MatchRunner`.
 - **Player quality.** 50 is neutral everywhere, and evenly matched teams play as the constants
   say. Ability tells through `Referee.tackle_contest()`, `SHOOT_ACCURACY_SPREAD` and
-  `PACE_SPREAD`: twelve rating points are worth about six points a match.
+  `PACE_SPREAD`: twelve rating points are worth about six points a match. A better team is better in every place at once,
+  so `MatchSquad.even_out()` takes away half of the difference between two teams, and none within a team: without it 28 points of rating
+  were worth 29 a match when played. Use `ability_in_play()` in a match, and `ability()` to judge a team's own choices.
 
 Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/bainisteoir_test_cli.gd` (the manager, press, mail, talks and backroom), `tests/pro_world_test_cli.gd` and
 `tests/shared_career_test_cli.gd`.

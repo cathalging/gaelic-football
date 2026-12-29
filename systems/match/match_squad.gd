@@ -25,6 +25,10 @@ const BENCH_SIZE := 11
 ## starting it tired. A whole match costs an average player about twelve points in a hundred.
 const TIRING := 0.004
 const FULL_MATCH := 60.0
+## How much of the difference between the two teams' ratings is taken away. Every bit of quality helps every player
+## at once, so without this a team much the better wins by 30 points. It leaves the differences between players
+## of one team, which is what people feel, and changes nothing for teams that are level.
+const EVENED_OUT := 0.5
 # What each second of patience given up, sending a second player in, each extra runner and each px of
 # tracking back add to effort().
 const PRESS_EFFORT := 0.15
@@ -53,6 +57,8 @@ var has_assistant := true
 ## The computer runs the team, so it changes with the score near the end (see LateGame).
 var reacts := false
 var stance := LateGame.Stance.USUAL
+## What everybody's attributes are multiplied by on the field, to bring the teams closer. See even_out().
+var level := 1.0
 ## Named tactics the manager can switch to.
 var saved_tactics: Array[TacticsData] = []
 ## Points ahead at half time, and rating points better than the other team. See reach_half_time().
@@ -101,6 +107,14 @@ static func bench_of(club: ClubData) -> Array[PlayerData]:
 		if p != null and p.id != 0 and SquadLife.is_available(p) and out.size() < BENCH_SIZE:
 			out.append(p)
 	return out
+
+
+## Bring two teams about to play each other closer, both as far. From who starts, so that whatever is done
+## during the match counts in full.
+static func even_out(home: MatchSquad, away: MatchSquad) -> void:
+	var gap := (home._rating() - away._rating()) * EVENED_OUT / 2.0
+	home.level = 1.0 - gap / maxf(home._rating(), 1.0)
+	away.level = 1.0 + gap / maxf(away._rating(), 1.0)
 
 
 ## Put the starting fifteen in the report.
@@ -361,6 +375,11 @@ func ability(place: int, minute: int) -> float:
 	if not _tires:
 		return 1.0
 	return SquadLife.match_factor(players[place]) - _spent(place, minute) * TIRING + _lift * 0.01
+
+
+## The same with the teams brought closer: what counts in play. Judge a team's own choices by ability().
+func ability_in_play(place: int, minute: int) -> float:
+	return ability(place, minute) * level
 
 
 func _spent(place: int, minute: int) -> float:
