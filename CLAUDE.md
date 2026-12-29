@@ -386,6 +386,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   ground), one at a time over weeks. `BoardFavours` is what they can ask the board for, once a season each. Neither has any luck in
   it: `problem()` says why not, and favours, and a county's building, are paid for in `board_confidence`. Computer clubs do neither.
 - **Derbies.** `Derbies` has each club's rivals, as data. A derby moves a manager's morale and board a little more and fills the ground.
+- **Season preview.** `SeasonPreview` is a newspaper's guess at the table, mailed as a season starts and kept on the History page. No rule goes by it.
 - **Not a chore.** A weekly job must be one that `Delegation` can hand to the assistant, who does it safely every week. The front page
   asks for at most one thing to set up at a time.
 - **The next team.** `ui/career_hub/opposition_panel` shows who is played next, from `Scouting`, `Mail` and `SquadRules.line_ratings()`.

@@ -17,6 +17,7 @@ const SECRETARY := "Secretary"
 const SUPPORTER := "Supporters' club"
 ## Not at a club.
 const GAMES := "Games office"
+const PAPER := "The Midweek Gael"
 
 const _WOMEN: Array[String] = ["Aoife", "Niamh", "Gráinne", "Sinéad", "Ciara", "Orla", "Róisín", "Deirdre",
 		"Eimear", "Caoimhe", "Fionnuala", "Maeve", "Bríd", "Siobhán", "Áine", "Nuala", "Clodagh", "Marian"]
