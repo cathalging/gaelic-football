@@ -17,9 +17,9 @@ const CUES: Dictionary[String, Array] = {
 			&"show_goal", &"hide_goal"],
 	"MatchAudio": [&"play"],
 	"Impacts": [&"hit"],
-	"CrowdAudio": [&"react_score", &"react_near_miss", &"react_wide", &"react_foul", &"react_break",
-			&"react_win"],
-	"Crowd": [&"cheer"],
+	"CrowdAudio": [&"react_score", &"react_save", &"react_wide", &"react_foul", &"react_break",
+			&"react_win", &"react_won_ball", &"react_start", &"clap_on", &"hold_breath", &"set_stakes"],
+	"Crowd": [&"cheer", &"stir"],
 	"BroadcastCamera": [&"add_shake", &"move_in", &"pull_back"],
 	"Ceremony": [&"show_parade", &"show_half_time", &"show_huddles", &"show_ending", &"fade_out", &"go_on",
 			&"show_goal", &"end_goal"],
@@ -237,6 +237,7 @@ func _bring_back(peer: int) -> void:
 	_line.send(peer, _line_up())
 	for cue: Array in _scene.get_node("HUD").as_it_is():
 		_line.send(peer, _cue("HUD", cue[0], cue[1]))
+	_line.send(peer, _cue("CrowdAudio", &"set_stakes", [_scene.get_node("CrowdAudio").stakes]))
 	if not _scene._halftime_pause:
 		_line.send(peer, _cue("Ceremony", &"go_on", []))
 	if get_tree().paused:

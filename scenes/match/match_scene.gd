@@ -85,6 +85,7 @@ var _recorder := MatchRecorder.new()
 const WHISTLE_TIME     := 1.3    # shortest stop before the free can be taken
 const FREE_KICK        := "Free kick"
 const FREE_OUT         := "Free out"
+const PENALTY          := "Penalty!"
 const WHISTLE_MAX_TIME := 3.0    # longest wait for the taker to get there
 const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
 const STAND_BACK_SPEED := 135.0  # how fast the other team is moved back from the spot
@@ -304,7 +305,8 @@ func _ready() -> void:
 		(ai as AIPlayer).foul_committed.connect(_on_foul)
 		(ai as AIPlayer).passed.connect(_on_player_passed)
 		(ai as AIPlayer).tackled.connect(func(by: AIPlayer, victim: AIPlayer) -> void:
-			_recorder.tackled(by.stats, victim.stats))
+			_recorder.tackled(by.stats, victim.stats)
+			_crowd_sees_ball_won(by))
 
 	# Seeded RNG for AI tackle resolution — avoids global randf() so the live
 	# scene stays reproducible from a fixed seed (see CLAUDE.md determinism rules).
@@ -736,6 +738,7 @@ func _tick_clock(delta: float) -> void:
 	_recorder.set_clock(_half, _match_time)
 	if _recorder.minute != before:
 		_tire()
+		_stir_crowd()
 	_recorder.hold(_ball.carrier.team if _ball.carrier != null else -1, delta)
 	_update_clock_display()
 	if _is_time_up() and not _is_shot_in_air():
@@ -1794,6 +1797,7 @@ func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
 		HighBall.Outcome.CATCH:
 			winner.stats.catches += 1
 			winner.pick_up_ball()
+			_crowd_sees_ball_won(winner)
 		HighBall.Outcome.POSITION:
 			winner.pick_up_ball()
 		HighBall.Outcome.PUNCH:
@@ -1896,6 +1900,7 @@ func _check_pass_cut(delta: float) -> void:
 		_ball.deflect(cutter.team)
 		_advanced_mark.cancel()
 		_audio.play(&"block", 0.6)
+	_crowd_sees_ball_won(cutter)
 	if not _slots.is_empty():
 		_hud.show_event("Intercepted!" if cutter.is_carrying else "Pass knocked down!", 0.9)
 
@@ -2068,6 +2073,7 @@ func _check_shot_block(delta: float) -> void:
 		_kicker.apply_stun(BlockRules.KICKER_STUN)
 	blocker.stats.interceptions += 1
 	_audio.play(&"block")
+	_crowd_sees_ball_won(blocker)
 	_camera.add_shake(FOUL_SHAKE)
 	_hud.show_event("Blocked!", 1.0)
 
@@ -2113,7 +2119,9 @@ func _check_keeper_save() -> void:
 	var spot := _prev_ball_pos   # still in front of the line, whatever the ball's pace
 	_audio.play(&"save")
 	_impacts.strike(MatchImpacts.Kind.SAVE, keeper, null, 1.0, _ball)
-	_crowd_audio.react_near_miss()
+	if _play_state != Play.SHOOTOUT:   # _judge_penalty has it
+		_crowd_audio.react_save(keeper.team, keeper.is_diving())
+		_crowd.stir(keeper.team, 0.5 if keeper.is_diving() else 0.3)
 	_camera.add_shake(FOUL_SHAKE)
 	_ball.is_goal_attempt = false
 	if Goalkeeping.is_held(gap, keeper.is_diving()):
@@ -2185,7 +2193,7 @@ func _score_for_home(is_goal: bool) -> void:
 		_recorder.scored((_ball.shooter as AIPlayer).stats, false, _ball.is_two)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("%s  %s %d-%02d" % ["Two points!" if _ball.is_two else "Point!", _club_of(0).club_name, _home_goals, _home_points])
-		_crowd_audio.react_score(0, false)
+		_crowd_sees_score(0, false)
 		_begin_settle(1)   # let it sail through before the away kickout
 
 
@@ -2201,8 +2209,39 @@ func _score_for_away(is_goal: bool) -> void:
 		_recorder.scored((_ball.shooter as AIPlayer).stats, false, _ball.is_two)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
 		_hud.show_event("%s  %s %d-%02d" % ["Two points!" if _ball.is_two else "Point!", _club_of(1).club_name, _away_goals, _away_points])
-		_crowd_audio.react_score(1, false)
+		_crowd_sees_score(1, false)
 		_begin_settle(0)   # let it sail through before the home kickout
+
+
+## The crowd's part in a score that is on the board already.
+func _crowd_sees_score(team: int, is_goal: bool) -> void:
+	var worth := 3 if is_goal else 2 if _ball.is_two else 1
+	var after := _lead() if team == 0 else -_lead()
+	_crowd_audio.react_score(team, is_goal, worth == 2,
+			CrowdMood.is_turning_point(after - worth, after, _crowd_audio.stakes))
+	_tell_crowd_stakes()
+
+
+## `player` has won the ball from the other side, one way or another.
+func _crowd_sees_ball_won(player: AIPlayer) -> void:
+	if _play_state != Play.LIVE:
+		return
+	var depth := -player.global_position.x * player._attack_dir.x
+	if _crowd_audio.react_won_ball(player.team, depth):
+		_crowd.stir(player.team, 0.25)
+
+
+func _tell_crowd_stakes() -> void:
+	_crowd_audio.set_stakes(CrowdMood.stakes(_lead(), _recorder.minute, _crowd_audio.passion))
+
+
+## A new minute has begun.
+func _stir_crowd() -> void:
+	_tell_crowd_stakes()
+	var team := CrowdMood.urged(_recorder.minute, _lead(), _crowd_audio.stakes, _crowd_audio.passion)
+	if team != -1:
+		_crowd_audio.clap_on(team)
+		_crowd.stir(team, 0.35)
 
 
 ## A goal: jolt the camera, cheer the crowd, then roll the slow-motion replay.
@@ -2210,7 +2249,7 @@ func _score_for_away(is_goal: bool) -> void:
 func _celebrate_goal(kickout_team: int) -> void:
 	_camera.add_shake(GOAL_SHAKE)
 	var team := _other_team(kickout_team)
-	_crowd_audio.react_score(team, true)
+	_crowd_sees_score(team, true)
 	_hud.show_goal(team, _scorer_line(team), "%s %s" % [_club_of(team).club_name, _scores()[team]])
 	_ball.in_net = true
 	_goal_age = 0.0
@@ -2336,7 +2375,7 @@ func _check_out_of_bounds() -> void:
 			# settle beat before the kickout, the same as a point, rather than snapping
 			# straight to the restart.
 			_hud.show_event("Wide!", 1.0)
-			_crowd_audio.react_wide(bp.y)
+			_crowd_audio.react_wide(bp.y, attacking)
 			_begin_settle(defending)
 		else:
 			# A loose ball run out over the end line off an attacker → kickout now.
@@ -2396,6 +2435,7 @@ func _throw_in() -> void:
 	for ai: AIPlayer in _all_players():
 		ai.ordered_to = ai.global_position
 	_audio.play(&"whistle_short")
+	_crowd_audio.react_start()
 
 
 func _end_throw_in() -> void:
@@ -2601,6 +2641,7 @@ var _penalty_duel: PenaltyDuel = null   # when a person is in goal and the taker
 func _start_shootout() -> void:
 	var teams: Array[Array] = [_squads[0].players, _squads[1].players]
 	_shootout = Shootout.between(teams, _rng)
+	_crowd_audio.set_stakes(1.0)
 	_halftime_pause = false
 	_play_state = Play.SHOOTOUT
 	_hud.set_clock("PENALTIES")
@@ -2659,6 +2700,7 @@ func _place_penalty() -> void:
 		_sp_label += "\nIn goal: " + ControlNames.fill_in("up or down, and {tackle} to dive",
 				keeper.input.is_keyboard, false)
 	_hud.set_status(_sp_label)
+	_crowd_audio.hold_breath(spot.x)
 
 
 func _tick_shootout(delta: float) -> void:
@@ -2720,8 +2762,11 @@ func _judge_penalty(is_goal: bool, miss: String) -> void:
 		_ball.in_net = true
 		_crowd.cheer(team, true)
 		_crowd_audio.react_score(team, true)
+	elif miss == "Saved!":
+		_crowd_audio.react_save(_other_team(team), true)
+		_crowd.stir(_other_team(team), 0.7)
 	else:
-		_crowd_audio.react_near_miss()
+		_crowd_audio.react_wide(0.0, team)
 
 
 func _next_penalty() -> void:
@@ -2740,6 +2785,7 @@ func _finish() -> void:
 	_set_speed(1)
 	_audio.play(&"whistle_full")
 	_crowd_audio.react_break()
+	_crowd_audio.set_stakes(0.0)
 	# Deliver the played result in MatchEngine's canonical shape, so career
 	# systems treat a played and a simulated fixture identically. CareerManager
 	# records it; in Quick Play nobody does.
@@ -2973,7 +3019,7 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 	var spot := victim.global_position
 	var from_behind := not defender.is_legal_tackle_angle(victim)
 	var penalty := Referee.in_large_square(spot, signf(_attack_goal_x(victim.team)))
-	_crowd_audio.react_foul()
+	_crowd_audio.react_foul(victim.team)
 	_audio.play(&"tackle", 0.9)
 	if not penalty and not from_behind and _rng.randf() < Referee.stay_up_chance(defender.data, victim.data):
 		defender.foul_ridden_by(victim)
@@ -2983,7 +3029,7 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 		defender.knock_down(victim, FOUL_SPILL_SPEED)   # heard when they land
 		_camera.add_shake(FOUL_SHAKE)
 	if penalty:
-		_blow_whistle("Penalty!", "Penalty!", victim.team, _penalty_spot(victim.team), Referee.Card.RED)
+		_blow_whistle(PENALTY, PENALTY, victim.team, _penalty_spot(victim.team), Referee.Card.RED)
 		return
 	_hud.show_event("Foul!", 0.9)
 	_foul.open(victim.team, spot, Referee.Card.YELLOW if from_behind else Referee.Card.NONE)
@@ -3234,6 +3280,9 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	_hud.hide_power()
 	_goal_replay.forget()   # everybody has been moved
 	_begin_restart_runs(reset_home)   # last, once it is known who the people control
+	if label == PENALTY or (_crowd_audio.stakes >= CrowdMood.URGE_STAKES and not reset_home
+			and spot.distance_to(Vector2(_attack_goal_x(taker.team), 0.0)) < CrowdMood.SHOT_RANGE):
+		_crowd_audio.hold_breath(spot.x)
 
 
 ## `taker`, or a person in goal who takes this kind of kick for their team.
