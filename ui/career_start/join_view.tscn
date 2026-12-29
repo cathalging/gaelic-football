@@ -28,6 +28,7 @@ layout_mode = 2
 custom_minimum_size = Vector2(320, 64)
 placeholder_text = "Code"
 max_length = 8
+select_all_on_focus = true
 
 [node name="Connect" type="Button" parent="Host"]
 unique_name_in_owner = true

@@ -12,6 +12,7 @@ func _ready() -> void:
 	var settings := GameManager.settings
 	%Name.text = settings.manager_name
 	%Address.text = settings.friend_address
+	%Code.text = settings.friend_code
 	%Difficulty.options = PackedStringArray(Difficulty.NAMES)
 	%Difficulty.selected = settings.difficulty
 	%HomeTitle.modulate = TEAM_COLOURS[0]
@@ -64,6 +65,7 @@ func _on_host_pressed() -> void:
 func _on_join_pressed() -> void:
 	_keep_name()
 	GameManager.settings.friend_address = %Address.text.strip_edges()
+	GameManager.settings.friend_code = %Code.text.strip_edges()
 	GameManager.settings.save()
 	if GameManager.new_live_session().join(%Address.text, %Code.text, %Name.text) != OK:
 		GameManager.close_live_session()

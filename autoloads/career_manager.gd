@@ -881,7 +881,7 @@ func start_sharing(port: int = CareerLink.PORT) -> bool:
 	_session.guest_left.connect(_on_guest_left)
 	_session.meeting_said.connect(_on_meeting_said)
 	_session.match_left.connect(_on_match_left)
-	_session.match_quit.connect(_session.tell_still_on)
+	_session.match_quit.connect(_ask_back)
 	_meetings = Meetings.new()
 	_meetings.asked.connect(_on_asked)
 	_meetings.called_off.connect(_on_called_off)
@@ -1235,10 +1235,16 @@ func _on_player_wanted(peer: int, club_id: int, form: PlayerForm) -> void:
 func _seat_guest(peer: int, seat: int) -> void:
 	_session.give_seat(peer, active_career.managers[seat])
 	_session.send_career(active_career, false, peer)
-	if _session.can_return(active_career.managers[seat]):
-		_session.tell_still_on(active_career.managers[seat])
+	_ask_back(active_career.managers[seat])
 	if seat == active_career.seat:   # it was their turn here
 		_pass_turn()
+
+
+## If somebody was in a match that goes on without them, say that they can go back to it.
+func _ask_back(person: ManagerData) -> void:
+	var m := _meetings.of(person)
+	if m != null and m.is_on and _session.can_return(person):   # once it has a result it is off
+		_session.tell_still_on(person)
 
 
 func _on_decision_sent(manager: ManagerData, decision: ManagerDecision) -> void:

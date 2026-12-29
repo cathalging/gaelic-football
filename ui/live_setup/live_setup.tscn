@@ -84,6 +84,7 @@ custom_minimum_size = Vector2(260, 64)
 layout_mode = 2
 placeholder_text = "Code"
 max_length = 8
+select_all_on_focus = true
 
 [node name="Join" type="Button" parent="Center/Root/Choice/JoinRow"]
 unique_name_in_owner = true
