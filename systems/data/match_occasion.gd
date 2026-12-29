@@ -25,3 +25,5 @@ enum Weather { CLEAR, CLOUDY, RAIN, FOG, FROST }
 @export var is_evening: bool = false
 ## A final, with flags and a presentation.
 @export var is_final: bool = false
+## Between local rivals.
+@export var is_derby: bool = false

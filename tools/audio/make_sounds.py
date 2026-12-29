@@ -338,6 +338,40 @@ def crowd_goal(rng):
                        2.0, 0.30, (1.2, 3.6), 0.8, clap_rate=70)
 
 
+def crowd_roar(rng):
+    """A save, or a score that turns a match: everybody at once, and gone sooner than for a goal."""
+    return crowd_burst(rng, 3.4, 120, ["a", "a", "e"], [(0, 0.85), (0.1, 1.25), (0.5, 1.1), (1, 0.8)],
+                       1.95, 0.14, (0.8, 2.2), 0.7, clap_rate=80)
+
+
+def crowd_cheer(rng):
+    """A ball won back: a short shout from some of them, and a few claps."""
+    return crowd_burst(rng, 1.7, 45, ["a", "e"], [(0, 0.9), (0.2, 1.15), (1, 0.8)],
+                       1.6, 0.2, (0.4, 0.9), 0.35, clap_rate=60)
+
+
+def crowd_clap(rng):
+    """Clapping in time to lift a team, a little faster as it goes on, with a shout on every fourth."""
+    seconds = 6.5
+    stereo = np.zeros((2, int(seconds * CROWD_SR)))
+    hands = [(rng.uniform(-1, 1), rng.uniform(900, 2200), rng.normal(0, 0.022)) for _ in range(110)]
+    at, gap, beat = 0.15, 0.56, 0
+    while at < seconds - 0.7:
+        joined = 0.35 + 0.65 * min(1.0, beat / 4)
+        for pan, centre, late in hands:
+            if rng.random() > joined:
+                continue
+            t = times(0.05, CROWD_SR)
+            one = noise(rng, 0.05, centre * 0.7, centre * 1.5, CROWD_SR) * hit(t, 0.001, rng.uniform(0.005, 0.011))
+            place(stereo, one, max(0.0, at + late + rng.normal(0, 0.012)), pan, rng.uniform(0.5, 1.0))
+        if beat % 4 == 3:
+            for _ in range(30):
+                place(stereo, shout(rng, "a", rng.uniform(0.25, 0.4), [(0, 1.0), (0.3, 1.1), (1, 0.8)], 1.6),
+                      at + rng.uniform(0, 0.06), rng.uniform(-1, 1), 0.35)
+        at, gap, beat = at + gap, max(0.40, gap * 0.975), beat + 1
+    return ground(stereo, rng, 0.45, 6000) * swell(stereo.shape[1], [(0, 1), (5.4, 1), (seconds, 0)])
+
+
 def crowd_ooh(rng):
     """A near thing: up, then down."""
     return crowd_burst(rng, 2.0, 70, ["o", "u"], [(0, 0.95), (0.25, 1.2), (1, 0.72)],
@@ -482,6 +516,7 @@ EFFECTS = {
 CROWD = {
     "crowd_murmur": (crowd_murmur, 1), "crowd_buzz": (crowd_buzz, 1),
     "crowd_point": (crowd_point, 3), "crowd_goal": (crowd_goal, 2), "crowd_ooh": (crowd_ooh, 3),
+    "crowd_roar": (crowd_roar, 3), "crowd_cheer": (crowd_cheer, 3), "crowd_clap": (crowd_clap, 2),
     "crowd_groan": (crowd_groan, 2), "crowd_applause": (crowd_applause, 1),
     "parade": (parade, 1), "weather_rain": (weather_rain, 1), "weather_wind": (weather_wind, 1),
 }
