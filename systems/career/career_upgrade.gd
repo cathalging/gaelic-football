@@ -31,6 +31,8 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_11(career)
 	if from_version < 12:
 		_to_12(career)
+	if from_version < 13:
+		_to_11(career)   # version 13: Stand off was balanced again
 
 
 ## Version 12: players stand out from each other more, without being better or worse. A person's own
@@ -49,7 +51,7 @@ static func _to_12(career: Career) -> void:
 
 
 ## Version 11: the tactics to pick from were balanced again, so a team that had picked one gets what
-## it is now. Raise the version and do this again if TacticsChoices' values change.
+## it is now. Raise the version and call this again if TacticsChoices' values change.
 static func _to_11(career: Career) -> void:
 	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
 		for tactics: TacticsData in [club.tactics] + club.saved_tactics:

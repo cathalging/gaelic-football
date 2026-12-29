@@ -84,6 +84,12 @@ func _test_old_saves() -> void:
 			and career.managed_club.squad.any(func(p: PlayerData) -> bool: return p.jump <= 40),
 			"players in an old save jump higher or lower than each other")
 	var pressing := career.managed_club.tactics
+	stand_off.mark_goalside_far = 100.0   # as version 12 had it
+	stand_off.contain_distance = 115.0
+	career.managed_club.saved_tactics[0] = stand_off
+	CareerUpgrade.upgrade(career, 12)
+	_check(TacticsChoices.current(stand_off, 0) == 0 and stand_off.mark_goalside_far > 100.0,
+			"a version 12 team standing off does so as it is now")
 	pressing.press_patience = 0.4   # Press hard, as version 10 had it
 	pressing.tackle_bite = 1.4
 	CareerUpgrade.upgrade(career, 10)
