@@ -883,22 +883,8 @@ func _setup_slots() -> void:
 	var used := {0: 0, 1: 0}   # next start-slot index per team
 	for i in cfg.slots.size():
 		var slot_data: MatchPlayerSlot = cfg.slots[i]
-		var pi := _make_input(slot_data)
-		pi.peer          = slot_data.peer
-		pi.any_device    = slot_data.any_device
-		pi.is_keyboard   = slot_data.is_keyboard
-		pi.device        = slot_data.device_id
-		pi.team          = slot_data.team
-		pi.marker_color  = SEAT_COLORS[i % SEAT_COLORS.size()]
-		pi.label         = slot_data.person if slot_data.person != "" else "P%d" % (i + 1)
-		pi.player_id     = slot_data.player_id
-		pi.target        = slot_data.target
-		pi.target_amount = slot_data.target_amount
-		add_child(pi)
+		var pi := _make_seat(slot_data, i)
 		if pi.player_id != 0:
-			for p in _club_of(pi.team).squad:
-				if p.id == pi.player_id:
-					pi.label = p.display_name.get_slice(" ", 1)
 			_slots.append(pi)
 			continue   # _seat_own_players() finds their player
 		var roster: Array = _team_a if slot_data.team == 0 else _team_b
@@ -909,6 +895,26 @@ func _setup_slots() -> void:
 	_all_seats = _slots.duplicate()
 	_seat_own_players()
 	_hud.setup_player_hud(_slots)
+
+
+## The input for `seat`, which has `place` in the match's list of them.
+func _make_seat(seat: MatchPlayerSlot, place: int) -> PlayerInput:
+	var pi := _make_input(seat)
+	pi.peer          = seat.peer
+	pi.any_device    = seat.any_device
+	pi.is_keyboard   = seat.is_keyboard
+	pi.device        = seat.device_id
+	pi.team          = seat.team
+	pi.marker_color  = SEAT_COLORS[place % SEAT_COLORS.size()]
+	pi.label         = seat.person if seat.person != "" else "P%d" % (place + 1)
+	pi.player_id     = seat.player_id
+	pi.target        = seat.target
+	pi.target_amount = seat.target_amount
+	add_child(pi)
+	for p in _club_of(pi.team).squad:
+		if pi.player_id != 0 and p.id == pi.player_id:
+			pi.label = p.display_name.get_slice(" ", 1)
+	return pi
 
 
 func _make_input(seat: MatchPlayerSlot) -> PlayerInput:
@@ -926,6 +932,20 @@ func remove_seat(slot: PlayerInput) -> void:
 	slot.queue_free()
 	_hud.setup_player_hud(_slots)
 	_show_own_view()
+
+
+## Somebody whose seat was taken away is back in it.
+func return_seat(place: int) -> void:
+	if _all_seats[place] != null:
+		return
+	var slot := _make_seat(GameManager.match_config.slots[place], place)
+	_all_seats[place] = slot
+	_slots.assign(_all_seats.filter(func(s: Variant) -> bool: return s != null))
+	_hud.setup_player_hud(_slots)
+	if slot.player_id != 0:
+		_seat_own_players()
+	else:
+		_assign(slot, _nearest_free_teammate(slot, _ball.global_position))
 
 
 ## Give each seat that plays as one person that person, or nobody while they are off the pitch.

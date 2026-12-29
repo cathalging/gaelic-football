@@ -864,6 +864,7 @@ func start_sharing(port: int = CareerLink.PORT) -> bool:
 	_session.guest_left.connect(_on_guest_left)
 	_session.meeting_said.connect(_on_meeting_said)
 	_session.match_left.connect(_on_match_left)
+	_session.match_quit.connect(_session.tell_still_on)
 	_meetings = Meetings.new()
 	_meetings.asked.connect(_on_asked)
 	_meetings.called_off.connect(_on_called_off)
@@ -905,6 +906,8 @@ func join_career(address: String, code: String) -> void:
 		_invite(MatchInvite.question(active_career.managers[active_career.seat], by, how)))
 	_session.meeting_off.connect(func(why: String) -> void:
 		_invite(MatchInvite.off(active_career.managers[active_career.seat], why)))
+	_session.match_still_on.connect(func() -> void:
+		_invite(MatchInvite.still_on(active_career.managers[active_career.seat])))
 	_session.match_started.connect(_on_match_started)
 	_session.ended.connect(_on_session_ended)
 	if _session.join(address, code) != OK:
@@ -1030,7 +1033,8 @@ func _on_match_started(config: MatchConfig, line: MatchLine) -> void:
 func _on_meeting_said(person: ManagerData, how: String) -> void:
 	if _meetings.of(person) != null:
 		if _meetings.of(person).is_on and how != Meetings.NO:
-			_on_called_off(person, Meetings.WAIT_FOR_THEM)
+			if not _session.bring_back(person):
+				_on_called_off(person, Meetings.WAIT_FOR_THEM)
 		else:
 			_meetings.answer(person, how)
 		return
@@ -1214,6 +1218,8 @@ func _on_player_wanted(peer: int, club_id: int, form: PlayerForm) -> void:
 func _seat_guest(peer: int, seat: int) -> void:
 	_session.give_seat(peer, active_career.managers[seat])
 	_session.send_career(active_career, false, peer)
+	if _session.can_return(active_career.managers[seat]):
+		_session.tell_still_on(active_career.managers[seat])
 	if seat == active_career.seat:   # it was their turn here
 		_pass_turn()
 
@@ -1268,6 +1274,8 @@ func _on_career_arrived(text: String, seat: int, is_new_week: bool) -> void:
 	active_career = career
 	_simulator = null
 	_closing = false
+	if is_new_week and invite != null and invite.kind == MatchInvite.Kind.STILL_ON:
+		_invite(null)
 	if is_first:
 		save_path = ""
 		_playing = null

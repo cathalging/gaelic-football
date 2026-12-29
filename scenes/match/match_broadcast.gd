@@ -33,6 +33,8 @@ var _step := 0
 ## Who has the match stopped, and whether it is because they are still loading.
 var _holds: Dictionary[int, bool] = {}
 var _is_over := false
+## Those who are loading the match to come back to it.
+var _returning: Dictionary[int, String] = {}
 
 
 func _init(scene: Node2D, line: MatchLine) -> void:
@@ -48,6 +50,7 @@ func _ready() -> void:
 	_line.heard.connect(_on_heard)
 	_line.fast_heard.connect(_on_frames)
 	_line.dropped.connect(_on_dropped)
+	_line.returned.connect(func(peer: int, called: String) -> void: _returning[peer] = called)
 	var listener := PauseListener.new()
 	listener.pressed.connect(func() -> void:
 		if not _scene.get_node("%MatchMenu").visible:
@@ -131,15 +134,23 @@ func _give_up_waiting() -> void:
 func _on_cued(what: StringName, args: Array, node_name: String) -> void:
 	# The reason for a stop is sent with it, and is true at once.
 	if not get_tree().paused:
-		_line.send_all({"is": "cue", "step": _step + 1, "of": node_name, "do": what, "with": args})
+		_line.send_all(_cue(node_name, what, args))
+
+
+func _cue(node_name: String, what: StringName, args: Array) -> Dictionary:
+	return {"is": "cue", "step": _step + 1, "of": node_name, "do": what, "with": args}
 
 
 ## Who is in each place now, after a substitution.
 func tell_line_up() -> void:
+	_line.send_all(_line_up())
+
+
+func _line_up() -> Dictionary:
 	var teams: Array[Array] = []
 	for squad: MatchSquad in _scene._squads:
 		teams.append(squad.players.map(func(p: PlayerData) -> int: return p.id))
-	_line.send_all({"is": "line_up", "step": _step + 1, "teams": teams})
+	return {"is": "line_up", "step": _step + 1, "teams": teams}
 
 
 ## The team whose manager is at a computer, or -1.
@@ -176,6 +187,8 @@ func _on_heard(peer: int, message: Dictionary, _text: String) -> void:
 		"ready":
 			if _holds.get(peer, false):
 				hold(peer, false)
+			if _returning.has(peer):
+				_bring_back(peer)
 		"hold":
 			hold(peer, message.get("on") == true)
 		"order":
@@ -204,7 +217,29 @@ func _on_frames(peer: int, data: PackedByteArray) -> void:
 		slot.take(InputFrame.read_all(data))
 
 
+## Somebody who had gone is here again. Tell them what they missed, and give them back what was theirs.
+func _bring_back(peer: int) -> void:
+	var slots := GameManager.match_config.slots
+	for i in slots.size():
+		if slots[i].peer == peer:
+			_scene.return_seat(i)
+	var team := _team_of(peer)
+	if team != -1:
+		_scene._squads[team].has_assistant = not GameManager.match_config.slots_for_team(team).is_empty()
+		_line.send(peer, {"is": "team", "team": _team_data_for(peer)})
+	_line.send(peer, _line_up())
+	for cue: Array in _scene.get_node("HUD").as_it_is():
+		_line.send(peer, _cue("HUD", cue[0], cue[1]))
+	if not _scene._halftime_pause:
+		_line.send(peer, _cue("Ceremony", &"go_on", []))
+	if get_tree().paused:
+		_stop()
+	_scene.get_node("HUD").show_event("%s is back" % _returning[peer], 3.0)
+	_returning.erase(peer)
+
+
 func _on_dropped(peer: int, called: String) -> void:
+	_returning.erase(peer)
 	for slot in _seats_of(peer):
 		_scene.remove_seat(slot)
 	if _team_of(peer) != -1:

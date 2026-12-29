@@ -218,6 +218,16 @@ func update_score(home_g: int, home_p: int, away_g: int, away_p: int) -> void:
 	cued.emit(&"update_score", [home_g, home_p, away_g, away_p])
 
 
+## What a computer that comes in late has to do to show the same, as [method, arguments].
+func as_it_is() -> Array[Array]:
+	var home := _home_label.text.split("-")
+	var away := _away_label.text.split("-")
+	var out: Array[Array] = [[&"update_score", [int(home[0]), int(home[1]), int(away[0]), int(away[1])]]]
+	if _status_label.visible:
+		out.append([&"set_status", [_status_label.text]])
+	return out
+
+
 ## Update the match clock label.  text format: "H1  28:47"
 func set_clock(text: String) -> void:
 	if _clock_label:

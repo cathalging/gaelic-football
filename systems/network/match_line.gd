@@ -11,6 +11,8 @@ signal heard(peer: int, message: Dictionary, text: String)
 signal fast_heard(peer: int, data: PackedByteArray)
 ## Somebody's computer, and their name, has gone from the match.
 signal dropped(peer: int, called: String)
+## They are on their way back to it, and will say when they are ready.
+signal returned(peer: int, called: String)
 ## The host has gone, and why.
 signal lost(why: String)
 
@@ -69,3 +71,9 @@ func drop(peer: int) -> void:
 		var called := others[peer]
 		others.erase(peer)
 		dropped.emit(peer, called)
+
+
+## For the session: a guest who had gone is back.
+func bring_back(peer: int, called: String) -> void:
+	others[peer] = called
+	returned.emit(peer, called)
