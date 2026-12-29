@@ -131,7 +131,20 @@ static func reached(career: Career, club: ClubData) -> int:
 
 ## "reach the All-Ireland final", for the middle of a sentence.
 static func championship_aim_text(club: ClubData) -> String:
-	return _AIMS.get(club.aim_championship, "do its best")
+	return aim_words(club.aim_championship)
+
+
+## The same for any target, a Reached.
+static func aim_words(stage: int) -> String:
+	return _AIMS.get(stage, "do its best")
+
+
+## The next target down from one, or the same if it is the lowest.
+static func easier_aim(stage: int) -> int:
+	for lower in range(stage - 1, Reached.NOWHERE, -1):
+		if _AIMS.has(lower):
+			return lower
+	return stage
 
 
 ## Both targets, for the middle of a sentence.

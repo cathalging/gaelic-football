@@ -190,6 +190,8 @@ func _show_menu(score: String, report: MatchReport) -> void:
 			if _seat_number != -1 else "The match goes on with your assistant in charge."),
 			report if report != null else MatchReport.new(), _team_colors)
 	_show_managed_team()
+	if %BreakBoard.visible:
+		%MatchMenu.open_talk()
 
 
 func _take_team(message: Dictionary) -> void:

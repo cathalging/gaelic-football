@@ -62,14 +62,14 @@ static func brief(career: Career) -> void:
 	var gap := SquadRules.team_rating(rival) - ours
 	var parts: Array[String] = ["%s, %s. %s" % [
 			"We are at home to %s" % rival.club_name if f.home == club else "We go to %s" % rival.club_name,
-			LeagueRules.match_name_in_text(career, career.current_round), _strength(gap)]]
+			LeagueRules.match_name_in_text(career, career.current_round), strength_text(gap)]]
 	var record := _record(career, rival)
 	if record != "":
 		parts[0] += " " + record
 	parts.append("How they play: %s" % style_of(rival.tactics))
-	var best := _dangerman(rival)
+	var best := dangerman(rival)
 	parts.append("Watch %s, their best %s.%s" % [best.display_name, {"GK": "player, and the goalkeeper",
-			"DEF": "back", "MID": "midfielder", "FWD": "forward"}[best.position], _missing(rival)])
+			"DEF": "back", "MID": "midfielder", "FWD": "forward"}[best.position], missing(rival)])
 	var better := _changes(club)
 	if better.is_empty():
 		parts.append("I wouldn't change our team.")
@@ -80,7 +80,7 @@ static func brief(career: Career) -> void:
 			["Pick the team for me", "I'll pick it myself"], 1, People.ASSISTANT)
 
 
-static func _strength(gap: int) -> String:
+static func strength_text(gap: int) -> String:
 	if gap >= 8:
 		return "They are a much better side than us, so a draw would be a good day."
 	if gap >= 3:
@@ -125,7 +125,7 @@ static func style_of(tactics: TacticsData) -> String:
 	return "%s formation. They %s.%s" % [shape, Managers.names_text(habits), advice]
 
 
-static func _dangerman(club: ClubData) -> PlayerData:
+static func dangerman(club: ClubData) -> PlayerData:
 	var best := club.squad[0]
 	for p in club.squad.slice(0, SquadRules.STARTERS):
 		if SquadRules.rating_today(p, p.position) > SquadRules.rating_today(best, best.position):
@@ -133,7 +133,7 @@ static func _dangerman(club: ClubData) -> PlayerData:
 	return best
 
 
-static func _missing(club: ClubData) -> String:
+static func missing(club: ClubData) -> String:
 	var rating := SquadRules.team_rating(club)
 	var names := club.squad.filter(func(p: PlayerData) -> bool:
 		return p.injury_weeks > 0 and SquadRules.natural_rating(p) >= rating).map(

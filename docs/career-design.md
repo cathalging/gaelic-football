@@ -278,6 +278,15 @@ outside servers, and friends join by the same address as now.
 - [x] Something at stake for a county manager: a county board with a league and a championship target,
   the sack and offers from other counties (`CountyBoard`). The sack can be turned off.
 
+### 8. Depth for managers — done
+
+Found by going through what Football Manager has and this did not, biggest gap first: the dressing room (characters,
+captain, leaders, learning from older players), looking back (awards, records, past seasons), building and asking the
+board, a talk at half time, and a page on the next team.
+
+*Tried and left out:* telling one player to mark an opponent. Over 56 matches it gained nothing that could be measured.
+*Not done:* promises to players about games, players who fall out with each other, clubs run by the computer that build.
+
 ## Open questions for Cathal
 
 Work goes ahead on the assumption in brackets.

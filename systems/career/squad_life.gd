@@ -110,9 +110,9 @@ static func training_effects(club: ClubData, manager: ManagerData, intensity: in
 	var usual := PlayerData.new()
 	usual.age = 25
 	return Vector2i(roundi(100.0 * (_IMPROVEMENT[intensity] * Bainisteoir.training_rate(manager, usual) \
-			* Backroom.training_rate(club, usual) - 1.0)),
+			* Backroom.training_rate(club, usual) * Facilities.training_rate(club) - 1.0)),
 			roundi(100.0 * (_INJURY_RATE[intensity] * Bainisteoir.injury_rate(manager) \
-			* Backroom.injury_rate(club) - 1.0)))
+			* Backroom.injury_rate(club) * Facilities.injury_rate(club) - 1.0)))
 
 
 static func is_available(p: PlayerData) -> bool:
@@ -222,7 +222,8 @@ static func _train(club: ClubData, manager: ManagerData, p: PlayerData, share: f
 	if p.injury_weeks > 0:
 		return
 	var rate := _IMPROVEMENT[club.training_intensity] * lerpf(0.88, 1.12, share) \
-			* Bainisteoir.training_rate(manager, p) * Backroom.training_rate(club, p) * Nature.training_rate(p)
+			* Bainisteoir.training_rate(manager, p) * Backroom.training_rate(club, p) \
+			* Facilities.training_rate(club) * Nature.training_rate(p)
 	var teacher := DressingRoom.teacher_of(club, p)
 	var focus: Array = FOCUS_ATTRIBUTES[club.training_focus]
 	for attribute in PlayerFactory.ATTRIBUTES:
@@ -285,7 +286,7 @@ static func _health(career: Career, club: ClubData, manager: ManagerData, p: Pla
 	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
 	var chance := _MATCH_INJURY * share + _TRAINING_INJURY
 	if rng.randf() >= chance * tired * _INJURY_RATE[club.training_intensity] \
-			* Bainisteoir.injury_rate(manager) * Backroom.injury_rate(club):
+			* Bainisteoir.injury_rate(manager) * Backroom.injury_rate(club) * Facilities.injury_rate(club):
 		return
 	var injury := _pick_injury(rng)
 	p.injury = injury[0]

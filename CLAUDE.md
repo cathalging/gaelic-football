@@ -382,6 +382,11 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   club that come out level over everybody. `DressingRoom` has standing, the captain (`ClubData.captain`), leaders and who learns from
   whom (`PlayerData.teacher`). Where nobody has picked a captain or a pair, which is every computer's club, nothing changes.
   `SquadLife.morale_settles()` is where a squad's morale goes by itself.
+- **Building and asking.** `Facilities` is what a manager has built (stand, training ground, academy; a county only a training
+  ground), one at a time over weeks. `BoardFavours` is what they can ask the board for, once a season each. Neither has any luck in
+  it: `problem()` says why not, and favours, and a county's building, are paid for in `board_confidence`. Computer clubs do neither.
+- **The next team.** `ui/career_hub/opposition_panel` shows who is played next, from `Scouting`, `Mail` and `SquadRules.line_ratings()`.
+  Another person's line-up and tactics are never shown.
 - **Looking back.** `CareerHistory` keeps each manager's seasons, records and longest servants, by name, and
   `SeasonAwards` picks the team of the week, manager of the month and the awards of a season (`Career.awards`). A Player
   Career's awards are `AwardRules`. `ui/career_hub/history_panel` shows them all.
@@ -587,6 +592,8 @@ manager in charge; with no human seats as well, `is_watched()` is true and the A
   `make_changes()`, called when the ball is dead. The `AIPlayer` stays with its place in the team
   (`jersey`) and `become()`s the substitute, who has their own `shirt` number. An assistant makes
   the changes for AI teams, and for a person who plays unless they turn it off.
+- **Half-time talk.** `HalfTimeTalk` says what each thing does, from the lead and the difference in ratings at half time
+  (`MatchSquad.reach_half_time()`), with no luck in it. It is a `MatchSquad` order from the match menu, at half time or after.
 - **Tiredness** is `AIPlayer.ability` / `SimPlayer.ability`, which multiplies attributes, and is the
   same for both teams. Only career players tire. Any new use of an attribute must include it.
 - **Reports.** `MatchRecorder` is told what happens by the match scene (from signals),

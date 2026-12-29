@@ -36,6 +36,7 @@ var _shown_career: Career = null
 	%ManagersButton: %ManagersPanel,
 	%StatsButton: %StatsPanel,
 	%HistoryButton: %HistoryPanel,
+	%OppositionButton: %OppositionPanel,
 }
 
 
@@ -76,6 +77,7 @@ func _ready() -> void:
 	%TrainingPanel.training_chosen.connect(CareerManager.set_training)
 	%TeamTalkPanel.talked.connect(CareerManager.talk_to_team)
 	%TeamTalkButton.pressed.connect(%TeamTalkPanel.focus_first)
+	%OppositionPanel.practice_wanted.connect(func() -> void: _open(%TacticsButton))
 	%DressingRoomPanel.captain_picked.connect(CareerManager.set_captain)
 	%DressingRoomPanel.teacher_picked.connect(CareerManager.set_teacher)
 	%BackroomPanel.hire_requested.connect(CareerManager.hire)
@@ -92,7 +94,9 @@ func _ready() -> void:
 		pane.scouted.connect(CareerManager.scout_player)
 	%ClubsPanel.called_up.connect(CareerManager.call_up)
 	%ClubsPanel.dropped.connect(CareerManager.drop_player)
-	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
+	for panel: Control in [%ClubPanel, %BoardPanel]:
+		panel.get_node("%Requests").work_wanted.connect(CareerManager.build)
+		panel.get_node("%Requests").favour_wanted.connect(CareerManager.ask_board)
 	%ClubPanel.sacking_chosen.connect(CareerManager.allow_sacking)
 	%BoardPanel.sacking_chosen.connect(CareerManager.allow_sacking)
 	%OverviewPanel.jobs_requested.connect(_on_jobs_requested)
@@ -274,6 +278,7 @@ func _show_team(career: Career) -> void:
 	%TrainingPanel.show_career(career)
 	%TeamTalkPanel.show_career(career)
 	%DressingRoomPanel.show_career(career)
+	%OppositionPanel.show_career(career)
 	%BackroomPanel.show_career(career)
 	%InboxPanel.show_career(career)
 	%TransfersPanel.show_career(career)

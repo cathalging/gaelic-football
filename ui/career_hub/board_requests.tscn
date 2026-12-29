@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/career_hub/board_requests.gd" id="1"]
+
+[node name="BoardRequests" type="VBoxContainer"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+script = ExtResource("1")
+
+[node name="Trust" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+autowrap_mode = 2
+
+[node name="Columns" type="BoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Building" type="VBoxContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="WorksHeading" type="Label" parent="Columns/Building"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Build"
+
+[node name="Works" type="VBoxContainer" parent="Columns/Building"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Asking" type="VBoxContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="FavoursHeading" type="Label" parent="Columns/Asking"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Ask the board"
+
+[node name="Favours" type="VBoxContainer" parent="Columns/Asking"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12

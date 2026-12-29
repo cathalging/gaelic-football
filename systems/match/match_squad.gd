@@ -16,6 +16,8 @@ const CANCEL_CHANGE := "cancel_change"
 
 ## 1 to leave substitutions to the assistant, or 0.
 const SET_ASSISTANT := "set_assistant"
+## A place in HalfTimeTalk.TALKS, once a match from half time on.
+const HALF_TIME_TALK := "half_time_talk"
 
 const MAX_SUBS := 5
 const BENCH_SIZE := 11
@@ -53,7 +55,13 @@ var reacts := false
 var stance := LateGame.Stance.USUAL
 ## Named tactics the manager can switch to.
 var saved_tactics: Array[TacticsData] = []
+## Points ahead at half time, and rating points better than the other team. See reach_half_time().
+var half_time := Vector2i.ZERO
+## What the manager said then, or -1.
+var talk := -1
 
+var _can_talk := false
+var _lift := 0                          # what the talk did, in percent
 var _subs_made := 0
 var _made_by_full_time := -1   # -1 until extra time starts
 var _since: Array[float] = []           # the minute each place's player came on
@@ -108,6 +116,30 @@ func start_extra_time() -> void:
 	subs_left = MatchEnding.EXTRA_SUBS
 
 
+## It is half time, `lead` points ahead: the manager can talk to the team from now on.
+func reach_half_time(lead: int, other: MatchSquad) -> void:
+	half_time = Vector2i(lead, _rating() - other._rating())
+	_can_talk = _tires   # it changes nothing in an exhibition
+
+
+func can_talk() -> bool:
+	return _can_talk and talk == -1
+
+
+## The average of the players on the field, each in their place.
+func _rating() -> int:
+	var roles := Formation.roles_of(tactics)
+	var sum := 0.0
+	for i in players.size():
+		sum += SquadRules.rating(players[i], roles[i])
+	return roundi(sum / players.size())
+
+
+func _hear(what: int) -> void:
+	talk = what
+	_lift = HalfTimeTalk.reaction(talk, half_time.x, half_time.y)[0]
+
+
 func shirt_of(p: PlayerData) -> int:
 	return _shirts.get(p, 0)
 
@@ -151,6 +183,11 @@ func _take(d: ManagerDecision) -> bool:
 			if d.numbers.size() != 1 or d.numbers[0] not in [0, 1]:
 				return false
 			has_assistant = d.numbers[0] == 1
+			return true
+		HALF_TIME_TALK:
+			if d.numbers.size() != 1 or not can_talk() or d.numbers[0] < 0 or d.numbers[0] >= HalfTimeTalk.TALKS.size():
+				return false
+			_hear(d.numbers[0])
 			return true
 		CANCEL_CHANGE:
 			if d.numbers.size() != 1 or d.numbers[0] < 0 or d.numbers[0] >= waiting.size():
@@ -206,6 +243,7 @@ func to_data() -> Dictionary:
 		"bench": bench.map(func(p: PlayerData) -> int: return p.id),
 		"ratings": stats.map(func(s: PlayerMatchStats) -> float: return s.rating),
 		"since": _since, "subs_left": subs_left, "assistant": has_assistant,
+		"half_time": [half_time.x, half_time.y], "can_talk": _can_talk, "talk": talk,
 		"waiting": waiting.map(func(d: ManagerDecision) -> Dictionary:
 			return {"kind": d.kind, "numbers": d.numbers}),
 		"tactics": CareerStore.pack(tactics),
@@ -225,6 +263,9 @@ func take_data(data: Dictionary) -> void:
 		_since[i] = _number_in(data.get("since"), i)
 	subs_left = int(_number_in([data.get("subs_left")], 0))
 	has_assistant = data.get("assistant") == true
+	half_time = Vector2i(int(_number_in(data.get("half_time"), 0)), int(_number_in(data.get("half_time"), 1)))
+	_can_talk = data.get("can_talk") == true
+	talk = clampi(int(_number_in([data.get("talk", -1)], 0)), -1, HalfTimeTalk.TALKS.size() - 1)
 	waiting.clear()
 	if data.get("waiting") is Array:
 		for entry: Variant in data["waiting"]:
@@ -319,7 +360,7 @@ func team_energy(minute: int) -> int:
 func ability(place: int, minute: int) -> float:
 	if not _tires:
 		return 1.0
-	return SquadLife.match_factor(players[place]) - _spent(place, minute) * TIRING
+	return SquadLife.match_factor(players[place]) - _spent(place, minute) * TIRING + _lift * 0.01
 
 
 func _spent(place: int, minute: int) -> float:
@@ -354,7 +395,7 @@ func change_worth(id: int, other_id: int, minute: int) -> int:
 			continue
 		var comes_from := _place_of(swap.y)
 		var fresh := ability(comes_from, minute) if comes_from != -1 \
-				else SquadLife.match_factor(player_by_id(swap.y)) if _tires else 1.0
+				else SquadLife.match_factor(player_by_id(swap.y)) + _lift * 0.01 if _tires else 1.0
 		change += SquadRules.rating(player_by_id(swap.y), roles[place]) * fresh \
 				- SquadRules.rating(players[place], roles[place]) * ability(place, minute)
 	return roundi(change)
