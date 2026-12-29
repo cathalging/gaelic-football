@@ -749,6 +749,14 @@ tunables, with their home file:
   `block_left` is their ring. A kick can't be cut out as a pass within `PassCut.KICK_FREE_FROM` of the kicker either.
   `AIBrain.BRAVE_SHOT_CHANCE` is how often an AI close to goal goes low with somebody in the way. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/block_test_cli.gd`.
+- **Teams react to the score.** `LateGame` (`systems/match/late_game.gd`) gives a team a stance in the last `FROM` minutes, from
+  the score and the time left: chase, look for two-pointers, go for goals, or keep the ball when ahead. Only teams the computer
+  runs do it (`MatchConfig.is_run_by_computer()`, `MatchSquad.reacts`), so never change a person's tactics there. It is decided
+  when the ball is dead, laid over a copy of the tactics in use (`MatchSquad.tactics_now()`), and the HUD says so. `MatchRunner`
+  needs to be told who reacts, and by default nobody does, so that `measure.gd` compares tactics alone. Measured over 220
+  simulated finishes with a lead of 1 to 6 at 48 minutes, the leaders are caught 29% of the time, against 23% without. Keeping the ball
+  must stay mild (`KEEP_FOR`): nobody should have to chase it for long. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/late_game_test_cli.gd`.
 - **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
   difficulty, and settles for longer (`SHOT_SETTLE`). Without that, anything that makes AI players release the ball
   sooner leaves them tapping over every chance of a goal. Four or five goals a match is usual.

@@ -13,6 +13,7 @@ extends RefCounted
 const TICKS_PER_SLICE := 8
 
 var _queue: Array[FixtureData] = []
+var _reacting: Array[Array] = []       # parallel to _queue: which teams the computer runs (home, away)
 var _results: Array[Dictionary] = []   # parallel to _queue, as far as it has got
 var _runner: MatchRunner = null
 var _runner_progress := 0.0
@@ -20,12 +21,14 @@ var _thread: Thread = null
 var _stop := false
 
 
-## Add a match to the end of the queue. Call resume() to start work on it.
-func add(fixture: FixtureData) -> void:
+## Add a match to the end of the queue. Call resume() to start work on it. `reacting` is for
+## MatchRunner.begin().
+func add(fixture: FixtureData, reacting: Array[bool] = [false, false]) -> void:
 	if fixture in _queue:
 		return
 	pause()
 	_queue.append(fixture)
+	_reacting.append(reacting)
 
 
 func resume() -> void:
@@ -69,7 +72,7 @@ func _work() -> void:
 		if _runner == null:
 			var f := _queue[_results.size()]
 			_runner = MatchRunner.new()
-			_runner.begin(f.home, f.away, f.match_seed, ChampionshipRules.ending_of(f))
+			_runner.begin(f.home, f.away, f.match_seed, ChampionshipRules.ending_of(f), _reacting[_results.size()])
 		if _runner.step(TICKS_PER_SLICE):
 			var result := _runner.result()
 			_runner = null
