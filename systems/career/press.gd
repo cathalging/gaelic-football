@@ -88,7 +88,7 @@ static func book(career: Career) -> void:
 
 static func _is_big_week(career: Career) -> bool:
 	var f := LeagueRules.club_fixture(career, career.managed_club, career.current_round)
-	return career.current_round == 1 or f.is_final or f.cup != "" \
+	return career.current_round == 1 or f.is_final or f.cup != "" or Derbies.are_rivals(f.home, f.away) \
 			or absi(run_of_results(career)) == RUN or absi(last_margin(career)) >= BIG
 
 

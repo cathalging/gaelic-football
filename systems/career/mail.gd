@@ -67,6 +67,8 @@ static func brief(career: Career) -> void:
 	var record := _record(career, rival)
 	if record != "":
 		parts[0] += " " + record
+	if Derbies.are_rivals(club, rival):
+		parts[0] += " It is a derby, so it will mean more to everybody."
 	parts.append("How they play: %s" % style_of(rival.tactics))
 	var best := dangerman(rival)
 	parts.append("Watch %s, their best %s.%s" % [best.display_name, {"GK": "player, and the goalkeeper",
@@ -170,6 +172,8 @@ static func _notes(career: Career) -> void:
 		_note(career, People.CHAIR, "Three in a row", "I just wanted to say well done. You can feel it around the place. The board's target was to %s, and people have begun to believe it." % _aim(club))
 	elif run == -Press.RUN:
 		_note(career, People.CHAIR, "Three defeats", "I am getting phone calls. I tell people that you know what you are doing.\n\nThe board asked you to %s. We still expect it." % _aim(club))
+	elif Derbies.are_rivals(last.home, last.away):   # the supporters have written already
+		pass
 	elif margin >= Press.BIG:
 		_note(career, People.SUPPORTER, "What a day!", "We are still hoarse. If they play like they did against %s every week, we'll need a bigger bus." % rival)
 	elif margin <= -Press.BIG:

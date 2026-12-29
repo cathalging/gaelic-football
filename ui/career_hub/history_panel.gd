@@ -195,6 +195,10 @@ func _fill_records() -> void:
 			continue
 		_add_label("%s  %s  %s" % [memory.club_name, memory.score, memory.rival_name], &"")
 		_add_label("%s, %d" % [memory.competition, memory.season], &"SmallLabel")
+	var against := Derbies.record_text(_career.managers[_career.seat])
+	if against != "":
+		_add_label("Derbies", &"HeadingLabel")
+		_add_label(against, &"")
 	var servants := CareerHistory.servants(_career)
 	servants.sort_custom(func(a: Servant, b: Servant) -> bool:
 		return a.appearances > b.appearances if a.appearances != b.appearances else a.scored() > b.scored())

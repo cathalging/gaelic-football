@@ -37,7 +37,7 @@ func show_player(career: Career, p: PlayerData, home: ClubData) -> void:
 	elif home == career.managed_club:
 		%Summary.text = PlayerWords.summary(p, career.season)
 	else:
-		%Summary.text = PlayerWords.scouted_summary(career, p, home)
+		%Summary.text = PlayerWords.place_in_squad(career, p, home) + "\n" + PlayerWords.scouted_summary(career, p, home)
 	%Actions.visible = p != null and career.world == Career.PRO
 	if %Actions.visible:
 		_refresh()
