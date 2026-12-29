@@ -23,6 +23,7 @@ func _run() -> void:
 	_check("the kickout is the same however much was watched (%.1f px)" % apart, apart < 5.0)
 	await _check_goal(1, true)
 	await _check_own_goal()
+	await _check_penalty()
 	print("Goal moment checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -109,6 +110,32 @@ func _check_own_goal() -> void:
 	_check("nobody is named for it", not "'" in _match._hud._goal_banner._line.text)
 	await _steps(700)
 	_check("play goes on after it", _match._play_state != _match.Play.SETTLE and _match._play_state != _match.Play.REPLAY)
+
+
+## A goal straight from a penalty: the replay is of the kick, and not of the foul before it.
+func _check_penalty() -> void:
+	await _open()
+	var taker: AIPlayer = _match._team_b[13]
+	_match._give_ball_to(taker, Vector2(300.0, 100.0))
+	await _steps(30)
+	_match._award_set_piece("Penalty", _match._penalty_spot(1), taker)
+	_match._team_a[0].global_position = Vector2(-taker._attack_dir.x * 300.0, 300.0)
+	await _steps(20)
+	_match._sp_countdown = 0.0
+	taker.is_carrying = false
+	_match._ball.shooter = taker
+	_match._ball.release_kick(taker._attack_dir, 0.7, true)
+	var steps := 0
+	while _match._play_state != _match.Play.REPLAY and steps < 900:
+		await _steps(1)
+		steps += 1
+	var frames: Array[Dictionary] = _match._goal_replay._frames
+	var furthest := 0.0
+	for i in range(1, frames.size()):
+		furthest = maxf(furthest, (frames[i]["ball"] as Vector2).distance_to(frames[i - 1]["ball"]))
+	_check("the replay of a penalty has no jump in it (%d steps, %.0f px at most)" % [frames.size(), furthest],
+			_match._play_state == _match.Play.REPLAY and furthest < 20.0)
+	_check("and starts with the taker on the ball", frames[int(_match._goal_replay._at)]["held"])
 
 
 func _shoot(shooter: AIPlayer, end: float) -> void:

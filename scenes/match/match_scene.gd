@@ -608,6 +608,7 @@ func _physics_process(delta: float) -> void:
 		_tick_whistle(delta)
 		return
 	if _play_state == Play.SET_PIECE:
+		_goal_replay.record()   # a free or a penalty may go straight in
 		_tick_set_piece(delta)
 		return
 	if _play_state == Play.SHOOTOUT:
@@ -705,15 +706,24 @@ func _process(delta: float) -> void:
 func _tick_clock(delta: float) -> void:
 	if _clock_frozen or _play_state != Play.LIVE:
 		return
-	_match_time += delta * CLOCK_SPEED
+	_match_time = minf(_match_time + delta * CLOCK_SPEED, MatchEnding.seconds(_half))
 	var before := _recorder.minute
 	_recorder.set_clock(_half, _match_time)
 	if _recorder.minute != before:
 		_tire()
 	_recorder.hold(_ball.carrier.team if _ball.carrier != null else -1, delta)
 	_update_clock_display()
-	if _match_time >= MatchEnding.seconds(_half):
+	if _is_time_up() and not _is_shot_in_air():
 		_on_half_over()
+
+
+func _is_time_up() -> bool:
+	return _match_time >= MatchEnding.seconds(_half)
+
+
+## The referee lets a shot that is on its way finish before blowing for the end of a half.
+func _is_shot_in_air() -> bool:
+	return _ball.ball_state == Ball.State.FLYING and _ball.shooter != null
 
 
 # ── Spawning ───────────────────────────────────────────────────────────────────
@@ -2327,7 +2337,10 @@ func _reset_to_centre() -> void:
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
 	_ball.last_touch_team = -1
-	_ball.shooter         = null
+	_ball.clear_kick()
+	_kickout_pending = false   # or whoever won the throw-in would have a mark
+	_advanced_mark.cancel()
+	_goal_replay.forget()
 	_prev_ball_pos        = Vector2.ZERO
 	_prev_ball_height     = 0.0
 
@@ -3072,6 +3085,10 @@ func _award_sideline(team: int, spot: Vector2) -> void:
 
 
 func _award_kickout(team: int) -> void:
+	if _is_time_up():   # the shot was the last act of the half
+		_play_state = Play.LIVE
+		_on_half_over()
+		return
 	# The conceding/defending keeper restarts from the 20 m line (see KickoutRules).
 	var roster: Array = _team_a if team == 0 else _team_b
 	var keeper := roster[0] as AIPlayer
@@ -3176,6 +3193,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	else:
 		_hud.set_status("%s — %d" % [label, int(ceil(_sp_countdown))])
 	_hud.hide_power()
+	_goal_replay.forget()   # everybody has been moved
 	_begin_restart_runs(reset_home)   # last, once it is known who the people control
 
 

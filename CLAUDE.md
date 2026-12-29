@@ -729,6 +729,7 @@ tunables, with their home file:
 - **Match length.** The clock counts a fixed game-minute span; the real:game
   ratio is `CLOCK_SPEED` in `match_scene.gd` (lower = longer real matches). Do
   not shorten the game clock to change match length — slow the ratio instead.
+  A shot in the air when the time is up may finish (`_is_shot_in_air()`), and the half ends with it.
 - **Scoring is accurate and slightly generous.** `_check_scoring()` sweeps the
   ball path between frames (interpolating where it crosses the goal line) so fast
   or just-landed shots can't slip through, with `SCORE_MARGIN` px of leeway
