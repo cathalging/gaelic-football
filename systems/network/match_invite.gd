@@ -7,6 +7,7 @@ enum Kind {
 	ASKED,    ## somebody proposes it, and waits for an answer
 	WAITING,  ## this person has proposed it
 	OFF,      ## it won't happen, or has ended early
+	STILL_ON, ## it goes on without this person, who left or lost the connection
 }
 
 var kind := Kind.ASKED
@@ -53,4 +54,11 @@ static func off(for_whom: ManagerData, reason: String) -> MatchInvite:
 	out.kind = Kind.OFF
 	out.whom = for_whom
 	out.why = reason
+	return out
+
+
+static func still_on(for_whom: ManagerData) -> MatchInvite:
+	var out := MatchInvite.new()
+	out.kind = Kind.STILL_ON
+	out.whom = for_whom
 	return out

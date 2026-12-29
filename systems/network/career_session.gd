@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## What is said, by the "is" of the message:
 ##   guest to host: hello, take, decide, result, read, resync, meet, leave
-##   host to guest: lobby, no, career, decided, played, closing, progress, asked, off, start, gone
+##   host to guest: lobby, no, career, decided, played, closing, progress, asked, off, start, gone, still_on, back
 ##
 ## A match played live (see Meetings) goes over the same connection. Everybody in it has a number:
 ## 0 for the computer that runs it, then one for each of the others. When a guest runs it, the host
@@ -31,6 +31,8 @@ signal guest_left(manager: ManagerData)
 signal meeting_said(manager: ManagerData, how: String)
 ## A live match that a guest was running is over, with or without a result.
 signal match_left(runner: ManagerData)
+## A guest has left a match that goes on, and is still connected.
+signal match_quit(manager: ManagerData)
 
 # For a guest.
 signal lobby_opened(lobby: SessionLobby)
@@ -43,13 +45,15 @@ signal round_closing
 signal progress_made(progress: float)
 signal asked_to_meet(by: String, how: String)
 signal meeting_off(why: String)
+## The match this person was in goes on without them, and they can go back to it.
+signal match_still_on
 ## A live match starts, which the line says whether to run or to show.
 signal match_started(config: MatchConfig, with: MatchLine)
 ## The connection is gone, and why.
 signal ended(why: String)
 
 ## Raise this when a message changes, so that two versions of the game don't misunderstand each other.
-const PROTOCOL := 22
+const PROTOCOL := 23
 const CODE_LENGTH := 6
 const _CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # none that look alike
 const _LONGEST_LIST := 512
@@ -72,8 +76,12 @@ var _line: MatchLine = null
 ## The computers in one live match, for the host: its peers by their number in the match. This
 ## computer is peer 0.
 class Table:
-	var peers: Array[int] = []
+	var peers: Array[int] = []   # -1 for one that has left
 	var line: MatchLine = null   # if this computer is in it
+	## Who is at each of them, their names, and the match as it was sent, for somebody who comes back.
+	var managers: Array[ManagerData] = []
+	var names: Array[String] = []
+	var match_text := ""
 
 
 # ── Host ───────────────────────────────────────────────────────────────────────
@@ -220,6 +228,8 @@ func _on_heard_from_guest(peer: int, message: Dictionary, text: String) -> void:
 			meeting_said.emit(manager, str(message.get("how", "")))
 		"leave":
 			_leave_table(peer)
+			if can_return(manager):
+				match_quit.emit(manager)
 		_:
 			_pass_on(peer, message, text)
 
@@ -308,11 +318,16 @@ func _on_heard_from_host(_peer: int, message: Dictionary, text: String) -> void:
 			asked_to_meet.emit(str(message.get("by", "")), str(message.get("how", "")))
 		"off":
 			meeting_off.emit(str(message.get("why", "")))
+		"still_on":
+			match_still_on.emit()
 		"start":
 			_join_match(message, text)
 		"gone":
 			if _line != null:
 				_line.drop(_whole(message, "from"))
+		"back":
+			if _line != null and _line.is_host():
+				_line.bring_back(_whole(message, "from"), str(message.get("name", "")))
 		_:
 			if _line != null:
 				_line.heard.emit(maxi(_whole(message, "from"), MatchLine.HOST), message, text)
@@ -395,6 +410,9 @@ func peer_of(manager: ManagerData) -> int:
 func start_match(config: MatchConfig, peers: Array[int], names: Array[String]) -> MatchLine:
 	var table := Table.new()
 	table.peers = peers.duplicate()
+	table.names = names.duplicate()
+	for peer in peers:
+		table.managers.append(_players.get(peer))
 	_tables = _tables.filter(func(t: Table) -> bool:   # what they were in before is over
 		return not t.peers.any(func(p: int) -> bool: return p in peers))
 	for number in peers.size():
@@ -416,9 +434,45 @@ func start_match(config: MatchConfig, peers: Array[int], names: Array[String]) -
 ## Send everybody else in a match that start_match() made to it.
 func tell_start(config: MatchConfig, peers: Array[int], names: Array[String]) -> void:
 	var text := CareerStore.pack(config)
+	for t in _tables:
+		if t.peers == peers:
+			t.match_text = text
 	for number in peers.size():
 		if peers[number] != 0:
 			_link.send(peers[number], {"is": "start", "me": number, "names": names}, text)
+
+
+## Whether a guest was in a match that goes on without them.
+func can_return(manager: ManagerData) -> bool:
+	return _table_left_by(manager) != null
+
+
+func tell_still_on(manager: ManagerData) -> void:
+	_link.send(peer_of(manager), {"is": "still_on"})
+
+
+## Put a guest back in the match they had left. Returns false if there is none.
+func bring_back(manager: ManagerData) -> bool:
+	var table := _table_left_by(manager)
+	var peer := peer_of(manager)
+	if table == null or peer == 0:
+		return false
+	var number := table.managers.find(manager)
+	table.peers[number] = peer
+	_link.send(peer, {"is": "start", "me": number, "names": table.names}, table.match_text)
+	if table.peers[0] == 0:
+		table.line.bring_back(number, table.names[number])
+	else:
+		_link.send(table.peers[0], {"is": "back", "from": number, "name": table.names[number]})
+	return true
+
+
+func _table_left_by(manager: ManagerData) -> Table:
+	for t in _tables:
+		var number := t.managers.find(manager) if manager != null else -1
+		if number > 0 and t.peers[number] == -1 and t.match_text != "":
+			return t
+	return null
 
 
 ## The match this computer was in is over, or was left.

@@ -21,12 +21,12 @@ func _ready() -> void:
 func open() -> void:
 	visible = true
 	%Address.text = GameManager.settings.friend_address
-	%Code.text = ""
+	%Code.text = GameManager.settings.friend_code
 	_show_connecting(false)
 	%Lobby.visible = false
 	%Status.text = "Your friend finds both on their %s screen, once they let others join." \
 			% ("Friends" if of_players else "Managers")
-	(%Address if %Address.text == "" else %Code).grab_focus()
+	(%Address if %Address.text == "" else %Code if %Code.text == "" else %Connect).grab_focus()
 
 
 func show_problem(text: String) -> void:
@@ -40,6 +40,7 @@ func _show_connecting(on: bool) -> void:
 
 func _on_connect_pressed() -> void:
 	GameManager.settings.friend_address = %Address.text.strip_edges()
+	GameManager.settings.friend_code = %Code.text.strip_edges()
 	GameManager.settings.save()
 	_show_connecting(true)
 	%Status.text = ""

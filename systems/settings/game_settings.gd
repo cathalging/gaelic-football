@@ -32,6 +32,8 @@ var volumes: Dictionary[StringName, float] = {&"Master": 1.0, &"Effects": 1.0, &
 
 ## What was typed last to join a friend's career, or to start one.
 var friend_address := ""
+## The code that went with it, to come back after losing the connection.
+var friend_code := ""
 var manager_name := ""
 
 
@@ -63,6 +65,7 @@ static func load_saved(path: String = PATH) -> GameSettings:
 		if volume is float or volume is int:
 			s.volumes[bus] = clampf(volume, 0.0, 1.0)
 	s.friend_address = str(file.get_value("friends", "address", ""))
+	s.friend_code = str(file.get_value("friends", "code", ""))
 	s.manager_name = str(file.get_value("friends", "name", ""))
 	return s
 
@@ -79,6 +82,7 @@ func save(path: String = PATH) -> void:
 	for bus in BUSES:
 		file.set_value("volume", bus, volumes[bus])
 	file.set_value("friends", "address", friend_address)
+	file.set_value("friends", "code", friend_code)
 	file.set_value("friends", "name", manager_name)
 	var err := file.save(path)
 	if err != OK:

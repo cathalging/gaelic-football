@@ -127,6 +127,8 @@ func _watch_with_ben(career: Career) -> void:
 	_check("when Ben leaves, his assistant takes over", await _until(func() -> bool: return bens.has_assistant))
 	await _frames(5)
 	_check("and it goes on", not paused)
+	_check("and gives the team back when he does", await _until(func() -> bool: return not bens.has_assistant))
+	_check("for good", await _until(func() -> bool: return _has_note("ben-back")))
 	scene._leave()
 	await _frames(3)
 	_check("left early, it doesn't count", not _careers.managed_fixture().played and not _careers._meetings.is_any_on()
@@ -232,6 +234,14 @@ func _be_ben() -> void:
 	scene._leave()
 	await _frames(5)
 	_check("leaving goes back to the career", current_scene.name == "CareerHub" and not paused)
+	_check("where he can go back", await _until(func() -> bool:
+		return _careers.invite != null and _careers.invite.kind == MatchInvite.Kind.STILL_ON))
+	await create_timer(0.5).timeout
+	current_scene.get_node("%InvitePanel/%Play").pressed.emit()
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "GuestMatch" and current_scene._newest_step > 30)
+	_check("to his own team", current_scene._managed_team != -1 and not current_scene._squads[current_scene._managed_team].has_assistant)
+	_leave_note("ben-back", "")
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "CareerHub")
 	_leave_note("ben-left", "")
 
 
