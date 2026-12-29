@@ -244,7 +244,12 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	life.last_week.clear()
 	life.talk_wait = maxi(life.talk_wait - 1, 0)
 	_judge(career, stats, rng)
+	PlayerStory.after_week(career, stats)
+	ClubLegends.after_week(career, stats)
 	PlayerCircle.after_week(career, appearances, _rng(career, "circle"))
+	_count_team_of_the_week(career)
+	Ambitions.after_week(career)
+	Ambitions.ask(career)
 	_spend_week(career, rng)
 	PlayerBelongings.after_week(career)
 	_pay(career, 1)
@@ -283,6 +288,19 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 			life.last_week.append(target)
 	if absi(p.trust - trust_before) >= 2:
 		life.last_week.append("The manager thinks %s of you." % ("more" if p.trust > trust_before else "less"))
+
+
+## A place in the team of the week, which SeasonAwards has just picked.
+static func _count_team_of_the_week(career: Career) -> void:
+	var life := career.player_life
+	for a in career.awards:
+		if a.kind == AwardRecord.Kind.WEEK and a.season == career.season and a.week == career.current_round \
+				and a.club_id == career.managed_club.id and a.winner == career.controlled_player.display_name:
+			life.weeks_in_team += 1
+			life.fame = mini(life.fame + 1, 100)
+			career.controlled_player.morale = mini(career.controlled_player.morale + 2, 100)
+			life.last_week.append("You are in the team of the week, for the %s time this season." % PlayerWords.ordinal(life.weeks_in_team))
+			return
 
 
 ## "Won 2-14 to 1-10 against Port Eskin."
@@ -368,10 +386,14 @@ static func _end_season(career: Career) -> void:
 			record.clean_sheets += total.clean_sheets
 			marks += total.rating_total
 	record.caps = _caps_this_season(career)
+	record.spells = ClubLegends.this_season(career)
 	record.targets_met = career.player_life.targets_met
 	career.player_life.targets_met = 0
 	record.average = roundf(marks / maxi(record.appearances, 1) * 100.0) / 100.0
+	career.player_life.weeks_in_team = 0
 	record.honours = AwardRules.give(career)
+	for honour in record.honours:
+		PlayerStory.remember(career, honour, "With %s." % club.club_name)
 	career.player_life.records.append(record)
 	career.player_life.fame = mini(career.player_life.fame + record.honours.size() * 4, 100)
 	_pay(career, Finance.WEEKS_IN_YEAR - LeagueRules.last_round(career))

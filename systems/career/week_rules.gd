@@ -51,6 +51,7 @@ static func finish_week(career: Career) -> void:
 			JobRules.after_week(career, confidence[career.seat]))
 		SeasonAwards.after_week(career, appearances)
 	else:
+		SeasonAwards.teams_of_the_week(career, appearances)
 		Managers.each_playing(career, PlayerLife.after_week.bind(career, appearances))
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	Managers.each_in_turn(career, func() -> void:

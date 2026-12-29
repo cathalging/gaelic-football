@@ -11,6 +11,16 @@ class_name PlayerLifeData
 @export var aim: int = 1
 ## Targets met this season.
 @export var targets_met: int = 0
+## What they said they want from the season (see Ambitions): what, how much of it, how bold it is, and
+## whether they have it.
+@export var ambition: int = 0
+@export var ambition_amount: int = 0
+@export var ambition_size: int = 0
+@export var has_met_ambition: bool = false
+## The season they were last asked.
+@export var ambition_season: int = 0
+## Times in the team of the week this season.
+@export var weeks_in_team: int = 0
 ## How well known they are (0–100). It brings sponsors, and clubs' attention.
 @export var fame: int = 5
 ## Euro in the bank.
@@ -41,3 +51,6 @@ class_name PlayerLifeData
 @export var last_week: Array[String] = []
 ## Finished seasons, oldest first.
 @export var records: Array[PlayerCareerRecord] = []
+## Days they won't forget, oldest first, and their best matches, by PlayerStory.Best.
+@export var moments: Array[CareerMoment] = []
+@export var bests: Array[MatchMemory] = []
