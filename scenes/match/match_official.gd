@@ -53,6 +53,7 @@ var _direction := 0
 var _frame := 0
 var _phase := 0.0
 var _look := LookData.new()
+var _motion := StepMotion.new()
 var _figure: PlayerFigure = null
 var _shadow: CastShadow = null
 
@@ -106,17 +107,23 @@ func _tick_signal(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if replay or ball == null:
+		_motion.put_at(global_position)
 		return
 	_tick_signal(delta)
 	var standing := _sign == _Sign.FREE or _sign == _Sign.CARD
 	_run_to(global_position if standing else _best_position(), delta)
 	_choose_frame(delta)
-	queue_redraw()
+	_motion.step_to(global_position)
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()   # on the way from one step to the next
 
 
 ## Go straight to the best position, for a restart.
 func take_position() -> void:
 	global_position = _best_position()
+	_motion.put_at(global_position)
 	_velocity = Vector2.ZERO
 
 
@@ -183,9 +190,9 @@ func _choose_frame(delta: float) -> void:
 
 
 func _draw() -> void:
-	var gp   := global_position
+	var gp   := global_position if replay else _motion.spot()
 	var s    := PitchProjection.scale_at(gp.y)
-	var base := PitchProjection.ground(gp) - gp
+	var base := PitchProjection.ground(gp) - global_position
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
 	_figure.transform = Transform2D(0.0, Vector2(s, s), 0.0, base)

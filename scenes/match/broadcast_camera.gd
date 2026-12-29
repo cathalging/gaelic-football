@@ -26,7 +26,7 @@ const SHAKE_DECAY   := 34.0   # px/sec the shake magnitude bleeds off
 ## MatchBroadcast.CUES).
 signal cued(what: StringName, args: Array)
 
-## The ball the camera tracks. Set by match_scene right after the scene spawns; the
+## The ball the camera tracks, or the player walking to a free. Either has drawn_spot(). Set by match_scene right after the scene spawns; the
 ## camera does nothing until it is wired (guards on null).
 var ball: Node2D = null
 
@@ -176,8 +176,8 @@ func _follow(delta: float) -> void:
 		return
 	# A ball that has gone over the bar is left to fly on, with the goal still on screen.
 	var most := PitchGeometry.HALF_LENGTH + PAST_GOAL
-	var target := PitchProjection.ground(ball.global_position * Vector2(0.0, 1.0)
-			+ Vector2(clampf(ball.global_position.x, -most, most), 0.0))
+	var at: Vector2 = ball.drawn_spot()
+	var target := PitchProjection.ground(Vector2(clampf(at.x, -most, most), at.y))
 	var fit := _fit()
 	_widen(target, fit, delta)
 	var look_ahead := Vector2.ZERO
@@ -196,7 +196,7 @@ func _follow(delta: float) -> void:
 			lerpf(cam.y, wanted.y, clampf(follow_y * delta, 0.0, 1.0)))
 	# Pan/turn slightly toward whichever end the play is at — the broadcast "the
 	# camera swings to follow the ball downfield" feel.
-	var pan := clampf(ball.global_position.x / PitchGeometry.HALF_LENGTH, -1.0, 1.0)
+	var pan := clampf(at.x / PitchGeometry.HALF_LENGTH, -1.0, 1.0)
 	rotation = lerpf(rotation, pan * CAM_MAX_ROT, clampf(CAM_ROT_LERP * delta, 0.0, 1.0))
 
 

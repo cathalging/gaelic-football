@@ -59,11 +59,12 @@ func _process(delta: float) -> void:
 
 
 func _watch(delta: float) -> void:
-	var at := ball.global_position
+	var seen := ball.drawn_at()   # not where the match has it, which only changes every step
+	var at := Vector2(seen.x, seen.y)
 	var moved := at - _was_at
 	_was_at = at
 	var past := absf(at.x) - PitchGeometry.HALF_LENGTH
-	if past <= 0.0 or ball.height > PitchGeometry.CROSSBAR_HEIGHT:
+	if past <= 0.0 or seen.z > PitchGeometry.CROSSBAR_HEIGHT:
 		_is_in_net = false
 		_speed = moved.length() / maxf(delta, 0.001)
 		return
@@ -75,4 +76,4 @@ func _watch(delta: float) -> void:
 	if not ball.replay_frozen:   # as hard as it was the first time
 		_strength = clampf(_speed / HARD, LEAST, 1.0)
 	var way := Vector2(signf(at.x), 0.0) if room > 0.0 else Vector2(signf(at.x) * 0.5, signf(at.y)).normalized()
-	_nets[0 if at.x < 0.0 else 1].hit(Vector2(at.y, ball.height), way, _strength)
+	_nets[0 if at.x < 0.0 else 1].hit(Vector2(at.y, seen.z), way, _strength)

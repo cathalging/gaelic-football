@@ -113,17 +113,20 @@ const HARD_LANDING := 170.0   # falling speed (px/s) of the loudest bounce
 var _landing_speed := 0.0     # of a landing not heard yet; 0 = none
 var _landing_age   := 0.0
 var _net_shaken    := false
+var _motion := StepMotion.new()
 
 
 func _ready() -> void:
 	if sprite == null:
 		sprite = MatchSprites.ball()
 	material = MatchSprites.pixel_art_material()
+	_motion.put_at(global_position, height)
 
 
 func _physics_process(delta: float) -> void:
 	if replay_frozen or is_puppet:
 		# Goal replay — match_scene positions us from the recorded buffer.
+		_motion.put_at(global_position, height)
 		queue_redraw()
 		return
 	# Collision is only active for a loose ball on the ground (FREE). While CARRIED
@@ -157,7 +160,28 @@ func _physics_process(delta: float) -> void:
 				ball_state = State.FREE
 	if in_net:
 		_stop_in_net()
-	queue_redraw()
+	_motion.step_to(global_position, height)
+
+
+func _process(_delta: float) -> void:
+	if ball_state != State.CARRIED:
+		queue_redraw()   # it is on the way from one step to the next
+
+
+## Where it is seen to be: x and y on the flat pitch, and its height (see StepMotion). No rule may ask.
+func drawn_at() -> Vector3:
+	if replay_frozen:
+		return Vector3(global_position.x, global_position.y, height)
+	if carrier is AIPlayer:
+		var held := (carrier as AIPlayer).drawn_spot()
+		return Vector3(held.x, held.y, height)
+	return Vector3(global_position.x, global_position.y, height) if is_puppet else _motion.now()
+
+
+## The same on the flat pitch alone.
+func drawn_spot() -> Vector2:
+	var at := drawn_at()
+	return Vector2(at.x, at.y)
 
 
 ## Everything that pushes the ball sideways in the air.
@@ -338,12 +362,14 @@ func _draw() -> void:
 	# led by depth (near = big, far = small) so it sits properly in the tilted space.
 	if (replay_held if replay_frozen else ball_state == State.CARRIED):
 		return   # the carrier's PlayerVisual draws it in their hands
-	var gp   := global_position
+	var seen := drawn_at()
+	var gp   := Vector2(seen.x, seen.y)
+	var up   := seen.z
 	var s    := PitchProjection.scale_at(gp.y)
-	var base := PitchProjection.ground(gp) - gp   # node origin → projected ground
+	var base := PitchProjection.ground(gp) - global_position   # node origin → projected ground
 
 	# Ground shadow — a flattened ellipse that shrinks as the ball climbs.
-	var shrink := clampf(1.0 - height / 240.0, 0.35, 1.0)
+	var shrink := clampf(1.0 - up / 240.0, 0.35, 1.0)
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, RADIUS * shrink, Color(0.0, 0.0, 0.0, 0.30))
 
@@ -352,8 +378,8 @@ func _draw() -> void:
 	# and the over-bar ring, not by ballooning the ball — in a side-on view a lofted
 	# ball rises and recedes, it doesn't grow. So `grow` is only a subtle "coming at
 	# you" pop, capped low, and never fights the depth cue.
-	var lift_px := PitchProjection.lift(gp.y, height)
-	var grow    := clampf(1.0 + height / 320.0, 1.0, 1.2)
+	var lift_px := PitchProjection.lift(gp.y, up)
+	var grow    := clampf(1.0 + up / 320.0, 1.0, 1.2)
 	draw_set_transform(base + Vector2(0.0, -lift_px), 0.0, Vector2(s * grow, s * grow))
 	if sprite != null:
 		var d := RADIUS * 2.0
@@ -364,5 +390,5 @@ func _draw() -> void:
 	# Over the crossbar — ring the ball so "this is a point, sailing over the bar"
 	# reads instantly (and a driven goal attempt staying under the bar does not). Not
 	# while carried — the carry lift isn't a shot clearing the bar.
-	if height > CROSSBAR_HEIGHT:
+	if up > CROSSBAR_HEIGHT:
 		draw_arc(Vector2.ZERO, RADIUS + 4.0, 0.0, TAU, 24, C_OVER_BAR, 2.0)

@@ -954,6 +954,9 @@ tunables, with their home file:
   again with it every few seconds, a slice at a time, so guests need nothing sent. For show only. Lines are painted
   over it, and bare ground (`C_DRY`, `C_MUD`) must stay light enough for shadows and kits to show. `TO_BARE` is how much
   running it takes. It is measured to be half worn on the busiest twentieth of the pitch by full time.
+- **Between steps.** Screens show more pictures than the match has steps, so players, the ball and the referee are drawn on the
+  way from one step to the next by `StepMotion`. Anything drawn with them each frame (camera, preview, guides) must use
+  `drawn_spot()` or `Ball.drawn_at()`, not `global_position`, or it judders beside them. No rule may ask for either.
 - **No stutter.** Nothing may be loaded or first drawn in the middle of play: `PlayerFrames.load_all()` loads every sheet as a
   match opens, and `FirstUse` draws one of each kind of thing, out of sight. Something with a new shader or style needs a
   line there. Spread anything big over frames (`PixelLayer.repaint_in_slices()`). Check with
