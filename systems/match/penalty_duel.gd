@@ -24,10 +24,11 @@ var has_turned := false
 var _rng: RandomNumberGenerator = null
 
 
-func _init(rng: RandomNumberGenerator, difficulty: Difficulty) -> void:
+## `lag` is how late the keeper sees it, and is heard, if they are at another computer.
+func _init(rng: RandomNumberGenerator, difficulty: Difficulty, lag := 0.0) -> void:
 	_rng = rng
 	kick_at = READY + rng.randf() * VARIES
-	turns_at = kick_at - TELL * difficulty.tackle_warning
+	turns_at = kick_at - TELL * difficulty.tackle_warning - lag
 	if rng.randf() >= DOWN_MIDDLE:
 		side = 1.0 if rng.randf() < 0.5 else -1.0
 

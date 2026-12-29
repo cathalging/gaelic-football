@@ -19,6 +19,7 @@ var _view: SubViewport = null
 var _painter := Node2D.new()
 var _window := Control.new()   # what of it is painted now
 var _slice := SLICES
+var _asked := -1               # how many pictures the game had drawn when it was last to be painted
 
 
 ## `area` is the canvas area to cover. `paint` takes the CanvasItem to draw on, plus this
@@ -48,6 +49,7 @@ func _ready() -> void:
 	_window.clip_contents = true
 	_window.add_child(_painter)
 	_view.add_child(_window)
+	_asked = Engine.get_frames_drawn()
 	add_child(_view)
 	set_process(false)
 
@@ -58,17 +60,23 @@ func repaint(is_moved := false) -> void:
 	if is_moved:
 		_painter.queue_redraw()
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_asked = Engine.get_frames_drawn()
 
 
 ## The same a slice at a time, from left to right. Only for a painter that fills the whole area with solid
 ## colour, as each slice goes over what was there.
 func repaint_in_slices() -> void:
-	_view.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
 	_slice = 0
 	set_process(true)
 
 
 func _process(_delta: float) -> void:
+	if Engine.get_frames_drawn() != _asked:   # nothing is painted while the window is hidden, so wait
+		_paint_slice()
+
+
+func _paint_slice() -> void:
+	_view.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
 	var from := _view.size.x * _slice / SLICES
 	_window.position.x = from
 	_window.size.x = _view.size.x * (_slice + 1) / SLICES - from

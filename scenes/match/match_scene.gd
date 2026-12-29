@@ -2041,7 +2041,7 @@ func _check_keeper_save() -> void:
 		return
 	_save_rolled = true
 	var skill := keeper.data.tackling * keeper.ability if keeper.data != null else 50.0
-	var is_saved := gap <= Goalkeeping.hand_reach(skill, keeper.down_time_spent()) \
+	var is_saved := gap <= Goalkeeping.hand_reach(skill, keeper.down_time_spent()) + _late_dive(keeper) \
 			if keeper.saves_by_hand() and keeper.is_diving() \
 			else _rng.randf() < Goalkeeping.save_chance(gap, skill, keeper.is_diving())
 	if not is_saved:
@@ -2069,6 +2069,12 @@ func _check_keeper_save() -> void:
 	_ball.last_touch_team = keeper.team
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
+
+
+## How much farther a keeper at another computer had got on their own screen. Only against a person's shot:
+## before an AI's they are shown the side sooner instead (AIPlayer.has_to_save()).
+func _late_dive(keeper: AIPlayer) -> float:
+	return keeper.input.lag * Goalkeeping.HAND_SPEED if (_ball.shooter as AIPlayer).is_human_controlled else 0.0
 
 
 # ── Scoring ────────────────────────────────────────────────────────────────────
@@ -2567,7 +2573,7 @@ func _place_penalty() -> void:
 	keeper.keeps_line = keeper.is_human_controlled
 	if keeper.keeps_line:   # on the line, where there is time to see it
 		keeper.global_position = Vector2(SHOOTOUT_END * (HALF_LENGTH - Goalkeeping.GUARD_MIN_X), 0.0)
-	_penalty_duel = PenaltyDuel.new(_rng, keeper.difficulty) \
+	_penalty_duel = PenaltyDuel.new(_rng, keeper.difficulty, keeper.input.lag) \
 			if keeper.keeps_line and not taker.is_human_controlled else null
 	_save_rolled    = false
 	_penalty_time   = 0.0
@@ -3540,7 +3546,8 @@ func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
 	out.player     = players.find(ai)
 	out.stamina    = ai.stamina
 	out.steps      = ai.steps_taken
-	out.is_steered = ai.is_steered() and not _halftime_pause
+	out.is_steered = ai.is_steered() and not _halftime_pause and not ai.is_following_play()
+	out.is_following = ai.is_steered() and not _halftime_pause and ai.is_following_play()
 	out.is_taker   = ai.is_set_piece_taker
 	out.can_kick   = not ai.set_piece_locked
 	out.position   = ai.global_position
@@ -3554,6 +3561,8 @@ func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
 	out.block_left = ai.block_left
 	if slot.player_id != 0 and slot.is_away:
 		out.place = _place_wanted(ai)
+		out.is_shot_at  = _is_shot_at(ai)
+		out.has_to_save = ai.has_to_save() and _play_state == Play.LIVE
 	if slot.target != MatchTargets.Kind.NONE:
 		out.target_done = _target_done(slot)
 	return out

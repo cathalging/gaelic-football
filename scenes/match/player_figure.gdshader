@@ -86,7 +86,7 @@ void fragment() {
 	vec2 seam = floor(p + 0.5);
 	vec2 blend = clamp((p - seam) / max(fwidth(p), vec2(1e-5)), -0.5, 0.5) + 0.5;
 	ivec2 b = min(ivec2(seam), textureSize(TEXTURE, 0) - 1);
-	ivec2 a = max(b - 1, ivec2(0));
+	ivec2 a = max(ivec2(seam) - 1, ivec2(0));   // the last pixel itself, at the far edges
 	vec4 top = mix(painted(texelFetch(TEXTURE, a, 0), a),
 			painted(texelFetch(TEXTURE, ivec2(b.x, a.y), 0), ivec2(b.x, a.y)), blend.x);
 	vec4 bottom = mix(painted(texelFetch(TEXTURE, ivec2(a.x, b.y), 0), ivec2(a.x, b.y)),
