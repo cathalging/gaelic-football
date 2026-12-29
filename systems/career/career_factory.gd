@@ -69,6 +69,8 @@ static func start_next_season(career: Career) -> void:
 	career.history.append(_season_record(career))
 	var is_pro := career.world == Career.PRO
 	var is_managed := not career.is_player_career()
+	if is_managed:
+		Managers.each_in_turn(career, CareerHistory.file_season.bind(career))
 	var reputations := career.managers.map(func(m: ManagerData) -> int: return m.club.reputation)
 	if is_pro:
 		Finance.end_season(career)

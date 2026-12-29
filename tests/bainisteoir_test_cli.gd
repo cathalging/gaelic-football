@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_man_management()
 	_test_backroom()
 	_test_dressing_room()
+	_test_history()
 	print("bainisteoir test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -277,6 +278,41 @@ func _test_dressing_room() -> void:
 		WeekRules.finish_week(career)
 	CareerFactory.start_next_season(career)
 	_check(DressingRoom.by_standing(career, club).size() == club.squad.size(), "and goes on next season")
+
+
+## Seasons, awards and records, in both worlds.
+func _test_history() -> void:
+	for world: String in [Career.PRO, Career.COUNTY]:
+		var career := CareerFactory.create(CareerFactory.clubs_of(world)[3].club_name, 5, world)
+		var manager := career.managers[0]
+		var name := career.managed_club.club_name
+		_check(CareerHistory.this_season(career).won == 0 and CareerHistory.servants(career).is_empty(), "nothing yet")
+		for season in 2:
+			var weeks := 0
+			while not LeagueRules.is_season_over(career):
+				var week := career.current_round
+				WeekRules.finish_week(career)
+				var team := career.awards.filter(func(a: AwardRecord) -> bool:
+					return a.kind == AwardRecord.Kind.WEEK and a.week == week and a.season == career.season)
+				weeks += int(not team.is_empty())
+				_check(team.size() in [0, SquadRules.STARTERS], "%s, a whole team of the week" % world)
+			var month := career.awards.filter(func(a: AwardRecord) -> bool:
+				return a.kind == AwardRecord.Kind.MONTH and a.season == career.season)
+			_check(weeks >= LeagueRules.league_rounds(career) and month.size() == LeagueRules.league_rounds(career) / SeasonAwards.MONTH,
+					"%s, honours all season (%d, %d)" % [world, weeks, month.size()])
+			var best := career.awards.filter(func(a: AwardRecord) -> bool:
+				return a.kind == AwardRecord.Kind.TEAM and a.season == career.season)
+			_check(best.size() == SquadRules.STARTERS and career.awards.any(func(a: AwardRecord) -> bool:
+				return a.kind == AwardRecord.Kind.AWARD and a.season == career.season), "%s, a team of the season" % world)
+			var now := CareerHistory.this_season(career)
+			CareerFactory.start_next_season(career)
+			_check(manager.seasons.size() == season + 1 and manager.seasons[season].won == now.won
+					and manager.seasons[season].club_name == name and now.won + now.drawn + now.lost > 0
+					and now.best_player != "" and now.top_scorer != "", "%s, the season is remembered" % world)
+		_check(manager.records.size() == CareerHistory.RECORDS.size()
+				and manager.records.all(func(m: MatchMemory) -> bool: return m.score != ""), "%s, matches to remember" % world)
+		_check(CareerHistory.servants(career).any(func(s: Servant) -> bool: return s.appearances > 15), "%s, long service" % world)
+		_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career))) == CareerStore.to_text(career), "%s, it all saves" % world)
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

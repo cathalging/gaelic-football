@@ -382,6 +382,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   club that come out level over everybody. `DressingRoom` has standing, the captain (`ClubData.captain`), leaders and who learns from
   whom (`PlayerData.teacher`). Where nobody has picked a captain or a pair, which is every computer's club, nothing changes.
   `SquadLife.morale_settles()` is where a squad's morale goes by itself.
+- **Looking back.** `CareerHistory` keeps each manager's seasons, records and longest servants, by name, and
+  `SeasonAwards` picks the team of the week, manager of the month and the awards of a season (`Career.awards`). A Player
+  Career's awards are `AwardRules`. `ui/career_hub/history_panel` shows them all.
 - **Taking turns.** In a shared career each manager ends their week with `CareerManager.finish_turn()`, and the
   round closes when all have. `turn_changed` puts up the hub's `Handover`, so nobody sees another's business.
   When two managers meet, the second to finish chooses: `MatchConfig.both_managed`, with the Quick Play lobby

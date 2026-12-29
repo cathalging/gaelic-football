@@ -45,7 +45,9 @@ static func finish_week(career: Career) -> void:
 	if is_managed:
 		Managers.each_in_turn(career, func() -> void:
 			Bainisteoir.after_week(career)
+			CareerHistory.after_week(career)
 			JobRules.after_week(career, confidence[career.seat]))
+		SeasonAwards.after_week(career, appearances)
 	else:
 		Managers.each_playing(career, PlayerLife.after_week.bind(career, appearances))
 	LeagueRules.add_fixtures_after(career, career.current_round)

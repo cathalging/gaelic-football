@@ -36,6 +36,12 @@ class_name ManagerData
 @export var drawn: int = 0
 @export var lost: int = 0
 
+# What they can look back on (see CareerHistory).
+@export var seasons: Array[ManagerSeason] = []
+## By CareerHistory.Record.
+@export var records: Array[MatchMemory] = []
+@export var servants: Array[Servant] = []
+
 # The press (see Press).
 ## An interview they have been asked for and haven't finished. null = none.
 @export var interview: PressInterview = null

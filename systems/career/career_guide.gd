@@ -23,6 +23,7 @@ const MANAGER_PAGES: Dictionary[String, String] = {
 	"TableButton": "A win is worth two points and a draw one. For teams on the same points, the difference between scores for and against decides.",
 	"FixturesButton": "Your season on one side, and everybody's matches in one round on the other. For how your players did in a match, see Match reports under Stats.",
 	"StatsButton": "How your players are doing this season and who is best in the league. Match reports say how each of your matches was won or lost, and whether your tactics worked.",
+	"HistoryButton": "Your seasons one by one, the best team of each week, who won the awards, and the matches and players to remember. A team of the season is picked when the matches are over.",
 	"ManagersButton": "For playing with friends: each takes a club in this same career, at this computer or their own. On your own, there is nothing you need here.",
 	"BainisteoirButton": "You as a manager. Skills work by themselves all the time. At the end of each season you get points to improve them with.",
 	"ClubButton": "The club's money, and what the board thinks of you. Keep near the board's aim: a board that loses patience can sack you, unless you turn that off here.",
