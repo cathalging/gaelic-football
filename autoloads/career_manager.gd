@@ -188,6 +188,8 @@ func delete_save(path: String) -> void:
 		pause_background()
 		active_career = null
 		_simulator = null
+		_playing = null
+		_closing = false   # its round may have been under way
 	DirAccess.remove_absolute(path)
 
 
