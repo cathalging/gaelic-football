@@ -4,7 +4,7 @@ extends VBoxContainer
 signal work_wanted(work: int)
 signal favour_wanted(favour: int)
 
-const BUTTON_WIDTH := 290
+const BUTTON_WIDTH := 280
 
 
 func show_club(career: Career, club: ClubData) -> void:
@@ -15,9 +15,11 @@ func show_club(career: Career, club: ClubData) -> void:
 	for work: int in Facilities.works_at(club):
 		var row: Array = Facilities.WORKS[work]
 		var why := Facilities.problem(club, work)
+		if why == "Needs a happier board":
+			why = "Needs %d confidence" % Facilities.COUNTY_NEEDS
 		var price := "Costs %d confidence" % Facilities.COUNTY_COST if club.is_county \
 				else "Build for %s" % PlayerMarket.money_text(Facilities.cost(club, work))
-		_add_row(%Works, "%s: level %d of %d" % [row[0], Facilities.level(club, work), Facilities.MOST],
+		_add_row(%Works, "%s: %d of %d" % [row[0], Facilities.level(club, work), Facilities.MOST],
 				"%s Takes %d weeks." % [row[1], row[2]], price if why == "" else why, why == "", work_wanted.emit.bind(work))
 	_clear(%Favours)
 	for favour: int in BoardFavours.favours_at(club):
