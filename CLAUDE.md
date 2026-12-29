@@ -884,9 +884,10 @@ tunables, with their home file:
   Normal is all 1.0, so tune the game itself first and the other levels follow. It must never
   change speed, skill or odds. It reaches the match in `MatchConfig.difficulty`, which
   `GameManager.start_match()` fills in, and doesn't affect simulated matches.
-  With a scripted person, computer teams score about 4, 7, 7.5 and 11 points a half from Easy to All-Ireland, over
-  16 halves each. Half scores vary by about 4, so compare levels over at least 16, and check that the script keeps its kickouts:
-  one that gave them away made some settings look twice as hard.
+  A scripted person who looks before passing and takes 0.3 s to react scores about 7, 6, 5.5 and 4 points a half from Easy to
+  All-Ireland, and the computer 2, 3, 4 and 5.5, over 24 halves or more each. A half's margin varies by about 3, so compare
+  levels over at least 24, and check a choice on other seeds than it was made on. How well the script passes matters more than
+  any setting: a careless one lost 22 passes a half on Normal against 16, and made Easy look the hardest.
 - **Neither side goes first.** Anything both teams can contest, such as a loose ball, is
   decided once in `match_scene.gd` (`_resolve_pickups()`: nearest player wins, dead heats
   are a seeded coin flip), never in each player's own `_physics_process`, where scene-tree
