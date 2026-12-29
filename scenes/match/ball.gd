@@ -164,8 +164,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	if ball_state != State.CARRIED:
-		queue_redraw()   # it is on the way from one step to the next
+	queue_redraw()   # it is on the way from one step to the next, or now in somebody's hands
 
 
 ## Where it is seen to be: x and y on the flat pitch, and its height (see StepMotion). No rule may ask.

@@ -20,6 +20,7 @@ func _run() -> void:
 	root.add_child(_match)
 	_check_loaded()
 	await _check_grass()
+	await _check_ball()
 	await _check_even()
 	print("Smoothness checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -38,17 +39,34 @@ func _check_grass() -> void:
 		await process_frame
 		steps += 1
 	_check("the grass is painted again as it wears", grass.is_processing())
+	await process_frame
+	_check("but not until the last of it has been drawn", grass._slice == 0)
 	var painted := 0.0
 	var widest := 0.0
 	var frames := 0
 	while grass.is_processing() and frames < 200:
-		await process_frame
+		grass._paint_slice()   # by itself it waits for pictures to be drawn, and here there are none
 		frames += 1
 		if grass._window.position.x <= painted + 0.5:
 			painted = maxf(painted, grass._window.position.x + grass._window.size.x)
 		widest = maxf(widest, grass._window.size.x)
 	_check("all of it, with no gaps", is_equal_approx(painted, grass._view.size.x))
 	_check("but never much in one frame (%d of %d px)" % [widest, grass._view.size.x], widest < grass._view.size.x * 0.1)
+
+
+## A ball that is held is in their hands, and nowhere else.
+func _check_ball() -> void:
+	var ball: Ball = _match._ball
+	var draws := [0]
+	ball.draw.connect(func() -> void: draws[0] += 1)
+	while ball.ball_state == Ball.State.CARRIED:
+		await process_frame
+	while ball.ball_state != Ball.State.CARRIED:
+		await process_frame
+	draws[0] = 0
+	for _i in 3:
+		await process_frame
+	_check("the ball is drawn again once somebody has it", draws[0] > 0)
 
 
 ## Fewer steps than pictures, as on a 144 Hz screen: everything still has to move a little for each picture.
