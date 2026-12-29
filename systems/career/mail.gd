@@ -42,7 +42,8 @@ static func new_week(career: Career) -> void:
 	_notes(career)
 	if LeagueRules.is_season_over(career):
 		return
-	_event(career)
+	if not Delegation.is_left(career.managers[career.seat], Delegation.Task.MAIL):
+		_event(career)
 	brief(career)
 
 

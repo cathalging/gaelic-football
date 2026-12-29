@@ -81,6 +81,7 @@ func _ready() -> void:
 	%DressingRoomPanel.captain_picked.connect(CareerManager.set_captain)
 	%DressingRoomPanel.teacher_picked.connect(CareerManager.set_teacher)
 	%BackroomPanel.hire_requested.connect(CareerManager.hire)
+	%BackroomPanel.left_to_assistant.connect(CareerManager.leave_to_assistant)
 	%PlayersPanel.get_node("%Page").talked.connect(CareerManager.talk_to_player)
 	%PlayersPanel.get_node("%Page").training_chosen.connect(CareerManager.set_own_training)
 	%PlayersButton.pressed.connect(%PlayersPanel.show_list)

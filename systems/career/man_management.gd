@@ -120,13 +120,26 @@ static func team_reaction(career: Career, talk: int) -> Array:
 static func talk_to_team(career: Career, talk: int) -> bool:
 	if not can_talk_to_team(career) or talk < 0 or talk >= TEAM_TALKS.size():
 		return false
-	var lift: int = team_reaction(career, talk)[0]
+	say(career, talk, team_reaction(career, talk)[0])
+	return true
+
+
+## The talk that would work best this week.
+static func best_talk(career: Career) -> int:
+	var best := 0
+	for talk in TEAM_TALKS.size():
+		if team_reaction(career, talk)[0] > team_reaction(career, best)[0]:
+			best = talk
+	return best
+
+
+## The team is told something, and plays `lift` percent better for it.
+static func say(career: Career, talk: int, lift: int) -> void:
 	var manager := career.managers[career.seat]
 	manager.team_talk = talk
 	manager.team_talk_did = lift
 	for p in career.managed_club.squad:
 		p.lift = lift
-	return true
 
 
 static func can_talk_to_team(career: Career) -> bool:

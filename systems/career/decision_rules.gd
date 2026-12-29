@@ -42,6 +42,8 @@ const HIRE := "hire"
 const SET_CAPTAIN := "set_captain"
 ## The id of a young player, and of who they learn from, or 0 for nobody.
 const SET_TEACHER := "set_teacher"
+## A Delegation.Task, and 1 to leave it to the assistant or 0 to take it back.
+const LEAVE_TO_ASSISTANT := "leave_to_assistant"
 ## A Facilities.Work.
 const BUILD := "build"
 ## A BoardFavours.Favour.
@@ -137,6 +139,9 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 			return d.numbers.size() == 2 and DressingRoom.set_teacher(club, d.numbers[0], d.numbers[1])
 		HIRE:
 			return d.numbers.size() == 2 and Backroom.hire(club, d.numbers[0], d.numbers[1])
+		LEAVE_TO_ASSISTANT:
+			return d.numbers.size() == 2 and club == career.managed_club \
+					and Delegation.leave(career, d.numbers[0], d.numbers[1] == 1)
 		BUILD:
 			return d.numbers.size() == 1 and Facilities.build(CountyClubs.own_county(career), d.numbers[0])
 		ASK_BOARD:

@@ -29,13 +29,13 @@ const MANAGER_PAGES: Dictionary[String, String] = {
 	"BainisteoirButton": "You as a manager. Skills work by themselves all the time. At the end of each season you get points to improve them with.",
 	"ClubButton": "The club's money, what the board thinks of you, and what you can build or ask for. Keep near the board's aim: a board that loses patience can sack you, unless you turn that off here.",
 	"TransfersButton": "Pick a player to bid for them. First you agree a fee with their club, then a wage with the player. Ratings are a guess until you send a scout. Most teams do fine without buying anybody.",
-	"BackroomButton": "People who work away by themselves once you hire them. Each has levels, and each level costs money every week. A coach is a good first one, as everybody improves faster.",
+	"BackroomButton": "People who work away by themselves once you hire them. Each has levels, and each level costs money every week. A coach is a good first one. Weekly jobs you don't enjoy can go to your assistant, at the bottom.",
 }
 ## Pages that are different when managing a county.
 const COUNTY_PAGES: Dictionary[String, String] = {
 	"ClubButton": "What the county board asks for, how it feels about you, and what you can ask of it. A board that loses patience can sack you, unless you turn that off here.",
 	"TransfersButton": "Your players come from these clubs. Call up anybody who would improve your panel, at any time and for nothing. Nobody is bought or sold in a county career.",
-	"BackroomButton": "People who work away by themselves once you give them levels. The board pays for a few levels, and you choose who gets them. A coach is a good first one, as everybody improves faster.",
+	"BackroomButton": "People who work away by themselves once you give them levels. The board pays for a few levels, and a coach is a good first one. Weekly jobs you don't enjoy can go to your assistant, at the bottom.",
 }
 const PLAYER_PAGES: Dictionary[String, String] = {
 	"HomeButton": "Each week: read what the manager wants from you, then play or simulate the match. You control only your own player. Good matches win you a place, and raise how good you can become.",
@@ -110,9 +110,9 @@ static func _first_weeks(career: Career) -> Week:
 					[["TransfersButton", "See the clubs" if is_county else "Look at transfers"], ["TacticsButton", "See the tactics"]])
 		3:
 			return Week.new("Your third week", "Two things that keep working by themselves once you have set them up.",
-					[["TrainingButton", "Set the training"], ["BackroomButton", "Hire some help"]])
-	return Week.new("Your fourth week", "The board judges you on its target. After this you have seen what matters most, and the rest can wait until you want it.",
-			[["ClubButton", "See the board"], ["BainisteoirButton", "See your skills"]])
+					[["DressingRoomButton", "Pick a captain"], ["TrainingButton", "Set the training"]])
+	return Week.new("Your fourth week", "The board judges you on its target. Any weekly job that is no fun can be left to your assistant.",
+			[["ClubButton", "See the board"], ["BackroomButton", "Get some help"]])
 
 
 static func _players_first_weeks(career: Career) -> Week:
