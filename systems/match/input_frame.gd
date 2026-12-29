@@ -48,6 +48,11 @@ func is_pressed(action: String) -> bool:
 	return i != -1 and buttons >> i & 1 == 1
 
 
+## Whether this moves a player who would otherwise go where the team needs them (AIPlayer.is_following_play()).
+func steers() -> bool:
+	return move != Vector2.ZERO or is_pressed("jockey") or is_pressed("sprint")
+
+
 static func write_all(frames: Array[InputFrame]) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(frames.size() * BYTES)

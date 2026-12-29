@@ -692,6 +692,10 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
   host hasn't used yet (`AIPlayer.foretell()`), so how a steered player moves must depend only on the `PlayerInput`
   and what a snapshot's `Seat` holds. `FrameInput.tackle_seen()` and `HighBall.press()` judge a guest's press by what
   was on their screen.
+- **What a guest has to react to** is shown sooner by `input.lag`, which is the whole delay there and back: wind-ups, blocks,
+  the ring before a shot (`AIPlayer.has_to_save()`), a penalty taker's turn (`PenaltyDuel`). Without it a guest's goalkeeper saved 1 shot
+  in 10 that the same reactions stop 10 of at the host's. A person's shot has no wind-up to show sooner, so their dive counts from when they
+  pressed (`_late_dive()`). Anything new that is timed needs the same.
 - **Stopping.** Anybody can hold the match (`MatchBroadcast.hold()`), and it runs when nobody does.
 - **In a shared career** the people in a match agree to it first. `Meetings` is where that stands, at the host's;
   `CareerManager.invite` is what the hub's `InvitePanel` shows. `play_match()` and `watch_match()` ask instead of starting when
@@ -705,7 +709,7 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
 
 Check with `godot --headless --path . -s tests/live_match_test_cli.gd`, *without* `--fixed-fps`: it runs two copies of
 the game in real time, over a connection made slow and lossy. `tests/live_career_test_cli.gd` and
-`tests/live_player_career_test_cli.gd` do the same for careers, with three. Run them on their own, as a busy computer upsets their timing.
+`tests/live_player_career_test_cli.gd` do the same for careers, with three. `tests/live_keeper_test_cli.gd` is a guest in goal. Run them on their own, as a busy computer upsets their timing.
 
 ---
 

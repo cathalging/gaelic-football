@@ -42,6 +42,8 @@ var _is_news := false                # a snapshot has come since the last step
 var _own: AIPlayer = null            # while they are moved from here
 var _guess := Vector2.ZERO           # where they are, going by what was pressed
 var _slip := Vector2.ZERO            # what is left to ease away
+var _let_go: AIPlayer = null         # their player, once it is moved by the host again, as in a dive
+var _let_go_at := Vector2.INF        # where they were seen as that happened
 
 
 func _connect_computers() -> void:
@@ -245,8 +247,13 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 		_sent.pop_front()
 	slot.use(_sent[-1], _sent[-2].buttons if _sent.size() > 1 else 0)
 	var player := slot.controlled as AIPlayer
-	if player == null or _snapshots[-1].is_replay or not seat.is_steered:
+	if player == null or _snapshots[-1].is_replay \
+			or not (seat.is_steered or (seat.is_following and _sent[-1].steers())):
+		if _own != null:
+			_let_go    = _own
+			_let_go_at = _own.global_position
 		_own = null
+		_slip *= exp(-EASE * delta)
 		if player != null and seat.is_taker and not _snapshots[-1].is_replay:
 			player.goals_only = _camera.is_close_up()   # a shoot-out
 			player._aim_in_place()
@@ -257,11 +264,16 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 			player.cancel_windup()
 		_is_news = false
 		return
+	_let_go = null
 	if player != _own or _is_news:
 		var shown_at := player.global_position if player != _own else _guess + _slip
 		player.take_state(seat)
 		for i in range(1, _sent.size() - 1):
-			if _sent[i].seq > seat.used:
+			if _sent[i].seq <= seat.used:
+				continue
+			if seat.is_following and not _sent[i].steers():
+				player.global_position += player.velocity * delta   # on their way by themselves
+			else:
 				_foretell(player, slot, i)
 		_slip = shown_at - player.global_position
 		if _slip.length() > JUMP:
@@ -359,7 +371,7 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 			var spot := _between(now.positions[i], next.positions[i], part)
 			ai.velocity = (next.positions[i] - now.positions[i]).limit_length(JUMP) \
 					/ maxf(next.step - now.step, 1.0) * PHYSICS_RATE
-			ai.global_position = spot
+			ai.global_position = spot + (_ease_back(spot) if ai == _let_go else Vector2.ZERO)
 			if not (ai.input != null and not ai.input.is_away and _is_taking(now)):
 				ai.facing = Vector2.from_angle(now.facings[i])
 			ai.show_recorded_pose(pose)
@@ -368,6 +380,7 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 		var ai := (_slots[i] as PlayerInput).controlled as AIPlayer
 		if ai != null:
 			ai.steps_taken = now.seats[i].steps
+			ai.told_to_save = now.seats[i].has_to_save
 			if ai != _own:
 				ai.stamina = now.seats[i].stamina
 	_show_ball(now, next, part)
@@ -408,6 +421,16 @@ func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
 			going.catch_left = INF
 			if _high_ball != null and _high_ball.is_open() and going.leap_left <= 0.0:
 				going.catch_left = _high_ball.time_left - _high_ball.moment(going.global_position, going.high_ball_reach())
+
+
+## How far from `spot`, where the host has them, to show the player who has just stopped being moved from here.
+func _ease_back(spot: Vector2) -> Vector2:
+	if _let_go_at.is_finite():
+		_slip = _let_go_at - spot
+		_let_go_at = Vector2.INF
+		if _slip.length() > JUMP:
+			_slip = Vector2.ZERO
+	return _slip
 
 
 func _between(from: Vector2, to: Vector2, part: float) -> Vector2:
@@ -451,12 +474,19 @@ func _line_out(teams: Variant) -> void:
 
 
 func _place_wanted(own: AIPlayer) -> Vector2:
-	if own == null or not _snapshots[0].is_live:
-		return Vector2.INF
+	return _seat_of(own).place if own != null and _snapshots[0].is_live else Vector2.INF
+
+
+func _is_shot_at(keeper: AIPlayer) -> bool:
+	return _seat_of(keeper).is_shot_at
+
+
+## What the host says of whoever has `player`.
+func _seat_of(player: AIPlayer) -> MatchSnapshot.Seat:
 	for i in mini(_slots.size(), _snapshots[0].seats.size()):
-		if _slots[i].controlled == own:
-			return _snapshots[0].seats[i].place
-	return Vector2.INF
+		if _slots[i].controlled == player:
+			return _snapshots[0].seats[i]
+	return MatchSnapshot.Seat.new()
 
 
 func _target_done(seat: PlayerInput) -> int:
