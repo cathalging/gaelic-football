@@ -169,14 +169,14 @@ static func _awards_for(career: Career, clubs: Array[ClubData], league: int) -> 
 			"%.2f" % rated[0][1].average_rating())
 	var young := rated.filter(func(row: Array) -> bool: return row[0].age <= YOUNG)
 	if not young.is_empty():
-		add.call("Young footballer of the year" if is_country else "Young player of the season", young[0],
+		add.call("Young player of the year" if is_country else "Young player of the season", young[0],
 				"%.2f" % young[0][1].average_rating())
 	for row in SeasonStats.top_scorers(clubs, career.season, 1):
 		add.call("Top scorer in the country" if is_country else "Top scorer", row,
 				"%d-%02d" % [row[1].goals, row[1].points])
 	var gloves := SeasonStats.most_clean_sheets(clubs, career.season, 1)
 	if not gloves.is_empty():
-		add.call("Goalkeeper of the year" if is_country else "Golden gloves", gloves[0],
+		add.call("Golden gloves", gloves[0],
 				"%d clean sheets" % gloves[0][1].clean_sheets)
 	var rows: Array[Array] = []
 	for row in rated:

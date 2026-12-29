@@ -5,7 +5,7 @@ extends VBoxContainer
 const LINES: Array[int] = [1, 3, 3, 2, 3, 3]
 const TABS: Array[String] = ["Your seasons", "Awards", "Records", "Champions"]
 const SEASON_TITLES: Array[String] = ["Season", "Team", "League", "W-D-L", "Cup"]
-const SEASON_WIDTHS: Array[int] = [90, 320, 420, 110, 360]
+const SEASON_WIDTHS: Array[int] = [90, 260, 440, 110, 400]
 const SERVANT_TITLES: Array[String] = ["Player", "Matches", "Scored"]
 const MOST_SERVANTS := 15
 ## Anything of the manager's own team, as good news is in lists of players.
