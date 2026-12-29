@@ -89,8 +89,8 @@ const STORIES: Array[Array] = [
 			["Name it after the parish", {_M: 6, _T: 2, _F: 2}, "They did. There is still a stone.", 3, 8],
 			["You'd be honoured", {_F: 7, _M: 3}, "The others at {club} call you \"the pitch\" now.", 3, 8]]],
 		["Opening day", "It's ready. Under-eights first, and then speeches, which we'll keep short, if you'd throw in the ball.", "Your first coach", [
-			["Throw in the ball", {_M: 10, _E: -3, _F: 3}, "It bounced twice, and forty children fell on it.", END, 0, "The pitch at home was opened again"],
-			["Send a jersey for the wall", {_M: 4, _F: 1}, "It hangs over the new kettle.", END, 0, "The pitch at home was opened again"]]]]],
+			["Throw in the ball", {_M: 10, _E: -3, _F: 3}, "It bounced twice, and forty children fell on it.", END, 0, "The pitch at home reopened"],
+			["Send a jersey for the wall", {_M: 4, _F: 1}, "It hangs over the new kettle.", END, 0, "The pitch at home reopened"]]]]],
 	["leak", "liked", "", [
 		["You're leaving, it says here", "Have you seen the paper? It says you have signed for somebody else, and it quotes \"a source close to the player\". Have you?", People.MANAGER, [
 			["\"I haven't. I'd have told you.\"", {_T: 3, _M: -2}, "The manager believes you. Most of the dressing room does.", 1, 2],
