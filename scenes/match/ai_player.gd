@@ -1088,7 +1088,7 @@ func has_to_save() -> bool:
 		return told_to_save
 	var shooter := ball.carrier as AIPlayer
 	return saves_by_hand() and not is_down() and (is_shot_coming() or (shooter != null and shooter.team != team \
-			and shooter.shows_side(difficulty.tackle_warning, input.lag + Trademarks.tell(data))))
+			and shooter.shows_side(shooter.difficulty.tackle_warning, input.lag + Trademarks.tell(data))))
 
 
 ## Dive the way a person is steering, once a shot is on its way. Holding the button first and then choosing

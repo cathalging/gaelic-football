@@ -104,7 +104,7 @@ func _check_ai_levels() -> void:
 		var wins := [0, 0]
 		for i in 1000:
 			var ball := HighBall.begin(Vector2.ZERO, Vector2(400, 0), Vector2.ZERO, 5.0, 150.0, [0, 1], [0.0, 0.0],
-					rng, Difficulty.of(level).catch_timing)
+					rng, [Difficulty.of(level).catch_timing, Difficulty.of(level).catch_timing])
 			var at := PackedVector2Array([ball.spot + Vector2(0, 9), ball.spot - Vector2(0, 9)])
 			var result := {"player": -1}
 			while result["player"] == -1:

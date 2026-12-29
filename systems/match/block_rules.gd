@@ -62,16 +62,16 @@ func forget() -> void:
 
 
 ## Which of the AI players who are placed to block (`able`, by number) go for it now. `time_left` is how
-## long they expect the kick to take yet. Call it each step while a kick is charging.
+## long they expect the kick to take yet, and `rate` how much readier than usual they are to go. Call it each step while a kick is charging.
 func ai_goes(able: PackedInt32Array, time_left: float, timing: float, rng: RandomNumberGenerator,
-		delta: float) -> PackedInt32Array:
+		delta: float, rate := 1.0) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for i in _plans:
 		_plans[i] -= delta
 	for i in able:
 		if not _plans.has(i):
 			var wait := time_left - AI_LEAD + rng.randf_range(-AI_SPREAD, AI_SPREAD) * timing
-			_plans[i] = maxf(wait, AI_REACT) if rng.randf() < AI_GOES else INF
+			_plans[i] = maxf(wait, AI_REACT) if rng.randf() < AI_GOES * rate else INF
 		if _plans[i] <= 0.0:
 			_plans[i] = INF
 			out.append(i)

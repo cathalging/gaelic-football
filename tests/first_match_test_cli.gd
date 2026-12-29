@@ -72,7 +72,7 @@ func _check_opening() -> void:
 	_match = current_scene
 	_card = _match.get_node("%CoachCard")
 	_check("the button opens the match, stopped on a card", _match.name == "FirstMatch" and paused and _card.visible)
-	_check("it is always on Easy", _match._difficulty.level == Difficulty.Level.EASY)
+	_check("the other side is always on Easy", _match._difficulties[1].level == Difficulty.Level.EASY)
 	await _tap(JOY_BUTTON_A)
 	_check("a press at once doesn't close it unread", _card.visible)
 	_check("a controller changes the words", "A" in _card.get_node("%Press").get_parsed_text()

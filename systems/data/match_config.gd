@@ -87,6 +87,13 @@ func is_run_by_computer(team: int) -> bool:
 			and not slots.any(func(s: MatchPlayerSlot) -> bool: return s.team == team and s.player_id == 0)
 
 
+## The level a team's AI players play at. The chosen one is for the other side: with people on one team only,
+## their own team-mates play at Normal, or they would be the best players on the hardest level.
+func level_of(team: int) -> Difficulty.Level:
+	var is_theirs := not slots_for_team(team).is_empty() and slots_for_team(1 - team).is_empty()
+	return Difficulty.Level.NORMAL if is_theirs else difficulty
+
+
 ## Human seats on a given team, in seat order.
 func slots_for_team(team: int) -> Array[MatchPlayerSlot]:
 	var out: Array[MatchPlayerSlot] = []

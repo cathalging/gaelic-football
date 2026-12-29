@@ -194,7 +194,7 @@ var _last_was_hand_pass := false   # the last time the ball was struck
 # spawn so behaviour is driven by data, not baked constants.
 var _tactics_a: TacticsData = TacticsData.new()
 var _tactics_b: TacticsData = TacticsData.new()
-var _difficulty := Difficulty.new()
+var _difficulties: Array[Difficulty] = [Difficulty.new(), Difficulty.new()]   # of each team's AI players
 
 # TeamPlanner phase clock. A possession change opens a short counter/recovery
 # window, after which both sides settle into their normal attacking/defensive shape.
@@ -262,7 +262,7 @@ func _ready() -> void:
 	_hud.set_team_names(_home_club.club_name, _away_club.club_name)
 	_managed_team = cfg.managed_team
 	_both_managed = cfg.both_managed
-	_difficulty = Difficulty.of(cfg.difficulty)
+	_difficulties = [Difficulty.of(cfg.level_of(0)), Difficulty.of(cfg.level_of(1))]
 	_squads = [MatchSquad.of(_home_club, 0, _resolve_squad(_home_club, 0)),
 			MatchSquad.of(_away_club, 1, _resolve_squad(_away_club, 1))]
 	MatchSquad.even_out(_squads[0], _squads[1])
@@ -277,8 +277,8 @@ func _ready() -> void:
 		_managed_team = cfg.manager_peers.find(GameManager.match_line.me)
 		for squad in _squads:
 			squad.has_assistant = cfg.manager_peers[squad.team] == -1 or not cfg.slots_for_team(squad.team).is_empty()
-	_tactics_a = _difficulty.adjusted(_squads[0].tactics)
-	_tactics_b = _difficulty.adjusted(_squads[1].tactics)
+	_tactics_a = _difficulties[0].adjusted(_squads[0].tactics)
+	_tactics_b = _difficulties[1].adjusted(_squads[1].tactics)
 
 	var briefs := Formation.briefs(_tactics_a, _tactics_b)
 	var kits := KitRules.choose(_home_club, _away_club)
@@ -763,7 +763,7 @@ func _spawn_team(team_id: int, roster: Array, places: Array,
 		ai.is_keeper = i == 0   # roster index 0 is the goalkeeper
 		ai.ball    = _ball
 		ai.tactics = _tactics_a if team_id == 0 else _tactics_b
-		ai.difficulty = _difficulty
+		ai.difficulty = _difficulties[team_id]
 		ai.shirt   = i + 1
 		ai.data    = _squads[team_id].players[i]   # PlayerData → on-pitch quality
 		ai.match_seed = _match_seed
@@ -859,7 +859,7 @@ func give_order(team: int, kind: String, numbers: Array[int]) -> void:
 ## Play from here on as the team's tactics now are.
 func _use_tactics(team: int) -> void:
 	var squad := _squads[team]
-	var now := squad.tactics_now(_difficulty.adjusted(squad.tactics))
+	var now := squad.tactics_now(_difficulties[team].adjusted(squad.tactics))
 	if team == 0:
 		_tactics_a = now
 	else:
@@ -1556,7 +1556,7 @@ func _ai_tackles(delta: float) -> void:
 		if victim.is_human_controlled:
 			_windup_defender = d
 			_windup_victim   = victim
-			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * _difficulty.tackle_warning + victim.input.lag
+			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * d.difficulty.tackle_warning + victim.input.lag
 			if _break_hints > 0:
 				_break_hints -= 1
 				_hud.show_event("Dash to break the tackle!", d.tackle_windup)
@@ -1603,7 +1603,7 @@ func _ai_breaks(delta: float) -> void:
 		_break_in = INF
 		return
 	if _break_in == INF:
-		_break_in = TackleRules.AI_BREAK_TIME * _difficulty.break_time * _rng.randf_range(
+		_break_in = TackleRules.AI_BREAK_TIME * carrier.difficulty.break_time * _rng.randf_range(
 				1.0 - TackleRules.AI_BREAK_SPREAD, 1.0 + TackleRules.AI_BREAK_SPREAD) + tackler.input.lag
 	_break_in -= delta
 	if _break_in <= 0.0 and carrier.break_tackle():
@@ -1700,11 +1700,13 @@ func _update_high_ball() -> void:
 func _begin_high_ball() -> void:
 	var teams := PackedInt32Array()
 	var reaches := PackedFloat32Array()
+	var spreads := PackedFloat32Array()
 	for t in _all_players():
 		teams.append((t as AIPlayer).team)
+		spreads.append((t as AIPlayer).difficulty.catch_timing)
 		reaches.append((t as AIPlayer).high_ball_reach())
 	_high_ball = HighBall.begin(_ball.global_position, _ball.velocity, _ball.drift(), _ball.height,
-			_ball.vertical_speed, teams, reaches, _rng, _difficulty.catch_timing)
+			_ball.vertical_speed, teams, reaches, _rng, spreads)
 	_contest_pressed.clear()
 	if _high_ball == null:
 		return
@@ -2018,7 +2020,8 @@ func _update_blocks(delta: float) -> void:
 			able.append(i)
 		elif not kicker.is_human_controlled and ai.tackle_chance(kicker) == TackleRules.Chance.NONE:
 			ai.block_left = kicker.time_to_kick() - ai.input.lag
-	for i in _blocks.ai_goes(able, kicker.time_to_kick(), _difficulty.catch_timing, _rng, delta):
+	for i in _blocks.ai_goes(able, kicker.time_to_kick(), _difficulties[1 - kicker.team].catch_timing, _rng, delta,
+			_difficulties[1 - kicker.team].block_rate):
 		(defenders[i] as AIPlayer).go_for_block(kicker.global_position)
 
 
@@ -2642,7 +2645,7 @@ func _place_penalty() -> void:
 	keeper.keeps_line = keeper.is_human_controlled
 	if keeper.keeps_line:   # on the line, where there is time to see it
 		keeper.global_position = Vector2(SHOOTOUT_END * (HALF_LENGTH - Goalkeeping.GUARD_MIN_X), 0.0)
-	_penalty_duel = PenaltyDuel.new(_rng, keeper.difficulty, keeper.input.lag) \
+	_penalty_duel = PenaltyDuel.new(_rng, taker.difficulty, keeper.input.lag) \
 			if keeper.keeps_line and not taker.is_human_controlled else null
 	_save_rolled    = false
 	_penalty_time   = 0.0
