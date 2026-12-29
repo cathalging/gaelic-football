@@ -70,6 +70,10 @@ func _wait_for_parade(_occasion: MatchOccasion) -> void:
 	_parade_note = "to come"
 
 
+func _device_of(_seat: PlayerInput) -> PlayerInput:
+	return _device
+
+
 func _is_at_keyboard(_seat: PlayerInput) -> bool:
 	return _device.is_keyboard
 

@@ -9,7 +9,7 @@ Keep this list up to date if a sound from anywhere else is added: file, author, 
 | Files | What they are |
 |---|---|
 | `kick`, `hand_pass`, `solo`, `bounce`, `catch`, `pickup` | the ball |
-| `tackle`, `fall`, `block`, `save` | players |
+| `tackle`, `shoulder`, `fall`, `block`, `save` | players |
 | `post`, `net` | the goal |
 | `whistle_short`, `whistle_foul`, `whistle_half`, `whistle_full` | the referee |
 | `crowd_murmur`, `crowd_buzz` | background loops: calm, and near goal |

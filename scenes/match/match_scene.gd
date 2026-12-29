@@ -56,6 +56,7 @@ const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
 @onready var _camera: BroadcastCamera = $BroadcastCamera
 @onready var _crowd_audio: CrowdAudio = $CrowdAudio
 @onready var _audio: MatchAudio = $MatchAudio
+@onready var _impacts: MatchImpacts = $Impacts
 @onready var _crowd: Node2D = $Crowd
 @onready var _pitch: Node2D = $Pitch
 @onready var _ceremony: MatchCeremony = $Ceremony
@@ -314,6 +315,9 @@ func _ready() -> void:
 		if not _is_final:   # the board of the parade says it all
 			_hud.show_occasion(cfg.occasion)
 
+	_impacts.set_up(_all_players(), _audio, _pitch, cfg.occasion)
+	_impacts.felt.connect(_on_impact_felt)
+
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
 	_ceremony.set_up(_all_players(), _crowd, _camera, _hud, %BreakBoard)
@@ -413,6 +417,20 @@ func _stop_for_seat(words: String) -> void:
 		return
 	_open_menu()
 	%MatchMenu.tell(words)
+
+
+## A contact, for the controllers of the people at this computer whose player it was.
+func _on_impact_felt(player: AIPlayer, weak: float, strong: float, seconds: float) -> void:
+	if not GameManager.settings.rumble:
+		return
+	for s in _slots:
+		if (s as PlayerInput).controlled == player and not (s as PlayerInput).is_away:
+			_device_of(s).rumble(weak, strong, seconds)
+
+
+## What somebody at this computer plays with.
+func _device_of(seat: PlayerInput) -> PlayerInput:
+	return seat
 
 
 func _exit_tree() -> void:
@@ -567,6 +585,7 @@ func _physics_process(delta: float) -> void:
 	_contest_grace = maxf(0.0, _contest_grace - delta)
 	if _play_state == Play.REPLAY:
 		return
+	_impacts.watch(_current_carrier(), _play_state == Play.LIVE and not _halftime_pause, delta)
 	if _play_state == Play.SETTLE:
 		_tick_settle(delta)
 		return
@@ -1328,6 +1347,7 @@ func _mistime_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	if in_contact and _is_foul(defender, victim):
 		_on_tackle_foul(defender, victim)
 	else:
+		_impacts.strike(MatchImpacts.Kind.STUMBLE, defender)
 		_hud.show_event("Mistimed!", 0.7)
 
 
@@ -1344,6 +1364,7 @@ func _tick_lunge() -> void:
 	_end_lunge()
 	if not victim.is_carrying:
 		return   # lost the ball some other way first
+	_impacts.strike(MatchImpacts.Kind.TACKLE, victim, defender)
 	if outcome == TackleRules.Chance.CLEAN:
 		_audio.play(&"tackle")
 		defender.steal_from(victim)
@@ -1471,6 +1492,7 @@ func _tick_windup(delta: float) -> void:
 	if victim._tackle_immunity > 0.0 \
 			or defender.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 		defender.miss_tackle()
+		_impacts.strike(MatchImpacts.Kind.STUMBLE, defender)
 		_hud.show_event("Tackle broken!", 0.8)
 	else:
 		_ai_attempt_tackle(defender, victim)
@@ -1514,6 +1536,7 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 		perfect = 0.0
 	if roll < success:
 		_audio.play(&"tackle", 0.7)
+		_impacts.strike(MatchImpacts.Kind.TACKLE, victim, defender)
 	if roll < perfect:
 		defender.steal_from(victim)
 	elif roll < success:
@@ -1526,6 +1549,7 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 			_on_tackle_foul(defender, victim)
 		else:
 			defender.miss_tackle()
+			_impacts.strike(MatchImpacts.Kind.STUMBLE, defender)
 
 
 ## Roll for whether a failed tackle is a foul.
@@ -1942,6 +1966,7 @@ func _check_shot_block(delta: float) -> void:
 	_flight_judged = true
 	_advanced_mark.cancel()
 	blocker.end_block(true)
+	_impacts.strike(MatchImpacts.Kind.BLOCK, blocker, _kicker, 1.0, _ball)
 	if _kicker != null:
 		_kicker.apply_stun(BlockRules.KICKER_STUN)
 	blocker.stats.interceptions += 1
@@ -1989,6 +2014,7 @@ func _check_keeper_save() -> void:
 		keeper.stats.saves += 1
 	var spot := _prev_ball_pos   # still in front of the line, whatever the ball's pace
 	_audio.play(&"save")
+	_impacts.strike(MatchImpacts.Kind.SAVE, keeper, null, 1.0, _ball)
 	_crowd_audio.react_near_miss()
 	_camera.add_shake(FOUL_SHAKE)
 	_ball.is_goal_attempt = false
@@ -2785,9 +2811,10 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 	_audio.play(&"tackle", 0.9)
 	if not penalty and not from_behind and _rng.randf() < Referee.stay_up_chance(defender.data, victim.data):
 		defender.foul_ridden_by(victim)
+		_impacts.strike(MatchImpacts.Kind.FOUL, victim, defender)
 	else:
-		defender.knock_down(victim, FOUL_SPILL_SPEED)
-		_audio.play(&"fall")
+		_impacts.strike(MatchImpacts.Kind.KNOCKDOWN, victim, defender)
+		defender.knock_down(victim, FOUL_SPILL_SPEED)   # heard when they land
 		_camera.add_shake(FOUL_SHAKE)
 	if penalty:
 		_blow_whistle("Penalty!", "Penalty!", victim.team, _penalty_spot(victim.team), Referee.Card.RED)

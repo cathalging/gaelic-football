@@ -24,6 +24,8 @@ func _ready() -> void:
 	%Difficulty.selected = _settings.difficulty
 	%ControlBar.options  = PackedStringArray(["Off", "Until learnt", "Always"])
 	%ControlBar.selected = _settings.reminders
+	%Rumble.options      = PackedStringArray(["Off", "On"])
+	%Rumble.selected     = 1 if _settings.rumble else 0
 	%CareerTips.options  = PackedStringArray(["Off", "On"])
 	%CareerTips.selected = 1 if _settings.career_tips else 0
 	_show_display()
@@ -66,6 +68,8 @@ func _describe(row: SettingRow) -> void:
 				+ "\nIt changes how AI players on both teams react, never their speed, skill or luck."
 	elif row == %ControlBar:
 		text = REMINDERS[row.selected] + "\nEvery control is in the match menu too, under Controls."
+	elif row == %Rumble:
+		text = "Controllers shake when your player is tackled, blocks a kick or runs into somebody."
 	elif row == %CareerTips:
 		text = "Says what each page of a career is for, the first time you open it.\nTurn it off and on again to start from the first tip."
 	elif row == %Screen or row == %WindowSize:
@@ -86,6 +90,11 @@ func _on_control_bar_changed(index: int) -> void:
 	_settings.reminders = index as GameSettings.Reminders
 	_settings.save()
 	_describe(%ControlBar)
+
+
+func _on_rumble_changed(index: int) -> void:
+	_settings.rumble = index == 1
+	_settings.save()
 
 
 func _on_career_tips_changed(index: int) -> void:
