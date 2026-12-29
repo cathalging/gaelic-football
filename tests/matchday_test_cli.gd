@@ -235,7 +235,23 @@ func _check_assistants() -> void:
 	var squad := MatchSquad.of(f.home, 0, f.home.squad.slice(0, 15))
 	_check("players tire", squad.energy(5, 60) < squad.energy(5, 1)
 			and squad.ability(5, 60) < squad.ability(5, 1) - 0.03 and squad.ability(5, 60) > 0.8)
+	var better := MatchSquad.of(f.away, 1, f.away.squad.slice(0, 15).map(_twenty_better))
+	var own := squad.ability(5, 1)
+	MatchSquad.even_out(squad, better)
+	var gap := better._rating() * better.level - squad._rating() * squad.level
+	_check("half of the difference between two teams is taken away", better.level < 1.0 and squad.level > 1.0
+			and absf(gap - (better._rating() - squad._rating()) * 0.5) < 0.01)
+	_check("but not from a team's own choices", squad.ability(5, 1) == own and squad.ability_in_play(5, 1) > own)
+	MatchSquad.even_out(squad, squad)
+	_check("and nothing from teams that are level", squad.level == 1.0)
 	_finished += 1
+
+
+func _twenty_better(p: PlayerData) -> PlayerData:
+	var out := p.duplicate() as PlayerData
+	for attribute: StringName in [&"pace", &"passing", &"shooting", &"tackling", &"stamina"]:
+		out.set(attribute, p.get(attribute) + 20)
+	return out
 
 
 func _open_hub() -> void:
