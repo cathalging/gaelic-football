@@ -16,7 +16,7 @@ signal ended(why: String)
 signal match_started(config: MatchConfig, with: MatchLine)
 
 ## Raise this when a message, MatchSnapshot or InputFrame changes.
-const PROTOCOL := 16
+const PROTOCOL := 17
 const NAME_LENGTH := 16
 
 
@@ -39,6 +39,9 @@ var _my_name := ""
 var _my_code := ""
 ## What the match being played is sent over, or null before the first.
 var line: MatchLine = null
+## For the host: the match being played, and who has left it.
+var _config: MatchConfig = null
+var _gone: Array[Person] = []
 var _is_over := false
 
 
@@ -104,10 +107,31 @@ func make_match() -> MatchConfig:
 
 
 func tell_start(config: MatchConfig) -> void:
+	_config = config
+	_gone.clear()
 	var text := CareerStore.pack(config)
 	for i in people.size():
 		if people[i].peer != MatchLine.HOST:
-			_link.send(people[i].peer, {"is": "start"}, text)
+			_link.send(people[i].peer, {"is": "start", "seat": i}, text)
+
+
+## Whoever left the match that is on has joined again, going by their name: put them back in their seat.
+## Returns false if nobody of that name did.
+func _bring_back(peer: int, called: String) -> bool:
+	if line == null or line.is_over or _config == null:
+		return false
+	for old in _gone:
+		if old.called.to_lower() == called.to_lower():
+			_gone.erase(old)
+			for i in _config.slots.size():
+				if _config.slots[i].peer == old.peer:
+					_config.slots[i].peer = peer
+					people.append(_person(peer, old.called, old.team))
+					_tell_lobby()
+					_link.send(peer, {"is": "start", "seat": i}, CareerStore.pack(_config))
+					line.bring_back(peer, old.called)
+					return true
+	return false
 
 
 func _on_heard_from_guest(peer: int, message: Dictionary, text: String) -> void:
@@ -134,6 +158,8 @@ func _welcome(peer: int, message: Dictionary) -> void:
 	if why != "":
 		_link.send(peer, {"is": "no", "why": why})
 		_link.drop(peer)
+		return
+	if _bring_back(peer, _person(peer, str(message.get("name", "")), 0).called):
 		return
 	var away := people.filter(func(p: Person) -> bool: return p.team == 1).size()
 	people.append(_person(peer, str(message.get("name", "")), 1 if away * 2 < people.size() else 0))
@@ -163,6 +189,7 @@ func _on_guest_left(peer: int) -> void:
 	if person == null:
 		return
 	people.erase(person)
+	_gone.append(person)
 	if line != null:
 		line.drop(peer)
 	_tell_lobby()
@@ -199,8 +226,9 @@ func _on_heard_from_host(_peer: int, message: Dictionary, text: String) -> void:
 			_read_lobby(message)
 		"start":
 			var config := CareerStore.unpack(text) as MatchConfig
-			if config != null and me in range(config.slots.size()):
-				line = _make_line(config.slots[me].peer)
+			var seat: Variant = message.get("seat")
+			if config != null and seat is float and int(seat) in range(config.slots.size()):
+				line = _make_line(config.slots[int(seat)].peer)
 				match_started.emit(config, line)
 		_:
 			if line != null:

@@ -711,7 +711,7 @@ show `guest_match.tscn`, which is `MatchScene.tscn` with a script that extends `
 - **Coming back.** Somebody who left a career's match, or lost the connection to the career, is asked back
   (`MatchInvite.Kind.STILL_ON`) while it goes on. `CareerSession.bring_back()` sends them the match as it started, and
   `MatchBroadcast._bring_back()` what they missed. So anything new a guest keeps for itself, and that isn't in a snapshot, has
-  to be sent there too (`HUD.as_it_is()`). Check with `tests/live_return_test_cli.gd`.
+  to be sent there too (`HUD.as_it_is()`). In a quick match, joining again under the same name does it at once. Check with `tests/live_return_test_cli.gd`.
 - **Whose seat.** `MatchPlayerSlot.peer` is the computer a seat is at. `MatchLine` is all the match knows of the
   network; `LiveSession` makes one for a match on its own, and `CareerSession` for one in a career. `systems/network/` must not name an autoload.
 

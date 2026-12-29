@@ -36,7 +36,7 @@ func _start_one(career: Career) -> void:
 	scene._half = 2
 	scene._play_state = scene.Play.LIVE
 	scene._on_half_over()
-	await _until(func() -> bool: return scene.get_node("%MatchMenu").visible)
+	await _until(func() -> bool: return scene.get_node("%MatchMenu").visible and _has_note("read-it"))
 	scene._leave()
 	_check("the week moves on as ever", await _until(func() -> bool: return career.current_round == 2))
 	_check("and he has the result", await _until(func() -> bool: return _has_note("ben-result")))
@@ -81,7 +81,12 @@ func _be_ben() -> void:
 	await _run_about(scene, 1)
 	_leave_note("ran-again", "")
 	await _until(func() -> bool: return scene.get_node("%MatchMenu").visible)
+	var asked := [false]
+	_careers.invite_changed.connect(func() -> void: asked[0] = asked[0] or _careers.invite != null)
 	scene._leave()
+	await create_timer(0.7).timeout
+	_check("nobody is asked back to one that is over", not asked[0])
+	_leave_note("read-it", "")
 	_check("the result counts for him", await _until(func() -> bool: return _career().current_round == 2))
 	_leave_note("ben-result", "")
 

@@ -25,6 +25,8 @@ var me := HOST
 var my_name := ""
 ## The names of the people at the other computers, by peer. Only the host has it.
 var others: Dictionary[int, String] = {}
+## The match has a result, or was given up. Only the host knows.
+var is_over := false
 
 var _send: Callable
 var _send_fast: Callable

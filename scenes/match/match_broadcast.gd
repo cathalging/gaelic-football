@@ -167,6 +167,7 @@ func _team_data_for(peer: int) -> Dictionary:
 ## `seconds` is how long there is to celebrate before the report.
 func tell_full_time(result: Dictionary, seconds: float) -> void:
 	_is_over = true
+	_line.is_over = true
 	_line.send_all({"is": "full_time", "score": _scene._score_line() + MatchEnding.text(result),
 			"seconds": seconds},
 			CareerStore.pack(result["report"]))
@@ -174,6 +175,7 @@ func tell_full_time(result: Dictionary, seconds: float) -> void:
 
 ## The host leaves, so the match is over for everybody.
 func finish() -> void:
+	_line.is_over = true
 	if not _is_over:
 		_line.send_all({"is": "over"})
 
