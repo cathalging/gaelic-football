@@ -30,6 +30,8 @@ class Seat:
 	var steps := 0.0
 	## Only the person moves them, so that their computer can foretell where they go.
 	var is_steered := false
+	## They could, but have let go, and the player keeps their place in the team.
+	var is_following := false
 	## Taking a set piece: they can turn, but not run.
 	var is_taker := false
 	var can_kick := true
@@ -47,6 +49,10 @@ class Seat:
 	var block_left := INF
 	## How much they have done of what the manager asked for (MatchTargets).
 	var target_done := 0
+	## For a person in goal: a shot is on its way or being lined up, and they can see its side
+	## (AIPlayer.has_to_save()).
+	var is_shot_at := false
+	var has_to_save := false
 
 
 var step := 0
@@ -120,7 +126,8 @@ func to_bytes() -> PackedByteArray:
 		b.put_u32(s.used)
 		b.put_u8(roundi(clampf(s.stamina, 0.0, 1.0) * 255.0))
 		b.put_u8(roundi(clampf(s.steps, 0.0, 6.0) * 40.0))
-		b.put_u8(int(s.is_steered) | int(s.is_taker) << 1 | int(s.can_kick) << 2 | int(s.place.is_finite()) << 3)
+		b.put_u8(int(s.is_steered) | int(s.is_taker) << 1 | int(s.can_kick) << 2 | int(s.place.is_finite()) << 3
+				| int(s.is_shot_at) << 4 | int(s.has_to_save) << 5 | int(s.is_following) << 6)
 		for v: Vector2 in [s.position, s.velocity, s.dash_dir]:
 			b.put_float(v.x)
 			b.put_float(v.y)
@@ -188,6 +195,9 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 		seat.is_steered = bits & 1 == 1
 		seat.is_taker = bits >> 1 & 1 == 1
 		seat.can_kick = bits >> 2 & 1 == 1
+		seat.is_shot_at = bits >> 4 & 1 == 1
+		seat.has_to_save = bits >> 5 & 1 == 1
+		seat.is_following = bits >> 6 & 1 == 1
 		seat.position = Vector2(_number(b.get_float()), _number(b.get_float()))
 		seat.velocity = Vector2(_number(b.get_float()), _number(b.get_float()))
 		seat.dash_dir = Vector2(_number(b.get_float()), _number(b.get_float()))

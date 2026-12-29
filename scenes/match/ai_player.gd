@@ -272,6 +272,8 @@ var replay := false
 ## Only shown here: the match is run at another computer, and GuestMatch puts them where they
 ## are there. They decide nothing and strike nothing.
 var is_puppet := false
+## For a puppet that a person here has in goal: has_to_save(), as the computer that runs the match sees it.
+var told_to_save := false
 
 ## Set by match_scene during the pre-set-piece countdown. While true the taker may
 ## aim but not yet kick; cleared when the countdown ends and play resumes.
@@ -621,12 +623,17 @@ func _physics_process(delta: float) -> void:
 	redraw()
 
 
-## True while a person moves this player and nothing else does, so that their own computer can
-## work out where they are going without waiting to be told.
+## True while a person moves this player and nothing else does, or could if they pressed something
+## (is_following_play()), so that their own computer can work out where they are going without waiting to be told.
 func is_steered() -> bool:
-	return is_human_controlled and not frozen and not replay and not is_down() and _stun_timer <= 0.0 \
+	return is_human_controlled and not frozen and not replay and not keeps_line and not is_down() and _stun_timer <= 0.0 \
 			and block_time <= 0.0 and _lunge_time <= 0.0 and not ordered_to.is_finite() and not running_onto_ball \
-			and not is_keeper and not (is_own_player and _finds_own_way)
+			and (not is_keeper or saves_by_hand())
+
+
+## True while a person's own player does as the team needs, as they let go of the stick a while ago.
+func is_following_play() -> bool:
+	return is_own_player and _finds_own_way
 
 
 func _be_steered(delta: float) -> void:
@@ -1072,12 +1079,14 @@ func saves_by_hand() -> bool:
 	return is_keeper and is_human_controlled and input != null and (is_own_player or learns_saving)
 
 
-## True while a person in goal can see where a shot is going, or is about to. A guest's computer isn't
-## told who shot, or that somebody is about to.
+## True while a person in goal can see where a shot is going, or is about to. Somebody at another computer
+## sees everything late, and is heard late, so they are shown that much sooner.
 func has_to_save() -> bool:
+	if is_puppet:
+		return told_to_save
 	var shooter := ball.carrier as AIPlayer
 	return saves_by_hand() and not is_down() and (is_shot_coming() or (shooter != null and shooter.team != team \
-			and shooter.shows_side(difficulty.tackle_warning)))
+			and shooter.shows_side(difficulty.tackle_warning, input.lag)))
 
 
 ## Dive the way a person is steering, once a shot is on its way. Holding the button first and then choosing
@@ -2495,9 +2504,9 @@ func is_going_for_goal() -> bool:
 
 
 ## True for an AI about to go for goal, so close to it that the side is plain to see. `warning` is
-## Difficulty.tackle_warning.
-func shows_side(warning: float) -> bool:
-	return _ai_kick == KickForecast.GOAL and time_to_kick() <= Goalkeeping.HAND_TELL * warning
+## Difficulty.tackle_warning, and `lag` how late the keeper sees it.
+func shows_side(warning: float, lag := 0.0) -> bool:
+	return _ai_kick == KickForecast.GOAL and time_to_kick() <= Goalkeeping.HAND_TELL * warning + lag
 
 
 ## Where the way they aim crosses the end line they attack.
