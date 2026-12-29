@@ -333,6 +333,8 @@ func _ready() -> void:
 	%BreakBoard.stay_above = %WatchBar
 	_setup_slots()
 	_ceremony.prompt = _break_prompt()
+	if _managed_team != -1 and _club_of(_managed_team) != null and _club_of(_managed_team).id > 0:
+		_ceremony.talk_prompt = "%s to talk to your team" % ControlNames.of("pause", _slots.is_empty() or _slots[0].is_keyboard)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 	_official = MatchOfficial.new()
@@ -468,6 +470,8 @@ func _open_menu() -> void:
 	%MatchMenu.open(_score_line(), warning, _report(), _team_colors,
 			-1 if _both_managed else _managed_team)
 	_show_managed_team()
+	if %BreakBoard.visible:
+		%MatchMenu.open_talk()
 
 
 ## Whether anybody follows the match from another computer.
@@ -843,7 +847,7 @@ func _use_tactics(team: int) -> void:
 
 ## The ball is dead: each team makes its changes.
 func _make_changes() -> void:
-	var lead := _home_goals * 3 + _home_points - _away_goals * 3 - _away_points
+	var lead := _lead()
 	var all_news: PackedStringArray = []
 	for squad in _squads:
 		var roster: Array = _team_a if squad.team == 0 else _team_b
@@ -2395,7 +2399,12 @@ func _on_half_over() -> void:
 
 
 func _is_level() -> bool:
-	return _home_goals * 3 + _home_points == _away_goals * 3 + _away_points
+	return _lead() == 0
+
+
+## Points the home team is ahead by.
+func _lead() -> int:
+	return _home_goals * 3 + _home_points - _away_goals * 3 - _away_points
 
 
 ## Stop play dead between two periods: end any tackle, freeze everyone, and kill the ball so a
@@ -2418,6 +2427,8 @@ func _take_break(next: int) -> void:
 	_stop_play()
 	_audio.play(&"whistle_half")
 	if _half == 1:
+		for squad in _squads:
+			squad.reach_half_time(_lead() if squad.team == 0 else -_lead(), _squads[1 - squad.team])
 		_ceremony.show_half_time("Half time", _scores(), BreakBoard.details_of(_report()))
 	elif _half == MatchEnding.FULL_TIME:
 		_ceremony.show_huddles("Level at full time", _scores(), "Extra time: ten minutes each way")

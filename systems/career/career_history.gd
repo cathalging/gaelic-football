@@ -33,17 +33,17 @@ static func after_week(career: Career) -> void:
 		memory.season = career.season
 		memory.club_name = club.club_name
 		memory.rival_name = Press.other_side(f, club).club_name
-		var score := LeagueRules.score_text(f)
-		memory.score = score if is_home else _turned(score)
+		memory.score = score_for(f, club)
 		memory.margin = worth[i]
 		memory.competition = f.competition
 		records[i] = memory
 
 
-## A score with the away team first.
-static func _turned(score: String) -> String:
+## The score of a match with one of the teams first, whether or not it was at home.
+static func score_for(f: FixtureData, club: ClubData) -> String:
+	var score := LeagueRules.score_text(f)
 	var parts := score.split(" ", false)
-	return "%s %s %s" % [parts[2], parts[1], parts[0]] if parts.size() == 3 else score
+	return "%s %s %s" % [parts[2], parts[1], parts[0]] if f.away == club and parts.size() == 3 else score
 
 
 # ── Seasons ────────────────────────────────────────────────────────────────────

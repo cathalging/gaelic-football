@@ -55,6 +55,8 @@ signal cued(what: StringName, args: Array)
 
 ## How to go on, for whoever plays at this computer, or "".
 var prompt := ""
+## How to talk to the team at half time, for a manager at this computer, or "".
+var talk_prompt := ""
 
 var _players: Array = []
 var _crowd: Node2D
@@ -106,7 +108,8 @@ func show_parade(note: String) -> void:
 func show_half_time(title: String, scores: Array, details: Array) -> void:
 	cued.emit(&"show_half_time", [title, scores, details])
 	_start_break(VIEW, VIEW_ZOOM)
-	_board.show_break(title, scores, "", details, prompt, true)
+	_board.show_break(title, scores, "", details,
+			". ".join([prompt, talk_prompt].filter(func(part: String) -> bool: return part != "")), true)
 	_walk_off()
 
 
