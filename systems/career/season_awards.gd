@@ -2,7 +2,7 @@ class_name SeasonAwards
 extends RefCounted
 ## SeasonAwards — who is honoured in a Manager Career: a team of the week, a manager of the month, and the
 ## awards and team of the season when it ends. They are for the managers' own leagues, or in a county career
-## for the whole country at the end. AwardRules has a Player Career's.
+## for the whole country at the end. In a Player Career AwardRules gives the awards, and uses the teams from here.
 
 ## Weeks to a month of the league.
 const MONTH := 4
@@ -30,6 +30,21 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			_manager_of_the_month(career, league)
 	if career.current_round == LeagueRules.main_season_end(career):
 		_end_of_season(career)
+
+
+## The teams of the week alone, for a Player Career.
+static func teams_of_the_week(career: Career, appearances: Dictionary[int, PlayerMatchStats]) -> void:
+	for league in _leagues(career):
+		_team_of_the_week(career, league, appearances)
+
+
+## Put a Player Career's awards on record, once a season for each league.
+static func file_awards(career: Career, league: int) -> void:
+	if career.awards.any(func(a: AwardRecord) -> bool:
+			return a.season == career.season and a.league == league and a.kind == AwardRecord.Kind.AWARD):
+		return
+	_forget_old(career)
+	career.awards.append_array(_awards_for(career, LeagueRules.clubs_in(career, league), league))
 
 
 ## The leagues that people's clubs play in.
@@ -140,8 +155,7 @@ static func _manager_of_the_month(career: Career, league: int) -> void:
 # ── The season ─────────────────────────────────────────────────────────────────
 
 static func _end_of_season(career: Career) -> void:
-	career.awards.assign(career.awards.filter(func(a: AwardRecord) -> bool:
-		return a.season > career.season - _SEASONS_KEPT))
+	_forget_old(career)
 	var given: Array[AwardRecord] = []
 	if career.world == Career.COUNTY:
 		given = _awards_for(career, career.clubs, 0)
@@ -154,6 +168,11 @@ static func _end_of_season(career: Career) -> void:
 					TransferRules.club_of(career, world[0].id), "", 0))
 	career.awards.append_array(given)
 	Managers.each_in_turn(career, _tell.bind(career, given))
+
+
+static func _forget_old(career: Career) -> void:
+	career.awards.assign(career.awards.filter(func(a: AwardRecord) -> bool:
+		return a.season > career.season - _SEASONS_KEPT))
 
 
 static func _awards_for(career: Career, clubs: Array[ClubData], league: int) -> Array[AwardRecord]:

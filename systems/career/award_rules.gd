@@ -46,6 +46,8 @@ static func give(career: Career) -> Array[String]:
 	if _is_in_team(rated, me):
 		honours.append("%s team of the season" % league.league_name)
 
+	SeasonAwards.file_awards(career, club.division)
+
 	var world := world_ranking(career, _WORLD_LIST)
 	if not world.is_empty():
 		_award("World player of the year", world[0], me, lines, honours)

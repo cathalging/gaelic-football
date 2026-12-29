@@ -29,6 +29,9 @@ class_name InboxMessage
 @export var until: int = 0
 @export var event: String = ""
 
+## What each choice stands for, as numbers, for the kinds that need it.
+@export var offers: Array[int] = []
+
 @export_group("Who sent it")
 ## Their name and their job. Empty for messages from before people signed them, and for those nobody in
 ## particular sent.

@@ -52,6 +52,7 @@ res://
 │   ├── main_menu/
 │   ├── career_start/      #   pick a county, continue a career, or join a friend's
 │   ├── manager_creator/   #   create a bainisteoir, or change one
+│   ├── awards_view/       #   teams of the week and season, and who won what
 │   ├── career_guide/      #   tips for somebody new to careers, in both hubs
 │   ├── championship_start/ #  pick a county for the championship on its own, or carry on
 │   ├── championship/      #   its home screen: next match, brackets, results
@@ -178,6 +179,8 @@ All persistent game state lives in **Resource subclasses** under `systems/`:
 | `ManagerProfile` | `systems/data/manager_profile.gd` | Who a manager is, and their skills |
 | `PlayerLifeData` | `systems/data/player_life_data.gd` | A Player Career's own player: plans, fame, money |
 | `PlayerCareerRecord` | `systems/data/player_career_record.gd` | How one season of theirs went |
+| `ClubSpell`    | `systems/data/club_spell.gd`    | What they did for one club in a season |
+| `CareerMoment` | `systems/data/career_moment.gd` | A day of theirs worth remembering      |
 | `SeasonRecord` | `systems/data/season_record.gd` | How a finished season went             |
 
 `MatchConfig` (`match_config.gd`) and its `MatchPlayerSlot`s
@@ -545,6 +548,11 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
 - **People.** `PlayerCircle` gives them a friend and a rival at the club, who stay until somebody moves; call `catch_up()` when
   squads have changed. Things that happen (`PlayerEvents.EVENTS`) are about those two, and `FROM` says who writes. A reporter's
   question is one of those too: `Press` and its interviews are for managers.
+- **A season to aim for.** `Ambitions` asks what they want before each season, with three choices worked out from how things
+  stand, and only counts what an instant result knows. `PlayerStory` keeps first times, round numbers and best matches
+  (`CareerMoment`, `MatchMemory`), so call `remember()` for anything new worth looking back on. `ClubLegends` makes up the club records
+  to break: about eight to ten seasons at one club for most, so check its ranges if scores change. Teams of the week and the
+  list of awards are `SeasonAwards`, shown by `ui/awards_view/`, for managers too.
 - **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
 - **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
   tries and leaves `TrainingProgress` alone. In a shared career it is only for those who haven't finished their week.

@@ -95,6 +95,7 @@ static func start_season(career: Career) -> void:
 		_out_of_contract(career)
 	else:
 		_look_for_bids(career, "pre-season")
+	Ambitions.ask(career)
 
 
 static func _look_for_bids(career: Career, tick: String) -> void:
@@ -337,8 +338,9 @@ static func _arrive(career: Career, club: ClubData) -> void:
 	cover_in_goal(career)
 	PlayerCircle.catch_up(career)
 	career.player_life.talk_wait = 0
+	PlayerStory.remember(career, "Joined %s" % club.club_name, LeagueRules.league_of(career, club).league_name + ".")
 	for m in career.inbox:   # matters for the old club
-		if Inbox.can_answer(m):
+		if Inbox.can_answer(m) and m.kind != Inbox.AMBITION:
 			m.weeks_left = 0
 
 

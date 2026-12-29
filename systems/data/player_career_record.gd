@@ -16,4 +16,6 @@ class_name PlayerCareerRecord
 @export var caps: int = 0               ## World Series matches, counted in appearances too
 @export var targets_met: int = 0        ## times they did what the manager asked
 @export var average: float = 0.0        ## match rating
+## The same for each club they played for. Empty in seasons from before this was kept.
+@export var spells: Array[ClubSpell] = []
 @export var honours: Array[String] = [] ## medals and awards
