@@ -656,6 +656,7 @@ func _keep_halves(roster: Array) -> void:
 
 func _process(delta: float) -> void:
 	_update_kick_preview()
+	_update_view()
 	_update_place_guides(delta)
 	_update_control_bar(delta)
 	for s in _slots:
@@ -2726,6 +2727,20 @@ func _update_kick_preview() -> void:
 	if kicker.is_lining_up():
 		_camera.look_at_spot = kicker._goal_centre
 		_camera.also_show    = kicker._goal_centre
+
+
+## Have the camera go closer near the goals and back out for kickouts and long balls.
+func _update_view() -> void:
+	var own: Array[AIPlayer] = []
+	for seat: PlayerInput in _slots:
+		if not seat.is_away and seat.controlled != null and _is_near_play(seat.controlled):
+			own.append(seat.controlled)
+	var landing := Vector2.INF
+	if _high_ball != null:
+		landing = _high_ball.spot
+	elif own.any(func(p: AIPlayer) -> bool: return p.windup_power() >= 0.0):
+		landing = _camera.look_at_spot
+	PlayView.show(_camera, _ball, own, _play_state == Play.SET_PIECE and _ball.kickout_team != -1, landing)
 
 
 ## False for a person in goal while play is far away.

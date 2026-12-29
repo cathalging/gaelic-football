@@ -28,7 +28,7 @@ func _run() -> void:
 func _check_half_time(is_skipped: bool) -> Array[Vector2]:
 	var scene := await _open(false, MatchEnding.Rule.DRAW)
 	await _steps(120)
-	var zoom: float = scene._camera.zoom.x
+	var zoom: float = scene._camera.usual_zoom()
 	await _end_period(scene, 1)
 	var board: BreakBoard = scene.get_node("%BreakBoard")
 	_check("the board is up", board.visible and board.get_node("%Title").text == "Half time"
@@ -51,7 +51,7 @@ func _check_half_time(is_skipped: bool) -> Array[Vector2]:
 		steps += 1
 	_check("the break ends%s (%d steps)" % [" at a press" if is_skipped else " by itself", steps],
 			steps < 40 if is_skipped else steps > 400 and steps < 900)
-	_check("play goes on as it was", scene._half == 2 and is_equal_approx(scene._camera.zoom.x, zoom)
+	_check("play goes on as it was", scene._half == 2 and is_equal_approx(scene._camera.usual_zoom(), zoom)
 			and scene._all_players().all(func(p: AIPlayer) -> bool: return p.visible))
 	await _steps(300)
 	_check("the board is gone", not board.visible and scene._ceremony.get_child_count() == 0)

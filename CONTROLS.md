@@ -54,7 +54,7 @@ Hold `shoot` or `goal` within 50 m of the end line and:
 - Your player keeps running the way they were going, at three quarters of their speed.
 - **Stick or D-pad:** up and down now slide your aim along the goal line. It starts from where you were
   facing. A mouse aims at the cursor, as ever.
-- The camera pulls back, and play slows to 0.7 of its speed for up to 1.2 seconds. That is for everybody, and
+- The camera pulls back enough to show the goal, and play slows to 0.7 of its speed for up to 1.2 seconds. That is for everybody, and
   it happens too when a computer player lines one up close to you.
 - Defenders get their tackle ready 2.1 times as fast. **Dash** to pull out of the shot (or out of a kick pass).
 
