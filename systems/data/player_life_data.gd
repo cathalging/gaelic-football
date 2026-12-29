@@ -43,6 +43,8 @@ class_name PlayerLifeData
 @export var wants_move: bool = false
 ## The province of Ireland they would play for, if they are Irish (see SeriesRules).
 @export var province: String = ""
+## The season they were last asked to be captain, or lost it (see Captaincy).
+@export var captain_asked: int = 0
 ## They have finished playing.
 @export var has_retired: bool = false
 ## Weeks until the manager will hear another request for games.

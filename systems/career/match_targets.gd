@@ -142,14 +142,14 @@ static func judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGene
 		return ""
 	if is_met(what, wanted, did):
 		life.targets_met += 1
-		p.trust = clampi(p.trust + PlayerLife.roll(_TRUST_MET[level], rng), 0, 100)
+		p.trust = clampi(p.trust + PlayerLife.roll(ClubManagers.for_target(career, level, _TRUST_MET[level]), rng), 0, 100)
 		p.form = mini(p.form + _FORM_MET[level], 100)
 		if p.age < PlayerLife.LAST_LEARNS:
 			p.potential = mini(p.potential + PlayerLife.roll(_POTENTIAL_MET[level], rng), PlayerLife.TOP)
 		return "Target met: %d %s." % [did, _UNITS[what][int(did != 1)]]
 	if stats.minutes < _FAIR_CHANCE:
 		return ""
-	p.trust = clampi(p.trust + PlayerLife.roll(_TRUST_MISSED[level], rng), 0, 100)
+	p.trust = clampi(p.trust + PlayerLife.roll(ClubManagers.for_target(career, level, _TRUST_MISSED[level]), rng), 0, 100)
 	return "Target missed: %d %s." % [did, _UNITS[what][int(did != 1)]] if what == Kind.LET_IN \
 			else "Target missed: %d of %d %s." % [did, wanted, _UNITS[what][int(wanted != 1)]]
 

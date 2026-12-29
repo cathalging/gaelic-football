@@ -333,7 +333,8 @@ func _ready() -> void:
 	%BreakBoard.stay_above = %WatchBar
 	_setup_slots()
 	_ceremony.prompt = _break_prompt()
-	if _managed_team != -1 and _club_of(_managed_team) != null and _club_of(_managed_team).id > 0:
+	if _managed_team != -1 and _club_of(_managed_team) != null and _club_of(_managed_team).id > 0 \
+			or _captains_team_here() != -1:
 		_ceremony.talk_prompt = "%s to talk to your team" % ControlNames.of("pause", _slots.is_empty() or _slots[0].is_keyboard)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
@@ -489,6 +490,25 @@ func _show_managed_team() -> void:
 		if not _both_managed:
 			%MatchMenu.show_opponent(_club_of(1 - _managed_team).club_name,
 					_squads[1 - _managed_team].tactics_now())
+	elif _captains_team_here() != -1:
+		%MatchMenu.show_talk(_squads[_captains_team_here()])
+
+
+## The team of somebody at this computer who is on the pitch as its captain, in a Player Career, or -1.
+func _captains_team_here() -> int:
+	return _captains_team(_own_players_here())
+
+
+func _captains_team(seats: Array[PlayerInput]) -> int:
+	for seat in seats:
+		if seat.controlled != null and _club_of(seat.team) != null and _club_of(seat.team).captain == seat.player_id:
+			return seat.team
+	return -1
+
+
+## The same for the computer `peer`.
+func captains_team_at(peer: int) -> int:
+	return _captains_team(_own_player_seats().filter(func(s: PlayerInput) -> bool: return s.peer == peer))
 
 
 ## The other manager has a turn at the menu.
@@ -815,7 +835,10 @@ func _take_up_tactics() -> void:
 
 ## An order from the manager in the match menu (see MatchSquad).
 func _on_order_given(kind: String, numbers: Array[int]) -> void:
-	give_order(_managed_team, kind, numbers)
+	if _managed_team != -1:
+		give_order(_managed_team, kind, numbers)
+	elif kind == MatchSquad.HALF_TIME_TALK and _captains_team_here() != -1:
+		give_order(_captains_team_here(), kind, numbers)
 	_show_managed_team()
 
 

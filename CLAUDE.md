@@ -559,6 +559,11 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   ratings of 60, 68 and 76 and kept in `PlayerData.trademarks`. The rules of the match ask about them beside the attribute, in the
   match scene and `MatchRunner` alike, and nobody else has any. A new one must be big enough to feel: check with
   `godot --headless --path . -s tests/trademarks_test_cli.gd`, which prints how big each is.
+- **Their manager.** `ClubManagers` gives the manager of each computer's club a character, worked out from the seed and
+  `ClubData.manager_terms`, that changes what earns a player trust. Any new way to gain or lose trust should go through it. Managers are
+  sacked or leave only at clubs people play for. `Captaincy` is being asked to be captain and losing it; what a captain does is
+  `DressingRoom`'s, and one on the pitch can give the half-time talk from the match menu (`match_scene.captains_team_at()`). Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/captaincy_test_cli.gd`.
 - **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
 - **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
   tries and leaves `TrainingProgress` alone. In a shared career it is only for those who haven't finished their week.

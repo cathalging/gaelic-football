@@ -72,6 +72,12 @@ func show_team(squad: MatchSquad, minute: int, kits: Array[KitData], club_name: 
 	%Tactics.show_team(squad.tactics, squad.players, kits, squad.saved_tactics, false)
 
 
+## Show a captain who is playing only what they can say to the team.
+func show_talk(squad: MatchSquad) -> void:
+	%TalkButton.visible = squad.can_talk() or squad.talk != -1
+	%Talk.show_squad(squad)
+
+
 ## Go straight to the talk, if there is still something to say. Call after show_team().
 func open_talk() -> void:
 	if %TalkButton.visible and %Talk.can_talk():

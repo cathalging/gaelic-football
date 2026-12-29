@@ -26,7 +26,10 @@ const _WOMEN: Array[String] = ["Aoife", "Niamh", "Gráinne", "Sinéad", "Ciara",
 ## Who has a job. `job` can be anything, and `club` null for somebody outside the clubs.
 static func name_of(career: Career, job: String, club: ClubData = null) -> String:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([career.career_seed, job, club.id if club != null else 0, "people"])
+	var of := [career.career_seed, job, club.id if club != null else 0, "people"]
+	if job == MANAGER and club != null and club.manager_terms > 0:
+		of.append(club.manager_terms)   # somebody else has the job by now
+	rng.seed = hash(of)
 	var country := club.country if club != null else "Ireland"
 	var full := PlayerFactory.make_name(country, rng)
 	if country == "Ireland" and rng.randf() < 0.45:

@@ -256,6 +256,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	_pay(career, 1)
 	PlayerEvents.after_week(career, stats)
 	PlayerDeals.after_week(career)
+	Captaincy.after_week(career)
 	if career.current_round == LeagueRules.last_round(career):
 		_end_season(career)
 
@@ -266,11 +267,13 @@ static func _judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGen
 	var life := career.player_life
 	var trust_before := p.trust
 	var target := MatchTargets.judge(career, stats, _rng(career, "target"))
-	var trust := (50 - p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort]
+	var trust := (ClubManagers.settles_at(career) - p.trust) * _TRUST_FADES + _EFFORT_TRUST[life.effort] \
+			+ ClubManagers.extra_for_week(career)
 	var fame := -life.fame * _FAME_FADES * PlayerBelongings.fame_fades(life)
 	if stats != null:
 		var share := clampf(stats.minutes / MatchRatings.FULL_MATCH, 0.0, 1.0)
-		trust += (stats.rating - _USUAL_RATING) * _TRUST_PER_MARK * maxf(share, 0.4)
+		trust += ClubManagers.for_match(career,
+				(stats.rating - _USUAL_RATING) * _TRUST_PER_MARK * maxf(share, 0.4))
 		# The same match makes a bigger name in a bigger league.
 		var stage := SeriesRules.team_of(career).reputation / 60.0
 		fame += maxf(stats.rating - 7.0, 0.0) * stage * share

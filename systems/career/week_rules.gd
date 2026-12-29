@@ -53,6 +53,7 @@ static func finish_week(career: Career) -> void:
 	else:
 		SeasonAwards.teams_of_the_week(career, appearances)
 		Managers.each_playing(career, PlayerLife.after_week.bind(career, appearances))
+		ClubManagers.after_week(career)
 	LeagueRules.add_fixtures_after(career, career.current_round)
 	Managers.each_in_turn(career, func() -> void:
 		WorldNews.after_week(career)
