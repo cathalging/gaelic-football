@@ -139,6 +139,8 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 		var standard := _starting_standard(club)
 		var manager := Managers.of(career, club)
 		var lift := Bainisteoir.extra_morale(manager, career.current_round)
+		var settles := morale_settles(career, club)
+		var blow := DressingRoom.blow(career, club)
 		for i in club.squad.size():
 			var p := club.squad[i]
 			if county != null and p in county.squad:
@@ -156,10 +158,15 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			else:
 				_train(club, manager, p, minf(share, 1.0), season_weeks, rng)
 			_tire_and_recover(club, manager, p, share, rng)
-			_mood(p, _NEUTRAL + Backroom.extra_morale(club), lift, started, played, rating if share > 0.0 else 0.0, margin, standard)
+			_mood(p, settles, lift, started, played, rating if share > 0.0 else 0.0, margin, standard, blow)
 			_health(career, club, manager, p, share, rng)
 	if not career.is_player_career():
 		Managers.each_in_turn(career, _hear_from_players.bind(career, counties_rng))
+
+
+## Where a club's morale settles when nothing else moves it.
+static func morale_settles(career: Career, club: ClubData) -> int:
+	return _NEUTRAL + Backroom.extra_morale(club) + Nature.fun(club.squad) + DressingRoom.settles(career, club)
 
 
 static func _club_rng(career: Career, club: ClubData) -> RandomNumberGenerator:
@@ -215,7 +222,8 @@ static func _train(club: ClubData, manager: ManagerData, p: PlayerData, share: f
 	if p.injury_weeks > 0:
 		return
 	var rate := _IMPROVEMENT[club.training_intensity] * lerpf(0.88, 1.12, share) \
-			* Bainisteoir.training_rate(manager, p) * Backroom.training_rate(club, p)
+			* Bainisteoir.training_rate(manager, p) * Backroom.training_rate(club, p) * Nature.training_rate(p)
+	var teacher := DressingRoom.teacher_of(club, p)
 	var focus: Array = FOCUS_ATTRIBUTES[club.training_focus]
 	for attribute in PlayerFactory.ATTRIBUTES:
 		var weight := 1.0
@@ -223,7 +231,7 @@ static func _train(club: ClubData, manager: ManagerData, p: PlayerData, share: f
 			weight = _OWN if PlayerFactory.ATTRIBUTES[p.own_training - 1] == attribute else _UNFOCUSED
 		elif not focus.is_empty():
 			weight = _FOCUSED if attribute in focus else _UNFOCUSED
-		PlayerGrowth.a_week_on(p, attribute, season_weeks, rate * weight, rng)
+		PlayerGrowth.a_week_on(p, attribute, season_weeks, rate * weight * DressingRoom.learning_rate(teacher, attribute), rng)
 
 
 static func _tire_and_recover(club: ClubData, manager: ManagerData, p: PlayerData,
@@ -234,9 +242,10 @@ static func _tire_and_recover(club: ClubData, manager: ManagerData, p: PlayerDat
 	p.condition = clampi(roundi(condition + (100.0 - condition) * recovery), 1, 100)
 
 
-## `settles` is where morale goes if nothing happens, `lift` what their manager adds, and `rating` is how they played, out of ten, or 0 if they didn't.
+## `settles` is where morale goes if nothing happens, `lift` what their manager adds, `blow` how much of a
+## defeat they feel, and `rating` is how they played, out of ten, or 0 if they didn't.
 static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played: bool, rating: float,
-		margin: int, standard: int) -> void:
+		margin: int, standard: int, blow: float) -> void:
 	var target := float(_NEUTRAL)
 	if rating > 0.0:
 		target = clampf(_NEUTRAL + (rating - _USUAL_RATING) * _FORM_PER_MARK, 0.0, 100.0)
@@ -246,12 +255,12 @@ static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played:
 	p.talk_rest = maxi(p.talk_rest - 1, 0)
 	var morale := lerpf(p.morale, settles, 0.06) + lift
 	if played:
-		morale += _WIN_MORALE if margin > 0 else (_LOSS_MORALE if margin < 0 else 0)
+		morale += Nature.temper(p) * (_WIN_MORALE if margin > 0 else (_LOSS_MORALE * blow if margin < 0 else 0.0))
 	if started or p.injury_weeks > 0:
 		p.weeks_out = 0
 	elif played:
 		p.weeks_out += 1
-		if p.weeks_out >= _PATIENCE and SquadRules.natural_rating(p) >= standard:
+		if p.weeks_out >= Nature.patience(p, _PATIENCE) and SquadRules.natural_rating(p) >= standard:
 			morale += _LEFT_OUT_MORALE
 	# A promise is about matches they could have started.
 	if p.promise_weeks > 0 and played and (started or p.injury_weeks == 0):
@@ -326,7 +335,7 @@ static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> vo
 	var club := career.managed_club
 	var standard := _starting_standard(club)
 	for p in club.squad:
-		if p.weeks_out >= _PATIENCE and p.morale < _ASKS_BELOW and p.promise_weeks == 0 \
+		if p.weeks_out >= Nature.patience(p, _PATIENCE) and p.morale < _ASKS_BELOW and p.promise_weeks == 0 \
 				and not asked.has(p.id) \
 				and SquadRules.natural_rating(p) >= standard and rng.randf() < 0.5:
 			var m := Inbox.ask(career, Inbox.WANTS_GAMES, "%s wants to play" % p.display_name,

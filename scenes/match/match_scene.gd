@@ -326,6 +326,10 @@ func _ready() -> void:
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
 	_ceremony.set_up(_all_players(), _crowd, _camera, _hud, %BreakBoard)
+	for team in 2:
+		var captain := DressingRoom.captain_place(_club_of(team)) if _club_of(team) != null else -1
+		if captain != -1:
+			_ceremony.captains[team] = captain
 	%BreakBoard.stay_above = %WatchBar
 	_setup_slots()
 	_ceremony.prompt = _break_prompt()

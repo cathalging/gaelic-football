@@ -30,6 +30,7 @@ var _shown_career: Career = null
 	%ClubButton: %ClubPanel,
 	%FixturesButton: %FixturesPanel,
 	%TeamTalkButton: %TeamTalkPanel,
+	%DressingRoomButton: %DressingRoomPanel,
 	%BackroomButton: %BackroomPanel,
 	%BainisteoirButton: %BainisteoirPanel,
 	%ManagersButton: %ManagersPanel,
@@ -74,6 +75,8 @@ func _ready() -> void:
 	%TrainingPanel.training_chosen.connect(CareerManager.set_training)
 	%TeamTalkPanel.talked.connect(CareerManager.talk_to_team)
 	%TeamTalkButton.pressed.connect(%TeamTalkPanel.focus_first)
+	%DressingRoomPanel.captain_picked.connect(CareerManager.set_captain)
+	%DressingRoomPanel.teacher_picked.connect(CareerManager.set_teacher)
 	%BackroomPanel.hire_requested.connect(CareerManager.hire)
 	%PlayersPanel.get_node("%Page").talked.connect(CareerManager.talk_to_player)
 	%PlayersPanel.get_node("%Page").training_chosen.connect(CareerManager.set_own_training)
@@ -268,6 +271,7 @@ func _show_team(career: Career) -> void:
 	%PlayersPanel.show_career(career)
 	%TrainingPanel.show_career(career)
 	%TeamTalkPanel.show_career(career)
+	%DressingRoomPanel.show_career(career)
 	%BackroomPanel.show_career(career)
 	%InboxPanel.show_career(career)
 	%TransfersPanel.show_career(career)
