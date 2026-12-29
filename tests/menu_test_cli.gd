@@ -73,8 +73,9 @@ func _check_difficulty() -> void:
 	for level in range(1, Difficulty.NAMES.size()):
 		var a := Difficulty.of(level - 1)
 		var b := Difficulty.of(level)
-		harder = harder and b.patience < a.patience and b.space < a.space and b.composure < a.composure \
-				and b.tackle_time < a.tackle_time and b.tackle_warning < a.tackle_warning \
+		# Easy defenders stand no further off than Normal ones: that only put them in the way.
+		harder = harder and b.patience <= a.patience and b.space <= a.space and b.composure <= a.composure \
+				and b.pass_reading < a.pass_reading and b.block_rate > a.block_rate and b.tackle_time < a.tackle_time and b.tackle_warning < a.tackle_warning \
 				and b.keeper_reaction < a.keeper_reaction
 	_check("each level is harder than the last", harder)
 	_check("a club's own tactics are left alone", var_to_str(base) == before)
@@ -164,6 +165,9 @@ func _check_lobby() -> void:
 	await _frames(3)
 	_check("Single Player seats the controller that chose it", current_scene.name == "MatchScene"
 			and not current_scene._slots[0].is_keyboard and current_scene._slots[0].device == 2)
+	_check("the difficulty is the other side's, and a person's team-mates play at Normal",
+			current_scene._team_a[3].difficulty.level == Difficulty.Level.NORMAL
+			and current_scene._team_b[3].difficulty.level == Difficulty.Level.HARD)
 	_game.start_quick_play()
 	await _frames(3)
 	await _key(KEY_ENTER)
