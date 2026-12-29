@@ -149,7 +149,11 @@ func _be_host() -> void:
 	_check("when they leave, the computer takes over", await _until(func() -> bool: return scene._slots.size() == 1))
 	await _frames(30)
 	_check("and the match goes on", not paused and _game.live_session.people.size() == 1)
+	scene._hud.update_score(2, 3, 0, 1)
 	_leave_note("come-back", "")
+	_check("and joining again puts them back in it", await _until(func() -> bool: return scene._slots.size() == 2)
+			and scene._slots[1].label == "Ben" and scene._slots[1].team == 1 and session.people.size() == 2)
+	_check("where they can play", await _until(func() -> bool: return _has_note("back-in-it")))
 	scene._leave()
 	await _frames(3)
 	_check("the friend comes back", await _until(func() -> bool: return session.people.size() == 2))
@@ -316,7 +320,18 @@ func _play_as_guest() -> void:
 	_check("leaving goes to the menu", _game.live_session == null and current_scene.name == "MainMenu")
 	_game.open_live_setup()
 	await _until(func() -> bool: return _has_note("come-back"))
+	_check("the code is remembered", current_scene.get_node("%Code").text == _read_note("code").to_lower())
 	_join(_read_note("code"))
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "GuestMatch")
+	_check("the match is there again, with the score", await _until(func() -> bool:
+		return current_scene._newest_step > 30 and current_scene.get_node("HUD")._home_label.text == "2-03"))
+	own = current_scene._slots[1].controlled
+	still = own.global_position
+	_key(KEY_S, true)
+	_check("and their own player", await _until(func() -> bool: return own.global_position.y > still.y + 40.0))
+	_key(KEY_S, false)
+	_leave_note("back-in-it", "")
+	await _until(func() -> bool: return current_scene != null and current_scene.name == "LiveSetup")
 	await _until(func() -> bool: return current_scene != null and current_scene.name == "GuestMatch")
 	_check("they are told why it ended", await _until(func() -> bool:
 		return current_scene != null and current_scene.name == "LiveSetup" \
