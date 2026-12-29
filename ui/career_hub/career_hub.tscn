@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://ui/career_hub/history_panel.tscn" id="history"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/team_talk_panel.tscn" id="talk"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/backroom_panel.tscn" id="backroom"]
 [ext_resource type="PackedScene" path="res://ui/career_hub/dressing_room_panel.tscn" id="room"]
@@ -239,6 +240,15 @@ custom_minimum_size = Vector2(0, 50)
 toggle_mode = true
 text = "Managers"
 
+[node name="HistoryButton" type="Button" parent="Margin/Page/Body/Nav/Season"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallButton"
+custom_minimum_size = Vector2(0, 50)
+toggle_mode = true
+text = "History"
+
 [node name="OfficeHeading" type="Label" parent="Margin/Page/Body/Nav"]
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
@@ -384,6 +394,11 @@ layout_mode = 2
 visible = false
 
 [node name="DressingRoomPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("room")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="HistoryPanel" parent="Margin/Page/Body/Content/Inner" instance=ExtResource("history")]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false

@@ -35,6 +35,7 @@ var _shown_career: Career = null
 	%BainisteoirButton: %BainisteoirPanel,
 	%ManagersButton: %ManagersPanel,
 	%StatsButton: %StatsPanel,
+	%HistoryButton: %HistoryPanel,
 }
 
 
@@ -152,6 +153,7 @@ func _refresh() -> void:
 	%TablePanel.show_career(career)
 	%FixturesPanel.show_career(career)
 	%StatsPanel.show_career(career)
+	%HistoryPanel.show_career(career)
 
 
 func _show_heading(career: Career) -> void:

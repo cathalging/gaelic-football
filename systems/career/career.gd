@@ -44,6 +44,8 @@ const PRO := "pro"
 @export var county_clubs: Array[ClubData] = []
 ## Seasons already finished, oldest first.
 @export var history: Array[SeasonRecord] = []
+## Who won what (see SeasonAwards), oldest first.
+@export var awards: Array[AwardRecord] = []
 ## What the manager has decided this season, oldest first.
 @export var decisions: Array[ManagerDecision] = []
 @export var next_message_id: int = 1
