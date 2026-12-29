@@ -77,7 +77,7 @@ static func tackle_speed(tackler: PlayerData, carrier: PlayerData,
 
 ## How often a player who is fouled stays up and keeps the ball.
 static func stay_up_chance(tackler: PlayerData, carrier: PlayerData) -> float:
-	return clampf(STAY_UP_CHANCE - strength_gap(tackler, carrier) / 100.0, 0.1, 0.8)
+	return clampf(STAY_UP_CHANCE - (strength_gap(tackler, carrier) - Trademarks.keeping(carrier)) / 100.0, 0.1, 0.8)
 
 
 ## How much stronger `tackler` is than `carrier` (see PlayerStyle.strength_of).
@@ -89,8 +89,8 @@ static func strength_gap(tackler: PlayerData, carrier: PlayerData) -> float:
 
 static func _tackle_gap(tackler: PlayerData, carrier: PlayerData,
 		tackler_ability: float, carrier_ability: float) -> float:
-	var tackling := tackler.tackling * tackler_ability if tackler != null else 50.0
-	var keeping := (carrier.passing + carrier.pace) * 0.5 * carrier_ability if carrier != null else 50.0
+	var tackling := (tackler.tackling + Trademarks.tackling(tackler)) * tackler_ability if tackler != null else 50.0
+	var keeping := ((carrier.passing + carrier.pace) * 0.5 + Trademarks.keeping(carrier)) * carrier_ability if carrier != null else 50.0
 	return tackling - keeping + strength_gap(tackler, carrier) * STRENGTH_WORTH
 
 

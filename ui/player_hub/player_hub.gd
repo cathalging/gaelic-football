@@ -67,6 +67,10 @@ func _ready() -> void:
 	%MePanel.loan_requested.connect(_ask.bind(PlayerDecisions.ASK_FOR_LOAN))
 	%MePanel.leave_requested.connect(func(wants_to: bool) -> void:
 		CareerManager.decide_as_player(PlayerDecisions.ASK_TO_LEAVE, [int(wants_to)]))
+	%MePanel.mark_picked.connect(func(kind: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.PICK_TRADEMARK, [kind]))
+	%MePanel.mark_dropped.connect(func(kind: int) -> void:
+		CareerManager.decide_as_player(PlayerDecisions.DROP_TRADEMARK, [kind]))
 	%MePanel.retire_requested.connect(_on_retire_requested)
 	%HomePanel/%WeekGuide.turned_off.connect(_on_tips_turned_off)
 	%PageTip.shown_changed.connect(_on_tip_shown)

@@ -51,6 +51,8 @@ class_name PlayerLifeData
 @export var last_week: Array[String] = []
 ## Finished seasons, oldest first.
 @export var records: Array[PlayerCareerRecord] = []
+## How many trademarks they have been told they can pick (see Trademarks).
+@export var trademarks_told: int = 0
 ## Days they won't forget, oldest first, and their best matches, by PlayerStory.Best.
 @export var moments: Array[CareerMoment] = []
 @export var bests: Array[MatchMemory] = []

@@ -14,6 +14,9 @@ const SET_AIM := "set_aim"
 const BUY := "buy"
 ## A training session is over, with this many good tries.
 const TRAIN := "train"
+## A Trademarks.Kind to be known for from now on, or to give up.
+const PICK_TRADEMARK := "pick_trademark"
+const DROP_TRADEMARK := "drop_trademark"
 ## Nothing with these.
 const ASK_FOR_GAMES := "ask_for_games"
 const ASK_FOR_LOAN := "ask_for_loan"
@@ -47,6 +50,10 @@ static func apply(career: Career, d: ManagerDecision) -> bool:
 			return d.numbers.size() == 1 and PlayerSession.finish(career, d.numbers[0])
 		BUY:
 			return d.numbers.size() == 1 and PlayerBelongings.buy(life, d.numbers[0])
+		PICK_TRADEMARK:
+			return d.numbers.size() == 1 and Trademarks.pick(career.controlled_player, d.numbers[0])
+		DROP_TRADEMARK:
+			return d.numbers.size() == 1 and Trademarks.drop(career.controlled_player, d.numbers[0])
 		SET_HELPER:
 			return d.numbers.size() == 2 and _set_helper(life, d.numbers[0], d.numbers[1])
 		ASK_FOR_GAMES:

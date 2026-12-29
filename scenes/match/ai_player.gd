@@ -519,7 +519,7 @@ func _run_speed() -> float:
 ## Tackle-skill multiplier (>1 = better) for how long a person's clean
 ## chance lasts. AI tackles use Referee.tackle_contest() instead.
 func tackle_skill() -> float:
-	return _attr_mult(data.tackling * ability if data != null else 50.0, TACKLE_SKILL_SPREAD)
+	return _attr_mult((data.tackling + Trademarks.tackling(data)) * ability if data != null else 50.0, TACKLE_SKILL_SPREAD)
 
 
 func _physics_process(delta: float) -> void:
@@ -698,7 +698,7 @@ func _update_tackle_engagement(delta: float) -> void:
 func _update_stamina(delta: float) -> void:
 	if _dash_cd <= 0.0:
 		stamina = DashRules.refill(stamina, delta,
-				_attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD))
+				_attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD) * Trademarks.refill(data))
 
 
 # ── Tackling outcomes ───────────────────────────────────────────────────────--
@@ -1088,7 +1088,7 @@ func has_to_save() -> bool:
 		return told_to_save
 	var shooter := ball.carrier as AIPlayer
 	return saves_by_hand() and not is_down() and (is_shot_coming() or (shooter != null and shooter.team != team \
-			and shooter.shows_side(difficulty.tackle_warning, input.lag)))
+			and shooter.shows_side(difficulty.tackle_warning, input.lag + Trademarks.tell(data))))
 
 
 ## Dive the way a person is steering, once a shot is on its way. Holding the button first and then choosing
@@ -1668,7 +1668,7 @@ func _bend(dir: Vector2) -> float:
 ## The aim error in radians of a shot along `dir`.
 func _shot_spread(dir: Vector2, power: float, bend: float, effort := 1.0) -> float:
 	var error := ShotRules.error(_goal_centre - global_position, dir, _nearest_enemy_distance(), bend,
-			data.foot if data != null else PlayerData.Foot.RIGHT, effort, is_set_piece_taker)
+			Trademarks.foot(data), effort, is_set_piece_taker, Trademarks.far(data))
 	return (error + KickPower.spread(power, _kicking(true))) * _shot_accuracy()
 
 
@@ -1681,7 +1681,7 @@ func _shot_accuracy() -> float:
 func _kicking(is_shot: bool) -> float:
 	if data == null:
 		return 50.0
-	return (data.shooting if is_shot else data.passing) * ability
+	return Trademarks.kicking(data, is_shot) * ability
 
 
 ## The power at which the kick a person is charging starts to stray.
@@ -2584,7 +2584,7 @@ func leap(punch: bool) -> void:
 
 ## How high they get for a high ball (see HighBall.reach_of).
 func high_ball_reach() -> float:
-	return HighBall.reach_of(look.height, (data.jump if data != null else 50) * ability)
+	return HighBall.reach_of(look.height, (Trademarks.jump(data) if data != null else 50.0) * ability)
 
 
 ## Beaten to a high ball: can't gather it for `seconds`.

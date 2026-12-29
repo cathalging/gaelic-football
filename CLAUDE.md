@@ -555,6 +555,10 @@ club), then `ui/player_hub/`, which shares the inbox, table, fixtures, stats and
   (`CareerMoment`, `MatchMemory`), so call `remember()` for anything new worth looking back on. `ClubLegends` makes up the club records
   to break: about eight to ten seasons at one club for most, so check its ranges if scores change. Teams of the week and the
   list of awards are `SeasonAwards`, shown by `ui/awards_view/`, for managers too.
+- **Trademarks** (`systems/match/trademarks.gd`) are up to three things their player is better at than the numbers say, picked at
+  ratings of 60, 68 and 76 and kept in `PlayerData.trademarks`. The rules of the match ask about them beside the attribute, in the
+  match scene and `MatchRunner` alike, and nobody else has any. A new one must be big enough to feel: check with
+  `godot --headless --path . -s tests/trademarks_test_cli.gd`, which prints how big each is.
 - **Money** buys `PlayerBelongings`, each with a small effect every week. Saves hold places in its lists, so only add to the end.
 - **Training sessions.** `PlayerSession` is one drill a week on the training ground, opened with `MatchConfig.drill`. It counts
   tries and leaves `TrainingProgress` alone. In a shared career it is only for those who haven't finished their week.
