@@ -15,15 +15,12 @@ const _PRIZES := 0.44           ## for winning a league, falling evenly to _LEAS
 const _LEAST_PRIZE := 0.08
 const _CUP_ROUND := 0.05        ## for each World Club Cup match
 const _UPKEEP := 0.12
+const _TRAINING_GROUND := 0.008 ## for each level of the training ground
 const _ACADEMY := 0.025         ## for each academy level
 const _START_BALANCE := 0.25
 ## A balance above this many years' wages is shared with the owners.
 const _KEPT := 1.0
 const _OWNERS_SHARE := 0.5
-
-const MAX_ACADEMY := 5
-## What the next academy level costs to build, for each level it will have.
-const _ACADEMY_BUILD := 0.06
 
 const START_CONFIDENCE := 60
 ## Below this the board is worried enough to write (see JobRules).
@@ -48,23 +45,8 @@ static func wage_room(club: ClubData) -> int:
 	return club.wage_budget - wages(club)
 
 
-static func academy_cost(club: ClubData) -> int:
-	return roundi(_year(club) * _ACADEMY_BUILD * (club.academy + 1))
-
-
-## Spend on the academy. Returns false if it can't be done.
-static func build_academy(club: ClubData) -> bool:
-	var cost := academy_cost(club)
-	if club.academy >= MAX_ACADEMY or cost > club.balance:
-		return false
-	club.academy += 1
-	club.balance -= cost
-	club.accounts.upkeep += cost
-	club.transfer_budget = mini(club.transfer_budget, club.balance)
-	return true
-
-
-static func _year(club: ClubData) -> float:
+## What an ordinary squad at a club of this size earns in a year.
+static func year_of_wages(club: ClubData) -> float:
 	return float(ordinary_wages(club.reputation) * WEEKS_IN_YEAR)
 
 
@@ -74,8 +56,8 @@ static func _year(club: ClubData) -> float:
 static func set_up(career: Career) -> void:
 	for club in career.clubs:
 		club.reputation = club.strength
-		club.academy = clampi(roundi((club.strength - 30) / 12.0), 1, MAX_ACADEMY)
-		club.balance = roundi(_year(club) * _START_BALANCE)
+		club.academy = clampi(roundi((club.strength - 30) / 12.0), 1, Facilities.MOST)
+		club.balance = roundi(year_of_wages(club) * _START_BALANCE)
 		club.board_confidence = START_CONFIDENCE
 	start_season(career)
 
@@ -114,7 +96,7 @@ static func end_season(career: Career) -> void:
 		for i in rows.size():
 			var club := rows[i].club
 			var share := lerpf(_PRIZES, _LEAST_PRIZE, float(i) / (rows.size() - 1))
-			var prize := roundi(_year(club) * share)
+			var prize := roundi(year_of_wages(club) * share)
 			club.accounts.prizes += prize
 			club.balance += prize
 			# A club that finishes third moves towards the reputation third best is used to.
@@ -136,7 +118,7 @@ static func end_season(career: Career) -> void:
 ## owes, so that money can't pile up or run out for ever. A manager has to sort out their own
 ## debts.
 static func _settle_with_owners(club: ClubData, is_managed: bool) -> void:
-	var spare := club.balance - roundi(_year(club) * _KEPT)
+	var spare := club.balance - roundi(year_of_wages(club) * _KEPT)
 	if spare > 0:
 		club.accounts.dividends += roundi(spare * _OWNERS_SHARE)
 		club.balance -= roundi(spare * _OWNERS_SHARE)
@@ -152,7 +134,7 @@ static func after_week(career: Career) -> void:
 			continue   # no club is paid for its players at the World Series
 		if f.division == 0:
 			for club: ClubData in [f.home, f.away]:
-				var prize := roundi(_year(club) * _CUP_ROUND)
+				var prize := roundi(year_of_wages(club) * _CUP_ROUND)
 				club.accounts.prizes += prize
 				club.balance += prize
 		var gate := gate_for(career, f)
@@ -167,13 +149,14 @@ static func gate_for(career: Career, f: FixtureData) -> int:
 	var matches := LeagueRules.rounds_in(career, home.division) / 2.0
 	var draw := clampf(1.0 + (f.away.reputation - home.reputation) * 0.015, 0.75, 1.3)
 	var mood := 0.85 + home.board_confidence / 400.0
-	return roundi(_year(home) * _GATES / matches * draw * mood)
+	return roundi(year_of_wages(home) * _GATES / matches * draw * mood * Facilities.gate_rate(home))
 
 
 static func _pay_weeks(club: ClubData, weeks: int) -> void:
-	var share := _year(club) / WEEKS_IN_YEAR * weeks
+	var share := year_of_wages(club) / WEEKS_IN_YEAR * weeks
 	var sponsors := roundi(share * _SPONSORS)
-	var upkeep := roundi(share * (_UPKEEP + _ACADEMY * club.academy)) + Backroom.weekly_cost(club) * weeks
+	var upkeep := roundi(share * (_UPKEEP + _ACADEMY * club.academy
+			+ _TRAINING_GROUND * club.training_ground)) + Backroom.weekly_cost(club) * weeks
 	var paid := wages(club) * weeks
 	club.accounts.sponsors += sponsors
 	club.accounts.upkeep += upkeep

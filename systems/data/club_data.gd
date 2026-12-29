@@ -46,8 +46,17 @@ class_name ClubData
 ## What is left to spend on fees, and the most the wages may add up to each week.
 @export var transfer_budget: int = 0
 @export var wage_budget: int = 0
-## How good the youth academy is, 1 to Finance.MAX_ACADEMY.
+## What has been built, each up to Facilities.MOST: the academy starts at 1 and the others at 0.
 @export var academy: int = 1
+@export var stand: int = 0
+@export var training_ground: int = 0
+## The Facilities.Work going on and the weeks until it is done. 0 weeks = nothing is.
+@export var building: int = 0
+@export var building_weeks: int = 0
+## The season each of BoardFavours.FAVOURS was last granted.
+@export var favours: Array[int] = []
+## Levels in the backroom a county's board pays for because it was asked.
+@export var extra_helpers: int = 0
 ## What the board thinks of the manager (0–100), and the league position it asks for.
 @export var board_confidence: int = 60
 @export var aim_position: int = 0

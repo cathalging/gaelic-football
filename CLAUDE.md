@@ -382,6 +382,9 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   club that come out level over everybody. `DressingRoom` has standing, the captain (`ClubData.captain`), leaders and who learns from
   whom (`PlayerData.teacher`). Where nobody has picked a captain or a pair, which is every computer's club, nothing changes.
   `SquadLife.morale_settles()` is where a squad's morale goes by itself.
+- **Building and asking.** `Facilities` is what a manager has built (stand, training ground, academy; a county only a training
+  ground), one at a time over weeks. `BoardFavours` is what they can ask the board for, once a season each. Neither has any luck in
+  it: `problem()` says why not, and favours, and a county's building, are paid for in `board_confidence`. Computer clubs do neither.
 - **Looking back.** `CareerHistory` keeps each manager's seasons, records and longest servants, by name, and
   `SeasonAwards` picks the team of the week, manager of the month and the awards of a season (`Career.awards`). A Player
   Career's awards are `AwardRules`. `ui/career_hub/history_panel` shows them all.

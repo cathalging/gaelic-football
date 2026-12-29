@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/career_hub/board_panel.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/board_requests.tscn" id="2"]
 
 [node name="BoardPanel" type="HBoxContainer"]
 theme_override_constants/separation = 32
@@ -56,29 +57,8 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "The board can sack me"
 
-[node name="Past" type="VBoxContainer" parent="."]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="PastHeading" type="Label" parent="Past"]
-layout_mode = 2
-theme_type_variation = &"HeadingLabel"
-text = "Your seasons"
-autowrap_mode = 2
-
-[node name="NoSeasons" type="Label" parent="Past"]
+[node name="Requests" parent="." instance=ExtResource("2")]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Your first season is still to be written."
-autowrap_mode = 2
-
-[node name="Seasons" type="Tree" parent="Past"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-focus_mode = 0
-hide_root = true
-select_mode = 1
 
 [connection signal="toggled" from="Side/Sacking" to="." method="_on_sacking_toggled"]

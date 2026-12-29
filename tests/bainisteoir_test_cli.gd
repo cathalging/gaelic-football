@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_test_backroom()
 	_test_dressing_room()
 	_test_history()
+	_test_building()
 	print("bainisteoir test: %s" % ("OK" if _failures == 0 else "%d FAILED" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -316,6 +317,62 @@ func _test_history() -> void:
 				and manager.records.all(func(m: MatchMemory) -> bool: return m.score != ""), "%s, matches to remember" % world)
 		_check(CareerHistory.servants(career).any(func(s: Servant) -> bool: return s.appearances > 15), "%s, long service" % world)
 		_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career))) == CareerStore.to_text(career), "%s, it all saves" % world)
+
+
+## What can be built and asked for, and that it does what it says.
+func _test_building() -> void:
+	var pro := CareerFactory.create("Glenvarra", 21, Career.PRO)
+	var club := pro.managed_club
+	var gate := LeagueRules.club_fixtures(pro, club).filter(func(f: FixtureData) -> bool: return f.home == club)[0] as FixtureData
+	var takings := Finance.gate_for(pro, gate)
+	club.balance = 0
+	_check(not _decide(pro, DecisionRules.BUILD, [0]) and club.building_weeks == 0, "building takes money")
+	club.balance = Finance.year_of_wages(club) as int
+	var price := Facilities.cost(club, Facilities.Work.STAND)
+	var before := club.balance
+	_check(_decide(pro, DecisionRules.BUILD, [Facilities.Work.STAND]) and club.balance == before - price
+			and club.accounts.building == price, "a stand is paid for")
+	_check(not _decide(pro, DecisionRules.BUILD, [Facilities.Work.ACADEMY]) and not _decide(pro, DecisionRules.BUILD, [7]), "one at a time")
+	for i in Facilities.WORKS[Facilities.Work.STAND][2]:
+		_check(club.stand == 0, "it takes weeks")
+		Facilities.after_weeks(pro)
+	club.board_confidence = Finance.START_CONFIDENCE
+	_check(club.stand == 1 and absf(float(Finance.gate_for(pro, gate)) / takings - 1.1) < 0.01, "and brings in more")
+	var usual := SquadLife.training_effects(club, pro.managers[0], 1)
+	club.training_ground = 5
+	var better := SquadLife.training_effects(club, pro.managers[0], 1)
+	_check(better.x > usual.x + 15 and better.y < usual.y - 10, "a training ground helps (%s, %s)" % [usual, better])
+
+	for world: String in [Career.PRO, Career.COUNTY]:
+		var career := pro if world == Career.PRO else CareerFactory.create("Galway", 8, Career.COUNTY)
+		club = career.managed_club
+		for favour: int in BoardFavours.Favour.values():
+			club.board_confidence = 30
+			_check(not _decide(career, DecisionRules.ASK_BOARD, [favour]), "an unhappy board says no")
+			club.board_confidence = 80
+			var budget := club.transfer_budget
+			var levels := Backroom.levels_allowed(club)
+			var wage_budget := club.wage_budget
+			var aim := club.aim_position
+			_check(BoardFavours.about(club, favour) != "", "it says what it does")
+			var is_there := favour in BoardFavours.favours_at(club)
+			_check(_decide(career, DecisionRules.ASK_BOARD, [favour]) == is_there, "%s, favour %d" % [world, favour])
+			if not is_there:
+				continue
+			_check(club.board_confidence == 80 - BoardFavours.FAVOURS[favour][3], "it costs")
+			match favour:
+				BoardFavours.Favour.FUNDS: _check(club.transfer_budget > budget and club.accounts.owners > 0, "money")
+				BoardFavours.Favour.WAGES: _check(club.wage_budget > wage_budget, "wages")
+				BoardFavours.Favour.HELPER: _check(Backroom.levels_allowed(club) >= levels, "a helper")
+				BoardFavours.Favour.PATIENCE: _check(club.aim_position >= aim, "patience")
+			club.board_confidence = 80
+			_check(not _decide(career, DecisionRules.ASK_BOARD, [favour]), "once a season")
+		_check(CareerStore.to_text(CareerStore.from_text(CareerStore.to_text(career))) == CareerStore.to_text(career), "%s, it saves" % world)
+		if world == Career.COUNTY:
+			_check(_decide(career, DecisionRules.BUILD, [Facilities.Work.TRAINING_GROUND]) and club.board_confidence == 65
+					and not _decide(career, DecisionRules.BUILD, [Facilities.Work.STAND]), "a county builds for goodwill")
+			Facilities.after_weeks(career, 30)
+			_check(club.training_ground == 1 and club.building_weeks == 0, "and it is finished by next season")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

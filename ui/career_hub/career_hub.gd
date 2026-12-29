@@ -92,7 +92,9 @@ func _ready() -> void:
 		pane.scouted.connect(CareerManager.scout_player)
 	%ClubsPanel.called_up.connect(CareerManager.call_up)
 	%ClubsPanel.dropped.connect(CareerManager.drop_player)
-	%ClubPanel.academy_requested.connect(CareerManager.build_academy)
+	for panel: Control in [%ClubPanel, %BoardPanel]:
+		panel.get_node("%Requests").work_wanted.connect(CareerManager.build)
+		panel.get_node("%Requests").favour_wanted.connect(CareerManager.ask_board)
 	%ClubPanel.sacking_chosen.connect(CareerManager.allow_sacking)
 	%BoardPanel.sacking_chosen.connect(CareerManager.allow_sacking)
 	%OverviewPanel.jobs_requested.connect(_on_jobs_requested)

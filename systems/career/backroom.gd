@@ -49,7 +49,8 @@ static func levels_used(club: ClubData) -> int:
 
 ## How many levels a county's board pays for.
 static func levels_allowed(club: ClubData) -> int:
-	return _COUNTY_LEVELS + club.reputation / _REPUTATION_PER_LEVEL + int(club.board_confidence >= _HAPPY)
+	return _COUNTY_LEVELS + club.reputation / _REPUTATION_PER_LEVEL + int(club.board_confidence >= _HAPPY) \
+			+ club.extra_helpers
 
 
 ## What one level costs a professional club a week.
