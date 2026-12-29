@@ -951,9 +951,13 @@ tunables, with their home file:
   stands are empty until `crowd.dress()` is called. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/occasion_test_cli.gd`.
 - **Wear.** `PitchWear` (`scenes/match/pitch_wear.gd`) counts where players are seen to run, and `pitch.gd` paints the grass
-  again with it every few seconds, so it costs nothing in between and guests need nothing sent. For show only. Lines are painted
+  again with it every few seconds, a slice at a time, so guests need nothing sent. For show only. Lines are painted
   over it, and bare ground (`C_DRY`, `C_MUD`) must stay light enough for shadows and kits to show. `TO_BARE` is how much
   running it takes. It is measured to be half worn on the busiest twentieth of the pitch by full time.
+- **No stutter.** Nothing may be loaded or first drawn in the middle of play: `PlayerFrames.load_all()` loads every sheet as a
+  match opens, and `FirstUse` draws one of each kind of thing, out of sight. Something with a new shader or style needs a
+  line there. Spread anything big over frames (`PixelLayer.repaint_in_slices()`). Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/smooth_test_cli.gd`.
 - **Breaks.** `MatchCeremony` is all that is seen while there is no play: `BreakBoard`, both teams walking off, huddles
   and celebrations, with a parade before a final and a cup after it. The players of the match stay put, hidden, while `PitchActor`s stand in, so
   nothing there can change the match. How long a break lasts is `match_scene._hold_break()`, in steps. Everything it
