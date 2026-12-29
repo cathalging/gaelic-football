@@ -325,6 +325,8 @@ func _run_clock(delta: float) -> void:
 
 
 func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -> void:
+	if now.is_replay != (_play_state == Play.REPLAY):
+		_show_replay(now.is_replay)
 	_play_state = Play.REPLAY if now.is_replay else (Play.LIVE if now.is_live else Play.SETTLE)
 	if not now.is_live and _is_taking(now):
 		_play_state = Play.SET_PIECE

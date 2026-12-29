@@ -20,6 +20,9 @@ const SLICES     := 12
 ## always drawn inside both posts, and a wide outside one.
 const POST_DEPTH := GOAL_HW + Referee.SCORE_MARGIN
 
+## The heights that net cords run at, across and in the bends of those that go up.
+const CORDS: Array[float] = [CROSSBAR_Z / 3.0, CROSSBAR_Z * 2.0 / 3.0, CROSSBAR_Z]
+
 const C_POST      := Color8(250, 250, 255)
 const C_POST_SHADE := Color8(176, 184, 206)
 const C_OUTLINE   := MatchSprites.OUTLINE
@@ -49,7 +52,7 @@ static func slice_area(end_x: float, i: int) -> Rect2:
 		box = box.expand(PitchProjection.at_height(Vector2(end_x, y), CROSSBAR_Z))
 		box = box.expand(PitchProjection.at_height(Vector2(_back(end_x), y), CROSSBAR_Z))
 		box = box.expand(PitchProjection.ground(Vector2(_back(end_x), y)))
-	return box.grow(PixelLayer.PIXEL * 6.0)
+	return box.grow(PixelLayer.PIXEL * 6.0 + NetShake.PUSH + NetShake.RIPPLE)
 
 
 static func upright_area(end_x: float, side: float) -> Rect2:
@@ -83,15 +86,13 @@ static func paint_upright(on: CanvasItem, end_x: float, side: float) -> void:
 
 
 ## One slice: a net cord up the back and over the roof, the cords across to the next cut,
-## and that length of crossbar.
-static func paint_slice(on: CanvasItem, end_x: float, i: int) -> void:
-	var back_x := _back(end_x)
-	_cord(on, end_x, _cut(i))
+## and that length of crossbar. `net` says how far each cord is pushed out of place.
+static func paint_slice(on: CanvasItem, end_x: float, i: int, net: NetShake) -> void:
+	_cord(on, end_x, _cut(i), net)
 	if i == SLICES - 1:
-		_cord(on, end_x, GOAL_HW)
-	for z: float in [CROSSBAR_Z / 3.0, CROSSBAR_Z * 2.0 / 3.0, CROSSBAR_Z]:
-		PixelLayer.line(on, PitchProjection.at_height(Vector2(back_x, _cut(i)), z),
-				PitchProjection.at_height(Vector2(back_x, _cut(i + 1)), z), C_NET)
+		_cord(on, end_x, GOAL_HW, net)
+	for z in CORDS:
+		PixelLayer.line(on, _knot(end_x, _cut(i), z, net), _knot(end_x, _cut(i + 1), z, net), C_NET)
 
 	var bar_a := PitchProjection.at_height(Vector2(end_x, _cut(i)), CROSSBAR_Z)
 	var bar_b := PitchProjection.at_height(Vector2(end_x, _cut(i + 1)), CROSSBAR_Z)
@@ -101,11 +102,18 @@ static func paint_slice(on: CanvasItem, end_x: float, i: int) -> void:
 	PixelLayer.line(on, bar_a + overlap, bar_b, C_CROSSBAR, 2)
 
 
-static func _cord(on: CanvasItem, end_x: float, y: float) -> void:
-	var foot := Vector2(_back(end_x), y)
-	PixelLayer.line(on, PitchProjection.ground(foot), PitchProjection.at_height(foot, CROSSBAR_Z), C_NET)
-	PixelLayer.line(on, PitchProjection.at_height(foot, CROSSBAR_Z),
-			PitchProjection.at_height(Vector2(end_x, y), CROSSBAR_Z), C_NET)
+static func _cord(on: CanvasItem, end_x: float, y: float, net: NetShake) -> void:
+	var from := _knot(end_x, y, 0.0, net)
+	for z in CORDS:
+		var to := _knot(end_x, y, z, net)
+		PixelLayer.line(on, from, to, C_NET)
+		from = to
+	PixelLayer.line(on, from, PitchProjection.at_height(Vector2(end_x, y), CROSSBAR_Z), C_NET)
+
+
+## Where cords cross at the back of the net.
+static func _knot(end_x: float, y: float, z: float, net: NetShake) -> Vector2:
+	return PitchProjection.at_height(Vector2(_back(end_x), y) + net.at(y, z), z)
 
 
 ## One upright: two lit pixels wide with a shaded edge, inside an outline.

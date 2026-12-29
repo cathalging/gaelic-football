@@ -41,7 +41,7 @@ var _sp_label   := ""
 # ── Score settle (post-point) ─────────────────────────────────────────────────--
 ## Seconds a point is left to sail on (real time) before the kickout is awarded.
 const SCORE_SETTLE_TIME := 1.1
-const GOAL_SETTLE_TIME  := 0.6   # after a goal: the ball hits the net before the replay
+const GOAL_SETTLE_TIME  := 0.6   # after a goal: the ball hits the net before anybody celebrates
 var _settle_timer        := 0.0
 var _settle_kickout_team := 0
 var _settle_then_replay := false
@@ -49,15 +49,16 @@ var _settle_then_replay := false
 # ── Goal feel: screen shake + slow-motion replay ─────────────────────────────────
 const GOAL_SHAKE     := 16.0    # camera shake magnitude (px) on a goal — see BroadcastCamera
 const FOUL_SHAKE     := 6.0     # smaller jolt when a card is shown
-const REPLAY_SECONDS := 2.0     # how much footage to replay after a goal
-const REPLAY_SPEED   := 0.3     # 0.3× = slow motion
-const REPLAY_FRAMES  := 130     # ring-buffer capacity (~2.1 s at 60 fps)
+const CELEBRATION_TIME := 2.3   # seconds the scorer is shown before the replay
+const REPLAY_AFTER     := 0.4   # seconds after the goal that are in the replay
+const GOAL_SKIP_GUARD  := 0.9   # seconds from a goal until it can be skipped, so a kick isn't a skip
 
 @onready var _camera: BroadcastCamera = $BroadcastCamera
 @onready var _crowd_audio: CrowdAudio = $CrowdAudio
 @onready var _audio: MatchAudio = $MatchAudio
 @onready var _crowd: Node2D = $Crowd
 @onready var _pitch: Node2D = $Pitch
+@onready var _goals: Node2D = $Goals
 @onready var _ceremony: MatchCeremony = $Ceremony
 var _kick_preview := KickPreview.new()
 var _place_guides: Array[PlaceGuide] = []   # one for each of _own_players_here()
@@ -66,10 +67,11 @@ var _place_guides: Array[PlaceGuide] = []   # one for each of _own_players_here(
 # see scenes/match/broadcast_camera.gd. match_scene wires the ball into it on spawn
 # and requests jolts via _camera.add_shake().
 
-# Replay ring buffer of per-frame snapshots and playback cursor.
-var _replay_frames: Array = []
-var _replay_pos := 0.0
-var _replay_dt  := 0.016667
+# A goal: the celebrations and the replay (see GoalReplay), either of which can be skipped.
+var _goal_replay: GoalReplay = null
+var _is_celebrating := false
+var _goal_age := 0.0
+var _goal_skipped := false
 var _pending_kickout_team := 1
 
 # Who scored and what every player did, for the report at the end. It only listens.
@@ -329,6 +331,8 @@ func _ready() -> void:
 	_official.card_shown.connect(_hud.show_card)
 	add_child(_official)
 	_official.take_position()
+	_goal_replay = GoalReplay.new(_ball, _all_players(), _official)
+	_goals.ball = _ball
 
 	add_child(_kick_preview)
 	for seat in _own_players_here():
@@ -566,6 +570,7 @@ func _physics_process(delta: float) -> void:
 	_tick_clock(delta)
 	_contest_grace = maxf(0.0, _contest_grace - delta)
 	if _play_state == Play.REPLAY:
+		_check_goal_skip(delta)
 		return
 	if _play_state == Play.SETTLE:
 		_tick_settle(delta)
@@ -586,7 +591,7 @@ func _physics_process(delta: float) -> void:
 		_tick_break(delta)
 		_update_hud_indicators()
 		return
-	_record_frame()
+	_goal_replay.record()
 	_check_kickout_out()
 	_update_high_ball()
 	if _throwing_in and _high_ball == null:
@@ -656,14 +661,14 @@ func _keep_halves(roster: Array) -> void:
 
 func _process(delta: float) -> void:
 	_update_kick_preview()
+	if _play_state == Play.REPLAY:
+		_tick_replay(delta)
 	_update_view()
 	_update_place_guides(delta)
 	_update_control_bar(delta)
 	for s in _slots:
 		var slot := s as PlayerInput
 		slot.switch_timer = maxf(0.0, slot.switch_timer - delta)
-	if _play_state == Play.REPLAY:
-		_tick_replay(delta)
 
 
 ## Run the clock. In step with the physics, not the frames drawn, so that players tire and
@@ -2049,7 +2054,6 @@ func _score_for_home(is_goal: bool) -> void:
 		_home_goals += 1
 		_recorder.scored((_ball.shooter as AIPlayer).stats, true)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(0).club_name, _home_goals, _home_points])
 		_celebrate_goal(1)   # away keeper restarts
 	else:
 		_home_points += 2 if _ball.is_two else 1
@@ -2066,7 +2070,6 @@ func _score_for_away(is_goal: bool) -> void:
 		_away_goals += 1
 		_recorder.scored((_ball.shooter as AIPlayer).stats, true)
 		_hud.update_score(_home_goals, _home_points, _away_goals, _away_points)
-		_hud.show_event("GOAL!  %s %d-%02d" % [_club_of(1).club_name, _away_goals, _away_points])
 		_celebrate_goal(0)   # home keeper restarts
 	else:
 		_away_points += 2 if _ball.is_two else 1
@@ -2081,9 +2084,56 @@ func _score_for_away(is_goal: bool) -> void:
 ## The ball is left to hit the net first. The kickout to `kickout_team` follows the replay.
 func _celebrate_goal(kickout_team: int) -> void:
 	_camera.add_shake(GOAL_SHAKE)
-	_crowd_audio.react_score(_other_team(kickout_team), true)
+	var team := _other_team(kickout_team)
+	_crowd_audio.react_score(team, true)
+	_hud.show_goal(team, _scorer_line(team), "%s %s" % [_club_of(team).club_name, _scores()[team]])
 	_ball.in_net = true
+	_goal_age = 0.0
+	_goal_skipped = false
+	_is_celebrating = false
 	_begin_settle(kickout_team, true)
+
+
+## Who scored, and when: "Con O'Shea 34'". Nobody's name for a ball put in by the other side.
+func _scorer_line(team: int) -> String:
+	var scorer := _ball.shooter as AIPlayer
+	if scorer == null or scorer.team != team or scorer.data == null:
+		return ""
+	return "%s %d'" % [scorer.data.display_name, _recorder.minute]
+
+
+## Anybody playing can go straight on to the kickout. It happens a step later, so that the press isn't
+## also the start of a kick.
+func _check_goal_skip(delta: float) -> void:
+	_goal_age += delta
+	if _goal_skipped:
+		_goal_skipped = false
+		_end_goal()
+	elif _goal_age > GOAL_SKIP_GUARD:
+		_goal_skipped = _slots.any(func(seat: PlayerInput) -> bool: return seat.just_pressed("pass"))
+
+
+## The scorer runs off and the others follow, until the replay.
+func _celebrate() -> void:
+	_is_celebrating = true
+	_settle_timer = CELEBRATION_TIME
+	_ceremony.show_goal(_all_players().find(_ball.shooter))
+
+
+func _stop_celebrating() -> void:
+	if _is_celebrating:
+		_is_celebrating = false
+		_ceremony.end_goal()
+	_hud.hide_goal()
+
+
+## On to the kickout, from wherever the celebrations or the replay have got to.
+func _end_goal() -> void:
+	if _play_state == Play.REPLAY:
+		_finish_replay()
+	else:
+		_stop_celebrating()
+		_award_kickout(_settle_kickout_team)
 
 
 # ── Score settle (post-point) ─────────────────────────────────────────────────--
@@ -2092,7 +2142,7 @@ func _celebrate_goal(kickout_team: int) -> void:
 ## coast on for SCORE_SETTLE_TIME so you actually see it sail over the bar / past the
 ## post (the camera keeps following it), then award the kickout. The ball keeps flying
 ## under its own physics while we wait — we just stop awarding the restart instantly.
-## A goal (`then_replay`) gets a shorter beat and then the slow-motion replay.
+## A goal (`then_replay`) gets a shorter beat, then celebrations and the slow-motion replay.
 func _begin_settle(kickout_team: int, then_replay: bool = false) -> void:
 	_cancel_tackles()
 	_play_state          = Play.SETTLE
@@ -2107,9 +2157,15 @@ func _tick_settle(delta: float) -> void:
 	_settle_timer -= delta
 	_update_hud_indicators()
 	if _settle_then_replay:
-		_record_frame()
-		if _settle_timer <= 0.0:
-			_start_replay(_settle_kickout_team)
+		if _goal_age < REPLAY_AFTER:
+			_goal_replay.record()
+		_check_goal_skip(delta)
+		if _play_state == Play.SETTLE and _settle_timer <= 0.0:
+			if _is_celebrating:
+				_stop_celebrating()
+				_start_replay(_settle_kickout_team)
+			else:
+				_celebrate()
 		return
 	if _settle_timer <= 0.0:
 		_play_state = Play.LIVE   # _award_kickout re-freezes for the set piece
@@ -2380,11 +2436,11 @@ func _scores() -> Array:
 
 
 ## How to go on, for the first seat at this computer.
-func _break_prompt() -> String:
+func _break_prompt(what := "go on") -> String:
 	for seat: PlayerInput in _slots:
 		if not seat.is_away:
 			var control := ControlNames.of("pass", seat.is_keyboard)
-			return "%s%s to go on" % [control.left(1).to_upper(), control.substr(1)]
+			return "%s%s to %s" % [control.left(1).to_upper(), control.substr(1), what]
 	return ""
 
 
@@ -2740,7 +2796,8 @@ func _update_view() -> void:
 		landing = _high_ball.spot
 	elif own.any(func(p: AIPlayer) -> bool: return p.windup_power() >= 0.0):
 		landing = _camera.look_at_spot
-	PlayView.show(_camera, _ball, own, _play_state == Play.SET_PIECE and _ball.kickout_team != -1, landing)
+	PlayView.show(_camera, _ball, own, _play_state == Play.SET_PIECE and _ball.kickout_team != -1, landing,
+			_play_state == Play.REPLAY)
 
 
 ## False for a person in goal while play is far away.
@@ -3317,83 +3374,35 @@ func _target_done(seat: PlayerInput) -> int:
 
 # ── Slow-motion goal replay ──────────────────────────────────────────────────────
 
-## Each LIVE physics frame, snapshot the ball + every player into a ring buffer so
-## the last ~2 seconds can be replayed in slow motion after a goal.
-func _record_frame() -> void:
-	var positions := PackedVector2Array()
-	var facings   := PackedVector2Array()
-	var poses     := PackedInt32Array()
-	for t in _all_players():
-		var ai := t as AIPlayer
-		positions.append(ai.global_position)
-		facings.append(ai.facing)
-		poses.append(ai.recorded_pose())
-	_replay_frames.append({
-		"ball":   _ball.global_position,
-		"height": _ball.height,
-		"held":   _ball.ball_state == Ball.State.CARRIED,
-		"pos":    positions,
-		"fac":    facings,
-		"pose":   poses,
-		"official": _official.recorded(),
-	})
-	if _replay_frames.size() > REPLAY_FRAMES:
-		_replay_frames.pop_front()
-
-
-## Freeze the world and start playing the recorded buffer back at REPLAY_SPEED.
+## Show the goal again, slowly and from close up.
 func _start_replay(kickout_team: int) -> void:
 	_pending_kickout_team = kickout_team
-	if _replay_frames.size() < 8:
-		_award_kickout(kickout_team)   # not enough footage — skip straight to the kickout
+	if not _goal_replay.is_worth_showing():
+		_award_kickout(kickout_team)   # straight to the kickout
 		return
 	_cancel_tackles()
 	_close_foul()
 	_play_state = Play.REPLAY
-	_replay_pos = 0.0
-	_replay_dt  = maxf(get_physics_process_delta_time(), 0.0001)
-	_ball.replay_frozen = true
-	_official.replay = true
-	for t in _all_players():
-		(t as AIPlayer).replay = true
-	_hud.set_status("REPLAY")
+	_goal_replay.begin()
+	_show_replay(true)
 
 
 func _tick_replay(delta: float) -> void:
-	var n := _replay_frames.size()
-	# Advance through the buffer at REPLAY_SPEED relative to how it was recorded.
-	_replay_pos += (delta / _replay_dt) * REPLAY_SPEED
-	if n == 0 or _replay_pos >= float(n - 1):
+	if not _goal_replay.tick(delta):
 		_finish_replay()
-		return
-	_apply_replay_frame(_replay_frames[int(_replay_pos)])
 
 
-func _apply_replay_frame(frame: Dictionary) -> void:
-	_ball.global_position = frame["ball"]
-	_ball.height          = frame["height"]
-	_ball.replay_held     = frame["held"]
-	_ball.queue_redraw()
-	var positions: PackedVector2Array = frame["pos"]
-	var facings:   PackedVector2Array = frame["fac"]
-	var poses:     PackedInt32Array   = frame["pose"]
-	_official.show_recorded(frame["official"])
-	var players := _all_players()
-	for i in players.size():
-		var ai := players[i] as AIPlayer
-		ai.global_position = positions[i]
-		ai.facing          = facings[i]
-		ai.show_recorded_pose(poses[i])
-		ai.redraw()
+## Cut to the view of a replay, or back from it.
+func _show_replay(on: bool) -> void:
+	_goals.pace = GoalReplay.SLOW if on else 1.0
+	_hud.set_replay(on, _break_prompt("skip"))
+	_camera.cut()
 
 
 func _finish_replay() -> void:
-	_ball.replay_frozen = false
-	_official.replay = false
-	for t in _all_players():
-		(t as AIPlayer).replay = false
-	_replay_frames.clear()
-	_hud.clear_status()
+	_stop_celebrating()   # a test can come here early
+	_goal_replay.finish()
+	_show_replay(false)
 	_award_kickout(_pending_kickout_team)
 
 

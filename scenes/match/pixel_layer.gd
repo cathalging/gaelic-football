@@ -14,6 +14,7 @@ const PIXEL := PlayerFrames.DRAW_SCALE
 var _area := Rect2()
 var _paint := Callable()
 var _view: SubViewport = null
+var _painter := Node2D.new()
 
 
 ## `area` is the canvas area to cover. `paint` takes the CanvasItem to draw on, plus this
@@ -36,16 +37,18 @@ func _ready() -> void:
 	_view.transparent_bg = true
 	_view.disable_3d = true
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var painter := Node2D.new()
-	painter.scale    = Vector2.ONE / PIXEL
-	painter.position = -_area.position / PIXEL
-	painter.draw.connect(_paint.bind(painter))
-	_view.add_child(painter)
+	_painter.scale    = Vector2.ONE / PIXEL
+	_painter.position = -_area.position / PIXEL
+	_painter.draw.connect(_paint.bind(_painter))
+	_view.add_child(_painter)
 	add_child(_view)
 
 
-## Paint it again, after something the painter uses has changed.
-func repaint() -> void:
+## Paint it again, after something the painter uses has changed. `is_moved` if it now draws in other
+## places, and not only from a texture with something else in it.
+func repaint(is_moved := false) -> void:
+	if is_moved:
+		_painter.queue_redraw()
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 

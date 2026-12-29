@@ -107,10 +107,11 @@ func _draw() -> void:
 	# ── Ground plane ────────────────────────────────────────────────────────────
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
-	_draw_facing_chevron()
-	if _p._stun_timer > 0.0:
+	if not _p.replay:
+		_draw_facing_chevron()
+	if _p._stun_timer > 0.0 and not _p.replay:
 		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 6.0, 0.0, TAU, 28, C_STUN, 2.0, true)
-	if _p.is_human_controlled:
+	if _p.is_human_controlled and not _p.replay:
 		if not _p.is_carrying:
 			if _p._jockeying:
 				_draw_jockey()
@@ -142,27 +143,28 @@ func _draw() -> void:
 
 	# ── Upright labels (above the head) ──────────────────────────
 	draw_set_transform(base, 0.0, Vector2(s, s))
+	if _p.replay:
+		return   # a replay is to watch, with nothing over it
 	if _p.is_selected:
 		var tip   := Vector2(0.0, SEL_Y)
 		var left  := tip + Vector2(-7.0, -13.0)
 		var right := tip + Vector2( 7.0, -13.0)
 		draw_colored_polygon(PackedVector2Array([left, right, tip]), _p.marker_color)
-		if _p.is_open and not _p.replay:
+		if _p.is_open:
 			_draw_open(left, right, tip)
 		StyleBadge.draw(self, _p.style, Vector2(BADGE_BESIDE, SEL_Y - 6.5))
 	elif _p.is_carrying:
 		StyleBadge.draw(self, _p.style, Vector2(0.0, SEL_Y - 7.0))
 	if _p._stun_timer > 0.0 and not _p.is_down():
 		_draw_stun_stars()
-	if _p.tackle_windup > 0.0 and not _p.replay:
+	if _p.tackle_windup > 0.0:
 		_draw_warning()
-	if not _p.replay and _p.run_is_shown():
+	if _p.run_is_shown():
 		_draw_run()
-	if _p.calling > 0.0 and not _p.replay:
+	if _p.calling > 0.0:
 		_draw_call()
 	if _p.is_human_controlled:
-		if not _p.replay:
-			_draw_dash_bar()
+		_draw_dash_bar()
 		if _p.is_carrying:
 			_draw_step_dots()
 

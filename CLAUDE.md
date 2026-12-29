@@ -949,6 +949,11 @@ tunables, with their home file:
   view stays as usual. It is less close while a person has the ball (`ON_BALL`), so they see who is free. Zooms are times
   `usual_zoom()`, which a Player Career sets. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/view_test_cli.gd`.
+- **After a goal.** `match_scene._celebrate_goal()` puts up the `GoalBanner`, `MatchCeremony.show_goal()` has the scorer run off, and
+  `GoalReplay` shows it again, close up and slowly. It takes about six seconds, and the `pass` button skips it: keep it that
+  short. None of it may change the match, so `finish()` puts everybody back where they were. The net (`NetShake`) goes only
+  by where the ball is drawn, so replays and guests need nothing sent. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/goal_moment_test_cli.gd`.
 - **Kick preview.** `KickForecast` (`systems/match/kick_forecast.gd`) steps the ball ahead
   with `BallPhysics`, and `KickPreview` (`scenes/match/kick_preview.gd`) draws it. The kick
   comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.
