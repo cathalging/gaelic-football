@@ -388,6 +388,8 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
 - **Building and asking.** `Facilities` is what a manager has built (stand, training ground, academy; a county only a training
   ground), one at a time over weeks. `BoardFavours` is what they can ask the board for, once a season each. Neither has any luck in
   it: `problem()` says why not, and favours, and a county's building, are paid for in `board_confidence`. Computer clubs do neither.
+- **Derbies.** `Derbies` has each club's rivals, as data. A derby moves a manager's morale and board a little more and fills the ground.
+- **Season preview.** `SeasonPreview` is a newspaper's guess at the table, mailed as a season starts and kept on the History page. No rule goes by it.
 - **Not a chore.** A weekly job must be one that `Delegation` can hand to the assistant, who does it safely every week. The front page
   asks for at most one thing to set up at a time.
 - **The next team.** `ui/career_hub/opposition_panel` shows who is played next, from `Scouting`, `Mail` and `SquadRules.line_ratings()`.
@@ -426,7 +428,7 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   near their clubs' strengths, few clubs should be in debt, and nobody should pile up years of wages.
   Move players only with `TransferRules.move()`, `ContractRules.let_go()` or `SquadRules.remove()`, which keep the
   line-up whole. Squads are not always 26.
-- **Scouting.** Show anything about a player at another club through `Scouting` (`rating()`, `estimate()`) or
+- **Scouting.** `PlayerWords.place_in_squad()` says where somebody would stand in the squad. Show anything about a player at another club through `Scouting` (`rating()`, `estimate()`) or
   `PlayerWords.scouted_summary()`, never the real number. Potential is only ever words, `PlayerWords.promise()`.
   The rules themselves always use the real numbers.
 - **Jobs.** `JobRules` sacks the manager, makes offers and moves them to another club, so `Career.managed_club` can

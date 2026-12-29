@@ -80,16 +80,17 @@ func _fill_seasons() -> void:
 			_add_row(tree, [old.season, old.managed_club.club_name, "%s in %s" % [PlayerWords.ordinal(old.managed_position),
 					_career.leagues[old.managed_division - 1].league_name]])
 	var matches := total[0] + total[1] + total[2]
-	%Total.text = "No matches yet." if matches == 0 else "%d matches in all: %d won, %d drawn and %d lost, so %d%% won." % [
-			matches, total[0], total[1], total[2], roundi(100.0 * total[0] / matches)]
+	%Total.text = "No matches yet." if matches == 0 else "%s in all: %d won, %d drawn and %d lost, so %d%% won." % [
+			"1 match" if matches == 1 else "%d matches" % matches, total[0], total[1], total[2], roundi(100.0 * total[0] / matches)]
 
 
 func _add_season(s: ManagerSeason, is_now: bool) -> void:
 	_add_row(%Seasons, [s.season, s.club_name, "%s in %s" % [PlayerWords.ordinal(s.position), s.league_name],
 			"%d-%d-%d" % [s.won, s.drawn, s.lost], s.cup_run.left(1).to_upper() + s.cup_run.substr(1)],
 			false, is_now)
+	var tip := "Tipped for %s" % PlayerWords.ordinal(s.tipped) if s.tipped > 0 else ""
 	if s.best_player != "":
-		_add_row(%Seasons, ["", "Best: " + s.best_player, "Top scorer: " + s.top_scorer], false, is_now)
+		_add_row(%Seasons, ["", "Best: " + s.best_player, "Top scorer: " + s.top_scorer, "", tip], false, is_now)
 
 
 # ── Records ────────────────────────────────────────────────────────────────────
@@ -107,6 +108,10 @@ func _fill_records() -> void:
 			continue
 		_add_label("%s  %s  %s" % [memory.club_name, memory.score, memory.rival_name], &"")
 		_add_label("%s, %d" % [memory.competition, memory.season], &"SmallLabel")
+	var against := Derbies.record_text(_career.managers[_career.seat])
+	if against != "":
+		_add_label("Derbies", &"HeadingLabel")
+		_add_label(against, &"")
 	var servants := CareerHistory.servants(_career)
 	servants.sort_custom(func(a: Servant, b: Servant) -> bool:
 		return a.appearances > b.appearances if a.appearances != b.appearances else a.scored() > b.scored())

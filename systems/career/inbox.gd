@@ -69,7 +69,7 @@ static func post(career: Career, kind: String, title: String, text: String, job:
 
 
 static func _sign(career: Career, m: InboxMessage, job: String) -> void:
-	var club: ClubData = null if job == People.GAMES else career.managed_club
+	var club: ClubData = null if job in [People.GAMES, People.PAPER] else career.managed_club
 	m.sender = People.name_of(career, job, club)
 	m.sender_job = job
 	m.sender_club = club.id if club != null else 0

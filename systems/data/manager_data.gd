@@ -44,6 +44,10 @@ class_name ManagerData
 ## By CareerHistory.Record.
 @export var records: Array[MatchMemory] = []
 @export var servants: Array[Servant] = []
+## Won, drawn and lost against rivals (see Derbies). Empty before the first.
+@export var derbies: Array[int] = []
+## Where the paper said the team would finish this season (see SeasonPreview). 0 = it hasn't said.
+@export var tipped: int = 0
 
 # The press (see Press).
 ## An interview they have been asked for and haven't finished. null = none.

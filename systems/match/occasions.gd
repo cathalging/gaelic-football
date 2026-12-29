@@ -46,6 +46,9 @@ static func for_fixture(career: Career, f: FixtureData) -> MatchOccasion:
 	var fill := remap(f.away.strength + maxi(f.home.reputation, f.home.strength), 80.0, 150.0, 0.42, 0.86)
 	if f.cup != "" or is_late:
 		fill += 0.12
+	if Derbies.are_rivals(f.home, f.away):
+		fill += 0.15
+		o.away_share = maxf(o.away_share, 0.4)
 	_fill(o, 0.98 if o.is_final else fill, rng)
 	WeatherRules.settle(o, f.home.country, Calendar.month_of(career, f.day), rng)
 	return o

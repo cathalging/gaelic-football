@@ -135,6 +135,23 @@ static func scouted_summary(career: Career, p: PlayerData, home: ClubData) -> St
 			p.nationality, foot(p), in_the_air(p)] + words + [last])
 
 
+## Where somebody from elsewhere would stand among the manager's own in their position, as far as the scouts can tell:
+## "Would be your best forward", "About 3rd of your 9 forwards".
+static func place_in_squad(career: Career, p: PlayerData, home: ClubData) -> String:
+	var seems := Scouting.rating(career, p, home)
+	var middle := (seems.x + seems.y) / 2.0
+	var better := 0
+	var others := 0
+	for q in career.managed_club.squad:
+		if q.position == p.position and q != p:
+			others += 1
+			better += int(SquadRules.natural_rating(q) >= middle)
+	var role: String = ROLE_NAMES[p.position].to_lower()
+	if better == 0:
+		return "%s your best %s" % ["Would be" if seems.x == seems.y else "Could be", role]
+	return "About %s of your %d %ss" % [PlayerWords.ordinal(better + 1), others + 1, role]
+
+
 ## How much better they could get. Never say the number.
 static func promise(p: PlayerData) -> String:
 	var gap := p.potential - SquadRules.natural_rating(p)
