@@ -37,6 +37,9 @@ enum Foot { RIGHT, LEFT, BOTH }
 ## person playing.
 @export var potential: int = 50
 
+## What the person's own player in a Player Career is better at than the numbers say: Trademarks.Kind.
+@export var trademarks: Array[int] = []
+
 # How they are at the moment. SquadLife moves these on every week.
 ## Energy for the next match (1–100). 100 = fully rested.
 @export var condition: int = 100

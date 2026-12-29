@@ -2,129 +2,160 @@
 
 [ext_resource type="Script" path="res://ui/player_hub/me_panel.gd" id="1"]
 [ext_resource type="Script" path="res://ui/player_look/player_look.gd" id="2"]
+[ext_resource type="Script" path="res://ui/choice_row/choice_row.gd" id="3"]
 
-[node name="MePanel" type="HBoxContainer"]
-theme_override_constants/separation = 36
+[node name="MePanel" type="VBoxContainer"]
+theme_override_constants/separation = 14
 script = ExtResource("1")
 
-[node name="Figure" type="VBoxContainer" parent="."]
+[node name="Tabs" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+script = ExtResource("3")
+
+[node name="You" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 36
+
+[node name="Figure" type="VBoxContainer" parent="You"]
 layout_mode = 2
 custom_minimum_size = Vector2(380, 0)
 theme_override_constants/separation = 8
 
-[node name="Look" type="Control" parent="Figure"]
+[node name="Look" type="Control" parent="You/Figure"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 script = ExtResource("2")
 
-[node name="PlayerName" type="Label" parent="Figure"]
+[node name="PlayerName" type="Label" parent="You/Figure"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 horizontal_alignment = 1
 
-[node name="Who" type="Label" parent="Figure"]
+[node name="Who" type="Label" parent="You/Figure"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 horizontal_alignment = 1
 
-[node name="Abilities" type="VBoxContainer" parent="."]
+[node name="Abilities" type="VBoxContainer" parent="You"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="AbilityHeading" type="Label" parent="Abilities"]
+[node name="AbilityHeading" type="Label" parent="You/Abilities"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 
-[node name="Bars" type="GridContainer" parent="Abilities"]
+[node name="Bars" type="GridContainer" parent="You/Abilities"]
 unique_name_in_owner = true
 layout_mode = 2
 columns = 3
 theme_override_constants/h_separation = 18
 theme_override_constants/v_separation = 6
 
-[node name="Ability" type="Label" parent="Abilities"]
+[node name="Ability" type="Label" parent="You/Abilities"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="StandingHeading" type="Label" parent="Abilities"]
+[node name="StandingHeading" type="Label" parent="You/Abilities"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 text = "How things stand"
 
-[node name="Standing" type="GridContainer" parent="Abilities"]
+[node name="Standing" type="GridContainer" parent="You/Abilities"]
 unique_name_in_owner = true
 layout_mode = 2
 columns = 2
 theme_override_constants/h_separation = 24
 theme_override_constants/v_separation = 4
 
-[node name="Talk" type="VBoxContainer" parent="."]
+[node name="Talk" type="VBoxContainer" parent="You"]
 layout_mode = 2
 custom_minimum_size = Vector2(420, 0)
 theme_override_constants/separation = 12
 
-[node name="TalkHeading" type="Label" parent="Talk"]
+[node name="TalkHeading" type="Label" parent="You/Talk"]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 text = "Speak up"
 
-[node name="Games" type="Button" parent="Talk"]
+[node name="Games" type="Button" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 text = "Ask to play more"
 
-[node name="GamesHelp" type="Label" parent="Talk"]
+[node name="GamesHelp" type="Label" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="Loan" type="Button" parent="Talk"]
+[node name="Loan" type="Button" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 text = "Ask to go on loan"
 
-[node name="LoanHelp" type="Label" parent="Talk"]
+[node name="LoanHelp" type="Label" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="Leave" type="Button" parent="Talk"]
+[node name="Leave" type="Button" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 text = "Ask to leave"
 
-[node name="LeaveHelp" type="Label" parent="Talk"]
+[node name="LeaveHelp" type="Label" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[node name="Retire" type="Button" parent="Talk"]
+[node name="Retire" type="Button" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 60)
 text = "Retire"
 
-[node name="RetireHelp" type="Label" parent="Talk"]
+[node name="RetireHelp" type="Label" parent="You/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 autowrap_mode = 2
 
-[connection signal="pressed" from="Talk/Games" to="." method="_on_games_pressed"]
-[connection signal="pressed" from="Talk/Loan" to="." method="_on_loan_pressed"]
-[connection signal="pressed" from="Talk/Leave" to="." method="_on_leave_pressed"]
-[connection signal="pressed" from="Talk/Retire" to="." method="_on_retire_pressed"]
-[connection signal="focus_exited" from="Talk/Retire" to="." method="_on_retire_focus_exited"]
+[node name="Marks" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="MarksText" type="Label" parent="Marks"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="MarkList" type="GridContainer" parent="Marks"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 3
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 10
+
+[connection signal="pressed" from="You/Talk/Games" to="." method="_on_games_pressed"]
+[connection signal="pressed" from="You/Talk/Loan" to="." method="_on_loan_pressed"]
+[connection signal="pressed" from="You/Talk/Leave" to="." method="_on_leave_pressed"]
+[connection signal="pressed" from="You/Talk/Retire" to="." method="_on_retire_pressed"]
+[connection signal="focus_exited" from="You/Talk/Retire" to="." method="_on_retire_focus_exited"]

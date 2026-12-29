@@ -201,6 +201,7 @@ only that player. How it works is in `CLAUDE.md`, "Player Career".
 - [x] Saves by hand for a goalkeeper: pick the side and dive, with a drill for it
 - [x] Something to aim for each season: an ambition of their own, club records to break, milestones, the team
   of the week, and a page of the days worth remembering
+- [x] Trademarks: up to three things they are known for, picked as they improve and felt in matches
 - [x] A few people with a player each in one career, at one computer. They take turns, and play the same
       match together when they meet or are team-mates.
 - [x] The same from several computers, by sharing a career as managers do (step 6). A friend joins with a

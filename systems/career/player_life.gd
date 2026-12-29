@@ -252,6 +252,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	Ambitions.ask(career)
 	_spend_week(career, rng)
 	PlayerBelongings.after_week(career)
+	_tell_of_trademarks(career)
 	_pay(career, 1)
 	PlayerEvents.after_week(career, stats)
 	PlayerDeals.after_week(career)
@@ -332,6 +333,19 @@ static func _match_text(stats: PlayerMatchStats) -> String:
 	var minutes := "" if stats.minutes >= MatchRatings.FULL_MATCH \
 			else " in %d minutes" % stats.minutes
 	return "You %s%s." % [Managers.names_text(did), minutes]
+
+
+## There is something new to pick.
+static func _tell_of_trademarks(career: Career) -> void:
+	var p := career.controlled_player
+	var slots := Trademarks.slots(p)
+	if slots <= career.player_life.trademarks_told:
+		return
+	career.player_life.trademarks_told = slots
+	if slots > p.trademarks.size():
+		Inbox.post(career, Inbox.NEWS, "Something to be known for", "You are rated %d now, and players that good have something of their own. Pick a trademark on the You screen, under Trademarks. You will feel it in your next match, and you can change it whenever you like.%s" % [
+				SquadRules.natural_rating(p), "\n\nYou can have another at %d." % Trademarks.SLOTS_AT[slots] \
+				if slots < Trademarks.SLOTS_AT.size() else ""], People.COACH)
 
 
 ## Effort, free time and helpers: what they do to energy, spirits, form and injuries.

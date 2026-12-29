@@ -65,11 +65,12 @@ static func is_strong_foot(bend: float, foot: PlayerData.Foot) -> bool:
 
 
 ## The aim error in radians either way for a shot at a goal `to_goal` away along `aim`, by a player with
-## 50 for shooting. `nearest` is how far off the nearest opponent is, `power` what the kick was charged to.
+## 50 for shooting. `nearest` is how far off the nearest opponent is, `power` what the kick was charged to, and
+## `far` the share of what distance costs that counts (see Trademarks).
 static func error(to_goal: Vector2, aim: Vector2, nearest: float, bend: float, foot: PlayerData.Foot,
-		power: float, is_placed := false) -> float:
-	var out := NEAR_ERROR + RANGE_ERROR * to_goal.length() / RANGE_PX
-	out += minf(FAR_ERROR * maxf(to_goal.length() - AIPlayer.POINT_RANGE, 0.0) / 100.0, FAR_MOST)
+		power: float, is_placed := false, far := 1.0) -> float:
+	var out := NEAR_ERROR + RANGE_ERROR * to_goal.length() / RANGE_PX * far
+	out += minf(FAR_ERROR * maxf(to_goal.length() - AIPlayer.POINT_RANGE, 0.0) / 100.0, FAR_MOST) * far
 	out += PRESSURE_ERROR * (1.0 - clampf(nearest / AIBrain.SHOT_PRESSURE, 0.0, 1.0))
 	out += RUSH_ERROR * (1.0 - clampf(power / UNHURRIED, 0.0, 1.0))
 	var wide := WIDE_ERROR * (1.0 - absf(aim.normalized().x))

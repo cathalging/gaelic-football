@@ -2076,6 +2076,7 @@ func _check_keeper_save() -> void:
 	_save_rolled = true
 	var skill := keeper.data.tackling * keeper.ability if keeper.data != null else 50.0
 	var is_saved := gap <= Goalkeeping.hand_reach(skill, keeper.down_time_spent()) + _late_dive(keeper) \
+			+ Trademarks.reach(keeper.data) \
 			if keeper.saves_by_hand() and keeper.is_diving() \
 			else _rng.randf() < Goalkeeping.save_chance(gap, skill, keeper.is_diving())
 	if not is_saved:
@@ -2755,7 +2756,7 @@ func _foot_words(shooter: AIPlayer) -> String:
 	var bend: float = shooter.next_kick()["bend"] if shooter.is_lining_up() else 0.0
 	if absf(bend) < 0.25:
 		return ""
-	return "Curling, strong foot" if ShotRules.is_strong_foot(bend, shooter.data.foot) else "Curling, weak foot"
+	return "Curling, strong foot" if ShotRules.is_strong_foot(bend, Trademarks.foot(shooter.data)) else "Curling, weak foot"
 
 
 ## Remind whoever plays at this computer what they can press. With several people here there is no one
