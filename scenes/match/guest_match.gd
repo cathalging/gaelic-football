@@ -308,6 +308,7 @@ func _process(delta: float) -> void:
 	while not _cues.is_empty() and float(str(_cues[0].get("step", 0))) <= _shown + 0.01:
 		_act_on(_cues.pop_front())
 	_update_kick_preview()
+	_update_view()
 	_update_place_guides(delta)
 	_update_control_bar(delta)
 	_update_power_bar_shown(now)

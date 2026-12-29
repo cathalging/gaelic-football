@@ -306,6 +306,7 @@ func _ready() -> void:
 	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
 	_rng.seed = 0x6AA11 ^ _match_seed
 
+	_pitch.wear_under(_all_players(), cfg.occasion.weather if cfg.occasion != null else MatchOccasion.Weather.CLOUDY)
 	_audio.follow(_ball)
 	_crowd_audio.follow(_ball)
 	if cfg.occasion != null:
@@ -434,6 +435,7 @@ func _device_of(seat: PlayerInput) -> PlayerInput:
 
 func _exit_tree() -> void:
 	_set_speed(1)
+	GameManager.settings.hints.save()
 
 
 # ── Match menu and speed ───────────────────────────────────────────────────────
@@ -673,6 +675,7 @@ func _keep_halves(roster: Array) -> void:
 
 func _process(delta: float) -> void:
 	_update_kick_preview()
+	_update_view()
 	_update_place_guides(delta)
 	_update_control_bar(delta)
 	for s in _slots:
@@ -2622,11 +2625,15 @@ func _foot_words(shooter: AIPlayer) -> String:
 ## answer, and the match menu lists the controls.
 func _update_control_bar(delta: float) -> void:
 	var here := _slots.filter(func(s: PlayerInput) -> bool: return not s.is_away)
-	if here.size() != 1 or not GameManager.settings.control_bar:
+	var settings := GameManager.settings
+	if here.size() != 1 or settings.reminders == GameSettings.Reminders.OFF:
 		_hud.control_bar.follow(ControlGuide.Moment.NONE, true, delta)
 		return
 	var seat := here[0] as PlayerInput
-	_hud.control_bar.follow(_moment_of(seat.controlled as AIPlayer), _is_at_keyboard(seat), delta)
+	var is_keyboard := _is_at_keyboard(seat)
+	_hud.control_bar.watch(seat, settings.hints, is_keyboard, delta)
+	_hud.control_bar.follow(_moment_of(seat.controlled as AIPlayer), is_keyboard, delta,
+			settings.hints if settings.reminders == GameSettings.Reminders.UNTIL_LEARNT else null)
 
 
 func _is_at_keyboard(seat: PlayerInput) -> bool:
@@ -2746,6 +2753,20 @@ func _update_kick_preview() -> void:
 	if kicker.is_lining_up():
 		_camera.look_at_spot = kicker._goal_centre
 		_camera.also_show    = kicker._goal_centre
+
+
+## Have the camera go closer near the goals and back out for kickouts and long balls.
+func _update_view() -> void:
+	var own: Array[AIPlayer] = []
+	for seat: PlayerInput in _slots:
+		if not seat.is_away and seat.controlled != null and _is_near_play(seat.controlled):
+			own.append(seat.controlled)
+	var landing := Vector2.INF
+	if _high_ball != null:
+		landing = _high_ball.spot
+	elif own.any(func(p: AIPlayer) -> bool: return p.windup_power() >= 0.0):
+		landing = _camera.look_at_spot
+	PlayView.show(_camera, _ball, own, _play_state == Play.SET_PIECE and _ball.kickout_team != -1, landing)
 
 
 ## False for a person in goal while play is far away.

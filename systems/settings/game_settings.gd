@@ -14,8 +14,12 @@ const WINDOW_SIZES: Array[Vector2i] = [
 const BUSES: Array[StringName] = [&"Master", &"Effects", &"Crowd"]
 
 var difficulty := Difficulty.Level.NORMAL
-## Show what can be pressed along the bottom of a match (see ControlBar).
-var control_bar := true
+## Show what can be pressed along the bottom of a match (see ControlBar): never, until each control has been
+## learnt, or always.
+enum Reminders { OFF, UNTIL_LEARNT, ALWAYS }
+var reminders := Reminders.UNTIL_LEARNT
+## Which have been learnt. In a file of its own; one made here is never saved.
+var hints := HintProgress.new()
 ## Shake controllers when players meet (see MatchImpacts).
 var rumble := true
 ## Say what each page of a career is for the first time it is opened, and what is worth a look in the first
@@ -34,12 +38,16 @@ var manager_name := ""
 ## The saved settings, or the defaults for anything missing or unreadable.
 static func load_saved(path: String = PATH) -> GameSettings:
 	var s := GameSettings.new()
+	if path == PATH:
+		s.hints = HintProgress.load_saved()
 	var file := ConfigFile.new()
 	if file.load(path) != OK:
 		return s
 	# Saved by name, so adding a level later doesn't change what a player chose.
 	s.difficulty = Difficulty.Level.get(file.get_value("match", "difficulty", ""), Difficulty.Level.NORMAL)
-	s.control_bar = file.get_value("match", "control_bar", true) != false
+	# It used to be only on or off.
+	var usual := "UNTIL_LEARNT" if file.get_value("match", "control_bar", true) != false else "OFF"
+	s.reminders = Reminders.get(file.get_value("match", "reminders", usual), Reminders.UNTIL_LEARNT)
 	s.rumble = file.get_value("match", "rumble", true) != false
 	s.career_tips = file.get_value("careers", "tips", true) != false
 	var seen: Variant = file.get_value("careers", "seen", [])
@@ -62,7 +70,7 @@ static func load_saved(path: String = PATH) -> GameSettings:
 func save(path: String = PATH) -> void:
 	var file := ConfigFile.new()
 	file.set_value("match", "difficulty", Difficulty.Level.find_key(difficulty))
-	file.set_value("match", "control_bar", control_bar)
+	file.set_value("match", "reminders", Reminders.find_key(reminders))
 	file.set_value("match", "rumble", rumble)
 	file.set_value("careers", "tips", career_tips)
 	file.set_value("careers", "seen", Array(seen_pages))

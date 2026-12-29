@@ -143,6 +143,7 @@ layout_mode = 2
 
 [node name="Controls" parent="Margin/Page/Body/Content" instance=ExtResource("controls")]
 unique_name_in_owner = true
+is_in_match = true
 visible = false
 layout_mode = 2
 
