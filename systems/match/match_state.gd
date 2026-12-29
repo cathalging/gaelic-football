@@ -53,6 +53,7 @@ static func create(home: ClubData, away: ClubData, seed: int = 0) -> MatchState:
 	st.rng.seed = seed
 	st.squads = [MatchSquad.of(home, 0, _resolve_squad(home, 0)),
 			MatchSquad.of(away, 1, _resolve_squad(away, 1))]
+	MatchSquad.even_out(st.squads[0], st.squads[1])
 	st.tactics_a = st.squads[0].tactics
 	st.tactics_b = st.squads[1].tactics
 	st._spawn_team(0, st.team_a)
