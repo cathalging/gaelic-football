@@ -159,7 +159,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 				_train(club, manager, p, minf(share, 1.0), season_weeks, rng)
 			_tire_and_recover(club, manager, p, share, rng)
 			_mood(p, settles, lift, started, played, rating if share > 0.0 else 0.0, margin, standard, blow)
-			_health(career, club, manager, p, share, rng)
+			_health(career, club, manager, p, stats, share, rng)
 	if not career.is_player_career():
 		Managers.each_in_turn(career, _hear_from_players.bind(career, counties_rng))
 
@@ -275,7 +275,7 @@ static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played:
 
 
 static func _health(career: Career, club: ClubData, manager: ManagerData, p: PlayerData,
-		share: float, rng: RandomNumberGenerator) -> void:
+		stats: PlayerMatchStats, share: float, rng: RandomNumberGenerator) -> void:
 	if p.injury_weeks > 0:
 		p.injury_weeks -= 1
 		if p.injury_weeks == 0:
@@ -283,20 +283,40 @@ static func _health(career: Career, club: ClubData, manager: ManagerData, p: Pla
 			Inbox.team_news(career, club, "%s is fit again" % p.display_name,
 					"%s has recovered and can be picked." % p.display_name)
 		return
-	var tired := 1.0 + maxi(FRESH - p.condition, 0) / 25.0
-	var chance := _MATCH_INJURY * share + _TRAINING_INJURY
-	if rng.randf() >= chance * tired * _INJURY_RATE[club.training_intensity] \
+	if stats != null and stats.injury_weeks > 0:   # hurt during the match itself
+		if rng.randf() >= Bainisteoir.injury_rate(manager) * Backroom.injury_rate(club) * Facilities.injury_rate(club):
+			Inbox.team_news(career, club, "%s has shaken it off" % p.display_name,
+					"%s went off hurt, but it was only a knock and they can be picked." % p.display_name)
+			return
+		_is_out(career, club, p, stats.injury, stats.injury_weeks)
+		return
+	var chance := (0.0 if stats != null and stats.is_injury_known else _MATCH_INJURY * share) + _TRAINING_INJURY
+	if rng.randf() >= chance * _tired(p) * _INJURY_RATE[club.training_intensity] \
 			* Bainisteoir.injury_rate(manager) * Backroom.injury_rate(club) * Facilities.injury_rate(club):
 		return
-	var injury := _pick_injury(rng)
-	p.injury = injury[0]
-	p.injury_weeks = rng.randi_range(injury[1], injury[2])
+	var injury := pick_injury(rng)
+	_is_out(career, club, p, injury[0], rng.randi_range(injury[1], injury[2]))
+
+
+static func _is_out(career: Career, club: ClubData, p: PlayerData, injury: String, weeks: int) -> void:
+	p.injury = injury
+	p.injury_weeks = weeks
 	Inbox.team_news(career, club, "%s is injured" % p.display_name,
 			"%s has %s and will be out for %s." % [p.display_name, p.injury,
 			weeks_text(p.injury_weeks)])
 
 
-static func _pick_injury(rng: RandomNumberGenerator) -> Array:
+static func _tired(p: PlayerData) -> float:
+	return 1.0 + maxi(FRESH - p.condition, 0) / 25.0
+
+
+## How likely somebody is to get hurt if they play the whole of a match.
+static func match_injury_chance(p: PlayerData) -> float:
+	return _MATCH_INJURY * _tired(p)
+
+
+## One of _INJURIES: what it is, and the weeks out at least and at most.
+static func pick_injury(rng: RandomNumberGenerator) -> Array:
 	var total := 0
 	for row in _INJURIES:
 		total += row[3]

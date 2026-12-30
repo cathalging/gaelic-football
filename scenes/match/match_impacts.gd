@@ -156,7 +156,7 @@ func _look_for_shoulder(i: int) -> void:
 		return
 	for j in _players.size():
 		var other := _players[j] as AIPlayer
-		if other.team == player.team or other.is_down() or _waits[j] > 0.0 \
+		if other.team == player.team or other.is_off or other.is_down() or _waits[j] > 0.0 \
 				or player.global_position.distance_to(other.global_position) > TOUCHING:
 			continue
 		var push := player.global_position.direction_to(other.global_position)

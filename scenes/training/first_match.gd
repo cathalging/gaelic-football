@@ -52,6 +52,8 @@ var _one_two: AIPlayer = null
 func _ready() -> void:
 	super()
 	_seat = _slots[0]
+	for squad in _squads:
+		squad.can_be_booked = false   # there is enough to learn
 	_ball.gathered.connect(func(by: Node2D) -> void: _on_gathered(by as AIPlayer))
 	for t in _all_players():
 		(t as AIPlayer).tackled.connect(func(by: AIPlayer, _victim: AIPlayer) -> void:
@@ -60,6 +62,10 @@ func _ready() -> void:
 	_break_hints = 0   # there is a lesson for that
 	_show_panel()
 	_stop_for(Lesson.welcome())
+
+
+func _has_injuries() -> bool:
+	return false
 
 
 func _physics_process(delta: float) -> void:

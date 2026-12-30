@@ -16,9 +16,11 @@ extends RefCounted
 ## that makes a future server/client split safe (see CLAUDE.md).
 
 # ── State ─────────────────────────────────────────────────────────────────────────
-var players: Array[SimPlayer] = []   # all 30 (team_a then team_b)
+var players: Array[SimPlayer] = []   # everyone on the pitch (team_a then team_b)
 var team_a: Array[SimPlayer] = []
 var team_b: Array[SimPlayer] = []
+## All fifteen of each team by place, those sent off or in the sin bin too.
+var everyone: Array[Array] = [[], []]
 var ball: SimBall = SimBall.new()
 var squads: Array[MatchSquad] = []   # home, away
 var tactics_a: TacticsData = null
@@ -58,7 +60,8 @@ static func create(home: ClubData, away: ClubData, seed: int = 0) -> MatchState:
 	st.tactics_b = st.squads[1].tactics
 	st._spawn_team(0, st.team_a)
 	st._spawn_team(1, st.team_b)
-	st.players.assign(st.team_a + st.team_b)
+	st.everyone = [st.team_a.duplicate(), st.team_b.duplicate()]
+	st.line_up()
 	st.take_up_tactics()
 	for p in st.players:
 		p.pos = p.home_position
@@ -86,13 +89,32 @@ func _spawn_team(team_id: int, roster_out: Array[SimPlayer]) -> void:
 		roster_out.append(p)
 
 
+## Leave out of the teams whoever is off the pitch.
+func line_up() -> void:
+	for team in 2:
+		var on := roster(team)
+		on.clear()
+		for i in Formation.SIZE:
+			if squads[team].is_on(i):
+				on.append(everyone[team][i])
+	players.assign(team_a + team_b)
+	for i in players.size():
+		players[i].index = i
+
+
+## The one an opponent lines out against, or null if they are off the pitch.
+func opponent_of(p: SimPlayer) -> SimPlayer:
+	var team := Referee.other_team(p.team)
+	return everyone[team][p.brief.opponent - 1] if squads[team].is_on(p.brief.opponent - 1) else null
+
+
 ## Give everyone their place and their man from the two teams' tactics.
 func take_up_tactics() -> void:
-	var briefs := Formation.briefs(tactics_a, tactics_b)
-	for p in players:
+	var briefs := Formation.briefs(tactics_a, tactics_b, [squads[0].empty_places(), squads[1].empty_places()])
+	for p: SimPlayer in everyone[0] + everyone[1]:
 		p.brief = briefs[p.team][p.jersey - 1]
 		p.home_position = p.brief.home
-		p.mark_target = enemies_of(p)[p.brief.opponent - 1] if p.brief.marks else null
+		p.mark_target = opponent_of(p) if p.brief.marks else null
 
 
 ## Build a 15-man squad indexed to the formation (0 GK, 1–6 backs, 7–8 mid, 9–14 fwd),
@@ -145,7 +167,7 @@ func _collect_positions(team_roster: Array[SimPlayer], outfield_only: bool) -> A
 	return out
 
 
-## The 15-man roster for `team`.
+## Those of `team` who are on the pitch, the keeper first.
 func roster(team: int) -> Array[SimPlayer]:
 	return team_a if team == 0 else team_b
 

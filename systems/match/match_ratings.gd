@@ -23,6 +23,8 @@ const CATCH := 0.12
 const SAVE := 0.45
 const FOUL := -0.15
 const TIMES_TACKLED := -0.10
+## By Referee.Card. Leaving a team short costs it more than the foul did.
+const CARDS: Array[float] = [0.0, -0.2, -1.5, -0.8]
 const PASS_COMPLETED := 0.015
 const PASS_LOST := -0.07
 
@@ -48,6 +50,8 @@ static func _rating(s: PlayerMatchStats, against: int, result: int) -> float:
 			+ s.passes_completed * PASS_COMPLETED + (s.passes - s.passes_completed) * PASS_LOST \
 			+ (against - USUAL_AGAINST * played) * float(AGAINST.get(s.role, 0.0)) \
 			+ result * WIN * played
+	for card in s.cards:
+		earned += CARDS[card]
 	return tidy(START - EXPECTED[s.role] * played + earned)
 
 

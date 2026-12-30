@@ -7,12 +7,13 @@ extends Node2D
 ## position. The rules are in Referee and FoulAdvantage.
 
 ## A card is being held up, so the HUD can show it too.
-signal card_shown(is_red: bool)
+signal card_shown(card: Referee.Card)
 
 enum _Sign { NONE, ADVANTAGE, FREE, CARD }
 
 const ANIMATIONS: Array[StringName] = [&"ref_idle", &"ref_run", &"ref_advantage", &"ref_free", &"ref_card"]
-const CARD_COLORS := {Referee.Card.YELLOW: Color(0.98, 0.84, 0.16), Referee.Card.RED: Color(0.88, 0.14, 0.14)}
+const CARD_COLORS := {Referee.Card.YELLOW: Color(0.98, 0.84, 0.16), Referee.Card.RED: Color(0.88, 0.14, 0.14),
+		Referee.Card.BLACK: Color(0.16, 0.16, 0.20)}
 
 # Where to stand: behind the attack and on the far side, out of the way of the play.
 const TRAIL      := 125.0
@@ -80,6 +81,13 @@ func signal_free(team: int, card: Referee.Card) -> void:
 	_facing = Vector2(signf(Referee.attack_goal_x(team)), 0.0)
 
 
+## Show a card for a foul that play went on from.
+func signal_card(card: Referee.Card) -> void:
+	_start(_Sign.CARD)
+	_card = card
+	card_shown.emit(card)
+
+
 func end_signal() -> void:
 	_start(_Sign.NONE)
 
@@ -98,7 +106,7 @@ func _tick_signal(delta: float) -> void:
 		else:
 			_sign      = _Sign.CARD
 			_sign_time = 0.0
-			card_shown.emit(_card == Referee.Card.RED)
+			card_shown.emit(_card)
 	elif _sign == _Sign.CARD and _sign_time >= CARD_TIME:
 		end_signal()
 
