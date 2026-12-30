@@ -109,13 +109,15 @@ static func _record(career: Career, club: ClubData) -> String:
 	return "They have %s their last %d." % ["won" if run > 0 else "lost", absi(run)]
 
 
-## A team's tactics in words: "Sweeper formation. They press hard and play down the middle. Move the ball early."
+## A team's tactics in words: "Sweeper formation. They press hard and play down the middle. Move the ball early." One
+## with a TeamStyle says that first, and only what it does besides.
 static func style_of(tactics: TacticsData) -> String:
+	var style := TeamStyle.STYLES[tactics.style]
 	var habits: Array[String] = []
 	var advice := ""
 	for choice in _HABITS.size():
 		var option := TacticsChoices.current(tactics, choice)
-		if option == TacticsChoices.MIDDLE:
+		if option == TacticsChoices.MIDDLE or style["choices"].has(choice):
 			continue
 		var habit: Array = _HABITS[choice][0 if option == 0 else 1]
 		if habits.size() < _MOST_HABITS:
@@ -123,6 +125,9 @@ static func style_of(tactics: TacticsData) -> String:
 		if advice == "":
 			advice = " " + habit[1]
 	var shape := Formation.name_of(tactics)
+	if tactics.style != TeamStyle.Kind.NONE:
+		return "%s. They %s.%s %s formation. %s" % [style["name"], style["does"],
+				" They also %s." % Managers.names_text(habits) if not habits.is_empty() else "", shape, style["advice"]]
 	if habits.is_empty():
 		return "%s formation, and nothing out of the ordinary." % shape
 	return "%s formation. They %s.%s" % [shape, Managers.names_text(habits), advice]

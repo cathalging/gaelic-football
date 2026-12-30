@@ -63,9 +63,11 @@ static func apply(t: TacticsData, now: Stance) -> void:
 		return
 	if now == Stance.PROTECT:
 		t.hold_ball    = KEEP_FOR
+		t.hold_within  = TacticsData.new().hold_within
 		t.two_appetite = 0.3
 		t.track_back   = maxf(t.track_back, 200.0)
 		return
+	t.hold_ball        = 0.0
 	t.press_patience   = minf(t.press_patience, 0.9)
 	t.contain_distance = minf(t.contain_distance, 65.0)
 	t.double_up        = maxf(t.double_up, 0.7)
@@ -90,7 +92,7 @@ static func words(now: Stance) -> String:
 
 ## True while a carrier `dist_goal` from goal should keep the ball rather than attack.
 static func is_keeping(t: TacticsData, possession_age: float, dist_goal: float) -> bool:
-	return possession_age < t.hold_ball and dist_goal > KEEP_OUTSIDE
+	return possession_age < t.hold_ball and dist_goal > KEEP_OUTSIDE and dist_goal < t.hold_within
 
 
 ## Score a team-mate at `candidate` for a pass that only has to keep the ball, or -INF if it isn't safe.

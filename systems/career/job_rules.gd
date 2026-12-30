@@ -183,6 +183,9 @@ static func leave_club(manager: ManagerData) -> void:
 	manager.interview = null
 	manager.has_pledged = false
 	manager.club.staff = []
+	ClubStyles.give(manager.club)
+	if manager.county != null:
+		ClubStyles.give(manager.county)
 
 
 ## Take over another club.

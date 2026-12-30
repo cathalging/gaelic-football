@@ -168,8 +168,7 @@ static func _make_empty(career: Career, county: ClubData, place: int, level: int
 	club.strength = clampi(level, 1, 99)
 	club.reputation = club.strength
 	club.tactics = TacticsData.new()
-	CareerFactory.give_style(club, rng)
-	CareerFactory.give_formation(club, career.career_seed)
+	CareerFactory.give_style(club, career.career_seed, rng)
 	Appearance.assign_kits(club, rng)
 	return club
 

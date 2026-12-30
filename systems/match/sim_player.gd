@@ -32,6 +32,7 @@ var has_bounced := false
 var carry_timer := 0.0
 var pressured_for := 0.0
 var weighed_two := false     # mirrors AIPlayer._weighed_two
+var weighed_long := false    # … and _weighed_long
 var solo_slow := 0.0
 var stamina := 1.0
 

@@ -288,8 +288,8 @@ func _ready() -> void:
 		_managed_team = cfg.manager_peers.find(GameManager.match_line.me)
 		for squad in _squads:
 			squad.has_assistant = cfg.manager_peers[squad.team] == -1 or not cfg.slots_for_team(squad.team).is_empty()
-	_tactics_a = _difficulties[0].adjusted(_squads[0].tactics)
-	_tactics_b = _difficulties[1].adjusted(_squads[1].tactics)
+	_tactics_a = _squads[0].tactics_now(_difficulties[0].adjusted(_squads[0].tactics))
+	_tactics_b = _squads[1].tactics_now(_difficulties[1].adjusted(_squads[1].tactics))
 
 	var briefs := Formation.briefs(_tactics_a, _tactics_b)
 	var kits := KitRules.choose(_home_club, _away_club)
@@ -417,10 +417,20 @@ func _setup_wind() -> void:
 
 ## What everyone should know as play starts. Each computer has its own words, for the players there.
 func _say_first_words() -> void:
+	var styles := _style_words()
 	if _own_players_here().is_empty():
-		_hud.show_words("Wind %s" % ("→" if _ball.wind.x >= 0.0 else "←"), 2.0)
+		_hud.show_words("Wind %s" % ("→" if _ball.wind.x >= 0.0 else "←") + styles, 2.0 if styles == "" else 3.5)
 	else:
-		_hud.show_words(_own_player_intro(), 4.0)
+		_hud.show_words(_own_player_intro() + styles, 4.0 if styles == "" else 5.0)
+
+
+## A line for each team that has a style of its own: "Kerry: Long ball".
+func _style_words() -> String:
+	var out := ""
+	for squad in _squads:
+		if squad.reacts and squad.tactics.style != TeamStyle.Kind.NONE:
+			out += "\n%s: %s" % [_club_of(squad.team).club_name, TeamStyle.name_of(squad.tactics)]
+	return out
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -166,6 +166,7 @@ static func change(career: Career, club: ClubData, why: String) -> void:
 	club.manager_terms += 1
 	while kind_of(career, club) == before or name_at(career, club) == old:
 		club.manager_terms += 1
+	ClubStyles.give(club)
 	Managers.each_playing(career, func() -> void:
 		if career.managed_club == club:
 			_introduce(career, why.replace("{old}", old)))
@@ -177,6 +178,6 @@ static func _introduce(career: Career, why: String) -> void:
 	p.trust = roundi(_MIDDLE + (p.trust - _MIDDLE) * _REPUTATION_KEPT)
 	career.player_life.talk_wait = 0
 	Inbox.post(career, Inbox.NEWS, "New manager at %s" % club.club_name,
-			"%s\n\n%s takes over. \"%s\"\n\n%s: %s\n\nWhat the last manager thought of you hardly counts now. Everybody starts again." % [
+			"%s\n\n%s takes over. \"%s\"\n\n%s: %s\n\nThe style of play from now on: %s.\n\nWhat the last manager thought of you hardly counts now. Everybody starts again." % [
 			why, name_at(career, club), KINDS[kind_of(career, club)][1], character(career, club),
-			about(career, club)], People.MANAGER)
+			about(career, club), TeamStyle.name_of(club.tactics).to_lower()], People.MANAGER)

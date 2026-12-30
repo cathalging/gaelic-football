@@ -119,6 +119,8 @@ func begin(home: ClubData, away: ClubData, seed: int = 0,
 		squad.line_out(_recorder)
 		for p in _st.roster(squad.team):
 			p.stats = squad.stats[p.jersey - 1]
+		if squad.reacts:
+			_use_tactics(squad.team)
 	_tire()
 	_line_up()
 	_setup_wind()
@@ -594,7 +596,7 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 			_tactics(p).press_trigger_distance)
 	p.pressured_for = p.pressured_for + dt if pressured else 0.0
 	var stuck := _carry_is_stuck(p, dt)
-	if _play_long_to_runner(p):
+	if _play_long_to_runner(p) or _play_long_ball(p):
 		return
 	if (p.pressured_for >= AIBrain.composure_at(dist_goal, _tactics(p).composure) or stuck) and p.pass_cd <= 0.0:
 		var target := _best_pass_target(p)
@@ -614,7 +616,7 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		return
 
 	var steer := _carry_steer_dir(p)
-	if pressured:
+	if pressured or AIBrain.drives_on(_tactics(p), _possession_age, p.stamina, p.pos, steer, _st.enemy_positions(p)):
 		_maybe_dash(p, steer)
 	_move_dir(p, steer, _carry_speed(p), dt)
 
@@ -707,7 +709,8 @@ func _charge_kick(p: SimPlayer, dt: float) -> void:
 func _look_again(p: SimPlayer, planned: SimPlayer) -> SimPlayer:
 	var enemies := _st.enemy_positions(p)
 	var spot := _pass_spot(p, planned)
-	if planned.link.is_on() or AIBrain.is_lane_safe(p.pos, spot, enemies):
+	if planned.link.is_on() or (planned.jersey == _tactics(p).target_man and p.pos.distance_to(spot) > LongBall.SHORTEST) \
+			or AIBrain.is_lane_safe(p.pos, spot, enemies):
 		return planned
 	var other := _best_pass_target(p)
 	if other != null and AIBrain.can_change_to(p.pos, _pass_spot(p, other), spot, p.attack_dir, enemies):
@@ -793,6 +796,8 @@ func _pass_spot(p: SimPlayer, target: SimPlayer) -> Vector2:
 	if target.link.is_one_two_with(p.jersey):
 		spot += target.vel.limit_length(_run_speed(target)) * BallPhysics.pass_time(p.pos.distance_to(spot))
 		return spot.clamp(-AIPlayer._INSIDE, AIPlayer._INSIDE)
+	if target.jersey == _tactics(p).target_man and p.pos.distance_to(spot) > LongBall.SHORTEST:
+		return spot + spot.direction_to(p.goal_centre) * LongBall.LEAD
 	if _is_attacker(target):
 		var to_goal := p.goal_centre - target.pos
 		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
@@ -848,6 +853,23 @@ func _play_long_to_runner(p: SimPlayer) -> bool:
 			LinkPlay.is_time_to_call(_nearest_enemy_distance(p)):
 		_send_runner(p)
 	return false
+
+
+## Mirrors AIPlayer._play_long_ball.
+func _play_long_ball(p: SimPlayer) -> bool:
+	var tactics := _tactics(p)
+	if tactics.long_ball <= 0.0 or p.weighed_long or p.is_keeper or p.pass_cd > 0.0 \
+			or tactics.target_man in [0, p.jersey]:
+		return false
+	var target: SimPlayer = _st.everyone[p.team][tactics.target_man - 1]
+	if target not in _st.roster(p.team) or target.down_time > 0.0 or not LongBall.is_on(p.pos, _pass_spot(p, target), p.attack_dir,
+			_nearest_enemy_distance(p), _st.enemy_positions(p)):
+		return false
+	p.weighed_long = true
+	if _st.rng.randf() >= tactics.long_ball:
+		return false
+	_begin_pass(p, target)
+	return true
 
 
 func _send_runner(p: SimPlayer) -> void:
@@ -1486,6 +1508,7 @@ func _pick_up(p: SimPlayer) -> void:
 	p.carry_timer      = 0.0
 	p.pressured_for    = 0.0
 	p.weighed_two      = false
+	p.weighed_long     = false
 	p.cancel_kick()
 	p.tackle_immunity  = AIPlayer.TACKLE_IMMUNITY
 	p.stuck_timer      = 0.0

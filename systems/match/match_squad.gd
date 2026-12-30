@@ -264,11 +264,15 @@ func read_score(margin: int, minute: int) -> bool:
 	return true
 
 
-## The tactics as the score has changed them. At a difficulty level, pass what Difficulty made of them.
+## The tactics with the habits of the team's style, and as the score has changed them. At a difficulty level, pass
+## what Difficulty made of them.
 func tactics_now(from: TacticsData = tactics) -> TacticsData:
-	if stance == LateGame.Stance.USUAL:
+	var has_style := reacts and from.style != TeamStyle.Kind.NONE
+	if stance == LateGame.Stance.USUAL and not has_style:
 		return from
 	var out := from.duplicate() as TacticsData
+	if has_style:
+		TeamStyle.add_habits(out, players)
 	LateGame.apply(out, stance)
 	return out
 

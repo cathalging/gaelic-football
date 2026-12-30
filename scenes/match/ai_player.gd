@@ -341,6 +341,7 @@ var is_carrying := false
 var steps_taken := 0.0
 var has_bounced := false   # the last play to themselves was a hop, so a solo is next
 var _carry_timer := 0.0
+var _weighed_long := false  # … and about kicking it in on top of the target man
 var _weighed_two := false   # this AI carrier has made up their mind about going for two points
 var _pressured_for := 0.0   # seconds this AI carrier has been under pressure
 var _solo_slow  := 0.0   # >0 for the split-second stride check just after a solo
@@ -1350,7 +1351,7 @@ func _run_with_ball(delta: float) -> void:
 	_pressured_for = _pressured_for + delta if pressured else 0.0
 	var stuck := _carry_is_stuck(delta)
 
-	if _play_long_to_runner():
+	if _play_long_to_runner() or _play_long_ball():
 		return
 
 	# Only offload when actually pressured (or grinding to a halt). Otherwise back
@@ -1377,8 +1378,9 @@ func _run_with_ball(delta: float) -> void:
 	# Burst away from a close presser, bursting along the open lane (not blindly
 	# downfield) so the dash carries the carrier around the defender, not into them.
 	var steer := _carry_steer_dir()
-	if pressured and not _nearest_enemy_node().is_human_controlled:
-		_maybe_dash(steer)   # against a person they keep it to break the tackle
+	if (pressured and not _nearest_enemy_node().is_human_controlled) \
+			or AIBrain.drives_on(_tactics(), possession_age, stamina, global_position, steer, _enemy_positions()):
+		_maybe_dash(steer)   # against a person they keep one to break the tackle
 	_move_dir(steer, _carry_speed(), delta)
 
 
@@ -1475,7 +1477,8 @@ func _look_again(planned: AIPlayer) -> AIPlayer:
 	var enemy_pos := _enemy_positions()
 	var spot := _pass_spot(planned)
 	var read := PassCut.EXPECTED_READ * difficulty.pass_reading
-	if planned.link.is_on() or planned.is_own_player or AIBrain.is_lane_safe(global_position, spot, enemy_pos, read):
+	if planned.link.is_on() or planned.is_own_player \
+			or (_is_target_man(planned) and global_position.distance_to(spot) > LongBall.SHORTEST) or AIBrain.is_lane_safe(global_position, spot, enemy_pos, read):
 		return planned
 	var other := _best_pass_target()
 	if other != null and AIBrain.can_change_to(global_position, _pass_spot(other), spot, _attack_dir, enemy_pos, read):
@@ -1823,6 +1826,8 @@ func _pass_spot(target: AIPlayer) -> Vector2:
 	if target.is_own_player:   # a person runs where they like, so meet them there
 		spot += target.velocity * BallPhysics.pass_time(global_position.distance_to(spot))
 		return spot.clamp(-_INSIDE, _INSIDE)
+	if _is_target_man(target) and global_position.distance_to(spot) > LongBall.SHORTEST:
+		return spot + spot.direction_to(_goal_centre) * LongBall.LEAD
 	if target._is_attacker():
 		var to_goal := _goal_centre - target.global_position
 		if to_goal.length() > AIBrain.GOAL_MOUTH_RANGE:
@@ -2014,6 +2019,31 @@ func _give_it_back(delta: float) -> bool:
 		_move_dir(_carry_steer_dir(), _carry_speed() * LinkPlay.HOLD_UP, delta)
 		return true
 	return false
+
+
+## Kick it in on top of the target man, for a team that plays that way. Returns true if it kicks. They make up
+## their mind once in each run with the ball.
+func _play_long_ball() -> bool:
+	var tactics := _tactics()
+	if tactics.long_ball <= 0.0 or _weighed_long or is_keeper or _pass_cd > 0.0:
+		return false
+	for t in teammates:
+		var target := t as AIPlayer
+		if target == self or not _is_target_man(target):
+			continue
+		if target.is_down() or target.is_human_controlled or not LongBall.is_on(global_position, _pass_spot(target),
+				_attack_dir, _nearest_enemy_distance(), _enemy_positions()):
+			return false
+		_weighed_long = true
+		if _shot_rng.randf() >= tactics.long_ball:
+			return false
+		_begin_ai_pass(target)
+		return true
+	return false
+
+
+func _is_target_man(mate: AIPlayer) -> bool:
+	return mate.jersey == _tactics().target_man
 
 
 ## Kick to the runner this AI sent, once the ball is on, or send one. Returns true if it kicks.
@@ -2741,6 +2771,7 @@ func pick_up_ball() -> void:
 	_ai_kick         = &""
 	_pressured_for   = 0.0
 	_weighed_two     = false
+	_weighed_long    = false
 	is_carrying      = true
 	steps_taken      = 0.0
 	has_bounced      = false

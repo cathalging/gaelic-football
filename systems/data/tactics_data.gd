@@ -14,6 +14,8 @@ class_name TacticsData
 
 ## What the manager calls it, when it is one of the tactics they have saved.
 @export var title: String = ""
+## The TeamStyle.Kind a computer's team plays in. 0 = none, which is every team a person has set up.
+@export var style: int = 0
 
 # ── Formation ─────────────────────────────────────────────────────────────────
 ## Where each of the fifteen lines out, in the order of the line-up, for a team attacking to
@@ -74,13 +76,21 @@ class_name TacticsData
 ## How often they work one-twos and send a team-mate on a run for a long ball (see LinkPlay).
 ## 1 is the usual, 0 never.
 @export_range(0.0, 2.0, 0.05) var link_play: float = 1.0
-## Seconds of each possession spent keeping the ball before attacking. Only LateGame sets this and the
-## next two, for a team that is ahead or behind near the end.
+## Seconds of each possession spent keeping the ball before attacking. Only LateGame and
+## TeamStyle set this and the next three, for teams the computer runs.
 @export var hold_ball: float = 0.0
+## … and only this near the goal they attack, in px. The whole pitch unless TeamStyle says otherwise.
+@export var hold_within: float = 10000.0
 ## How much readier than usual they are to go for two points.
 @export var two_appetite: float = 1.0
 ## 0 is the usual; at 1 they pass up every simple point to go for goal.
 @export_range(0.0, 1.0, 0.05) var goal_appetite: float = 0.0
+## How often they kick it in on top of their target man when that is on (see LongBall), and his jersey.
+## Only TeamStyle sets these two.
+@export_range(0.0, 1.0, 0.05) var long_ball: float = 0.0
+@export var target_man: int = 0
+## Seconds of each possession in which whoever has the ball dashes into open ground. Only TeamStyle sets it.
+@export var drive_for: float = 0.0
 
 # ── Tackling and tracking back ────────────────────────────────────────────────
 ## How hard they go into tackles: multiplies the odds of winning the ball and raises

@@ -87,7 +87,7 @@ func _begin() -> void:
 	_seen_events = 0
 	_trail.clear()
 	_runner = MatchRunner.new()
-	_runner.begin(us, them, _seed, MatchEnding.Rule.DRAW, [false, false], false)
+	_runner.begin(us, them, _seed, MatchEnding.Rule.DRAW, [false, _opponent.style != TeamStyle.Kind.NONE], false)
 	_runner.change_tactics(0, _tactics)
 
 

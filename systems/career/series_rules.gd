@@ -302,8 +302,7 @@ static func _make_team(career: Career, row: Array) -> ClubData:
 	team.country = _IRELAND if row[0] in PROVINCES else row[0]
 	team.reputation = _REPUTATION
 	team.tactics = TacticsData.new()
-	CareerFactory.give_style(team, rng)
-	CareerFactory.give_formation(team, career.career_seed)
+	CareerFactory.give_style(team, career.career_seed, rng)
 	team.home_kit = Appearance.make_kit(row[2], row[3], row[4], row[4], row[3])
 	Appearance.assign_kits(team, rng)
 	return team

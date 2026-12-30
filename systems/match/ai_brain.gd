@@ -24,6 +24,9 @@ const CARRY_LANES      : Array[float] = [-1.05, -0.7, -0.35, 0.0, 0.35, 0.7, 1.0
 const CARRY_LOOKAHEAD  := 160.0   # px ahead a candidate lane is scanned for blockers
 const CARRY_LANE_WIDTH := 42.0    # px either side of a lane within which a body blocks it
 
+const DRIVE_STAMINA    := 1.0     # how full the bar has to be to dash with nobody near …
+const DRIVE_CLEAR      := 0.15    # … and lane_danger() of the way ahead, at most
+
 const GOAL_MOUTH_RANGE := 380.0   # inside this, funnel the carry toward the goal mouth
 const EDGE_MARGIN       := 70.0    # start steering back in once this close to a line
 const PASS_LANE_RADIUS  := 36.0    # an opponent this close to the pass line cuts it out
@@ -115,6 +118,13 @@ static func lane_danger(pos: Vector2, dir: Vector2, enemy_positions: Array) -> f
 		var near_w := 1.0 - along / CARRY_LOOKAHEAD      # closer blockers are worse
 		danger += lat_w * near_w
 	return danger
+
+
+## True if a carrier with a full bar should dash into the open ground ahead of them, for a team that runs at
+## people (TacticsData.drive_for). That always leaves a dash to get away from a tackler with.
+static func drives_on(tactics: TacticsData, possession_age: float, stamina: float, pos: Vector2, dir: Vector2,
+		enemy_positions: Array) -> bool:
+	return possession_age < tactics.drive_for and stamina >= DRIVE_STAMINA and lane_danger(pos, dir, enemy_positions) < DRIVE_CLEAR
 
 
 ## Context-steering: choose the carry heading that best trades forward progress for a
