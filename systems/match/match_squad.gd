@@ -78,6 +78,7 @@ var hurt: Array[PlayerData] = []
 var moves: Array[Vector2i] = []
 ## What there is to tell people about it: who came back, and who moved to cover.
 var news: Array[String] = []
+var returned: Array[PlayerData] = []
 ## Players the computer never moves to cover for somebody: people's own.
 var keep: Array[PlayerData] = []
 ## Off, nobody in this team gets hurt.
@@ -278,6 +279,7 @@ func make_changes(recorder: MatchRecorder) -> Array[int]:
 	var changed: Array[int] = []
 	moves.clear()
 	news.clear()
+	returned.clear()
 	_come_back(recorder.minute, changed)
 	_send_off(recorder, changed)
 	_replace_hurt(recorder, changed)
@@ -391,6 +393,7 @@ func _come_back(minute: int, changed: Array[int]) -> void:
 		else:
 			changed.append(place)
 		news.append("%s is back on" % _name(p))
+		returned.append(p)
 
 
 ## Those shown a black or a red card go off, and the team covers for them.

@@ -59,6 +59,7 @@ func _ready() -> void:
 		(t as AIPlayer).tackled.connect(func(by: AIPlayer, _victim: AIPlayer) -> void:
 			if by == _seat.controlled:
 				_did(&"tackle"))
+	_hud.commentary.silence()   # the coach does the talking
 	_break_hints = 0   # there is a lesson for that
 	_show_panel()
 	_stop_for(Lesson.welcome())

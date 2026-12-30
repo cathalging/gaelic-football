@@ -60,6 +60,8 @@ var _status_before := ""
 
 ## What the person can press now, along the bottom.
 var control_bar := ControlBar.new()
+## What is said about the match.
+var commentary := CommentaryBar.new()
 
 var _event_count := 0   # event messages shown so far
 
@@ -77,6 +79,7 @@ func _ready() -> void:
 	_setup_possession()
 	_setup_card()
 	$UIRoot.add_child(control_bar)
+	$UIRoot.add_child(commentary)
 	_setup_goal()
 
 
@@ -301,6 +304,12 @@ func show_words(text: String, duration: float) -> void:
 	await get_tree().create_timer(duration, false).timeout
 	if shown == _event_count:   # a later message keeps its own time
 		_event_label.visible = false
+
+
+## A line of commentary, with `team`'s colour beside it, or white for -1.
+func say(text: String, team: int, weight: Commentary.Weight) -> void:
+	cued.emit(&"say", [text, team, weight])
+	commentary.say(text, _team_colors[team] if team in [0, 1] else Color.WHITE, weight)
 
 
 ## A goal: a banner across the screen in the team's colour, with who scored it, until hide_goal().

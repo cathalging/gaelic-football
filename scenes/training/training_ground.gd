@@ -56,6 +56,7 @@ func _ready() -> void:
 		squad.can_be_booked = false
 	_crowd.empty_stands()
 	_crowd_audio.silence()
+	_hud.commentary.silence()
 	_official.visible = false
 	_hud.hide_match_info()
 	add_child(_ring)

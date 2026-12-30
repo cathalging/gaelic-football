@@ -8,6 +8,11 @@ const REMINDERS: Array[String] = [
 	"A line at the bottom of a match with what you can press. Each control goes once you know it.",
 	"A line at the bottom of a match with everything you can press at that moment.",
 ]
+const COMMENTARY: Array[String] = [
+	"No commentary during a match.",
+	"A line on screen for goals, penalties and close finishes.",
+	"A line on screen about scores, saves and whatever else is worth a mention.",
+]
 const LOCKED_NOTE := "Run the game in its own window to change this."
 
 var _settings: GameSettings = null
@@ -26,6 +31,8 @@ func _ready() -> void:
 	%ControlBar.selected = _settings.reminders
 	%Rumble.options      = PackedStringArray(["Off", "On"])
 	%Rumble.selected     = 1 if _settings.rumble else 0
+	%Commentary.options  = PackedStringArray(["Off", "Big moments", "All"])
+	%Commentary.selected = _settings.commentary
 	%CareerTips.options  = PackedStringArray(["Off", "On"])
 	%CareerTips.selected = 1 if _settings.career_tips else 0
 	_show_display()
@@ -70,6 +77,8 @@ func _describe(row: SettingRow) -> void:
 		text = REMINDERS[row.selected] + "\nEvery control is in the match menu too, under Controls."
 	elif row == %Rumble:
 		text = "Controllers shake when your player is tackled, blocks a kick or runs into somebody."
+	elif row == %Commentary:
+		text = COMMENTARY[row.selected]
 	elif row == %CareerTips:
 		text = "Says what each page of a career is for, the first time you open it.\nTurn it off and on again to start from the first tip."
 	elif row == %Screen or row == %WindowSize:
@@ -95,6 +104,12 @@ func _on_control_bar_changed(index: int) -> void:
 func _on_rumble_changed(index: int) -> void:
 	_settings.rumble = index == 1
 	_settings.save()
+
+
+func _on_commentary_changed(index: int) -> void:
+	_settings.commentary = index as GameSettings.Talk
+	_settings.save()
+	_describe(%Commentary)
 
 
 func _on_career_tips_changed(index: int) -> void:

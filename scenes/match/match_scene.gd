@@ -78,6 +78,9 @@ var _pending_kickout_team := 1
 # Who scored and what every player did, for the report at the end. It only listens.
 var _recorder := MatchRecorder.new()
 
+# What is said about it, on the HUD. It only listens too.
+var _commentary: Commentary = null
+
 # ── Fouls ─────────────────────────────────────────────────────────────────────────
 # A foul is either whistled or played on (FoulAdvantage decides). When it is whistled, play
 # stops for a moment (Play.WHISTLE) so the foul and the referee's signal can be seen while
@@ -93,6 +96,7 @@ const FOUL_SPILL_SPEED := 130.0  # speed the ball runs loose at when the carrier
 var _foul := FoulAdvantage.new()
 var _card := Referee.Card.NONE   # given for the last foul and not shown yet, with who got it
 var _card_words := ""
+var _card_stats: PlayerMatchStats = null
 
 # The contest for the ball in the air, or null.
 var _high_ball: HighBall = null
@@ -297,6 +301,9 @@ func _ready() -> void:
 	_team_colors = [kits.home_label, kits.away_label]
 	%BreakBoard.set_match([_home_club.club_name, _away_club.club_name] as Array[String], _team_colors, cfg.occasion)
 	_hud.set_team_colors(kits.home_label, kits.away_label)
+	_hud.commentary.level = GameManager.settings.commentary
+	_commentary = Commentary.new(_home_club.club_name, _away_club.club_name, cfg.occasion, _match_seed)
+	_commentary.said.connect(_hud.say)
 
 	_everyone = [_team_a.duplicate(), _team_b.duplicate()]
 	for ai in _team_a:
@@ -909,6 +916,9 @@ func _make_changes() -> void:
 					event.other_name.get_slice(" ", 1)])
 		if not news.is_empty():
 			all_news.append("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)])
+	for squad in _squads:
+		for p in squad.returned:
+			_commentary.came_back(squad.stats[squad.players.find(p)])
 	if not all_news.is_empty():
 		_hud.show_event("\n".join(all_news), 3.5)
 	_see_absences()
@@ -998,6 +1008,7 @@ func _see_injuries() -> void:
 		var stats := squad.stats[squad.players.find(p)]
 		_hud.show_event("%s is hurt%s" % [stats.player_name.get_slice(" ", 1) if p.id != 0 else stats.player_name,
 				"" if squad.subs_left > 0 and not squad.bench.is_empty() else "\nNobody is left to come on"], 2.0)
+		_commentary.hurt(stats)
 		_see_absences()
 		if _live != null:
 			_live.tell_line_up()
@@ -1972,6 +1983,14 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 	_flight_judged = false
 
 
+## What the last shot was struck from, for the commentary.
+func _shot_from() -> Commentary.From:
+	if not _ball.from_set_piece:
+		return Commentary.From.PLAY
+	return Commentary.From.PENALTY if _sp_label == PENALTY \
+			else Commentary.From.FORTY_FIVE if _sp_label == "45" else Commentary.From.FREE
+
+
 ## True if a kick over the bar by `kicker`, from where they stand, is worth two.
 func _is_two_from(kicker: AIPlayer) -> bool:
 	return not _ball.is_45 and _ball.kickout_team == -1 and Referee.is_outside_arc(kicker.global_position, kicker._goal_centre)
@@ -2171,6 +2190,7 @@ func _check_shot_block(delta: float) -> void:
 			blocker = ai
 	if blocker == null:
 		return
+	var was_shot := _ball.shooter != null
 	_ball.charge_down(blocker.team, BlockRules.spill(_ball.velocity, _rng))
 	_end_high_ball()
 	_flight_judged = true
@@ -2181,6 +2201,8 @@ func _check_shot_block(delta: float) -> void:
 		_kicker.apply_stun(BlockRules.KICKER_STUN)
 	blocker.stats.interceptions += 1
 	_audio.play(&"block")
+	if was_shot:
+		_commentary.blocked(blocker.stats)
 	_crowd_sees_ball_won(blocker)
 	_camera.add_shake(FOUL_SHAKE)
 	_hud.show_event("Blocked!", 1.0)
@@ -2229,6 +2251,7 @@ func _check_keeper_save() -> void:
 	_impacts.strike(MatchImpacts.Kind.SAVE, keeper, null, 1.0, _ball)
 	if _play_state != Play.SHOOTOUT:   # _judge_penalty has it
 		_crowd_audio.react_save(keeper.team, keeper.is_diving())
+		_commentary.saved(keeper.stats, keeper.is_diving(), _shot_from())
 		_crowd.stir(keeper.team, 0.5 if keeper.is_diving() else 0.3)
 	_camera.add_shake(FOUL_SHAKE)
 	_ball.is_goal_attempt = false
@@ -2327,6 +2350,8 @@ func _crowd_sees_score(team: int, is_goal: bool) -> void:
 	var after := _lead() if team == 0 else -_lead()
 	_crowd_audio.react_score(team, is_goal, worth == 2,
 			CrowdMood.is_turning_point(after - worth, after, _crowd_audio.stakes))
+	_commentary.scored(team, (_ball.shooter as AIPlayer).stats, worth, _shot_from(),
+			_recorder.report.events[-1].other_name)
 	_tell_crowd_stakes()
 
 
@@ -2337,6 +2362,7 @@ func _crowd_sees_ball_won(player: AIPlayer) -> void:
 	var depth := -player.global_position.x * player._attack_dir.x
 	if _crowd_audio.react_won_ball(player.team, depth):
 		_crowd.stir(player.team, 0.25)
+		_commentary.won_ball(player.stats, depth >= CrowdMood.DANGER)
 
 
 func _tell_crowd_stakes() -> void:
@@ -2346,6 +2372,7 @@ func _tell_crowd_stakes() -> void:
 ## A new minute has begun.
 func _stir_crowd() -> void:
 	_tell_crowd_stakes()
+	_commentary.minute_began(_recorder.minute)
 	var team := CrowdMood.urged(_recorder.minute, _lead(), _crowd_audio.stakes, _crowd_audio.passion)
 	if team != -1:
 		_crowd_audio.clap_on(team)
@@ -2484,6 +2511,7 @@ func _check_out_of_bounds() -> void:
 			# straight to the restart.
 			_hud.show_event("Wide!", 1.0)
 			_crowd_audio.react_wide(bp.y, attacking)
+			_commentary.wide((_ball.shooter as AIPlayer).stats, CrowdAudio.is_near_miss(bp.y), _shot_from())
 			_begin_settle(defending)
 		else:
 			# A loose ball run out over the end line off an attacker → kickout now.
@@ -2544,6 +2572,7 @@ func _throw_in() -> void:
 		ai.ordered_to = ai.global_position
 	_audio.play(&"whistle_short")
 	_crowd_audio.react_start()
+	_commentary.started(_half)
 
 
 func _end_throw_in() -> void:
@@ -2699,6 +2728,8 @@ func _tick_break(delta: float) -> void:
 func _show_ending(winner: int, has_cup: bool) -> void:
 	var note := "" if _penalties.is_empty() else "%s win %d-%d on penalties" % [
 			_club_of(winner).club_name, _penalties.max(), _penalties.min()]
+	if note == "" and _hud.commentary.level != GameSettings.Talk.OFF:
+		note = _commentary.verdict(winner)
 	_ceremony.show_ending("%s are the champions" % _club_of(winner).club_name if has_cup else "Full time",
 			_scores(), note, winner, has_cup)
 	if winner != -1:
@@ -2750,6 +2781,7 @@ func _start_shootout() -> void:
 	var teams: Array[Array] = [_squads[0].players, _squads[1].players]
 	_shootout = Shootout.between(teams, _rng, [_squads[0].empty_places(), _squads[1].empty_places()])
 	_crowd_audio.set_stakes(1.0)
+	_commentary.shootout_started()
 	_halftime_pause = false
 	_play_state = Play.SHOOTOUT
 	_hud.set_clock("PENALTIES")
@@ -2860,6 +2892,8 @@ func _tick_penalty_duel(taker: AIPlayer) -> void:
 
 func _judge_penalty(is_goal: bool, miss: String) -> void:
 	var team := _shootout.next_team()
+	var taker := (_team_a if team == 0 else _team_b)[_shootout.next_taker()] as AIPlayer
+	_commentary.shootout_kick(taker.stats, _penalty_keeper().stats, is_goal, miss == "Saved!")
 	_shootout.record(is_goal)
 	_penalty_judged = true
 	_penalty_time   = 0.0
@@ -3138,6 +3172,7 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 		defender.knock_down(victim, FOUL_SPILL_SPEED)   # heard when they land
 		_camera.add_shake(FOUL_SHAKE)
 	if penalty:
+		_commentary.penalty_given(victim.team)
 		_blow_whistle(PENALTY, PENALTY, victim.team, _penalty_spot(victim.team), _card)
 		return
 	_hud.show_event("Foul!", 0.9)
@@ -3150,6 +3185,7 @@ func _book(by: AIPlayer, from_behind: bool, stopped_chance: bool) -> void:
 	var squad := _squads[by.team]
 	var given := Discipline.card_for(from_behind, stopped_chance, squad.roll())
 	_card = squad.book(by.jersey - 1, given, _recorder)
+	_card_stats = by.stats
 	if _card == Referee.Card.NONE:
 		return
 	var who := by.stats.player_name.get_slice(" ", 1) if by.data.id != 0 else by.stats.player_name
@@ -3165,6 +3201,7 @@ func _show_late_card() -> void:
 		return
 	_official.signal_card(_card)
 	_hud.show_event(_card_words, 2.2)
+	_commentary.carded(_card_stats)
 	_card = Referee.Card.NONE
 
 
@@ -3222,6 +3259,7 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 		_hud.show_event(event, 1.4)
 	else:
 		_hud.show_event("%s\n%s" % [event, _card_words], 2.4)
+		_commentary.carded(_card_stats)
 	for t in _all_players():
 		var ai := t as AIPlayer
 		ai._drop_carry()

@@ -136,10 +136,15 @@ func react_save(team: int, is_great: bool) -> void:
 ## A shot by `team` went wide, crossing the end line at `y`.
 func react_wide(y: float, team: int) -> void:
 	cued.emit(&"react_wide", [y, team])
-	var is_close := absf(y) <= PitchGeometry.GOAL_HW * NEAR_MISS
+	var is_close := is_near_miss(y)
 	# Both sides gasp at a near thing. Only one is sorry to see the ball sail well wide.
 	if _react(&"crowd_ooh" if is_close else &"crowd_groan", 0.0 if is_close else _support(team)) and stakes > 0.0:
 		_join_in(&"crowd_cheer", _support(1 - team))
+
+
+## Whether a wide that crosses the end line at `y` was close.
+static func is_near_miss(y: float) -> bool:
+	return absf(y) <= PitchGeometry.GOAL_HW * NEAR_MISS
 
 
 ## A foul on one of `team`.
