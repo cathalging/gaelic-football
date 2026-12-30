@@ -42,6 +42,36 @@ const LINES: Dictionary[StringName, Array] = {
 		"More football. Nobody here is complaining.",
 	],
 
+	# ── Cards and injuries ──
+	&"yellow": [
+		"{who} goes into the book.",
+		"A yellow card for {who}, who can't afford another.",
+		"The referee has seen enough. Yellow for {who}.",
+		"No arguments from {who}. That is a yellow all day.",
+	],
+	&"black": [
+		"A black card! {who} is gone for ten minutes.",
+		"That's as cynical as they come. {who} is off to the sin bin.",
+		"{team} are a player short for ten minutes, and {rival} know it.",
+	],
+	&"red": [
+		"A red card! {who} is gone, and {team} are a player short for good.",
+		"Straight red. {who} can have no complaints.",
+	],
+	&"red_second": [
+		"A second card for {who}, and that means red!",
+		"{who} was warned already. Off for good this time.",
+	],
+	&"back_on": [
+		"{who} has served the ten minutes and is back in.",
+		"Back comes {who} from the sin bin.",
+	],
+	&"hurt": [
+		"{who} has pulled up. That doesn't look good.",
+		"{who} is in trouble here, and hobbling.",
+		"Worry for {team}. {who} is hurt.",
+	],
+
 	# ── Goals ──
 	&"goal": [
 		"{who}! That's in the net, and {rival} are rocking.",

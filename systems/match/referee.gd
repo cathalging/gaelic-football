@@ -11,8 +11,8 @@ extends RefCounted
 ## Geometry is in pixels from the relevant goal/end line (~13 px/m); the pitch extents
 ## come from PitchGeometry so the field size has one source of truth.
 
-## A card shown for a foul.
-enum Card { NONE, YELLOW, RED }
+## A card shown for a foul (see Discipline). Sent to guests as numbers, so only add to the end.
+enum Card { NONE, YELLOW, RED, BLACK }
 
 # ── Referee geometry (px from the relevant goal/end line) ─────────────────────────
 const SMALL_SQ_DEPTH := 58.0     # small rectangle — kickouts & square-ball checks

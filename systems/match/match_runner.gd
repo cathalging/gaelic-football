@@ -79,7 +79,7 @@ var _acting_reverse: Array[SimPlayer] = []
 ## it when the runner goes away — finished or abandoned.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _st != null:
-		for p in _st.players:
+		for p: SimPlayer in _st.everyone[0] + _st.everyone[1]:
 			p.mark_target = null
 
 # Which side last held the ball and for how long — times the forwards' runs.
@@ -104,27 +104,37 @@ func run(home: ClubData, away: ClubData, seed: int = 0,
 
 ## Set up a match to be advanced with step(). Lets a caller spread a match over several
 ## frames; the result is identical to run() however the ticks are sliced. `reacting` says which teams
-## (home, away) change with the score near the end: the ones the computer runs (see LateGame).
+## (home, away) change with the score near the end: the ones the computer runs (see LateGame). Without
+## `has_absences` nobody is hurt or shown a card.
 func begin(home: ClubData, away: ClubData, seed: int = 0,
-		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, reacting: Array[bool] = [false, false]) -> void:
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, reacting: Array[bool] = [false, false], has_absences := true) -> void:
 	_ending = ending
 	_st = MatchState.create(home, away, seed)
 	_recorder = MatchRecorder.new()
 	for squad in _st.squads:
 		squad.reacts = reacting[squad.team]
+		squad.draw_luck(seed)
+		squad.can_be_hurt = has_absences
+		squad.can_be_booked = has_absences
 		squad.line_out(_recorder)
 		for p in _st.roster(squad.team):
 			p.stats = squad.stats[p.jersey - 1]
 	_tire()
+	_line_up()
+	_setup_wind()
+	_throw_in()
+
+
+## Take in who is on the pitch now.
+func _line_up() -> void:
+	_st.line_up()
 	_neighbours.clear()
 	for i in _st.players.size():
-		_st.players[i].index = i
 		_neighbours.append([])
 	_acting_forward.assign(_st.players)
 	_acting_reverse.assign(_st.players)
 	_acting_reverse.reverse()
-	_setup_wind()
-	_throw_in()
+	_acting = _acting_forward if _ticks % 2 == 0 else _acting_reverse
 
 
 ## Advance up to `max_ticks` ticks. Returns true once the match is over.
@@ -204,6 +214,7 @@ func _tick(dt: float) -> void:
 	var before := _recorder.minute
 	_recorder.set_clock(_st.half, _st.match_time)
 	if _recorder.minute != before:
+		_see_injuries()
 		_tire()
 	_recorder.hold(_team_in_possession(), dt)
 	_acting = _acting_forward if _ticks % 2 == 0 else _acting_reverse
@@ -262,7 +273,8 @@ func _on_half_over() -> void:
 		_match_over = true
 		if MatchEnding.needs_penalties(is_level, _ending):
 			var teams: Array[Array] = [_st.squads[0].players, _st.squads[1].players]
-			_penalties = Shootout.between(teams, _st.rng).play_out(teams, _st.rng)
+			_penalties = Shootout.between(teams, _st.rng,
+					[_st.squads[0].empty_places(), _st.squads[1].empty_places()]).play_out(teams, _st.rng)
 		return
 	if _st.half == MatchEnding.FULL_TIME:
 		for squad in _st.squads:
@@ -282,12 +294,32 @@ func _make_changes() -> void:
 		if squad.read_score(lead if squad.team == 0 else -lead, _recorder.minute):
 			_use_tactics(squad.team)
 	for squad in _st.squads:
-		for place in squad.make_changes(_recorder):
-			var p := _st.roster(squad.team)[place]
+		var on := squad.count_on()
+		var changed := squad.make_changes(_recorder)
+		for move in squad.moves:
+			var a: SimPlayer = _st.everyone[squad.team][move.x]
+			var b: SimPlayer = _st.everyone[squad.team][move.y]
+			var there := a.pos
+			a.pos = b.pos
+			b.pos = there
+		for place in changed:
+			var p: SimPlayer = _st.everyone[squad.team][place]
 			p.data    = squad.players[place]
 			p.stats   = squad.stats[place]
 			p.stamina = 1.0
+			p.is_hurt = p.data in squad.hurt
 			p.ability = squad.ability_in_play(place, _recorder.minute)
+		if squad.count_on() != on or not squad.moves.is_empty():
+			_line_up()
+			_st.take_up_tactics()
+
+
+## Whoever gets hurt plays on until the ball is dead.
+func _see_injuries() -> void:
+	for squad in _st.squads:
+		var hurt := squad.injury_at(_recorder.minute, _recorder)
+		if hurt != null:
+			(_st.everyone[squad.team][squad.players.find(hurt)] as SimPlayer).is_hurt = true
 
 
 func _tire() -> void:
@@ -999,8 +1031,10 @@ func _free_off_ball_target(p: SimPlayer) -> Vector2:
 		if _restart_runs.has_run(p.team, p.jersey):
 			return _restart_run_target(p)
 		if _restart_runs.should_follow(p.team, p.brief.opponent):
-			return AIBrain.marking_position(_st.roster(Referee.other_team(p.team))[p.brief.opponent - 1].pos,
-					Vector2(-p.goal_centre.x, 0.0), _tactics(p).mark_goalside) + _separation(p)
+			var runner := _st.opponent_of(p)
+			if runner != null:
+				return AIBrain.marking_position(runner.pos,
+						Vector2(-p.goal_centre.x, 0.0), _tactics(p).mark_goalside) + _separation(p)
 	if _should_mark(p):
 		return _marking_position(p)
 	if _is_team_attacking(p) and not p.is_keeper and not p.is_carrying:
@@ -1503,11 +1537,14 @@ func _ai_attempt_tackle(defender: SimPlayer, victim: SimPlayer) -> void:
 	elif roll < success:
 		_knock_loose(defender, victim)
 	else:
-		var foul_chance := Referee.AI_FOUL_BEHIND if not _legal_tackle_angle(defender, victim) else Referee.AI_FOUL_FRONT
-		foul_chance *= Referee.foul_rate(_tactics(defender).tackle_bite)
-		if _st.rng.randf() < foul_chance:
+		var is_behind := not _legal_tackle_angle(defender, victim)
+		var is_through := Discipline.is_through(victim.pos, victim.goal_centre, _st.outfield_enemy_positions(victim))
+		if _st.rng.randf() < Discipline.foul_chance(is_behind, is_through, _tactics(defender).tackle_bite):
 			defender.tackle_cd = AIPlayer.TACKLE_COOLDOWN
 			defender.stats.fouls += 1
+			var squad := _st.squads[defender.team]
+			squad.book(defender.jersey - 1, Discipline.card_for(is_behind, is_through or Referee.in_large_square(
+					victim.pos, victim.attack_dir.x), squad.roll()), _recorder)
 			_on_tackle_foul(victim.team, victim.pos)
 		else:
 			_miss_tackle(defender)
@@ -1844,6 +1881,9 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_st.ball.kickout_team = -1
 	_recorder.ball_dead()
 	_make_changes()
+	if taker not in _st.players:
+		taker = _nearest_player(taker.team, spot)
+		_sp_taker = taker
 	_high_ball = null
 	_flight_judged = false
 	for t in _st.players:
@@ -1871,10 +1911,9 @@ func _begin_restart_runs(is_kickout: bool) -> void:
 	_possession_age  = maxf(_st.tactics_for(0).counter_window, _st.tactics_for(1).counter_window)
 	var positions: Array[Vector2] = []
 	var busy: Array[int] = [_sp_taker.jersey]
-	for t in _st.roster(team):
-		var p := t as SimPlayer
+	for p: SimPlayer in _st.everyone[team]:
 		positions.append(p.pos)
-		if p.down_time > 0.0:
+		if p.down_time > 0.0 or not _st.squads[team].is_on(p.jersey - 1):
 			busy.append(p.jersey)
 	_restart_runs = RestartRuns.begin(is_kickout, _st.tactics_for(team), team, _sp_taker.pos,
 			positions, busy)
@@ -2035,7 +2074,8 @@ func _attr_mult(value: float, spread: float) -> float:
 
 
 func _pace_mult(p: SimPlayer) -> float:
-	return _attr_mult(p.data.pace * p.ability if p.data != null else 50.0, AIPlayer.PACE_SPREAD)
+	return _attr_mult(p.data.pace * p.ability if p.data != null else 50.0, AIPlayer.PACE_SPREAD) \
+			* (Discipline.LIMP if p.is_hurt else 1.0)
 
 
 func _run_speed(p: SimPlayer) -> float:

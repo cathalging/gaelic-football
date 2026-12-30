@@ -45,8 +45,12 @@ func show_squad(squad: MatchSquad, minute: int) -> void:
 
 func _add_on_pitch(place: int, line: Control, width: float) -> void:
 	var p := _squad.players[place]
-	var button := _add_button(p, "%d %s\n%.1f  %d%%" % [_squad.shirt_of(p), _surname(p),
-			_squad.stats[place].rating, _squad.energy(place, _minute)], line)
+	var how := "%.1f  %d%%" % [_squad.stats[place].rating, _squad.energy(place, _minute)]
+	if p in _squad.hurt:
+		how = "Hurt"
+	elif not _squad.is_on(place):
+		how = "Sent off" if _squad.away[p] == MatchSquad.NEVER else "Sin bin, back %d'" % _squad.away[p]
+	var button := _add_button(p, "%d %s\n%s" % [_squad.shirt_of(p), _surname(p), how], line)
 	button.custom_minimum_size.x = width
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
@@ -86,7 +90,10 @@ func _on_player_pressed(id: int) -> void:
 		return
 	var first_on := _is_on(_picked)
 	var second_on := _is_on(id)
-	if first_on and second_on:
+	if first_on != second_on and _squad.away.has(_squad.player_by_id(_picked if first_on else id)):
+		_picked = id   # nobody can come on for them
+		_refresh_picked()
+	elif first_on and second_on:
 		_order(MatchSquad.SWITCH_PLACES, [_picked, id])
 	elif first_on:
 		_order(MatchSquad.SUBSTITUTE, [_picked, id])

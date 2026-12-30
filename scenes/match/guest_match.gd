@@ -51,7 +51,7 @@ func _connect_computers() -> void:
 	_ball.is_puppet = true
 	_ball.get_node("CollisionShape2D").set_deferred("disabled", true)
 	_official.replay = true
-	for t in _all_players():
+	for t in _all_thirty():
 		(t as AIPlayer).is_puppet = true
 	for i in _slots.size():
 		if not (_slots[i] as PlayerInput).is_away:
@@ -299,7 +299,7 @@ func _foretell(player: AIPlayer, slot: FrameInput, i: int) -> void:
 
 ## Give a seat the player in this place in the list of all of them.
 func _control(slot: PlayerInput, number: int) -> void:
-	var player: AIPlayer = _all_players()[number] if number != MatchSnapshot.NOBODY else null
+	var player: AIPlayer = _all_thirty()[number] if number != MatchSnapshot.NOBODY else null
 	if player == slot.controlled:
 		return
 	_release(slot)
@@ -357,7 +357,7 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 	for i in mini(_slots.size(), now.seats.size()):
 		if i != _seat_number:
 			_control(_slots[i], now.seats[i].player)
-	var players := _all_players()
+	var players := _all_thirty()
 	for i in players.size():
 		var ai := players[i] as AIPlayer
 		ai.replay      = now.is_replay
@@ -403,9 +403,9 @@ func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
 	_ball.last_touch_team = now.last_touch
 	_ball.is_two = now.is_two
 	_ball.is_45 = now.is_45
-	_ball.carrier = _all_players()[now.carrier] if now.carrier != MatchSnapshot.NOBODY else null
+	_ball.carrier = _all_thirty()[now.carrier] if now.carrier != MatchSnapshot.NOBODY else null
 	_ball.kickout_team = _ball.carrier.team if now.is_kickout and _ball.carrier != null else -1
-	_ball.shooter = _all_players()[0] if now.is_shot else null   # who it was doesn't matter here
+	_ball.shooter = _all_thirty()[0] if now.is_shot else null   # who it was doesn't matter here
 	if _ball.carrier != null and not now.is_replay:
 		_ball.global_position = _ball.carrier.global_position
 	if now.is_high_ball and _ball.ball_state == Ball.State.FLYING:
@@ -450,7 +450,7 @@ func _is_taking(shot: MatchSnapshot) -> bool:
 
 func _act_on(message: Dictionary) -> void:
 	if message["is"] == "line_up":
-		_line_out(message.get("teams"))
+		_line_out(message)
 		return
 	var what := StringName(str(message.get("do", "")))
 	var on := str(message.get("of", ""))
@@ -462,18 +462,39 @@ func _act_on(message: Dictionary) -> void:
 
 
 ## Dress whoever has come on.
-func _line_out(teams: Variant) -> void:
-	if not teams is Array or teams.size() != 2:
-		return
+func _line_out(message: Dictionary) -> void:
+	for list: String in ["teams", "away", "hurt"]:
+		if not message.get(list) is Array or message[list].size() != 2:
+			return
 	for team in 2:
-		var roster: Array = _team_a if team == 0 else _team_b
-		for i in roster.size():
-			var ai := roster[i] as AIPlayer
-			var id := int(teams[team][i])
-			var p := _squads[team].player_by_id(id) if id != ai.data.id else null
+		var squad := _squads[team]
+		for i in Formation.SIZE:
+			var ai := _everyone[team][i] as AIPlayer
+			var p := squad.player_in_shirt(int(message["teams"][team][i]))
+			if p != null and p != ai.data:
+				ai.become(p, ai.stats, squad.shirt_of(p))
+		squad.away.clear()
+		for entry: Variant in message["away"][team]:
+			var gone := squad.player_in_shirt(int(entry[0]))
+			if gone != null:
+				squad.away[gone] = int(entry[1])
+		squad.hurt.clear()
+		for shirt: Variant in message["hurt"][team]:
+			var p := squad.player_in_shirt(int(shirt))
 			if p != null:
-				ai.become(p, ai.stats, _squads[team].shirt_of(p))
+				squad.hurt.append(p)
+	_see_absences()
 	_know_styles()
+
+
+## The host says who is off, with the time left.
+func _show_absences() -> void:
+	pass
+
+
+## … and who has whom.
+func _free_seats() -> void:
+	pass
 
 
 func _place_wanted(own: AIPlayer) -> Vector2:

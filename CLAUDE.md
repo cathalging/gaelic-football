@@ -944,6 +944,21 @@ tunables, with their home file:
   state, so the signal is seen before the set piece. Fouls are rare on purpose; the odds are
   `AI_FOUL_*` in `Referee`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/foul_test_cli.gd`.
+- **Cards.** `Discipline` (`systems/match/discipline.gd`) says which foul gets which card: yellow for one from behind, black for one
+  that stops somebody clean through, now and then a straight red, and red for any second card. A black card is ten minutes of
+  match clock in the sin bin; after a red the team stays a player short. Measured over 48 simulated matches between AI teams: about
+  1.3 fouls, 0.6 yellow, 0.6 black and 0.1 red a match for both together. The training ground and the guided first match have none.
+- **Who is on.** `MatchSquad` decides (`away`, `hurt`, `book()`, `make_changes()`), when the ball is dead and never sooner: a forward
+  drops back for a missing defender, and goal is never empty. In the match scene `_team_a` and `_team_b` are who is on the pitch now, and
+  `_everyone` always the fifteen places of each, so index by jersey only in `_everyone`, and use `_all_thirty()` for anything a guest
+  is sent by place. In `MatchRunner` they are `MatchState.roster()` and `line_up()`. Somebody off has `is_off` set. A team with a free
+  player sends them forward (`Formation._set_free()`): without that, playing a whole match one short cost nothing, and with it about 3 points.
+- **Injuries** come from `SquadLife.match_injury_chance()`, rolled by `MatchSquad.draw_luck()` as a match starts, with random numbers of
+  its own. Play never stops for one: the player limps on (`HURT_ABILITY`) until the ball is dead, and then somebody comes on, even
+  when a person makes their own changes. Exhibition sides have six made-up substitutes for it. After the match the career uses that injury.
+- **Bans.** A straight red costs the next match (`PlayerData.ban`, served in `SquadLife`). Ask `SquadLife.is_available()` whether
+  somebody can play, never `injury_weeks`, and say why not with `PlayerWords.out_text()`. Check cards, injuries and bans with
+  `godot --headless --fixed-fps 60 --path . -s tests/discipline_test_cli.gd`.
 - **The referee on the pitch** is `MatchOfficial` (`scenes/match/match_official.gd`):
   presentation only, no physics body, and nothing in the match may read it. `Referee` is the
   rules. Their animations are the `ref_*` sheets.

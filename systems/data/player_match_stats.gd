@@ -27,6 +27,13 @@ class_name PlayerMatchStats
 @export var conceded: int = 0         ## goals let in, for a goalkeeper
 @export var fouls: int = 0            ## given away
 @export var times_tackled: int = 0
+## Every card shown to them, in order: Referee.Card.
+@export var cards: Array[int] = []
+## What they were hurt with during the match, and the weeks it will keep them out.
+@export var injury: String = ""
+@export var injury_weeks: int = 0
+## Whether the match itself said who got hurt. If not, SquadLife decides afterwards.
+@export var is_injury_known: bool = false
 ## Out of ten, worked out at the end by MatchRatings.
 @export var rating: float = 0.0
 
@@ -34,3 +41,8 @@ class_name PlayerMatchStats
 ## How many times they scored, whatever each was worth.
 func scores() -> int:
 	return goals + points - two_pointers
+
+
+## A red card that wasn't for a second offence, which costs the next match too.
+func has_straight_red() -> bool:
+	return cards.size() == 1 and cards[0] == Referee.Card.RED

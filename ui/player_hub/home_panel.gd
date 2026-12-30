@@ -250,7 +250,7 @@ func _show_match(career: Career, f: FixtureData) -> void:
 	%Match.text = "%s v %s" % [f.home.club_name, f.away.club_name]
 	var p := career.controlled_player
 	var detail := PlayerLife.selection_text(career)
-	if p.injury_weeks == 0 and club.squad.find(p) >= SquadRules.STARTERS:
+	if SquadLife.is_available(p) and club.squad.find(p) >= SquadRules.STARTERS:
 		var short_by := PlayerLife.bar_to_clear(career, club) - SquadRules.natural_rating(p)
 		detail += " The weakest %s ahead of you is rated %d, and you are %d." % [
 				PlayerWords.ROLE_NAMES[p.position].to_lower(), PlayerLife.bar_to_clear(career, club),

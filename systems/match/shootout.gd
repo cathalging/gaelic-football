@@ -20,12 +20,13 @@ var first := 0
 var takers: Array[Array] = [[], []]
 
 
-## `teams` are the fifteen on the pitch at the end of extra time, home then away.
-static func between(teams: Array[Array], rng: RandomNumberGenerator) -> Shootout:
+## `teams` are the fifteen places at the end of extra time, home then away, and `away` the places of those in
+## each who have been sent off or are in the sin bin.
+static func between(teams: Array[Array], rng: RandomNumberGenerator, away: Array[Array] = [[], []]) -> Shootout:
 	var out := Shootout.new()
 	out.first = rng.randi_range(0, 1)
 	for team in 2:
-		out.takers[team] = _best_takers(teams[team])
+		out.takers[team] = _best_takers(teams[team], away[team])
 	return out
 
 
@@ -72,9 +73,9 @@ static func chance(taker: PlayerData) -> float:
 
 
 ## The five best shots in the team, best first. The keeper stays in goal.
-static func _best_takers(team: Array) -> Array[int]:
+static func _best_takers(team: Array, away: Array) -> Array[int]:
 	var places: Array[int] = []
-	places.assign(range(1, team.size()))
+	places.assign(range(1, team.size()).filter(func(i: int) -> bool: return i not in away))
 	places.sort_custom(func(a: int, b: int) -> bool:
 		var gap := _shooting(team[a]) - _shooting(team[b])
 		return gap > 0 if gap != 0 else a > b)

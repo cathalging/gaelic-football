@@ -103,7 +103,7 @@ func _fill_cell(item: TreeItem, i: int, p: PlayerData) -> void:
 		"status":
 			item.set_text(i, "   " + ("Watched" if Scouting.is_watched(_career.managed_club, p.id) \
 					else PlayerWords.status(p)))
-			color = BAD if p.injury_weeks > 0 else Color.TRANSPARENT
+			color = BAD if not SquadLife.is_available(p) else Color.TRANSPARENT
 		"change":
 			var change := _number(p, "change")
 			item.set_text(i, "%+d" % change if change != 0 else "")
@@ -176,7 +176,7 @@ func _number(p: PlayerData, column: String) -> int:
 		"contract":
 			return p.contract_until
 		"status":
-			return p.injury_weeks
+			return maxi(p.injury_weeks, p.ban)
 		"nature":
 			return -Nature.of(p)
 		"standing":

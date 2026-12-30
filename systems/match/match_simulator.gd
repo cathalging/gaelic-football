@@ -38,6 +38,8 @@ const TWO_ATTEMPT_RATE := 0.08
 const POINT_CONVERSION := 0.77
 const GOAL_CONVERSION  := 0.50
 const TWO_CONVERSION   := 0.48
+## Straight red cards for each team, a match: as often as MatchRunner shows them.
+const STRAIGHT_REDS := 0.02
 const DOM_CONVERSION_SWING := 0.9
 
 ## What the rest of a player's game adds to their rating, on average, and how much it varies.
@@ -92,6 +94,7 @@ static func simulate(home: ClubData, away: ClubData, seed: int = 0,
 	var report := _report(recorder, home_score, away_score, MatchEnding.minutes_before(period + 1), rng)
 	for team in 2:
 		players[team][0].saves = kept_out[1 - team]
+	_show_reds(players, seed)
 	var penalties: Array[int] = []
 	if MatchEnding.needs_penalties(_is_level(home_score, away_score), ending):
 		var teams: Array[Array] = [_starters(home), _starters(away)]
@@ -102,6 +105,16 @@ static func simulate(home: ClubData, away: ClubData, seed: int = 0,
 		"away_score": away_score,
 		"report": report,
 	}, period, penalties)
+
+
+## Now and then somebody is sent off here too, so that bans come to every club alike. It has its own random numbers,
+## and is too rare to be worth a change to the score.
+static func _show_reds(players: Array, seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed, "red cards"])
+	for team in 2:
+		if rng.randf() < STRAIGHT_REDS:
+			players[team][rng.randi_range(1, SquadRules.STARTERS - 1)].cards.append(Referee.Card.RED)
 
 
 static func _is_level(a: Dictionary, b: Dictionary) -> bool:

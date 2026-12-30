@@ -22,10 +22,19 @@ static func mood_text(level: int) -> String:
 	return _MORALE[_level(level)]
 
 
+## Why they can't play and for how long, or "" if they can.
+static func out_text(p: PlayerData) -> String:
+	if p.injury_weeks > 0:
+		return "Out for %s with %s" % [SquadLife.weeks_text(p.injury_weeks), p.injury]
+	return "Banned for the next match" if p.ban > 0 else ""
+
+
 ## What stands out about them, short enough for a list.
 static func status(p: PlayerData) -> String:
 	if p.injury_weeks > 0:
 		return "Out %d wk" % p.injury_weeks
+	if p.ban > 0:
+		return "Banned"
 	if p.loan_from != 0:
 		return "On loan"
 	if p.next_club != 0:
@@ -77,8 +86,8 @@ static func summary(p: PlayerData, season: int) -> String:
 		lines.append("Worth %s, on %s a week to %d" % [
 				PlayerMarket.money_text(PlayerMarket.value(p, season)),
 				PlayerMarket.money_text(p.wage), p.contract_until])
-	if p.injury_weeks > 0:
-		lines.append("Out for %s with %s" % [SquadLife.weeks_text(p.injury_weeks), p.injury])
+	if out_text(p) != "":
+		lines.append(out_text(p))
 	if p.promise_weeks > 0:
 		lines.append("Promised %d starts in the next %s" % [p.promised_starts,
 				SquadLife.weeks_text(p.promise_weeks)])

@@ -165,7 +165,7 @@ static func judge(career: Career, stats: PlayerMatchStats, rng: RandomNumberGene
 
 static func _row(career: Career) -> Array:
 	var p := career.controlled_player
-	if p == null or p.injury_weeks > 0 or not _ASKS.has(p.position) or not PlayerLife.is_in_squad(career) \
+	if p == null or not SquadLife.is_available(p) or not _ASKS.has(p.position) or not PlayerLife.is_in_squad(career) \
 			or LeagueRules.club_fixture(career, SeriesRules.team_of(career), career.current_round) == null:
 		return []
 	var rows: Array = _ASKS[p.position]

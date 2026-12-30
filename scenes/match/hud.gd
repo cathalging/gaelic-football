@@ -47,6 +47,7 @@ const C_POWER_STAGES: Array[Color] = [
 	Color(0.36, 0.80, 0.36), Color(1.0, 0.72, 0.10), Color(0.92, 0.25, 0.20),
 ]
 
+const ABSENT_FROM := 75.0   # px from the middle of the clock to who is off
 const REPLAY_BAR := 76.0   # px of black over and under a replay
 var _replay_bars: Control = null
 var _goal_banner := GoalBanner.new()
@@ -228,6 +229,8 @@ func as_it_is() -> Array[Array]:
 	var out: Array[Array] = [[&"update_score", [int(home[0]), int(home[1]), int(away[0]), int(away[1])]]]
 	if _status_label.visible:
 		out.append([&"set_status", [_status_label.text]])
+	if not _absent.is_empty():
+		out.append([&"show_absences", [_absent]])
 	return out
 
 
@@ -496,6 +499,58 @@ func setup_minimap(team_a: Array, team_b: Array, ball: Node2D, half_length: floa
 	$UIRoot.add_child(_minimap)
 
 
+# ── Who is off ───────────────────────────────────────────────────────────────
+
+## [team, shirt, minutes left in the sin bin or -1 for good], for each player who is off the pitch.
+var _absent: Array = []
+var _absent_rows: Array[HBoxContainer] = []
+
+## Show who is off, beside the clock on their team's side: a card, their number and the minutes left.
+func show_absences(absent: Array) -> void:
+	if absent == _absent:
+		return
+	_absent = absent
+	cued.emit(&"show_absences", [absent])
+	if _absent_rows.is_empty():
+		for team in 2:
+			var row := HBoxContainer.new()
+			row.layout_mode  = 1
+			row.anchor_left  = 0.5
+			row.anchor_right = 0.5
+			row.offset_top    = 54.0
+			row.offset_bottom = 80.0
+			row.grow_horizontal = Control.GROW_DIRECTION_BEGIN if team == 0 else Control.GROW_DIRECTION_END
+			row.offset_left  = -ABSENT_FROM if team == 0 else ABSENT_FROM
+			row.offset_right = row.offset_left
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.draw.connect(func() -> void:
+				if row.get_child_count() > 0:
+					row.draw_style_box(backing(), Rect2(Vector2.ZERO, row.size).grow_individual(8.0, 0.0, 8.0, 4.0)))
+			$UIRoot.add_child(row)
+			_absent_rows.append(row)
+	for row in _absent_rows:
+		for child in row.get_children():
+			row.remove_child(child)
+			child.queue_free()
+		row.queue_redraw()
+	for entry: Variant in absent:
+		if not entry is Array or entry.size() != 3:
+			continue
+		var left := int(entry[2])
+		var card := ColorRect.new()
+		card.color = MatchOfficial.CARD_COLORS[Referee.Card.RED if left < 0 else Referee.Card.BLACK]
+		card.custom_minimum_size = Vector2(13.0, 18.0)
+		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		card.draw.connect(func() -> void:   # or a black one is lost on the panel
+			card.draw_rect(Rect2(Vector2.ZERO, card.size), Color.WHITE, false, 2.0))
+		var label := Label.new()
+		label.text = "No. %d" % int(entry[1]) + ("" if left < 0 else "  %d min" % left)
+		label.add_theme_font_size_override("font_size", 20)
+		var row := _absent_rows[clampi(int(entry[0]), 0, 1)]
+		row.add_child(card)
+		row.add_child(label)
+
+
 # ── Cards ────────────────────────────────────────────────────────────────────--
 
 func _setup_card() -> void:
@@ -512,15 +567,17 @@ func _setup_card() -> void:
 	_card_rect.pivot_offset  = Vector2(28.0, 40.0)
 	_card_rect.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 	_card_rect.visible       = false
+	_card_rect.draw.connect(func() -> void:   # or a black one is lost on the grass
+		_card_rect.draw_rect(Rect2(Vector2.ZERO, _card_rect.size), Color.WHITE, false, 6.0))
 	$UIRoot.add_child(_card_rect)
 
 
-## Flash a yellow (is_red = false) or red card with a quick pop-and-settle tween.
-func show_card(is_red: bool) -> void:
-	if _card_rect == null:
+## Flash a card (Referee.Card) with a quick pop-and-settle tween.
+func show_card(card: int) -> void:
+	if _card_rect == null or not MatchOfficial.CARD_COLORS.has(card):
 		return
-	cued.emit(&"show_card", [is_red])
-	_card_rect.color   = Color(0.85, 0.15, 0.15) if is_red else Color(0.95, 0.82, 0.18)
+	cued.emit(&"show_card", [card])
+	_card_rect.color   = MatchOfficial.CARD_COLORS[card]
 	_card_rect.visible = true
 	if _card_tween and _card_tween.is_valid():
 		_card_tween.kill()

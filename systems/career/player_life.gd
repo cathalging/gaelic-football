@@ -181,6 +181,8 @@ static func selection_text(career: Career) -> String:
 	var place := SeriesRules.team_of(career).squad.find(p)
 	if p.injury_weeks > 0:
 		return "You are out for %s with %s." % [SquadLife.weeks_text(p.injury_weeks), p.injury]
+	if p.ban > 0:
+		return "You are banned for the next match, for a red card."
 	if place < SquadRules.STARTERS:
 		return "You are in the team, wearing number %d." % (place + 1)
 	if is_in_squad(career):
@@ -370,6 +372,8 @@ static func _spend_week(career: Career, rng: RandomNumberGenerator) -> void:
 	if p.injury_weeks > 1 and rng.randf() < life.helpers[Helper.PHYSIO] * 0.15:
 		p.injury_weeks -= 1
 		life.last_week.append("Your physio has you ahead of schedule.")
+	if p.ban > 0:
+		life.last_week.append("You were sent off, and miss the next match.")
 	if p.injury_weeks > 0:
 		life.last_week.append("You are out for %s with %s." % [SquadLife.weeks_text(p.injury_weeks), p.injury])
 

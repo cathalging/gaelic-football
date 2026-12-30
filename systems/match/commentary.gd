@@ -222,6 +222,24 @@ func penalty_given(team: int) -> void:
 	_say(&"penalty", Weight.BIG, team)
 
 
+## `who` has been shown the last of their cards.
+func carded(who: PlayerMatchStats) -> void:
+	var names := {"who": called(who.player_name)}
+	match who.cards[-1]:
+		Referee.Card.YELLOW: _say(&"yellow", Weight.USUAL, who.team, names)
+		Referee.Card.BLACK:  _say(&"black", Weight.BIG, who.team, names)
+		Referee.Card.RED:    _say(&"red" if who.has_straight_red() else &"red_second", Weight.BIG, who.team, names)
+
+
+## `who` is back from the sin bin.
+func came_back(who: PlayerMatchStats) -> void:
+	_say(&"back_on", Weight.USUAL, who.team, {"who": called(who.player_name)})
+
+
+func hurt(who: PlayerMatchStats) -> void:
+	_say(&"hurt", Weight.USUAL, who.team, {"who": called(who.player_name)})
+
+
 func shootout_started() -> void:
 	_say(&"shootout", Weight.BIG, 0, {}, -1)
 
