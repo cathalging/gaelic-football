@@ -158,9 +158,11 @@ static func current(tactics: TacticsData, choice: int) -> int:
 	return best
 
 
-## A team's formation and whatever it doesn't do in the usual way: "Sweeper. Passing: Kick it."
+## A team's style if it has one, its formation and whatever it doesn't do in the usual way: "Sweeper. Passing: Kick it."
 static func describe(tactics: TacticsData) -> String:
 	var parts: Array[String] = [Formation.name_of(tactics)]
+	if tactics.style != TeamStyle.Kind.NONE:
+		parts.push_front(TeamStyle.name_of(tactics))
 	for choice in IN_ORDER:
 		var option := current(tactics, choice)
 		if option != MIDDLE:

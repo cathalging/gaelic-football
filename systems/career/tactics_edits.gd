@@ -55,6 +55,7 @@ static func apply(tactics: TacticsData, kind: String, numbers: Array[int]) -> bo
 				_own_runs(tactics, numbers[0]).clear()
 	if done:
 		tactics.title = ""   # no longer the one that was saved
+		tactics.style = TeamStyle.Kind.NONE
 	return done
 
 

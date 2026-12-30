@@ -66,6 +66,7 @@ static func apply(t: TacticsData, now: Stance) -> void:
 		t.two_appetite = 0.3
 		t.track_back   = maxf(t.track_back, 200.0)
 		return
+	t.hold_ball        = 0.0
 	t.press_patience   = minf(t.press_patience, 0.9)
 	t.contain_distance = minf(t.contain_distance, 65.0)
 	t.double_up        = maxf(t.double_up, 0.7)

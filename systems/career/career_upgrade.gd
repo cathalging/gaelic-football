@@ -33,6 +33,16 @@ static func upgrade(career: Career, from_version: int) -> void:
 		_to_12(career)
 	if from_version < 13:
 		_to_11(career)   # version 13: Stand off was balanced again
+	if from_version < 14:
+		_to_14(career)
+
+
+## Version 14: every team the computer runs has a style of its own.
+static func _to_14(career: Career) -> void:
+	for club: ClubData in career.clubs + career.county_clubs + career.series_teams:
+		if not career.managers.any(func(m: ManagerData) -> bool:
+				return m.player == null and club in [m.club, m.county]):
+			ClubStyles.give(club)
 
 
 ## Version 12: players stand out from each other more, without being better or worse. A person's own

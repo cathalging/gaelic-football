@@ -462,8 +462,15 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   changes the match in both `MatchRunner` and the match scene, and say what it does in plain words. What each choice,
   formation and role does is shown beside it from `TacticsEffects`, which is measured: when one changes, run
   `tools/tactics/measure.gd` and put its numbers there. Never write an effect that wasn't measured: a number under twice its standard error is written as 0.
-  `ClubData.saved_tactics` holds named copies. AI clubs get a random style, and half of them a
-  formation other than the traditional one, when a career starts.
+  `ClubData.saved_tactics` holds named copies. Half of the AI clubs line out in a formation other than the
+  traditional one.
+- **Styles.** `TeamStyle` (`systems/match/team_style.gd`) is how a team the computer runs plays: patient, long ball, running,
+  pressing, countering or shooting. Its `choices` are ordinary instructions; its `habits` aren't on any screen, and `MatchSquad.tactics_now()`
+  adds them only where `reacts` is set, so a person's team never has them. `ClubStyles` says who has which, the same in every
+  career, and a new manager brings another. Call `ClubStyles.give()` for any team that goes back to the computer. `TacticsEdits` ends a
+  style. None may be stronger than another: measure `"style 1"` to `"style 6"` with `measure.gd`, and against a scripted person too,
+  as they come out differently there. `LongBall` is the kick in on top of the full forward. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/team_style_test_cli.gd`.
 - **Tactics editor.** `ui/tactics_editor/` is handed a team and reports edits as a kind and numbers.
   `PitchBoard` is the pitch, with `BoardSpot`s to pick up, and `PracticePitch` a live match by `MatchRunner` with the
   tactics being edited. Arrows for where players go come from `TeamPlanner.usual_spot()`. Check with

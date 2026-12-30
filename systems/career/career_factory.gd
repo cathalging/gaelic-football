@@ -36,8 +36,7 @@ static func create(club_name: String, career_seed: int, world: String = Career.C
 		career.next_club_id += 1
 		club.tactics = TacticsData.new()
 		if club.club_name != club_name:
-			give_style(club, rng)
-			give_formation(club, career_seed)
+			give_style(club, career_seed, rng)
 		_fill_squad(career, club, rng)
 		SquadRules.pick_best(club)
 		career.clubs.append(club)
@@ -194,22 +193,17 @@ static func _season_rng(career: Career) -> RandomNumberGenerator:
 	return rng
 
 
-## Give an AI club its own way of playing.
-static func give_style(club: ClubData, rng: RandomNumberGenerator) -> void:
-	# The choices added later have numbers of their own, so that a seed still makes the same career.
+## Give a club the computer runs its own way of playing: for half of them a formation other than the
+## traditional one, and the style in ClubStyles.
+static func give_style(club: ClubData, career_seed: int, rng: RandomNumberGenerator) -> void:
+	for i in 4:   # what styles once took from it, so that a seed still makes the same players
+		rng.randi_range(0, 2)
 	var own := RandomNumberGenerator.new()
-	own.seed = hash([rng.state, "style"])
-	for choice in TacticsChoices.CHOICES.size():
-		TacticsChoices.apply(club.tactics, choice, (rng if choice < 4 else own).randi_range(0, 2))
-
-
-## Half of the AI clubs line out in something other than the traditional formation.
-static func give_formation(club: ClubData, career_seed: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([career_seed, club.id, "formation"])
-	if rng.randf() < 0.5:
+	own.seed = hash([career_seed, club.id, "formation"])
+	if own.randf() < 0.5:
 		club.tactics.positions.assign(
-				Formation.PRESETS[rng.randi_range(1, Formation.PRESETS.size() - 1)]["places"])
+				Formation.PRESETS[own.randi_range(1, Formation.PRESETS.size() - 1)]["places"])
+	ClubStyles.give(club)
 
 
 static func _fill_squad(career: Career, club: ClubData, rng: RandomNumberGenerator) -> void:

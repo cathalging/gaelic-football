@@ -247,6 +247,9 @@ func _open_match(config: MatchConfig) -> void:
 			else settings.difficulty
 	if match_config.home_club == null and match_config.away_club == null:
 		_pick_exhibition_sides()
+		for team in 2:   # a person's own team plays the usual way, for them to use as they like
+			if match_config.is_run_by_computer(team):
+				ClubStyles.give([match_config.home_club, match_config.away_club][team])
 		if match_config.occasion == null:
 			match_config.occasion = Occasions.exhibition(match_config.home_club, randi())
 	_set_state(State.MATCH)

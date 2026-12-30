@@ -50,8 +50,7 @@ static func create(club_name: String, career_seed: int, first_name: String, surn
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([career_seed, "my player"])
 	# CareerFactory left the club's tactics for a manager to choose, and there isn't one.
-	CareerFactory.give_style(club, rng)
-	CareerFactory.give_formation(club, career_seed)
+	CareerFactory.give_style(club, career_seed, rng)
 
 	SeriesRules.start_season(career)
 	var player := new_player(first_name, surname, nationality, position, kind, look)
