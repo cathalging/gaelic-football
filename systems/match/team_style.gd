@@ -45,8 +45,7 @@ const STYLES: Array[Dictionary] = [
 		"does": "press high up the pitch and go in hard",
 		"advice": "Move the ball early, and there are frees to be won.",
 		"choices": {0: 2, 6: 2},
-		"habits": {},
-		"times": {"press_trigger_distance": 1.15},
+		"habits": {},   # calmer passing as well made them 4 points a match too strong
 	},
 	{
 		"name": "Counter-attack",
