@@ -124,6 +124,13 @@ func cheer(team: int, is_goal: bool) -> void:
 	set_process(true)
 
 
+## Something short of a score has some of `team`'s supporters on their feet: about `share` of them.
+func stir(team: int, share: float) -> void:
+	cued.emit(&"stir", [team, share])
+	_cheering[team] = maxf(_cheering[team], share)
+	set_process(true)
+
+
 func _process(delta: float) -> void:
 	_cheering = (_cheering - Vector2.ONE * CHEER_FADE * delta).max(Vector2.ZERO)
 	_shader_material.set_shader_parameter("cheering", _cheering)

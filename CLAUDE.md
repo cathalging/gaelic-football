@@ -1062,6 +1062,11 @@ tunables, with their home file:
   and then `measure.py`. To measure a whole match, record one with Godot's `--write-movie` and
   give its sound to `measure.py`. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/sound_test_cli.gd`.
+- **A crowd that follows the match.** `CrowdMood` (`systems/match/crowd_mood.gd`) says how much hangs on the next score
+  (`stakes`) and what the day means (`passion`, for derbies and finals), and `CrowdAudio` does the rest: play far from
+  goal late in a close match is watched in a hush, a shot in near silence, and each side cheers or groans for its own.
+  Say whose side something went for in a new `react_*()`, and add it to `MatchBroadcast.CUES`. `Crowd.stir()` gets some
+  of them to their feet. All for show: nothing in a match may ask about it.
 - **Visual reads.** The crossbar is drawn in a warm colour (`goal_art.gd`); the ball
   gains a ring when it's above crossbar height (`ball.gd`).
 

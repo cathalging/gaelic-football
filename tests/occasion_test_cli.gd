@@ -38,6 +38,8 @@ func _check_fixtures() -> void:
 	var home := Occasions.for_fixture(career, _fixture(strong, weak, "Division 1", ""))
 	_check("a strong one at a county ground, with a home crowd",
 			home.ground == MatchOccasion.Ground.COUNTY and home.away_share < 0.4)
+	_check("a derby is known for one, and other matches aren't",
+			Occasions.for_fixture(career, _fixture(strong, _club("Cork", 60), "Division 1", "")).is_derby and not home.is_derby)
 	var semi := Occasions.for_fixture(career, _fixture(strong, weak, "All-Ireland semi-final", "All-Ireland"))
 	_check("an All-Ireland semi-final is at the national stadium but is no final",
 			semi.ground == MatchOccasion.Ground.NATIONAL and not semi.is_final)
