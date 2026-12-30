@@ -50,6 +50,8 @@ enum Foot { RIGHT, LEFT, BOTH }
 ## What is wrong with them, e.g. "a dead leg", and the weeks until they can play again.
 @export var injury: String = ""
 @export var injury_weeks: int = 0
+## Matches they still have to miss for a red card.
+@export var ban: int = 0
 ## What their manager thinks of them beyond their ability (0–100). 50 = nothing either way. Only
 ## moves in a Player Career, for the person's own player (see PlayerLife).
 @export var trust: int = 50

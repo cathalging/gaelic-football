@@ -66,6 +66,11 @@ func _show_players(tree: Tree, report: MatchReport, team: int) -> void:
 		var item := tree.create_item()
 		item.set_text(0, str(s.shirt))
 		item.set_text(1, s.player_name if s.came_on == 0 else "%s (%d')" % [short_name(s.player_name), s.came_on])
+		for card in s.cards:   # the last one says it all
+			item.set_icon(1, MatchSprites.card(MatchOfficial.CARD_COLORS[card]))
+			item.set_icon_max_width(1, 14)
+		if s.injury_weeks > 0:
+			item.set_text(1, item.get_text(1) + ", hurt")
 		if s.goals + s.points > 0:
 			item.set_text(2, "%d-%02d" % [s.goals, s.points])
 		item.set_text(3, "%.1f" % s.rating)
@@ -116,6 +121,10 @@ func _describe(event: MatchEvent) -> String:
 		MatchEvent.Kind.GOAL: return "GOAL  %s" % event.player_name
 		MatchEvent.Kind.TWO_POINTS: return "2 points  %s" % event.player_name
 		MatchEvent.Kind.POINT: return "Point  %s" % event.player_name
+		MatchEvent.Kind.YELLOW_CARD: return "Yellow card  %s" % event.player_name
+		MatchEvent.Kind.BLACK_CARD: return "Black card  %s" % event.player_name
+		MatchEvent.Kind.RED_CARD: return "RED CARD  %s" % event.player_name
+		MatchEvent.Kind.INJURY: return "Hurt  %s" % event.player_name
 	return "On %s, off %s" % [short_name(event.player_name), short_name(event.other_name)]
 
 

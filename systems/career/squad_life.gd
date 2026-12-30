@@ -116,7 +116,7 @@ static func training_effects(club: ClubData, manager: ManagerData, intensity: in
 
 
 static func is_available(p: PlayerData) -> bool:
-	return p.injury_weeks == 0
+	return p.injury_weeks == 0 and p.ban == 0
 
 
 # ── The week ───────────────────────────────────────────────────────────────────
@@ -144,7 +144,9 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 		for i in club.squad.size():
 			var p := club.squad[i]
 			if county != null and p in county.squad:
-				continue   # their week was the county's
+				if played and not appearances.has(p.id):
+					_serve_ban(career, county, p)
+				continue   # the rest of their week was the county's
 			var stats: PlayerMatchStats = appearances.get(p.id)
 			var started := played and i < SquadRules.STARTERS if appearances.is_empty() \
 					else stats != null and stats.came_on == 0
@@ -160,6 +162,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			_tire_and_recover(club, manager, p, share, rng)
 			_mood(p, settles, lift, started, played, rating if share > 0.0 else 0.0, margin, standard, blow)
 			_health(career, club, manager, p, stats, share, rng)
+			_discipline(career, club, p, stats, played)
 	if not career.is_player_career():
 		Managers.each_in_turn(career, _hear_from_players.bind(career, counties_rng))
 
@@ -183,6 +186,7 @@ static func new_season(p: PlayerData) -> void:
 	p.injury_weeks = maxi(p.injury_weeks - OFF_SEASON_WEEKS, 0)
 	if p.injury_weeks == 0:
 		p.injury = ""
+	p.ban = 0
 	p.weeks_out = 0
 	p.promised_starts = 0
 	p.promise_weeks = 0
@@ -257,14 +261,14 @@ static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played:
 	var morale := lerpf(p.morale, settles, 0.06) + lift
 	if played:
 		morale += Nature.temper(p) * (_WIN_MORALE if margin > 0 else (_LOSS_MORALE * blow if margin < 0 else 0.0))
-	if started or p.injury_weeks > 0:
+	if started or not is_available(p):
 		p.weeks_out = 0
 	elif played:
 		p.weeks_out += 1
 		if p.weeks_out >= Nature.patience(p, _PATIENCE) and SquadRules.natural_rating(p) >= standard:
 			morale += _LEFT_OUT_MORALE
 	# A promise is about matches they could have started.
-	if p.promise_weeks > 0 and played and (started or p.injury_weeks == 0):
+	if p.promise_weeks > 0 and played and (started or is_available(p)):
 		p.promised_starts -= int(started)
 		p.promise_weeks -= 1
 		if p.promised_starts <= 0:
@@ -304,6 +308,26 @@ static func _is_out(career: Career, club: ClubData, p: PlayerData, injury: Strin
 	Inbox.team_news(career, club, "%s is injured" % p.display_name,
 			"%s has %s and will be out for %s." % [p.display_name, p.injury,
 			weeks_text(p.injury_weeks)])
+
+
+## A red card on its own costs the next match their team plays.
+static func _discipline(career: Career, club: ClubData, p: PlayerData, stats: PlayerMatchStats, played: bool) -> void:
+	if stats == null:
+		if played:
+			_serve_ban(career, club, p)
+	elif stats.has_straight_red():
+		p.ban = 1
+		Inbox.team_news(career, club, "%s is banned" % p.display_name,
+				"%s was sent off with a straight red card, and misses the next match." % p.display_name)
+
+
+static func _serve_ban(career: Career, club: ClubData, p: PlayerData) -> void:
+	if p.ban == 0:
+		return
+	p.ban -= 1
+	if p.ban == 0:
+		Inbox.team_news(career, club, "%s can play again" % p.display_name,
+				"%s has served the ban and can be picked." % p.display_name)
 
 
 static func _tired(p: PlayerData) -> float:

@@ -104,15 +104,18 @@ func run(home: ClubData, away: ClubData, seed: int = 0,
 
 ## Set up a match to be advanced with step(). Lets a caller spread a match over several
 ## frames; the result is identical to run() however the ticks are sliced. `reacting` says which teams
-## (home, away) change with the score near the end: the ones the computer runs (see LateGame).
+## (home, away) change with the score near the end: the ones the computer runs (see LateGame). Without
+## `has_absences` nobody is hurt or shown a card.
 func begin(home: ClubData, away: ClubData, seed: int = 0,
-		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, reacting: Array[bool] = [false, false]) -> void:
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, reacting: Array[bool] = [false, false], has_absences := true) -> void:
 	_ending = ending
 	_st = MatchState.create(home, away, seed)
 	_recorder = MatchRecorder.new()
 	for squad in _st.squads:
 		squad.reacts = reacting[squad.team]
 		squad.draw_luck(seed)
+		squad.can_be_hurt = has_absences
+		squad.can_be_booked = has_absences
 		squad.line_out(_recorder)
 		for p in _st.roster(squad.team):
 			p.stats = squad.stats[p.jersey - 1]

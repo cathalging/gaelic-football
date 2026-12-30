@@ -87,7 +87,7 @@ func _begin() -> void:
 	_seen_events = 0
 	_trail.clear()
 	_runner = MatchRunner.new()
-	_runner.begin(us, them, _seed)
+	_runner.begin(us, them, _seed, MatchEnding.Rule.DRAW, [false, false], false)
 	_runner.change_tactics(0, _tactics)
 
 
@@ -96,6 +96,8 @@ func _look_for_news() -> void:
 	while _seen_events < events.size():
 		var event := events[_seen_events]
 		_seen_events += 1
+		if not event.is_score():
+			continue
 		_news = "%s, %s" % ["Goal" if event.kind == MatchEvent.Kind.GOAL \
 				else "Two points" if event.kind == MatchEvent.Kind.TWO_POINTS else "Point",
 				"you" if event.team == 0 else "them"]
