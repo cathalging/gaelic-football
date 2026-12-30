@@ -247,7 +247,7 @@ contact, more often from behind.
   then a substitute comes on.
 
 The scoreboard shows who is off and how long is left. If it is the player you control, you get
-somebody else. Teams cover the gap themselves, and a manager can move it on the Line-up page
+somebody else; in a Player Career you watch until you are back. Teams cover the gap themselves, and a manager can move it on the Line-up page
 of the match menu (**Esc**) by switching two players.
 
 AI players have to fill a slower ring to tackle you, so turning your back shields the ball.

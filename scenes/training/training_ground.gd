@@ -228,7 +228,9 @@ func start_kickout() -> void:
 func start_penalty(is_ours: bool) -> void:
 	_shootout = Shootout.new()
 	_shootout.first = 0 if is_ours else 1
-	_shootout.takers = [[1], [1]]
+	for team in 2:
+		var players := _team_a if team == 0 else _team_b
+		_shootout.takers[team] = [players[1].jersey - 1 if players.size() > 1 else 0]
 	_play_state = Play.SHOOTOUT
 	_place_penalty()
 

@@ -3259,7 +3259,8 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 		_hud.show_event(event, 1.4)
 	else:
 		_hud.show_event("%s\n%s" % [event, _card_words], 2.4)
-		_commentary.carded(_card_stats)
+		if _card_stats != null:
+			_commentary.carded(_card_stats)
 	for t in _all_players():
 		var ai := t as AIPlayer
 		ai._drop_carry()
