@@ -289,6 +289,7 @@ func _play_as_guest() -> void:
 	var hud: HUD = scene.get_node("HUD")
 	_check("a goal is seen, with celebrations", await _until(func() -> bool:
 		return hud._goal_banner.is_open and scene._ceremony.get_child_count() == 30) and not own.visible)
+	_check("and what is said of it (%s)" % hud.commentary.shown(), hud.commentary.shown() != "")
 	_check("then the replay, close up", await _until(func() -> bool:
 		return hud._replay_bars.visible and scene._camera.zoom.x >= PlayView.REPLAY_WIDEST - 0.01)
 			and scene._ceremony.get_child_count() == 0 and own.visible and not hud._goal_banner.is_open)

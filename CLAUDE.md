@@ -1060,6 +1060,12 @@ tunables, with their home file:
   goal late in a close match is watched in a hush, a shot in near silence, and each side cheers or groans for its own.
   Say whose side something went for in a new `react_*()`, and add it to `MatchBroadcast.CUES`. `Crowd.stir()` gets some
   of them to their feet. All for show: nothing in a match may ask about it.
+- **Commentary.** `Commentary` (`systems/match/commentary.gd`) is told what happens by the match scene and picks the most interesting
+  thing that is true of it; `CommentaryLines` is all the words, as data, so add a row there. A line must be true whenever its moment comes
+  up, under 80 letters, and never say he or she. `CommentaryBar` shows one at a time and leaves out small ones when it is busy: about
+  four a minute is meant. It has random numbers of its own, `HUD.say()` is a cue for guests, and each computer has its own
+  setting (`GameSettings.commentary`). The training ground and the guided first match have none. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/commentary_test_cli.gd`; add `-- lines 11` to read what is said in a whole match.
 - **Visual reads.** The crossbar is drawn in a warm colour (`goal_art.gd`); the ball
   gains a ring when it's above crossbar height (`ball.gd`).
 
