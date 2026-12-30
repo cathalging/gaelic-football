@@ -154,8 +154,9 @@ five substitutions in the match menu. Scorers, ratings and team statistics follo
 towards each player's season. The tactics editor sets the formation, roles, instructions and who
 runs where at kickouts and frees, and keeps named tactics.
 
-*Not done:* cards that send a player off, injuries during a match, a manager's instructions for one
-opponent, and skipping to the end of a watched match. Matches simulated instantly (every one but
+Players can be hurt or sent off during a match, and a straight red card misses the next one.
+
+*Not done:* a manager's instructions for one opponent, and skipping to the end of a watched match. Matches simulated instantly (every one but
 the manager's) have no substitutions.
 
 ### 3. Squad life — mostly done
@@ -163,8 +164,9 @@ the manager's) have no substitutions.
 Training focus by player and team, form, morale, injuries, suspensions, an inbox that brings
 decisions, and a news feed.
 
-Built: energy, injuries, form, morale, training for the whole squad, promises of games, an inbox. Still
-to do: form from real player ratings (it follows results for now), training for one player, suspensions,
+Built: energy, injuries, form, morale, training for the whole squad, promises of games, bans for red
+cards, an inbox. Still
+to do: form from real player ratings (it follows results for now), training for one player,
 team talks, a news feed from around the world.
 
 *Needs:* step 2's player ratings (for form), an `InboxMessage` resource whose buttons

@@ -67,8 +67,7 @@ func _show_players(tree: Tree, report: MatchReport, team: int) -> void:
 		item.set_text(0, str(s.shirt))
 		item.set_text(1, s.player_name if s.came_on == 0 else "%s (%d')" % [short_name(s.player_name), s.came_on])
 		for card in s.cards:   # the last one says it all
-			item.set_icon(1, MatchSprites.card(MatchOfficial.CARD_COLORS[card]))
-			item.set_icon_max_width(1, 14)
+			item.set_icon(1, MatchSprites.card_icon(MatchOfficial.CARD_COLORS[card]))
 		if s.injury_weeks > 0:
 			item.set_text(1, item.get_text(1) + ", hurt")
 		if s.goals + s.points > 0:

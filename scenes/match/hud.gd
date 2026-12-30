@@ -567,6 +567,8 @@ func _setup_card() -> void:
 	_card_rect.pivot_offset  = Vector2(28.0, 40.0)
 	_card_rect.mouse_filter  = Control.MOUSE_FILTER_IGNORE
 	_card_rect.visible       = false
+	_card_rect.draw.connect(func() -> void:   # or a black one is lost on the grass
+		_card_rect.draw_rect(Rect2(Vector2.ZERO, _card_rect.size), Color.WHITE, false, 6.0))
 	$UIRoot.add_child(_card_rect)
 
 

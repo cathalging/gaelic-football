@@ -64,6 +64,7 @@ const _BAND_COLOURS := {"#": OUTLINE, "w": Color8(240, 240, 236), "r": Color8(19
 const _CARD_SIZE := Vector2i(7, 9)   # outline included
 
 static var _cards: Dictionary = {}   # Color → ImageTexture
+static var _card_icons: Dictionary = {}   # the same
 static var _cup: ImageTexture = null
 static var _instruments: Array[ImageTexture] = []
 static var _balls: Dictionary = {}   # size in px → ImageTexture
@@ -88,6 +89,16 @@ static func card(color: Color) -> ImageTexture:
 		img.fill_rect(Rect2i(Vector2i.ONE, _CARD_SIZE - Vector2i(2, 2)), color)
 		_cards[color] = ImageTexture.create_from_image(img)
 	return _cards[color]
+
+
+## A card for a list, with a light edge so that a black one shows on a dark panel.
+static func card_icon(color: Color) -> ImageTexture:
+	if not _card_icons.has(color):
+		var img := Image.create_empty(14, 18, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		img.fill_rect(Rect2i(2, 2, 10, 14), color)
+		_card_icons[color] = ImageTexture.create_from_image(img)
+	return _card_icons[color]
 
 
 ## The cup, for a captain to lift.
