@@ -56,6 +56,7 @@ func _ready() -> void:
 	_everyone = [_team_a.duplicate(), _team_b.duplicate()]
 	_crowd.empty_stands()
 	_crowd_audio.silence()
+	_hud.commentary.silence()
 	_official.visible = false
 	_hud.hide_match_info()
 	add_child(_ring)

@@ -31,7 +31,7 @@ theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="Center/Page"]
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
+theme_type_variation = &"SubtitleLabel"
 text = "SETTINGS"
 horizontal_alignment = 1
 
@@ -41,11 +41,6 @@ layout_mode = 2
 [node name="Rows" type="VBoxContainer" parent="Center/Page/Panel"]
 layout_mode = 2
 theme_override_constants/separation = 0
-
-[node name="MatchHeading" type="Label" parent="Center/Page/Panel/Rows"]
-layout_mode = 2
-theme_type_variation = &"HeadingLabel"
-text = "Match"
 
 [node name="Difficulty" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
 unique_name_in_owner = true
@@ -61,6 +56,11 @@ title = "Control reminders"
 unique_name_in_owner = true
 layout_mode = 2
 title = "Controller rumble"
+
+[node name="Commentary" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Commentary"
 
 [node name="CareerTips" parent="Center/Page/Panel/Rows" instance=ExtResource("3_row")]
 unique_name_in_owner = true
@@ -123,6 +123,7 @@ text = "Back"
 [connection signal="changed" from="Center/Page/Panel/Rows/Difficulty" to="." method="_on_difficulty_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/ControlBar" to="." method="_on_control_bar_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/Rumble" to="." method="_on_rumble_changed"]
+[connection signal="changed" from="Center/Page/Panel/Rows/Commentary" to="." method="_on_commentary_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/CareerTips" to="." method="_on_career_tips_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/Screen" to="." method="_on_screen_changed"]
 [connection signal="changed" from="Center/Page/Panel/Rows/WindowSize" to="." method="_on_window_size_changed"]
