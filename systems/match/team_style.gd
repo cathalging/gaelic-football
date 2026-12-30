@@ -20,7 +20,7 @@ const STYLES: Array[Dictionary] = [
 		"does": "keep the ball and work it up by hand until there is a gap",
 		"advice": "Be patient too. Cover the short passes and wait for your chance.",
 		"choices": {4: 0, 8: 0},
-		"habits": {"hold_ball": 2.5},
+		"habits": {"hold_ball": 5.0, "hold_within": 1100.0},   # any nearer their own goal and losing it there costs too much
 		"times": {"press_trigger_distance": 1.3},
 	},
 	{

@@ -76,9 +76,11 @@ class_name TacticsData
 ## How often they work one-twos and send a team-mate on a run for a long ball (see LinkPlay).
 ## 1 is the usual, 0 never.
 @export_range(0.0, 2.0, 0.05) var link_play: float = 1.0
-## Seconds of each possession spent keeping the ball before attacking. Only LateGame sets this and the
-## next two, for a team that is ahead or behind near the end.
+## Seconds of each possession spent keeping the ball before attacking. Only LateGame and
+## TeamStyle set this and the next three, for teams the computer runs.
 @export var hold_ball: float = 0.0
+## … and only this near the goal they attack, in px. The whole pitch unless TeamStyle says otherwise.
+@export var hold_within: float = 10000.0
 ## How much readier than usual they are to go for two points.
 @export var two_appetite: float = 1.0
 ## 0 is the usual; at 1 they pass up every simple point to go for goal.
