@@ -2892,7 +2892,7 @@ func _tick_penalty_duel(taker: AIPlayer) -> void:
 
 func _judge_penalty(is_goal: bool, miss: String) -> void:
 	var team := _shootout.next_team()
-	var taker := (_team_a if team == 0 else _team_b)[_shootout.next_taker()] as AIPlayer
+	var taker := _everyone[team][_shootout.next_taker()] as AIPlayer
 	_commentary.shootout_kick(taker.stats, _penalty_keeper().stats, is_goal, miss == "Saved!")
 	_shootout.record(is_goal)
 	_penalty_judged = true
