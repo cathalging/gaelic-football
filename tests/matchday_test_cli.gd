@@ -114,7 +114,7 @@ func _check_report() -> void:
 		_check("scorers add up to the score", report.total(team, &"goals") == score["goals"]
 				and report.total(team, &"points") == score["points"])
 	var scores := report.events.filter(func(e: MatchEvent) -> bool:
-		return e.kind != MatchEvent.Kind.SUBSTITUTION)
+		return e.is_score())
 	_check("a timeline of every score", scores.size() == report.scores(0) + report.scores(1))
 	_check("players passed the ball", report.total(0, &"passes_completed") > 3
 			and report.total(0, &"passes_completed") <= report.total(0, &"passes"))

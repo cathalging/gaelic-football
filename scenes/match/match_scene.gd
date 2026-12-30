@@ -78,6 +78,9 @@ var _pending_kickout_team := 1
 # Who scored and what every player did, for the report at the end. It only listens.
 var _recorder := MatchRecorder.new()
 
+# What is said about it, on the HUD. It only listens too.
+var _commentary: Commentary = null
+
 # ── Fouls ─────────────────────────────────────────────────────────────────────────
 # A foul is either whistled or played on (FoulAdvantage decides). When it is whistled, play
 # stops for a moment (Play.WHISTLE) so the foul and the referee's signal can be seen while
@@ -91,6 +94,9 @@ const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
 const STAND_BACK_SPEED := 135.0  # how fast the other team is moved back from the spot
 const FOUL_SPILL_SPEED := 130.0  # speed the ball runs loose at when the carrier is knocked over
 var _foul := FoulAdvantage.new()
+var _card := Referee.Card.NONE   # given for the last foul and not shown yet, with who got it
+var _card_words := ""
+var _card_stats: PlayerMatchStats = null
 
 # The contest for the ball in the air, or null.
 var _high_ball: HighBall = null
@@ -173,8 +179,10 @@ const SEAT_COLORS: Array[Color] = [
 	Color(0.55, 0.95, 0.35),   # P4 — lime
 ]
 
+# Those on the pitch, each keeper first. Somebody sent off or in the sin bin is only in _everyone.
 var _team_a: Array = []   # Array[AIPlayer]
 var _team_b: Array = []   # Array[AIPlayer]
+var _everyone: Array[Array] = [[], []]   # all fifteen of each team by place, home then away
 
 # One PlayerInput per human seat (built from GameManager.match_config), each
 # driving the AIPlayer it controls. Empty = an all-AI exhibition. Seat 0 is the
@@ -268,6 +276,8 @@ func _ready() -> void:
 			MatchSquad.of(_away_club, 1, _resolve_squad(_away_club, 1))]
 	MatchSquad.even_out(_squads[0], _squads[1])
 	for squad in _squads:
+		squad.draw_luck(_match_seed)
+		squad.can_be_hurt = _has_injuries()
 		squad.reacts = cfg.is_run_by_computer(squad.team)
 	if _managed_team != -1 and _watched:
 		_squads[_managed_team].has_assistant = false
@@ -291,7 +301,11 @@ func _ready() -> void:
 	_team_colors = [kits.home_label, kits.away_label]
 	%BreakBoard.set_match([_home_club.club_name, _away_club.club_name] as Array[String], _team_colors, cfg.occasion)
 	_hud.set_team_colors(kits.home_label, kits.away_label)
+	_hud.commentary.level = GameManager.settings.commentary
+	_commentary = Commentary.new(_home_club.club_name, _away_club.club_name, cfg.occasion, _match_seed)
+	_commentary.said.connect(_hud.say)
 
+	_everyone = [_team_a.duplicate(), _team_b.duplicate()]
 	for ai in _team_a:
 		(ai as AIPlayer).enemies = _team_b
 	for ai in _team_b:
@@ -314,7 +328,7 @@ func _ready() -> void:
 	# reproduces exactly; seed 0 (Quick Play) leaves the original constant unchanged.
 	_rng.seed = 0x6AA11 ^ _match_seed
 
-	_pitch.wear_under(_all_players(), cfg.occasion.weather if cfg.occasion != null else MatchOccasion.Weather.CLOUDY)
+	_pitch.wear_under(_all_thirty(), cfg.occasion.weather if cfg.occasion != null else MatchOccasion.Weather.CLOUDY)
 	_audio.follow(_ball)
 	_crowd_audio.follow(_ball)
 	if cfg.occasion != null:
@@ -323,12 +337,12 @@ func _ready() -> void:
 		if not _is_final:   # the board of the parade says it all
 			_hud.show_occasion(cfg.occasion)
 
-	_impacts.set_up(_all_players(), _audio, _pitch, cfg.occasion)
+	_impacts.set_up(_all_thirty(), _audio, _pitch, cfg.occasion)
 	_impacts.felt.connect(_on_impact_felt)
 
 	_usual_zoom = _camera.zoom.x
 	%WatchBar.visible = false
-	_ceremony.set_up(_all_players(), _crowd, _camera, _hud, %BreakBoard)
+	_ceremony.set_up(_all_thirty(), _crowd, _camera, _hud, %BreakBoard)
 	for team in 2:
 		var captain := DressingRoom.captain_place(_club_of(team)) if _club_of(team) != null else -1
 		if captain != -1:
@@ -348,7 +362,7 @@ func _ready() -> void:
 	_official.card_shown.connect(_hud.show_card)
 	add_child(_official)
 	_official.take_position()
-	_goal_replay = GoalReplay.new(_ball, _all_players(), _official)
+	_goal_replay = GoalReplay.new(_ball, _all_thirty(), _official)
 	_goals.ball = _ball
 
 	add_child(_kick_preview)
@@ -747,8 +761,10 @@ func _tick_clock(delta: float) -> void:
 	var before := _recorder.minute
 	_recorder.set_clock(_half, _match_time)
 	if _recorder.minute != before:
+		_see_injuries()
 		_tire()
 		_stir_crowd()
+		_show_absences()
 	_recorder.hold(_ball.carrier.team if _ball.carrier != null else -1, delta)
 	_update_clock_display()
 	if _is_time_up() and not _is_shot_in_air():
@@ -837,12 +853,14 @@ func _placeholder_position(i: int) -> String:
 ## Give everyone their place in the team and their man from the two teams' tactics. Where both
 ## teams have the same number in a line, each has a man. A spare player holds a zone.
 func _take_up_tactics() -> void:
-	var briefs := Formation.briefs(_tactics_a, _tactics_b)
-	for t in _all_players():
-		var ai := t as AIPlayer
+	var briefs := Formation.briefs(_tactics_a, _tactics_b, [_squads[0].empty_places(), _squads[1].empty_places()])
+	for ai: AIPlayer in _all_thirty():
 		ai.brief = briefs[ai.team][ai.jersey - 1]
 		ai.home_position = ai.brief.home
-		ai.mark_target = ai.enemies[ai.brief.opponent - 1] as AIPlayer if ai.brief.marks else null
+		ai.opponent = _everyone[1 - ai.team][ai.brief.opponent - 1]
+		if ai.opponent.is_off:
+			ai.opponent = null
+		ai.mark_target = ai.opponent if ai.brief.marks else null
 
 
 # ── The managers ────────────────────────────────────────────────────────────────
@@ -877,7 +895,7 @@ func _use_tactics(team: int) -> void:
 		_tactics_a = now
 	else:
 		_tactics_b = now
-	for t in _all_players():
+	for t in _all_thirty():
 		(t as AIPlayer).tactics = _tactics_a if (t as AIPlayer).team == 0 else _tactics_b
 	_take_up_tactics()
 
@@ -887,28 +905,123 @@ func _make_changes() -> void:
 	var lead := _lead()
 	var all_news: PackedStringArray = []
 	for squad in _squads:
-		var roster: Array = _team_a if squad.team == 0 else _team_b
+		var roster := _everyone[squad.team]
 		var seen := _recorder.report.events.size()
-		for place in squad.make_changes(_recorder):
+		var changed := squad.make_changes(_recorder)
+		for move in squad.moves:
+			_trade_spots(roster[move.x], roster[move.y])
+		for place in changed:
 			var p := squad.players[place]
 			(roster[place] as AIPlayer).become(p, squad.stats[place], squad.shirt_of(p))
 			(roster[place] as AIPlayer).ability = squad.ability_in_play(place, _recorder.minute)
-		var news: PackedStringArray = []
+		var news: PackedStringArray = squad.news
 		if squad.read_score(lead if squad.team == 0 else -lead, _recorder.minute):
 			_use_tactics(squad.team)
 			if squad.stance != LateGame.Stance.USUAL:
 				news.append(LateGame.words(squad.stance))
-		for event in _recorder.report.events.slice(seen):
+		for event: MatchEvent in _recorder.report.events.slice(seen):
+			if event.kind != MatchEvent.Kind.SUBSTITUTION:
+				continue
 			news.append("%s on for %s" % [event.player_name.get_slice(" ", 1),
 					event.other_name.get_slice(" ", 1)])
 		if not news.is_empty():
 			all_news.append("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)])
+	for squad in _squads:
+		for p in squad.returned:
+			_commentary.came_back(squad.stats[squad.players.find(p)])
 	if not all_news.is_empty():
 		_hud.show_event("\n".join(all_news), 3.5)
+	_see_absences()
 	_know_styles()
 	if _live != null:
 		_live.tell_line_up()
 	_seat_own_players()
+
+
+## Two players have swapped places in their team. Each place is a node, so for the players to stay where they are
+## the nodes have to swap, and so do the people who have them.
+func _trade_spots(a: AIPlayer, b: AIPlayer) -> void:
+	if a.is_set_piece_taker or b.is_set_piece_taker:
+		return   # the free has been set up: as before, they change on the spot
+	var spot := a.global_position
+	var way := a.facing
+	a.global_position = b.global_position
+	a.facing = b.facing
+	b.global_position = spot
+	b.facing = way
+	for slot: PlayerInput in _slots:
+		if slot.player_id == 0 and slot.controlled in [a, b]:
+			var other := b if slot.controlled == a else a
+			_release(slot)
+			if other.input == null:
+				_assign(slot, other)
+			break
+
+
+## Take in who is off the pitch, in the sin bin or for good, and who is hurt.
+func _see_absences() -> void:
+	var is_different := false
+	for squad in _squads:
+		for ai: AIPlayer in _everyone[squad.team]:
+			ai.is_hurt = ai.data in squad.hurt
+			var is_off := squad.away.has(ai.data)
+			var for_good := is_off and squad.away[ai.data] == MatchSquad.NEVER
+			if is_off == ai.is_off and for_good == ai.is_off_for_good:
+				continue
+			is_different = true
+			if is_off:
+				ai.leave_pitch(for_good)
+			else:
+				ai.come_back()
+	_show_absences()
+	if not is_different:
+		return
+	_end_high_ball()   # it goes by places in the list of everybody
+	for team in 2:   # in place, because players and the minimap hold on to these arrays
+		(_team_a if team == 0 else _team_b).assign(_everyone[team].filter(
+				func(p: AIPlayer) -> bool: return not p.is_off))
+	_official.players = _all_players()
+	_take_up_tactics()
+	_free_seats()
+
+
+## People don't keep a player who has gone off.
+func _free_seats() -> void:
+	for slot: PlayerInput in _slots:
+		var ai := slot.controlled as AIPlayer
+		if slot.player_id == 0 and (ai == null or ai.is_off):
+			_release(slot)
+			_assign(slot, _nearest_free_teammate(slot, _ball.global_position))
+
+
+## Who is off, on the scoreboard.
+func _show_absences() -> void:
+	var out: Array = []
+	for squad in _squads:
+		for p: PlayerData in squad.away:
+			var left := squad.away[p] - _recorder.minute
+			out.append([squad.team, squad.shirt_of(p), -1 if squad.away[p] == MatchSquad.NEVER else maxi(left, 0)])
+	_hud.show_absences(out)
+
+
+## Whether players can get hurt here.
+func _has_injuries() -> bool:
+	return true
+
+
+## Somebody may have pulled up. They go on as best they can until the ball is dead, so that play never stops for it.
+func _see_injuries() -> void:
+	for squad in _squads:
+		var p := squad.injury_at(_recorder.minute, _recorder)
+		if p == null:
+			continue
+		var stats := squad.stats[squad.players.find(p)]
+		_hud.show_event("%s is hurt%s" % [stats.player_name.get_slice(" ", 1) if p.id != 0 else stats.player_name,
+				"" if squad.subs_left > 0 and not squad.bench.is_empty() else "\nNobody is left to come on"], 2.0)
+		_commentary.hurt(stats)
+		_see_absences()
+		if _live != null:
+			_live.tell_line_up()
 
 
 ## Work out what everyone is known for in this match. Call it whenever somebody new comes on.
@@ -969,6 +1082,7 @@ func _make_seat(seat: MatchPlayerSlot, place: int) -> PlayerInput:
 	for p in _club_of(pi.team).squad:
 		if pi.player_id != 0 and p.id == pi.player_id:
 			pi.label = p.display_name.get_slice(" ", 1)
+			_squads[pi.team].keep.append(p)
 	return pi
 
 
@@ -1655,11 +1769,16 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 
 ## Roll for whether a failed tackle is a foul.
 func _is_foul(defender: AIPlayer, victim: AIPlayer) -> bool:
-	var from_front := defender.is_legal_tackle_angle(victim)
+	var is_behind := not defender.is_legal_tackle_angle(victim)
 	# A person goes into tackles their own way, whatever the team is told.
-	var bite := 1.0 if defender.is_human_controlled else defender._tactics().tackle_bite
-	return _rng.randf() < (Referee.AI_FOUL_FRONT if from_front else Referee.AI_FOUL_BEHIND) \
-			* Referee.foul_rate(bite)
+	return _rng.randf() < (Discipline.foul_chance(is_behind, false, 1.0) if defender.is_human_controlled \
+			else Discipline.foul_chance(is_behind, _is_through(victim), defender._tactics().tackle_bite))
+
+
+## True if only the keeper is between somebody with the ball and the goal.
+func _is_through(carrier: AIPlayer) -> bool:
+	return Discipline.is_through(carrier.global_position, carrier._goal_centre, carrier.enemies.filter(
+			func(e: AIPlayer) -> bool: return not e.is_keeper).map(func(e: AIPlayer) -> Vector2: return e.global_position))
 
 
 # ── High balls ────────────────────────────────────────────────────────────────
@@ -1874,6 +1993,14 @@ func _on_ball_struck(by: Node2D, kind: StringName, _direction: Vector2) -> void:
 	_flight_judged = false
 
 
+## What the last shot was struck from, for the commentary.
+func _shot_from() -> Commentary.From:
+	if not _ball.from_set_piece:
+		return Commentary.From.PLAY
+	return Commentary.From.PENALTY if _sp_label == PENALTY \
+			else Commentary.From.FORTY_FIVE if _sp_label == "45" else Commentary.From.FREE
+
+
 ## True if a kick over the bar by `kicker`, from where they stand, is worth two.
 func _is_two_from(kicker: AIPlayer) -> bool:
 	return not _ball.is_45 and _ball.kickout_team == -1 and Referee.is_outside_arc(kicker.global_position, kicker._goal_centre)
@@ -2073,6 +2200,7 @@ func _check_shot_block(delta: float) -> void:
 			blocker = ai
 	if blocker == null:
 		return
+	var was_shot := _ball.shooter != null
 	_ball.charge_down(blocker.team, BlockRules.spill(_ball.velocity, _rng))
 	_end_high_ball()
 	_flight_judged = true
@@ -2083,6 +2211,8 @@ func _check_shot_block(delta: float) -> void:
 		_kicker.apply_stun(BlockRules.KICKER_STUN)
 	blocker.stats.interceptions += 1
 	_audio.play(&"block")
+	if was_shot:
+		_commentary.blocked(blocker.stats)
 	_crowd_sees_ball_won(blocker)
 	_camera.add_shake(FOUL_SHAKE)
 	_hud.show_event("Blocked!", 1.0)
@@ -2131,6 +2261,7 @@ func _check_keeper_save() -> void:
 	_impacts.strike(MatchImpacts.Kind.SAVE, keeper, null, 1.0, _ball)
 	if _play_state != Play.SHOOTOUT:   # _judge_penalty has it
 		_crowd_audio.react_save(keeper.team, keeper.is_diving())
+		_commentary.saved(keeper.stats, keeper.is_diving(), _shot_from())
 		_crowd.stir(keeper.team, 0.5 if keeper.is_diving() else 0.3)
 	_camera.add_shake(FOUL_SHAKE)
 	_ball.is_goal_attempt = false
@@ -2229,6 +2360,8 @@ func _crowd_sees_score(team: int, is_goal: bool) -> void:
 	var after := _lead() if team == 0 else -_lead()
 	_crowd_audio.react_score(team, is_goal, worth == 2,
 			CrowdMood.is_turning_point(after - worth, after, _crowd_audio.stakes))
+	_commentary.scored(team, (_ball.shooter as AIPlayer).stats, worth, _shot_from(),
+			_recorder.report.events[-1].other_name)
 	_tell_crowd_stakes()
 
 
@@ -2239,6 +2372,7 @@ func _crowd_sees_ball_won(player: AIPlayer) -> void:
 	var depth := -player.global_position.x * player._attack_dir.x
 	if _crowd_audio.react_won_ball(player.team, depth):
 		_crowd.stir(player.team, 0.25)
+		_commentary.won_ball(player.stats, depth >= CrowdMood.DANGER)
 
 
 func _tell_crowd_stakes() -> void:
@@ -2248,6 +2382,7 @@ func _tell_crowd_stakes() -> void:
 ## A new minute has begun.
 func _stir_crowd() -> void:
 	_tell_crowd_stakes()
+	_commentary.minute_began(_recorder.minute)
 	var team := CrowdMood.urged(_recorder.minute, _lead(), _crowd_audio.stakes, _crowd_audio.passion)
 	if team != -1:
 		_crowd_audio.clap_on(team)
@@ -2291,7 +2426,7 @@ func _check_goal_skip(delta: float) -> void:
 func _celebrate() -> void:
 	_is_celebrating = true
 	_settle_timer = CELEBRATION_TIME
-	_ceremony.show_goal(_all_players().find(_ball.shooter))
+	_ceremony.show_goal(_all_thirty().find(_ball.shooter))
 
 
 func _stop_celebrating() -> void:
@@ -2386,6 +2521,7 @@ func _check_out_of_bounds() -> void:
 			# straight to the restart.
 			_hud.show_event("Wide!", 1.0)
 			_crowd_audio.react_wide(bp.y, attacking)
+			_commentary.wide((_ball.shooter as AIPlayer).stats, CrowdAudio.is_near_miss(bp.y), _shot_from())
 			_begin_settle(defending)
 		else:
 			# A loose ball run out over the end line off an attacker → kickout now.
@@ -2446,6 +2582,7 @@ func _throw_in() -> void:
 		ai.ordered_to = ai.global_position
 	_audio.play(&"whistle_short")
 	_crowd_audio.react_start()
+	_commentary.started(_half)
 
 
 func _end_throw_in() -> void:
@@ -2601,6 +2738,8 @@ func _tick_break(delta: float) -> void:
 func _show_ending(winner: int, has_cup: bool) -> void:
 	var note := "" if _penalties.is_empty() else "%s win %d-%d on penalties" % [
 			_club_of(winner).club_name, _penalties.max(), _penalties.min()]
+	if note == "" and _hud.commentary.level != GameSettings.Talk.OFF:
+		note = _commentary.verdict(winner)
 	_ceremony.show_ending("%s are the champions" % _club_of(winner).club_name if has_cup else "Full time",
 			_scores(), note, winner, has_cup)
 	if winner != -1:
@@ -2650,8 +2789,9 @@ var _penalty_duel: PenaltyDuel = null   # when a person is in goal and the taker
 
 func _start_shootout() -> void:
 	var teams: Array[Array] = [_squads[0].players, _squads[1].players]
-	_shootout = Shootout.between(teams, _rng)
+	_shootout = Shootout.between(teams, _rng, [_squads[0].empty_places(), _squads[1].empty_places()])
 	_crowd_audio.set_stakes(1.0)
+	_commentary.shootout_started()
 	_halftime_pause = false
 	_play_state = Play.SHOOTOUT
 	_hud.set_clock("PENALTIES")
@@ -2663,7 +2803,7 @@ func _penalty_keeper() -> AIPlayer:
 
 
 func _place_penalty() -> void:
-	var taker := (_team_a if _shootout.next_team() == 0 else _team_b)[_shootout.next_taker()] as AIPlayer
+	var taker := _everyone[_shootout.next_team()][_shootout.next_taker()] as AIPlayer
 	var keeper := _penalty_keeper()
 	for t in _all_players():
 		var ai := t as AIPlayer
@@ -2719,7 +2859,7 @@ func _tick_shootout(delta: float) -> void:
 		if _penalty_time >= PENALTY_AFTER:
 			_next_penalty()
 		return
-	var taker := (_team_a if _shootout.next_team() == 0 else _team_b)[_shootout.next_taker()] as AIPlayer
+	var taker := _everyone[_shootout.next_team()][_shootout.next_taker()] as AIPlayer
 	if taker.is_carrying:
 		if _penalty_time >= PENALTY_READY:
 			taker.set_piece_locked = false
@@ -2762,6 +2902,8 @@ func _tick_penalty_duel(taker: AIPlayer) -> void:
 
 func _judge_penalty(is_goal: bool, miss: String) -> void:
 	var team := _shootout.next_team()
+	var taker := _everyone[team][_shootout.next_taker()] as AIPlayer
+	_commentary.shootout_kick(taker.stats, _penalty_keeper().stats, is_goal, miss == "Saved!")
 	_shootout.record(is_goal)
 	_penalty_judged = true
 	_penalty_time   = 0.0
@@ -3029,6 +3171,7 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 	var spot := victim.global_position
 	var from_behind := not defender.is_legal_tackle_angle(victim)
 	var penalty := Referee.in_large_square(spot, signf(_attack_goal_x(victim.team)))
+	_book(defender, from_behind, penalty or _is_through(victim))
 	_crowd_audio.react_foul(victim.team)
 	_audio.play(&"tackle", 0.9)
 	if not penalty and not from_behind and _rng.randf() < Referee.stay_up_chance(defender.data, victim.data):
@@ -3039,10 +3182,37 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 		defender.knock_down(victim, FOUL_SPILL_SPEED)   # heard when they land
 		_camera.add_shake(FOUL_SHAKE)
 	if penalty:
-		_blow_whistle(PENALTY, PENALTY, victim.team, _penalty_spot(victim.team), Referee.Card.RED)
+		_commentary.penalty_given(victim.team)
+		_blow_whistle(PENALTY, PENALTY, victim.team, _penalty_spot(victim.team), _card)
 		return
 	_hud.show_event("Foul!", 0.9)
-	_foul.open(victim.team, spot, Referee.Card.YELLOW if from_behind else Referee.Card.NONE)
+	_foul.open(victim.team, spot, _card)
+
+
+## Decide on a card for `by`. It is shown with the free, or once there has been an advantage, and a player who
+## has to go does so when the ball is next dead.
+func _book(by: AIPlayer, from_behind: bool, stopped_chance: bool) -> void:
+	var squad := _squads[by.team]
+	var given := Discipline.card_for(from_behind, stopped_chance, squad.roll())
+	_card = squad.book(by.jersey - 1, given, _recorder)
+	_card_stats = by.stats
+	if _card == Referee.Card.NONE:
+		return
+	var who := by.stats.player_name.get_slice(" ", 1) if by.data.id != 0 else by.stats.player_name
+	_card_words = "%s: %s" % [Discipline.card_name(_card).capitalize(), who]
+	match _card:
+		Referee.Card.BLACK: _card_words += "\nTen minutes in the sin bin"
+		Referee.Card.RED: _card_words += "\nSent off" if given == Referee.Card.RED else "\nA second card: sent off"
+
+
+## Show the card for a foul that was played on from.
+func _show_late_card() -> void:
+	if _card == Referee.Card.NONE:
+		return
+	_official.signal_card(_card)
+	_hud.show_event(_card_words, 2.2)
+	_commentary.carded(_card_stats)
+	_card = Referee.Card.NONE
 
 
 # ── Advantage and the whistle ─────────────────────────────────────────────────--
@@ -3061,6 +3231,7 @@ func _rule(ruling: FoulAdvantage.Ruling) -> void:
 		FoulAdvantage.Ruling.OVER:
 			_official.end_signal()
 			_hud.clear_status()
+			_show_late_card()
 		FoulAdvantage.Ruling.FREE:
 			_blow_whistle("Free kick!", FREE_KICK, _foul.team, _foul.spot, _foul.card)
 		FoulAdvantage.Ruling.CALL_BACK:
@@ -3073,12 +3244,16 @@ func _close_foul() -> void:
 		_foul.close()
 		_official.end_signal()
 		_hud.clear_status()
+		_show_late_card()
 
 
 ## Stop play for a foul. The referee signals and the taker walks to `spot`; then
 ## _tick_whistle hands over to the set piece called `label`.
 func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card: Referee.Card) -> void:
 	_foul.close()
+	if card == Referee.Card.NONE:
+		card = _card   # for a foul before this one
+	_card = Referee.Card.NONE
 	_cancel_tackles()
 	_kickout_pending = false
 	_play_state    = Play.WHISTLE
@@ -3090,7 +3265,12 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 	_official.signal_free(team, card)
 	_hud.clear_status()
 	_hud.hide_power()
-	_hud.show_event(event, 1.4)
+	if card == Referee.Card.NONE:
+		_hud.show_event(event, 1.4)
+	else:
+		_hud.show_event("%s\n%s" % [event, _card_words], 2.4)
+		if _card_stats != null:
+			_commentary.carded(_card_stats)
 	for t in _all_players():
 		var ai := t as AIPlayer
 		ai._drop_carry()
@@ -3185,8 +3365,7 @@ func _award_kickout(team: int) -> void:
 		_on_half_over()
 		return
 	# The conceding/defending keeper restarts from the 20 m line (see KickoutRules).
-	var roster: Array = _team_a if team == 0 else _team_b
-	var keeper := roster[0] as AIPlayer
+	var keeper := _everyone[team][0] as AIPlayer
 	_award_set_piece("Kickout", KickoutRules.spot(team), keeper, true)
 	_ball.kickout_team = team
 	# Arm the mark: the first clean catch beyond the 45 wins a free. Set after the
@@ -3221,8 +3400,11 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 	if _play_state != Play.WHISTLE:   # already blown for a foul
 		_audio.play(&"whistle_short")
 	_recorder.ball_dead()
-	_make_changes()
 	_cancel_tackles()
+	var was := taker.data
+	_make_changes()
+	if taker.is_off or taker.data != was and not reset_home:
+		taker = _nearest_player(taker.team, spot)
 	# Any whistle ends a running advantage and clears a pending mark.
 	_close_foul()
 	_camera.ball     = _ball
@@ -3364,10 +3546,9 @@ func _begin_restart_runs(is_kickout: bool) -> void:
 	_phase_possession_age  = maxf(_tactics_a.counter_window, _tactics_b.counter_window)
 	var positions: Array[Vector2] = []
 	var busy: Array[int] = []
-	for t in (_team_a if team == 0 else _team_b):
-		var ai := t as AIPlayer
+	for ai: AIPlayer in _everyone[team]:
 		positions.append(ai.global_position)
-		if ai == _sp_taker or ai.is_down() or ai.is_human_controlled:
+		if ai == _sp_taker or ai.is_down() or ai.is_human_controlled or ai.is_off:
 			busy.append(ai.jersey)
 	_set_restart_runs(RestartRuns.begin(is_kickout, tactics, team, _sp_taker.global_position,
 			positions, busy))
@@ -3541,8 +3722,14 @@ func _nearest_player(team: int, spot: Vector2) -> AIPlayer:
 	return best
 
 
+## Everybody on the pitch.
 func _all_players() -> Array:
 	return _team_a + _team_b
+
+
+## The same with those who have gone off, each in the same place all match.
+func _all_thirty() -> Array:
+	return _everyone[0] + _everyone[1]
 
 
 # ── Live HUD indicators (possession) ─────────────────────────────────--
@@ -3657,7 +3844,7 @@ func snapshot() -> MatchSnapshot:
 	out.is_high_ball  = _high_ball != null
 	out.official_position = _official.global_position
 	out.official_pose     = _official.pack()
-	var players := _all_players()
+	var players := _all_thirty()
 	for i in players.size():
 		var ai := players[i] as AIPlayer
 		if ai.is_carrying:

@@ -89,7 +89,7 @@ func _label(place: int) -> String:
 		return "%d %s\n%s %d  %d%%" % [place + 1, surname, p.position,
 				SquadRules.rating(p, _roles[place]), p.condition]
 	return "%s %s %d  %s" % [surname, p.position, SquadRules.natural_rating(p),
-			"out" if p.injury_weeks > 0 else "%d%%" % p.condition]
+			"out" if not SquadLife.is_available(p) else "%d%%" % p.condition]
 
 
 ## What swapping the picked player with this one would do to the team.
@@ -106,7 +106,7 @@ func _color(place: int) -> Color:
 		return Color.TRANSPARENT if text in ["", "+0"] else GOOD if text.begins_with("+") else BAD
 	if p == own_player:
 		return GOOD
-	if p.injury_weeks > 0 or p.condition < TIRED:
+	if not SquadLife.is_available(p) or p.condition < TIRED:
 		return BAD
 	return MISPLACED if place < SquadRules.STARTERS and p.position != _roles[place] else Color.TRANSPARENT
 
@@ -117,8 +117,8 @@ func _show_details(place: int) -> void:
 	var lines: Array[String] = ["%s, %s   Energy %d%%, form %s, morale %s" % [p.display_name,
 			PlayerWords.ROLE_NAMES[p.position].to_lower(), p.condition, PlayerWords.form(p).to_lower(),
 			PlayerWords.morale(p).to_lower()]]
-	if p.injury_weeks > 0:
-		lines[0] += "   Out for %s with %s" % [SquadLife.weeks_text(p.injury_weeks), p.injury]
+	if not SquadLife.is_available(p):
+		lines[0] += "   " + PlayerWords.out_text(p)
 	lines.append(PlayerWords.in_role(p, role))
 	%Details.text = "\n".join(lines)
 

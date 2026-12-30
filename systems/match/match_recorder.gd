@@ -56,6 +56,29 @@ func substituted(off: PlayerMatchStats, shirt: int, data: PlayerData, role: Stri
 	return on
 
 
+## A foul was given against `by`.
+func carded(by: PlayerMatchStats, card: Referee.Card) -> void:
+	by.cards.append(card)
+	_happened(by, {Referee.Card.YELLOW: MatchEvent.Kind.YELLOW_CARD, Referee.Card.BLACK: MatchEvent.Kind.BLACK_CARD,
+			Referee.Card.RED: MatchEvent.Kind.RED_CARD}[card])
+
+
+func hurt(who: PlayerMatchStats, injury: String, weeks: int) -> void:
+	who.injury = injury
+	who.injury_weeks = weeks
+	_happened(who, MatchEvent.Kind.INJURY)
+
+
+func _happened(to: PlayerMatchStats, kind: MatchEvent.Kind) -> void:
+	var event := MatchEvent.new()
+	event.minute = minute
+	event.team = to.team
+	event.kind = kind
+	event.player_id = to.player_id
+	event.player_name = to.player_name
+	report.events.append(event)
+
+
 ## Set the clock: the period (see MatchEnding), and the game-seconds played in it.
 func set_clock(period: int, seconds: float) -> void:
 	minute = MatchEnding.minutes_before(period) \

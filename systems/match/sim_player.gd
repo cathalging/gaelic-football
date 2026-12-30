@@ -45,6 +45,7 @@ var kick_time := 0.0
 
 var stun_timer := 0.0
 var fumble_time := 0.0       # >0 after losing a contest for a high ball: can't gather it
+var is_hurt := false         # mirrors AIPlayer.is_hurt
 var goes_up := false         # mirrors AIPlayer.goes_up
 var block_time := 0.0        # mirrors AIPlayer.block_time
 var down_time := 0.0         # >0 while a keeper is on the ground after a dive

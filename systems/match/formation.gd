@@ -90,6 +90,8 @@ const _HOLD_HELP := {Line.HALF_FORWARD: 200.0, Line.FULL_FORWARD: 60.0}
 
 ## What being one line out costs when working out who lines out against whom, in px.
 const _LINE_COST := 200.0
+## How far past halfway the free man goes in attack when the other team is a player short, in px.
+const FREE_MAN_AT := 260.0
 
 
 ## The fifteen places of a team, as if it attacks to the right.
@@ -220,11 +222,28 @@ static func _count(places: Array[Vector2]) -> Array[int]:
 
 
 ## The briefs of both teams, as [home, away], each in the order of the line-up. Home attacks to
-## the right.
-static func briefs(home: TacticsData, away: TacticsData) -> Array[Array]:
+## the right. `off` has the places of those off the pitch for a card in each team.
+static func briefs(home: TacticsData, away: TacticsData, off: Array[Array] = [[], []]) -> Array[Array]:
 	var out: Array[Array] = [_team_briefs(home, 1.0), _team_briefs(away, -1.0)]
 	_pair_up(out[0], out[1])
+	for team in 2:
+		for gone: int in off[1 - team]:
+			for b: PlayerBrief in out[team]:
+				if b.opponent == gone + 1:
+					_set_free(b, out[team], off[team])
 	return out
+
+
+## Whoever lined out against somebody who has gone off has nobody to mark. A back or a midfielder comes up to be
+## the extra man in attack, which is what being a player short costs.
+static func _set_free(b: PlayerBrief, team: Array, off: Array) -> void:
+	b.marks = false
+	if b.line == Line.GOAL or b.line >= Line.HALF_FORWARD or team.find(b) in off:
+		return
+	b.duty = Duty.ATTACK
+	b.attack_line = Line.HALF_FORWARD
+	b.attack_home.x = -FREE_MAN_AT * signf((team[0] as PlayerBrief).home.x)
+	_order_runs(team)
 
 
 static func _team_briefs(tactics: TacticsData, attack_x: float) -> Array[PlayerBrief]:
@@ -258,7 +277,7 @@ static func _team_briefs(tactics: TacticsData, attack_x: float) -> Array[PlayerB
 
 ## Forwards take turns to run, alternating between the two lines and from side to side, so that
 ## runs come one after another from different places and never as a pack.
-static func _order_runs(team: Array[PlayerBrief]) -> void:
+static func _order_runs(team: Array) -> void:
 	var inside_line := team.filter(func(b: PlayerBrief) -> bool: return b.is_inside_forward())
 	var half_line := team.filter(func(b: PlayerBrief) -> bool:
 		return b.is_forward() and not b.is_inside_forward())

@@ -144,7 +144,7 @@ static func dangerman(club: ClubData) -> PlayerData:
 static func missing(club: ClubData) -> String:
 	var rating := SquadRules.team_rating(club)
 	var names := club.squad.filter(func(p: PlayerData) -> bool:
-		return p.injury_weeks > 0 and SquadRules.natural_rating(p) >= rating).map(
+		return not SquadLife.is_available(p) and SquadRules.natural_rating(p) >= rating).map(
 				func(p: PlayerData) -> String: return p.display_name)
 	return "" if names.is_empty() else " They are missing %s." % Managers.names_text(names.slice(0, 3))
 
@@ -258,7 +258,7 @@ static func _subject(career: Career, when: String, rng: RandomNumberGenerator) -
 		return null
 	var starters := club.squad.slice(0, SquadRules.STARTERS)
 	var fits: Array[PlayerData] = club.squad.filter(func(p: PlayerData) -> bool:
-		if p.injury_weeks > 0:
+		if not SquadLife.is_available(p):
 			return false
 		match when:
 			"county_young", "pro_young", "young": return p.age <= 21

@@ -238,6 +238,18 @@ Past 100° you can only knock the ball loose.
 Better tacklers get a longer white flash. Fouls are rare, and come from mistimed tackles in
 contact, more often from behind.
 
+### Cards and injuries
+- **Yellow** for a foul from behind. A second card of any colour is a red.
+- **Black** for pulling down somebody who was clean through on goal: ten minutes in the sin bin.
+- **Red** and the team plays on a player short, with nobody allowed on for them. In a career, a
+  straight red misses the next match too.
+- A **red cross** over a player means they are hurt. They limp on until the ball is next dead, and
+  then a substitute comes on.
+
+The scoreboard shows who is off and how long is left. If it is the player you control, you get
+somebody else; in a Player Career you watch until you are back. Teams cover the gap themselves, and a manager can move it on the Line-up page
+of the match menu (**Esc**) by switching two players.
+
 AI players have to fill a slower ring to tackle you, so turning your back shields the ball.
 When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
 them. **Dash** in that half second and you break the tackle. Passing or shooting in time works too.

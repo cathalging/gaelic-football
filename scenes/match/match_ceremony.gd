@@ -68,6 +68,7 @@ var _rng := RandomNumberGenerator.new()   # its own, so that the match's is left
 var captains: Array[int] = [USUAL_CAPTAIN, USUAL_CAPTAIN]
 var _hidden: Array = []
 var _actors: Array[Array] = [[], []]      # PitchActors, home and away
+var _actor_of: Dictionary[AIPlayer, PitchActor] = {}
 var _winner := -1
 var _cheer_in := 0.0
 var _cup_in := INF
@@ -136,11 +137,11 @@ func show_ending(title: String, scores: Array, note: String, winner: int, has_cu
 ## heads go down on the other side.
 func show_goal(scorer: int) -> void:
 	cued.emit(&"show_goal", [scorer])
-	if scorer < 0 or scorer >= _players.size():
+	if scorer < 0 or scorer >= _players.size() or (_players[scorer] as AIPlayer).is_off:
 		return
 	_take_places()
 	var hero := _players[scorer] as AIPlayer
-	var actor: PitchActor = _actors[hero.team][hero.jersey - 1]
+	var actor := _actor_of[hero]
 	# Towards the camera if there is room, and away from the goal.
 	var way := Vector2(-0.6 * signf(hero.global_position.x), 1.0 if hero.global_position.y < 220.0 else -0.25)
 	var spot := actor.position + way.normalized() * GOAL_RUN
@@ -212,7 +213,8 @@ func _parade() -> void:
 			_march(player, row, (file - (BAND_FILES - 1) * 0.5) * BAND_GAP, &"march")
 	for team in 2:
 		var line: Array = _actors[team].slice(0, _players.size() / 2)
-		line.push_front(line.pop_at(captains[team]))
+		line.erase(_captain(team))
+		line.push_front(_captain(team))
 		for i in line.size():
 			_march(line[i], BAND_ROWS + 1 + i, (team - 0.5) * TEAM_GAP, &"walk")
 
@@ -276,6 +278,7 @@ func _clear() -> void:
 		for actor: PitchActor in _actors[team]:
 			actor.queue_free()
 		_actors[team] = []
+	_actor_of.clear()
 	for p: Node2D in _hidden:
 		p.visible = true
 	_hidden = []
@@ -289,7 +292,7 @@ func _process(delta: float) -> void:
 	var before := _cup_in
 	_cup_in -= delta
 	if _cup_in <= 0.0 and before > 0.0:
-		var captain: PitchActor = _actors[_winner][captains[_winner]]
+		var captain := _captain(_winner)
 		captain.held = MatchSprites.cup()
 		captain.perform(&"lift", captain.position + Vector2(0.0, 100.0))
 		_confetti.emitting = true
@@ -299,11 +302,23 @@ func _take_places() -> void:
 	_clear()
 	for t in _players:
 		var p := t as AIPlayer
+		if p.is_off_for_good:
+			continue
 		var actor := PitchActor.new(p.look, p.kit, p.shirt, p.global_position, p.facing, _rng.randf())
 		add_child(actor)
 		_actors[p.team].append(actor)
+		_actor_of[p] = actor
 		p.visible = false
 		_hidden.append(p)
+
+
+## Who stands in for the captain of a team, or for somebody else if they were sent off.
+func _captain(team: int) -> PitchActor:
+	var place := captains[team]
+	var half := _players.size() / 2
+	while not _actor_of.has(_players[team * half + place]):
+		place = (place + 1) % half
+	return _actor_of[_players[team * half + place]]
 
 
 ## The captain in front and the rest in two rows behind, all facing the camera.
@@ -314,12 +329,12 @@ func _gather(team: Array, middle: Vector2) -> void:
 		var across := (i / 2 - (team.size() - 2) / 4.0) * 27.0 + row * 13.0
 		places.append(middle + Vector2(across, -26.0 - 22.0 * row + absf(across) * 0.16))
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-	var others := team.filter(func(a: PitchActor) -> bool: return a != team[captains[_winner]])
+	var others := team.filter(func(a: PitchActor) -> bool: return a != _captain(_winner))
 	others.sort_custom(func(a: PitchActor, b: PitchActor) -> bool: return a.position.x < b.position.x)
 	for i in others.size():
 		(others[i] as PitchActor).go_to(places[i], DASH, &"celebrate", places[i] + Vector2(0.0, 100.0),
 				_rng.randf_range(0.0, 0.4))
-	(team[captains[_winner]] as PitchActor).go_to(middle, DASH, &"celebrate", middle + Vector2(0.0, 100.0), 0.1)
+	_captain(_winner).go_to(middle, DASH, &"celebrate", middle + Vector2(0.0, 100.0), 0.1)
 
 
 func _kit_of(team: int) -> KitData:

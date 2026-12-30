@@ -145,6 +145,10 @@ func _be_host() -> void:
 	_check("a parade is seen at both ends", await _until(func() -> bool: return _has_note("parade")))
 	scene._break_left = 0.6
 	await _until(func() -> bool: return not scene._halftime_pause)
+	scene._squads[0].book(12, Referee.Card.RED, scene._recorder)
+	scene._award_free(1, Vector2.ZERO)
+	_check("a player sent off is gone at both ends", scene._team_a.size() == 14
+			and await _until(func() -> bool: return _has_note("sent-off")))
 	_leave_note("leave", "")
 	_check("when they leave, the computer takes over", await _until(func() -> bool: return scene._slots.size() == 1))
 	await _frames(30)
@@ -181,6 +185,12 @@ func _be_guest() -> void:
 	settings.friend_address = typed[0]
 	settings.manager_name = typed[1]
 	settings.save()
+
+
+## A guest's match with somebody from the home team sent off.
+func _is_short(scene: Node) -> bool:
+	var gone: AIPlayer = scene._everyone[0][12]
+	return scene.get_node("HUD")._absent.size() == 1 and absf(gone.global_position.y) > 1000.0
 
 
 func _join(code: String) -> void:
@@ -289,6 +299,7 @@ func _play_as_guest() -> void:
 	var hud: HUD = scene.get_node("HUD")
 	_check("a goal is seen, with celebrations", await _until(func() -> bool:
 		return hud._goal_banner.is_open and scene._ceremony.get_child_count() == 30) and not own.visible)
+	_check("and what is said of it (%s)" % hud.commentary.shown(), hud.commentary.shown() != "")
 	_check("then the replay, close up", await _until(func() -> bool:
 		return hud._replay_bars.visible and scene._camera.zoom.x >= PlayView.REPLAY_WIDEST - 0.01)
 			and scene._ceremony.get_child_count() == 0 and own.visible and not hud._goal_banner.is_open)
@@ -312,6 +323,9 @@ func _play_as_guest() -> void:
 	await _until(func() -> bool: return current_scene.get_node("%BreakBoard").visible \
 			and current_scene._ceremony.get_child_count() > 40)
 	_leave_note("parade", "")
+	_check("they see a player go off, and the scoreboard say so", await _until(func() -> bool:
+		return _is_short(current_scene)))
+	_leave_note("sent-off", "")
 	await _until(func() -> bool: return _has_note("leave"))
 	_check("and play goes on after it", await _until(func() -> bool:
 		return current_scene._ceremony.get_child_count() == 0 and current_scene._slots[1].controlled.visible))
@@ -325,6 +339,7 @@ func _play_as_guest() -> void:
 	await _until(func() -> bool: return current_scene != null and current_scene.name == "GuestMatch")
 	_check("the match is there again, with the score", await _until(func() -> bool:
 		return current_scene._newest_step > 30 and current_scene.get_node("HUD")._home_label.text == "2-03"))
+	_check("and still a player short", await _until(func() -> bool: return _is_short(current_scene)))
 	own = current_scene._slots[1].controlled
 	still = own.global_position
 	_key(KEY_S, true)

@@ -6,6 +6,9 @@ extends RefCounted
 ## The manager's orders are ManagerDecisions. New tactics count at once; substitutions and
 ## switches wait for the next time the ball is dead. Nothing here changes the club itself, so its
 ## line-up and tactics are the same again after the match.
+##
+## Somebody sent off, or in the sin bin, keeps a place in `players`, which nobody fills: `away` says who. So
+## a team is always fifteen places, and only the match has to leave them out.
 
 ## Two player ids: who goes off, and who comes on.
 const SUBSTITUTE := "substitute"
@@ -42,7 +45,7 @@ const ASSISTANT_EXTRA_FROM: Array[int] = [60, 66, 71]
 
 var team := 0
 var tactics: TacticsData = null
-## By place in the line-up.
+## By place in the line-up. Ask is_on() whether there is anybody there.
 var players: Array[PlayerData] = []
 var stats: Array[PlayerMatchStats] = []
 ## Who can still come on. Someone who went off can't come back.
@@ -65,6 +68,30 @@ var saved_tactics: Array[TacticsData] = []
 var half_time := Vector2i.ZERO
 ## What the manager said then, or -1.
 var talk := -1
+
+
+## Who is off the pitch for a card, and the minute they may come back, or NEVER.
+var away: Dictionary[PlayerData, int] = {}
+## Who is hurt and still on, until the ball is dead or because there is nobody left to come on.
+var hurt: Array[PlayerData] = []
+## Places that changed hands the last time the ball was dead, for the match to have the players stay where they are.
+var moves: Array[Vector2i] = []
+## What there is to tell people about it: who came back, and who moved to cover.
+var news: Array[String] = []
+var returned: Array[PlayerData] = []
+## Players the computer never moves to cover for somebody: people's own.
+var keep: Array[PlayerData] = []
+## Off, nobody in this team gets hurt.
+var can_be_hurt := true
+## Off, nobody in it is shown a card.
+var can_be_booked := true
+
+const NEVER := 999
+var _cards: Dictionary[PlayerData, bool] = {}   # who has had one
+var _going: Dictionary[PlayerData, int] = {}    # shown a card, to go when the ball is dead: as `away`
+var _cover: Dictionary[PlayerData, PlayerData] = {}   # who took the place of somebody who is away
+var _fates: Dictionary[PlayerData, int] = {}    # the minute at which somebody gets hurt, if they are on
+var _luck := RandomNumberGenerator.new()        # its own, so that cards and injuries change nothing else
 
 var _can_talk := false
 var _lift := 0                          # what the talk did, in percent
@@ -93,9 +120,22 @@ static func of(club: ClubData, for_team: int, starters: Array) -> MatchSquad:
 	out._efforts = [Vector2(0.0, effort(out.tactics))]
 	out.saved_tactics = club.saved_tactics
 	out._tires = club.id > 0
-	out.bench = bench_of(club)
+	out.bench = bench_of(club) if club.squad.any(func(p: PlayerData) -> bool: return p != null and p.id != 0) \
+			else _made_up_bench()
 	for i in out.bench.size():
 		out._shirts[out.bench[i]] = SquadRules.STARTERS + i + 1
+	return out
+
+
+## A made-up side has only fifteen, and needs somebody to bring on if one is hurt.
+static func _made_up_bench() -> Array[PlayerData]:
+	var out: Array[PlayerData] = []
+	for role: String in ["GK", "DEF", "DEF", "MID", "FWD", "FWD"]:
+		var p := PlayerData.new()
+		p.position = role
+		p.display_name = "No. %d" % (SquadRules.STARTERS + out.size() + 1)
+		p.foot = PlayerFactory.foot_of(out.size() + 1)
+		out.append(p)
 	return out
 
 
@@ -122,6 +162,7 @@ func line_out(recorder: MatchRecorder) -> void:
 	var roles := Formation.roles_of(tactics)
 	for i in players.size():
 		stats.append(recorder.add_player(team, roles[i], _shirts[players[i]], players[i]))
+		stats[i].is_injury_known = can_be_hurt
 
 
 ## Extra time has substitutions of its own.
@@ -145,7 +186,7 @@ func _rating() -> int:
 	var roles := Formation.roles_of(tactics)
 	var sum := 0.0
 	for i in players.size():
-		sum += SquadRules.rating(players[i], roles[i])
+		sum += SquadRules.rating(players[i], roles[i]) if is_on(i) else 0
 	return roundi(sum / players.size())
 
 
@@ -181,7 +222,7 @@ func _take(d: ManagerDecision) -> bool:
 			return true
 		SUBSTITUTE:
 			if d.numbers.size() != 2 or subs_left <= _waiting_subs() \
-					or _place_of(d.numbers[0]) == -1 or _on_bench(d.numbers[1]) == null \
+					or _place_of(d.numbers[0]) == -1 or not is_on(_place_of(d.numbers[0])) or _on_bench(d.numbers[1]) == null \
 					or _is_waiting(d.numbers[0]) or _is_waiting(d.numbers[1]):
 				return false
 			waiting.append(d)
@@ -189,6 +230,7 @@ func _take(d: ManagerDecision) -> bool:
 		SWITCH_PLACES:
 			if d.numbers.size() != 2 or d.numbers[0] == d.numbers[1] \
 					or _place_of(d.numbers[0]) == -1 or _place_of(d.numbers[1]) == -1 \
+					or _would_empty_goal(_place_of(d.numbers[0]), _place_of(d.numbers[1])) \
 					or _is_waiting(d.numbers[0]) or _is_waiting(d.numbers[1]):
 				return false
 			waiting.append(d)
@@ -236,22 +278,225 @@ func tactics_now(from: TacticsData = tactics) -> TacticsData:
 
 
 ## The ball is dead: make the changes that are waiting. Returns the places that have somebody
-## new, for the match to dress and place them.
+## new, for the match to dress and place them. `away`, `moves` and `news` say what else is different.
 func make_changes(recorder: MatchRecorder) -> Array[int]:
+	var changed: Array[int] = []
+	moves.clear()
+	news.clear()
+	returned.clear()
+	_come_back(recorder.minute, changed)
+	_send_off(recorder, changed)
+	_replace_hurt(recorder, changed)
 	if has_assistant:
 		_ask_assistant(recorder.minute)
-	var changed: Array[int] = []
 	for d in waiting:
 		var a := _place_of(d.numbers[0])
 		if d.kind == SUBSTITUTE:
-			_bring_on(a, _on_bench(d.numbers[1]), recorder)
+			var on := _on_bench(d.numbers[1])
+			if a == -1 or not is_on(a) or on == null or subs_left <= 0:
+				continue   # a card or an injury came first
+			_bring_on(a, on, recorder)
 			changed.append(a)
 		else:
 			var b := _place_of(d.numbers[1])
-			_switch(a, b)
-			changed.append_array([a, b])
+			if a == -1 or b == -1 or _would_empty_goal(a, b):
+				continue
+			for gone: PlayerData in _cover.keys():   # the manager has their own idea of who covers
+				if players[a] in [gone, _cover[gone]] or players[b] in [gone, _cover[gone]]:
+					_cover.erase(gone)
+			_trade(a, b, changed)
 	waiting.clear()
 	return changed
+
+
+# ── Cards and injuries ────────────────────────────────────────────────────────
+
+## Decide everything about cards and injuries that is left to chance. Call before the match, with its seed.
+func draw_luck(match_seed: int) -> void:
+	_luck.seed = hash([match_seed, team, "cards and injuries"])
+	for p: PlayerData in _shirts:
+		var chance := SquadLife.match_injury_chance(p)
+		var is_unlucky := _luck.randf() < chance
+		var at := _luck.randi_range(2, int(FULL_MATCH) - 2)
+		if is_unlucky:
+			_fates[p] = at
+
+
+## From 0 to 1, for Discipline.
+func roll() -> float:
+	return _luck.randf()
+
+
+func is_on(place: int) -> bool:
+	return not away.has(players[place])
+
+
+func count_on() -> int:
+	return players.filter(func(p: PlayerData) -> bool: return not away.has(p)).size()
+
+
+## The places nobody is in.
+func empty_places() -> Array[int]:
+	var out: Array[int] = []
+	out.assign(range(players.size()).filter(func(i: int) -> bool: return not is_on(i)))
+	return out
+
+
+## True for somebody who has been shown a card and goes when the ball is dead.
+func is_going(p: PlayerData) -> bool:
+	return _going.has(p)
+
+
+## Show `card` to the player at `place`. Returns the card it comes to: a second one is always red. A
+## player who has to go does so in make_changes().
+func book(place: int, card: Referee.Card, recorder: MatchRecorder) -> Referee.Card:
+	var p := players[place]
+	if not can_be_booked or card == Referee.Card.NONE or _going.has(p) or away.has(p):
+		return Referee.Card.NONE
+	var shown := Discipline.with_earlier(card, _cards.has(p))
+	_cards[p] = true
+	if shown != card:   # so that the report shows it wasn't red on its own
+		stats[place].cards.append(card)
+	recorder.carded(stats[place], shown)
+	if shown == Referee.Card.BLACK:
+		_going[p] = Discipline.BIN_MINUTES
+	elif shown == Referee.Card.RED:
+		_going[p] = NEVER
+	return shown
+
+
+## Whoever has just got hurt, or null. Ask once a minute, while the ball is in play.
+func injury_at(minute: int, recorder: MatchRecorder) -> PlayerData:
+	if not can_be_hurt or _fates.is_empty():
+		return null
+	for place in players.size():
+		var p := players[place]
+		if _fates.get(p, NEVER) <= minute and is_on(place) and not _going.has(p):
+			_fates.erase(p)
+			if stats[place].came_on > minute - 2:
+				continue   # only just on
+			hurt.append(p)
+			var injury := SquadLife.pick_injury(_luck)
+			recorder.hurt(stats[place], injury[0], _luck.randi_range(injury[1], injury[2]))
+			return p
+	return null
+
+
+## Those whose time in the sin bin is up take their place again.
+func _come_back(minute: int, changed: Array[int]) -> void:
+	for p: PlayerData in away.keys():
+		if minute < away[p]:
+			continue
+		away.erase(p)
+		var cover: PlayerData = _cover.get(p)
+		_cover.erase(p)
+		var place := players.find(p)
+		var cover_at := players.find(cover)
+		if cover_at != -1 and is_on(cover_at):
+			_trade(place, cover_at, changed)
+		else:
+			changed.append(place)
+		news.append("%s is back on" % _name(p))
+		returned.append(p)
+
+
+## Those shown a black or a red card go off, and the team covers for them.
+func _send_off(recorder: MatchRecorder, changed: Array[int]) -> void:
+	for p: PlayerData in _going.keys():
+		var back := _going[p]
+		away[p] = NEVER if back == NEVER else recorder.minute + back
+		hurt.erase(p)
+		var place := players.find(p)
+		if back == NEVER:
+			stats[place].went_off = recorder.minute
+		changed.append(place)
+		_cover_for(place, recorder, changed)
+	_going.clear()
+
+
+## The team is one short at `place`. A forward drops back if the gap is behind them, and somebody always goes in goal.
+func _cover_for(place: int, recorder: MatchRecorder, changed: Array[int]) -> void:
+	var roles := Formation.roles_of(tactics)
+	if roles[place] == "FWD":
+		return
+	var gone := players[place]
+	var reserve := _best_on_bench("GK") if place == 0 and away[gone] == NEVER and subs_left > 0 else null
+	var best := -1
+	var least := INF
+	for i in range(1, players.size()):
+		var p := players[i]
+		if roles[i] != "FWD" or not is_on(i) or _going.has(p) or p in keep:
+			continue
+		var loses := float(SquadRules.rating(p, roles[i]))
+		if reserve == null:
+			loses -= SquadRules.rating(p, roles[place])
+		if loses < least:
+			least = loses
+			best = i
+	if best == -1:
+		return
+	if reserve != null:
+		_bring_on(best, reserve, recorder)
+	var who := players[best]
+	_trade(place, best, changed)
+	_cover[gone] = who
+	if reserve == null:
+		news.append("%s %s" % [_name(who), "goes in goal" if place == 0 else "drops back"])
+
+
+func _replace_hurt(recorder: MatchRecorder, changed: Array[int]) -> void:
+	var roles := Formation.roles_of(tactics)
+	for p: PlayerData in hurt.duplicate():
+		var place := players.find(p)
+		if place == -1:
+			hurt.erase(p)
+			continue
+		var on: PlayerData = null
+		for d in waiting.duplicate():   # what the manager has in mind for them comes first
+			if p.id != 0 and p.id in d.numbers:
+				if d.kind == SUBSTITUTE and on == null:
+					on = _on_bench(d.numbers[1])
+					waiting.erase(d)
+		if on == null:
+			on = _best_on_bench(roles[place])
+		if on == null or subs_left <= 0:
+			continue   # they play on as best they can
+		for d in waiting.duplicate():
+			if p.id != 0 and p.id in d.numbers or on.id != 0 and on.id in d.numbers:
+				waiting.erase(d)
+		hurt.erase(p)
+		_bring_on(place, on, recorder)
+		changed.append(place)
+
+
+## The best substitute for a role, or null if there is nobody who should play there.
+func _best_on_bench(role: String) -> PlayerData:
+	var best: PlayerData = null
+	var best_worth := -INF
+	for p in bench:
+		if (p.position == "GK") != (role == "GK"):
+			continue
+		var worth := SquadRules.rating_today(p, role) + (1000.0 if p.position == role else 0.0)
+		if worth > best_worth:
+			best_worth = worth
+			best = p
+	return best
+
+
+## Goal can't be left empty.
+func _would_empty_goal(a: int, b: int) -> bool:
+	return a == 0 and not is_on(b) or b == 0 and not is_on(a)
+
+
+## Two places change hands, and the players in them stay where they are on the pitch.
+func _trade(a: int, b: int, changed: Array[int]) -> void:
+	_switch(a, b)
+	moves.append(Vector2i(a, b))
+	changed.append_array([a, b])
+
+
+func _name(p: PlayerData) -> String:
+	return p.display_name.get_slice(" ", 1) if p.id != 0 and " " in p.display_name else "No. %d" % shirt_of(p)
 
 
 ## How the team is now, for its manager's screen at another computer.
@@ -265,6 +510,8 @@ func to_data() -> Dictionary:
 		"waiting": waiting.map(func(d: ManagerDecision) -> Dictionary:
 			return {"kind": d.kind, "numbers": d.numbers}),
 		"tactics": CareerStore.pack(tactics),
+		"away": away.keys().map(func(p: PlayerData) -> Array: return [p.id, away[p]]),
+		"hurt": hurt.map(func(p: PlayerData) -> int: return p.id),
 	}
 
 
@@ -280,6 +527,13 @@ func take_data(data: Dictionary) -> void:
 		stats[i].rating = _number_in(data.get("ratings"), i)
 		_since[i] = _number_in(data.get("since"), i)
 	subs_left = int(_number_in([data.get("subs_left")], 0))
+	hurt = _players_in(data.get("hurt"))
+	away.clear()
+	if data.get("away") is Array:
+		for entry: Variant in data["away"]:
+			var p := player_by_id(int(_number_in(entry, 0)))
+			if p != null:
+				away[p] = int(_number_in(entry, 1))
 	has_assistant = data.get("assistant") == true
 	half_time = Vector2i(int(_number_in(data.get("half_time"), 0)), int(_number_in(data.get("half_time"), 1)))
 	_can_talk = data.get("can_talk") == true
@@ -320,14 +574,22 @@ func player_by_id(id: int) -> PlayerData:
 	return null
 
 
+func player_in_shirt(number: int) -> PlayerData:
+	return _shirts.find_key(number)
+
+
 func _bring_on(place: int, p: PlayerData, recorder: MatchRecorder) -> void:
 	bench.erase(p)
+	for gone: PlayerData in _cover:
+		if _cover[gone] == players[place]:
+			_cover[gone] = p
 	subs_left -= 1
 	_subs_made += 1
 	players[place] = p
 	_since[place] = recorder.minute
 	stats[place] = recorder.substituted(stats[place], _shirts[p], p,
 			Formation.roles_of(tactics)[place])
+	stats[place].is_injury_known = can_be_hurt
 
 
 func _switch(a: int, b: int) -> void:
@@ -370,15 +632,16 @@ func energy(place: int, minute: int) -> int:
 func team_energy(minute: int) -> int:
 	var total := 0
 	for place in players.size():
-		total += energy(place, minute)
-	return roundi(float(total) / players.size())
+		total += energy(place, minute) if is_on(place) else 0
+	return roundi(float(total) / maxi(count_on(), 1))
 
 
 ## What their attributes are multiplied by now. 1 is their usual self.
 func ability(place: int, minute: int) -> float:
+	var limp := Discipline.HURT_ABILITY if players[place] in hurt else 1.0
 	if not _tires:
-		return 1.0
-	return SquadLife.match_factor(players[place]) - _spent(place, minute) * TIRING + _lift * 0.01
+		return limp
+	return (SquadLife.match_factor(players[place]) - _spent(place, minute) * TIRING + _lift * 0.01) * limp
 
 
 ## The same with the teams brought closer: what counts in play. Judge a team's own choices by ability().
@@ -419,8 +682,10 @@ func change_worth(id: int, other_id: int, minute: int) -> int:
 		var comes_from := _place_of(swap.y)
 		var fresh := ability(comes_from, minute) if comes_from != -1 \
 				else SquadLife.match_factor(player_by_id(swap.y)) + _lift * 0.01 if _tires else 1.0
-		change += SquadRules.rating(player_by_id(swap.y), roles[place]) * fresh \
-				- SquadRules.rating(players[place], roles[place]) * ability(place, minute)
+		if not away.has(player_by_id(swap.y)):
+			change += SquadRules.rating(player_by_id(swap.y), roles[place]) * fresh
+		if is_on(place):
+			change -= SquadRules.rating(players[place], roles[place]) * ability(place, minute)
 	return roundi(change)
 
 
@@ -428,6 +693,8 @@ func change_worth(id: int, other_id: int, minute: int) -> int:
 
 ## Once the match is far enough on, bring on whoever improves the team most by now.
 func _ask_assistant(minute: int) -> void:
+	if not _tires:
+		return   # nobody in a made-up side needs a rest
 	var is_extra := _made_by_full_time != -1
 	var due := _made_by_full_time if is_extra else 0
 	for from in (ASSISTANT_EXTRA_FROM if is_extra else ASSISTANT_SUBS_FROM):
@@ -445,7 +712,7 @@ func _best_change(minute: int) -> ManagerDecision:
 	var best_gain := 0.0
 	var best: Array[int] = []
 	for i in range(1, players.size()):
-		if _is_waiting(players[i].id):
+		if _is_waiting(players[i].id) or not is_on(i):
 			continue
 		var now := SquadRules.rating(players[i], roles[i]) * ability(i, minute)
 		for p in bench:

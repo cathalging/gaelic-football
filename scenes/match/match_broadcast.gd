@@ -13,8 +13,8 @@ extends Node
 
 ## Node in the match scene → what a cue can ask of it.
 const CUES: Dictionary[String, Array] = {
-	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card",
-			&"show_goal", &"hide_goal"],
+	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card", &"show_absences",
+			&"show_goal", &"hide_goal", &"say"],
 	"MatchAudio": [&"play"],
 	"Impacts": [&"hit"],
 	"CrowdAudio": [&"react_score", &"react_save", &"react_wide", &"react_foul", &"react_break",
@@ -147,10 +147,14 @@ func tell_line_up() -> void:
 
 
 func _line_up() -> Dictionary:
-	var teams: Array[Array] = []
+	var teams: Array[Array] = []   # by shirt, as nobody has an id outside a career
+	var away: Array[Array] = []
+	var hurt: Array[Array] = []
 	for squad: MatchSquad in _scene._squads:
-		teams.append(squad.players.map(func(p: PlayerData) -> int: return p.id))
-	return {"is": "line_up", "step": _step + 1, "teams": teams}
+		teams.append(squad.players.map(squad.shirt_of))
+		away.append(squad.away.keys().map(func(p: PlayerData) -> Array: return [squad.shirt_of(p), squad.away[p]]))
+		hurt.append(squad.hurt.map(squad.shirt_of))
+	return {"is": "line_up", "step": _step + 1, "teams": teams, "away": away, "hurt": hurt}
 
 
 ## The team whose manager is at a computer, or -1.

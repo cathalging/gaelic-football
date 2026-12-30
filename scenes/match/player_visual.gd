@@ -211,6 +211,8 @@ func _draw() -> void:
 		_draw_stun_stars()
 	if _p.tackle_windup > 0.0:
 		_draw_warning()
+	elif _p.is_hurt:
+		_draw_hurt()
 	if _p.run_is_shown():
 		_draw_run()
 	if _p.calling > 0.0:
@@ -312,6 +314,15 @@ func _draw_warning() -> void:
 		var edge := 2.0 if pass_color == MatchSprites.OUTLINE else 0.0
 		draw_rect(Rect2(-2.5, SEL_Y - 24.0, 5.0, 13.0).grow(edge), pass_color)
 		draw_rect(Rect2(-2.5, SEL_Y - 8.0, 5.0, 5.0).grow(edge), pass_color)
+
+
+## A white badge with a red cross above somebody who is hurt.
+func _draw_hurt() -> void:
+	var at := Vector2(0.0, SEL_Y - (26.0 if _p.is_selected or _p.is_carrying else 12.0))
+	draw_rect(Rect2(at - Vector2(8.0, 8.0), Vector2(16.0, 16.0)).grow(2.0), MatchSprites.OUTLINE)
+	draw_rect(Rect2(at - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), Color.WHITE)
+	draw_rect(Rect2(at - Vector2(2.0, 6.0), Vector2(4.0, 12.0)), C_GLOW_WARN)
+	draw_rect(Rect2(at - Vector2(6.0, 2.0), Vector2(12.0, 4.0)), C_GLOW_WARN)
 
 
 ## A white frame around the arrow of a person's own player, while a call would bring the ball.

@@ -44,7 +44,6 @@ var _progress := TrainingProgress.load_saved()
 var _is_trying := false    # an attempt is on, so what happens counts
 var _beat := 0.0           # >0 until the next attempt starts
 var _opens_menu := false   # after the beat, because the drill is done
-var _everyone: Array[Array] = [[], []]   # both teams in jersey order, on the pitch or not
 var _ring := PlaceGuide.new()
 var _ring_at := Vector2.INF
 
@@ -53,9 +52,11 @@ func _ready() -> void:
 	super()
 	rng.randomize()
 	_clock_frozen = true
-	_everyone = [_team_a.duplicate(), _team_b.duplicate()]
+	for squad in _squads:
+		squad.can_be_booked = false
 	_crowd.empty_stands()
 	_crowd_audio.silence()
+	_hud.commentary.silence()
 	_official.visible = false
 	_hud.hide_match_info()
 	add_child(_ring)
@@ -105,6 +106,11 @@ func _input(event: InputEvent) -> void:
 	_follow_device(event)
 
 
+## Nobody gets hurt in training.
+func _has_injuries() -> bool:
+	return false
+
+
 ## Whichever device was used last has the controls, so nobody has to choose one.
 func _follow_device(event: InputEvent) -> void:
 	var is_pad := event is InputEventJoypadButton \
@@ -144,7 +150,8 @@ func field(ours: Array[int], theirs: Array[int]) -> void:
 		var ai := p as AIPlayer
 		ai.teammates = _team_a if ai.team == 0 else _team_b
 		var man: AIPlayer = _everyone[1 - ai.team][ai.brief.opponent - 1]
-		ai.mark_target = man if ai.brief.marks and man in ai.enemies else null
+		ai.opponent = man if man in ai.enemies else null
+		ai.mark_target = ai.opponent if ai.brief.marks else null
 	_official.players = _all_players()
 	_give_trainee(home(ours[0]))
 
@@ -221,7 +228,9 @@ func start_kickout() -> void:
 func start_penalty(is_ours: bool) -> void:
 	_shootout = Shootout.new()
 	_shootout.first = 0 if is_ours else 1
-	_shootout.takers = [[1], [1]]
+	for team in 2:
+		var players := _team_a if team == 0 else _team_b
+		_shootout.takers[team] = [players[1].jersey - 1 if players.size() > 1 else 0]
 	_play_state = Play.SHOOTOUT
 	_place_penalty()
 

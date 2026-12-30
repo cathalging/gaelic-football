@@ -190,6 +190,14 @@ var team: int = 1
 var ball: Ball   = null
 var teammates: Array = []  # all players on this team (including self)
 var enemies:   Array = []  # all players on the opposing team
+var opponent: AIPlayer = null   # who they line out against, or null while that player is off
+## Off the pitch for a card: at the line for the sin bin, or gone for good.
+var is_off := false
+var is_off_for_good := false
+## They have got hurt, and limp until somebody can come on for them.
+var is_hurt := false
+const SIN_BIN := PitchGeometry.HALF_WIDTH + 24.0   # px from the middle of the pitch to where they stand
+const OUT_OF_SIGHT := 3000.0                       # … and to where those sent off are kept
 
 ## This team's behaviour profile (press, marking, runs, steering). Set by
 ## match_scene on spawn; every tactical decision reads from it instead of a baked
@@ -478,6 +486,43 @@ func become(player: PlayerData, their_stats: PlayerMatchStats, number: int) -> v
 	_render.dress()
 
 
+## Go off for a card, for ten minutes or `for_good`. match_scene takes them out of the teams.
+func leave_pitch(for_good: bool) -> void:
+	is_off = true
+	is_off_for_good = for_good
+	_drop_carry()
+	reset_for_restart(global_position)
+	is_ball_chaser = false
+	is_set_piece_taker = false
+	frozen = false
+	collision_layer = 0
+	collision_mask  = 0
+
+
+func come_back() -> void:
+	is_off = false
+	is_off_for_good = false
+	reset_for_restart(global_position)
+
+
+## To the nearer sideline, and to stand there or be gone.
+func _walk_off(delta: float) -> void:
+	if absf(global_position.y) >= OUT_OF_SIGHT:
+		return
+	var spot := Vector2(clampf(global_position.x, -SIN_BIN, SIN_BIN), SIN_BIN * (1.0 if global_position.y >= 0.0 else -1.0))
+	var gap := spot - global_position
+	if gap.length() > 4.0:
+		velocity = velocity.lerp(gap.normalized() * WALK_SPEED, minf(ACCEL * delta, 1.0)).limit_length(gap.length() / delta)
+		facing = gap.normalized()
+		global_position += velocity * delta
+	else:
+		velocity = Vector2.ZERO
+		facing = Vector2(0.0, -signf(spot.y))
+		if is_off_for_good:
+			global_position.y = OUT_OF_SIGHT * signf(spot.y)
+	redraw()
+
+
 ## Shared fallback profile so the node is runnable even if match_scene never wired
 ## one (isolated scene, tests). Construct lazily — every default plays as the old
 ## hand-tuned constants did.
@@ -504,7 +549,7 @@ func _attr_mult(value: float, spread: float) -> float:
 
 ## Pace multiplier on running/chase/carry speed (1.0 for an average or null player).
 func _pace_mult() -> float:
-	return _attr_mult(data.pace * ability if data != null else 50.0, PACE_SPREAD)
+	return _attr_mult(data.pace * ability if data != null else 50.0, PACE_SPREAD) * (Discipline.LIMP if is_hurt else 1.0)
 
 
 ## The same for a dash, where a light build helps too.
@@ -530,6 +575,9 @@ func _physics_process(delta: float) -> void:
 		redraw()
 		return
 	if is_puppet:
+		return
+	if is_off:
+		_walk_off(delta)
 		return
 	if frozen:
 		# Set-piece — stand still (a carried ball follows us in place). The taker
@@ -1498,8 +1546,8 @@ func _free_off_ball_target() -> Vector2:
 	if restart_runs != null and not is_keeper:
 		if restart_runs.has_run(team, jersey):
 			return _restart_run_target()
-		if restart_runs.should_follow(team, brief.opponent):
-			return AIBrain.marking_position((enemies[brief.opponent - 1] as AIPlayer).global_position,
+		if opponent != null and restart_runs.should_follow(team, brief.opponent):
+			return AIBrain.marking_position(opponent.global_position,
 					Vector2(-_goal_centre.x, 0.0), _tactics().mark_goalside) + _separation()
 	if team_phase == TeamPlanner.Phase.RECOVERY and _is_defending():
 		return _recovery_target()
