@@ -23,7 +23,7 @@ const URGE_EVERY := 3
 const URGE_EVERY_BIG := 7
 
 ## From here in, a team's own goal is in danger, in px from halfway.
-const DANGER := 480.0
+const DANGER := PitchGeometry.HALF_LENGTH - 420.0
 ## A free this close to goal, in px, is a shot.
 const SHOT_RANGE := 620.0
 

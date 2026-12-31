@@ -5,8 +5,8 @@ extends SceneTree
 
 const HUMAN_TEAM := 0
 const FREE_SPOTS: Array[Vector2] = [
-	Vector2(-500.0, 200.0), Vector2(-100.0, -300.0), Vector2(100.0, 0.0), Vector2(450.0, 350.0),
-	Vector2(480.0, 60.0), Vector2(650.0, -420.0),
+	Vector2(400.0 - PitchGeometry.HALF_LENGTH, 200.0), Vector2(-100.0, -300.0), Vector2(100.0, 0.0),
+	Vector2(PitchGeometry.HALF_LENGTH - 450.0, 350.0), Vector2(PitchGeometry.HALF_LENGTH - 420.0, 60.0), Vector2(PitchGeometry.HALF_LENGTH - 250.0, -420.0),
 ]
 
 var _match: Node = null
@@ -25,7 +25,7 @@ func _run() -> void:
 	for spot in FREE_SPOTS:
 		await _check_person_waits("a free at %s" % spot,
 				func() -> void: _match._award_free(HUMAN_TEAM, spot))
-	await _check_ai("kickouts", func() -> void: _match._award_kickout(1), 12)
+	await _check_ai("kickouts", func() -> void: _match._award_kickout(1), 24)
 	await _check_ai("frees", func() -> void:
 		_match._award_free(1, FREE_SPOTS[randi() % 3] * Vector2(-1.0, 1.0)), 12)
 	await _check_kick_unsent()
@@ -50,7 +50,7 @@ func _check_saving() -> void:
 	spots.resize(15)
 	var live := RestartRuns.begin(true, loaded.managed_club.tactics, 0, KickoutRules.spot(0), spots, [1])
 	_check("…and used", live.has_run(0, 9) and not live.has_run(0, 2)
-			and live.target(9) == Vector2(-140, 0))
+			and live.target(9) == Vector2(500.0 - KickoutRules.SPOT_X, 0))
 
 
 func _check_pairs() -> void:
@@ -176,9 +176,9 @@ func _check_arc() -> void:
 	taker._human_shoot(AIPlayer.POINT_MIN_POWER, false, 1.0)
 	_check("the shoot button is a long one, not a shot", ball.shooter == null
 			and KickoutRules.is_out(HUMAN_TEAM, ball.predicted_landing_point()))
-	_check("a mark is caught on or past the 45", KickoutRules.is_mark(HUMAN_TEAM, Vector2(-315.0, 100.0))
-			and not KickoutRules.is_mark(HUMAN_TEAM, Vector2(-330.0, 100.0))
-			and KickoutRules.is_mark(1, Vector2(-50.0, 0.0)) and not KickoutRules.is_mark(1, Vector2(330.0, 0.0)))
+	_check("a mark is caught on or past the 45", KickoutRules.is_mark(HUMAN_TEAM, Vector2(-Referee.FORTY_FIVE_X, 100.0))
+			and not KickoutRules.is_mark(HUMAN_TEAM, Vector2(-Referee.FORTY_FIVE_X - 15.0, 100.0))
+			and KickoutRules.is_mark(1, Vector2(-50.0, 0.0)) and not KickoutRules.is_mark(1, Vector2(Referee.FORTY_FIVE_X + 15.0, 0.0)))
 
 
 ## Kickouts, 45s and penalties are off the ground, so there is no hand pass from one. A free is as it was.
@@ -219,7 +219,7 @@ func _check_penalty_places() -> void:
 		var end_sign := signf(_match._attack_goal_x(team))
 		for p: AIPlayer in _match._all_players():
 			if not p.is_keeper:
-				p.global_position = Vector2(end_sign * (600.0 + 9.0 * p.jersey), -200.0 + 25.0 * p.jersey)
+				p.global_position = Vector2(end_sign * (PitchGeometry.HALF_LENGTH - 300.0 + 9.0 * p.jersey), -200.0 + 25.0 * p.jersey)
 		_penalty(team)
 		var inside := 0
 		var keeper: AIPlayer = _match._everyone[1 - team][0]
@@ -233,7 +233,7 @@ func _check_penalty_places() -> void:
 			if _match._play_state != _match.Play.SET_PIECE:
 				break
 		_check("everybody is outside the D at a penalty (team %d)" % team, inside == 0)
-		_check("…with the goalkeeper on the line, between the posts", absf(keeper.global_position.x) > 870.0
+		_check("…with the goalkeeper on the line, between the posts", absf(keeper.global_position.x) > PitchGeometry.HALF_LENGTH - 30.0
 				and absf(keeper.global_position.y) <= PitchGeometry.GOAL_HW + 1.0)
 
 

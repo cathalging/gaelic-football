@@ -131,13 +131,13 @@ func _check_moments() -> void:
 	await _until_kicked()
 	_check("a free is another lesson", not _match.done.has(&"free"))
 	await _frames(60)
-	_match._award_free(0, Vector2(500.0, 60.0))
+	_match._award_free(0, Vector2(PitchGeometry.HALF_LENGTH - 400.0, 60.0))
 	await _wait_for(&"free")
 	await _answer_card()
 	await _until_kicked()
 	_check("taking a free does the lesson", _match.done.has(&"free"))
 
-	var me := _give_ball(Vector2(720.0, 0.0))
+	var me := _give_ball(Vector2(PitchGeometry.HALF_LENGTH - 180.0, 0.0))
 	_clear_defence(me)
 	await _wait_for(&"goal")
 	await _answer_card()
@@ -356,11 +356,11 @@ func frame_in(count: int) -> int:
 func _aim_at() -> Vector2:
 	var me := _match._seat.controlled as AIPlayer
 	if me.is_shooting() or me.global_position.x > 550.0:
-		return me.global_position.direction_to(Vector2(900.0, 0.0)) if not me.is_lining_up() \
+		return me.global_position.direction_to(Vector2(PitchGeometry.HALF_LENGTH, 0.0)) if not me.is_lining_up() \
 				else Vector2(0.0, -signf(me._aim_y) if absf(me._aim_y) > 6.0 else 0.0)
 	if _match.done.has(&"kick_pass"):
 		return Vector2.RIGHT
-	var best := Vector2(900.0, 0.0)
+	var best := Vector2(PitchGeometry.HALF_LENGTH, 0.0)
 	for t: AIPlayer in me.teammates:
 		if t != me and not t.is_keeper and t.global_position.x > me.global_position.x \
 				and t.global_position.distance_to(me.global_position) < best.distance_to(me.global_position):

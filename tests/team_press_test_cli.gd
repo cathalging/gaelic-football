@@ -41,7 +41,7 @@ func _run() -> void:
 
 
 func _check_rules() -> void:
-	var goal := Vector2(-900.0, 0.0)
+	var goal := Vector2(-PitchGeometry.HALF_LENGTH, 0.0)
 	_check("the nearest goes", TeamPress.pick(Vector2.ZERO, goal, [Vector2(-200.0, 0.0), Vector2(-90.0, 0.0)]) == 1)
 	_check("...but rather one who is goalside", TeamPress.pick(Vector2.ZERO, goal, [Vector2(80.0, 0.0), Vector2(-100.0, 0.0)]) == 1)
 	_check("nobody is no answer", TeamPress.pick(Vector2.ZERO, goal, []) == -1)

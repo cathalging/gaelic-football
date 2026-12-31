@@ -15,8 +15,10 @@ extends RefCounted
 ## as `PitchGeometry.HALF_LENGTH` without instantiation (the same pattern as
 ## PitchProjection and Ball.CROSSBAR_HEIGHT).
 
-# Pitch half-extents, centred on origin (~140 m × 86 m at ~13 px/m).
-const HALF_LENGTH := 900.0   # goal-to-goal      (−HALF_LENGTH … HALF_LENGTH)
+# Pitch half-extents, centred on origin (~152 m × 86 m at ~13 px/m). A little longer than the
+# 145 m the rules allow, for room to run. Everything near a goal is measured from the end line, so a change
+# of HALF_LENGTH only adds or takes away ground in the middle.
+const HALF_LENGTH := 990.0   # goal-to-goal      (−HALF_LENGTH … HALF_LENGTH)
 const HALF_WIDTH  := 560.0   # sideline-to-sideline (−HALF_WIDTH … HALF_WIDTH)
 const PX_PER_METRE := 13.0
 

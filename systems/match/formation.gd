@@ -14,6 +14,12 @@ enum Duty { HOLD = -1, BALANCED = 0, ATTACK = 1 }
 
 const SIZE := 15
 
+## Places are written, and saved in careers, for a pitch this many px from halfway to the end line, whatever
+## the length of the real one. on_pitch() moves them out to fit it: a place beyond ENDS_FROM keeps its distance from
+## the end line, and the ground between is spread over the rest.
+const DRAWN_HALF := 900.0
+const ENDS_FROM := 490.0   # the traditional full forwards
+
 ## The formation everyone starts with, and the first of PRESETS.
 const TRADITIONAL: Array[Vector2] = [
 	Vector2(-820, 0),
@@ -97,6 +103,19 @@ const FREE_MAN_AT := 260.0
 ## The fifteen places of a team, as if it attacks to the right.
 static func places_of(tactics: TacticsData) -> Array[Vector2]:
 	return tactics.positions if tactics.positions.size() == SIZE else TRADITIONAL
+
+
+## Where a place in a formation is on the pitch.
+static func on_pitch(place: Vector2) -> Vector2:
+	return Vector2(place.x + (PitchGeometry.HALF_LENGTH - DRAWN_HALF) * clampf(place.x / ENDS_FROM, -1.0, 1.0), place.y)
+
+
+## The place in a formation that is at `spot` on the pitch.
+static func from_pitch(spot: Vector2) -> Vector2:
+	var added := PitchGeometry.HALF_LENGTH - DRAWN_HALF
+	if absf(spot.x) >= ENDS_FROM + added:
+		return Vector2(spot.x - signf(spot.x) * added, spot.y)
+	return Vector2(spot.x * ENDS_FROM / (ENDS_FROM + added), spot.y)
 
 
 static func duty_of(tactics: TacticsData, index: int) -> Duty:
@@ -242,7 +261,7 @@ static func _set_free(b: PlayerBrief, team: Array, off: Array) -> void:
 		return
 	b.duty = Duty.ATTACK
 	b.attack_line = Line.HALF_FORWARD
-	b.attack_home.x = -FREE_MAN_AT * signf((team[0] as PlayerBrief).home.x)
+	b.attack_home.x = -on_pitch(Vector2(FREE_MAN_AT, 0.0)).x * signf((team[0] as PlayerBrief).home.x)
 	_order_runs(team)
 
 
@@ -267,9 +286,9 @@ static func _team_briefs(tactics: TacticsData, attack_x: float) -> Array[PlayerB
 		if b.line == Line.HALF_FORWARD or (b.line > Line.HALF_FORWARD and tactics.track_back < 0.0):
 			defend.x -= tactics.track_back
 		var facing := Vector2(attack_x, 1.0)
-		b.home = places[i] * facing
-		b.attack_home = attack * facing
-		b.defend_home = defend * facing
+		b.home = on_pitch(places[i]) * facing
+		b.attack_home = on_pitch(attack) * facing
+		b.defend_home = on_pitch(defend) * facing
 		out.append(b)
 	_order_runs(out)
 	return out
