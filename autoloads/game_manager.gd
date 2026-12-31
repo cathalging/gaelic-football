@@ -21,6 +21,7 @@ enum State {
 	TUTORIAL,
 	TRAINING,
 	CHAMPIONSHIP,
+	FINISHES,
 }
 
 ## Which career the user chose on the main menu. CareerManager uses this to
@@ -37,6 +38,8 @@ const SCENE_SETTINGS    := "res://ui/settings/settings.tscn"
 const SCENE_TUTORIAL    := "res://ui/tutorial/tutorial.tscn"
 const SCENE_TRAINING    := "res://scenes/training/training_ground.tscn"
 const SCENE_FIRST_MATCH := "res://scenes/training/first_match.tscn"
+const SCENE_FINISHES    := "res://ui/finishes/finishes_menu.tscn"
+const SCENE_FINISH      := "res://scenes/finishes/classic_finish.tscn"
 const SCENE_MATCH       := "res://scenes/match/MatchScene.tscn"
 const SCENE_GUEST_MATCH := "res://scenes/match/guest_match.tscn"
 const SCENE_LIVE_SETUP  := "res://ui/live_setup/live_setup.tscn"
@@ -69,6 +72,9 @@ var parting_words := ""
 
 ## The match the lobby is for, or null for a Quick Play one with sides made up at kick-off.
 var lobby_match: MatchConfig = null
+
+## The classic finish played last, for the list to open on.
+var last_finish: StringName = &""
 
 ## The player being created is to join the open Player Career, not to start one.
 var is_joining_career := false
@@ -123,6 +129,8 @@ func leave_match() -> void:
 		open_live_setup()
 	elif career_mode != CareerMode.NONE:
 		open_career_hub()
+	elif match_config.finish != &"":
+		open_finishes()
 	else:
 		return_to_main_menu()
 
@@ -289,6 +297,32 @@ func open_first_match() -> void:
 	match_config.occasion.title = ""   # the lessons go where that would be shown
 	_set_state(State.MATCH)
 	change_scene(SCENE_FIRST_MATCH)
+
+
+## The list of classic finishes (see Finish).
+func open_finishes() -> void:
+	career_mode = CareerMode.NONE
+	_set_state(State.FINISHES)
+	change_scene(SCENE_FINISHES)
+
+
+## Play the end of a match again, for a medal, at the difficulty in the settings.
+func start_finish(id: StringName) -> void:
+	var finish := Finishes.find(id)
+	career_mode = CareerMode.NONE
+	match_line = null
+	last_finish = id
+	match_config = MatchConfig.single_player()
+	match_config.slots[0].any_device = true
+	match_config.difficulty = settings.difficulty
+	match_config.finish = id
+	match_config.match_seed = randi()   # so that no two goes are the same
+	match_config.home_club = Finishes.side(finish.us)
+	match_config.away_club = Finishes.side(finish.them)
+	ClubStyles.give(match_config.away_club)
+	match_config.occasion = Finishes.occasion(finish)
+	_set_state(State.MATCH)
+	change_scene(SCENE_FINISH)
 
 
 ## The training ground is a match with drills in place of the game, so it is set up like one:

@@ -63,6 +63,10 @@ func _on_championship_pressed() -> void:
 	GameManager.open_championship_start()
 
 
+func _on_finishes_pressed() -> void:
+	GameManager.open_finishes()
+
+
 func _on_quick_play_pressed() -> void:
 	GameManager.start_quick_play()
 

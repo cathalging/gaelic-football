@@ -33,6 +33,8 @@ func _run() -> void:
 	await _check_screen("how to play")
 	_game.start_quick_play()
 	await _check_screen("quick play")
+	_game.open_finishes()
+	await _check_screen("classic finishes")
 	await _check_championship()
 	_game.open_live_setup()
 	await _check_screen("live match")

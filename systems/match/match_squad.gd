@@ -329,6 +329,11 @@ func draw_luck(match_seed: int) -> void:
 			_fates[p] = at
 
 
+## Whoever is at `place` was sent off before the part of the match that is played. They go in make_changes().
+func start_without(place: int) -> void:
+	_going[players[place]] = NEVER
+
+
 ## From 0 to 1, for Discipline.
 func roll() -> float:
 	return _luck.randf()
