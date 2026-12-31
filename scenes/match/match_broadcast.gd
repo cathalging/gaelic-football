@@ -13,7 +13,7 @@ extends Node
 
 ## Node in the match scene → what a cue can ask of it.
 const CUES: Dictionary[String, Array] = {
-	"HUD": [&"show_event", &"set_status", &"clear_status", &"update_score", &"show_card", &"show_absences",
+	"HUD": [&"show_event", &"show_event_to", &"set_status", &"clear_status", &"update_score", &"show_card", &"show_absences",
 			&"show_goal", &"hide_goal", &"say", &"show_quick"],
 	"MatchAudio": [&"play"],
 	"Impacts": [&"hit"],

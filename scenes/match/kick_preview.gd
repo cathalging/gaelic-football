@@ -15,6 +15,7 @@ const PIXEL := PlayerFrames.DRAW_SCALE   # one art pixel, the same size as the p
 const C_FLIGHT   := Color(1.0, 0.97, 0.88)   # a ball in flight belongs to nobody yet
 const C_LOST     := Color(1.0, 0.36, 0.28)   # an opponent gets there first, or it goes out
 const C_DROP     := Color(1.0, 0.86, 0.20)   # where a ball to be won in the air lands
+const C_OURS     := Color(0.36, 0.90, 0.40)   # … with somebody at this computer the better placed for it
 const C_TWO      := Color(1.0, 0.62, 0.16)   # over the bar for two, like the umpire's orange flag
 const IDLE_ALPHA := 0.7                      # the hand pass on offer before pass is pressed
 
@@ -99,6 +100,7 @@ var _lost := false
 var _is_two := false
 var _show_path := false
 var _is_high := false
+var _favour := 0
 var _air: Node2D = null
 
 
@@ -127,11 +129,13 @@ func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: 
 
 ## Show where a ball already in the air will come down. Red if it is a shot going wide.
 ## `is_high` is for one to be won in the air, whose spot has a mark unlike the rings on the players
-## going for it (see PlayerVisual).
-func show_flight(forecast: KickForecast, is_high: bool, is_two: bool) -> void:
+## going for it (see PlayerVisual). `favour` is 1 while we are better placed for that one, which turns the mark
+## green, and -1 while they are, which turns it red.
+func show_flight(forecast: KickForecast, is_high: bool, is_two: bool, favour := 0) -> void:
 	var wide := forecast.result == KickForecast.WIDE
 	_set_marks(forecast, C_LOST if wide else C_FLIGHT, null, wide, 0.0, is_two)
 	_is_high = is_high
+	_favour = favour
 	_show_path = false
 	modulate.a = 1.0
 
@@ -166,7 +170,7 @@ func _draw() -> void:
 	if _forecast.landing_height <= 0.0 or _lost:
 		var is_drop := _is_high and not _lost
 		_stamp(self, &"cross" if _lost else &"drop" if is_drop else &"landing", _forecast.landing, 0.0,
-				C_DROP if is_drop else _colour)
+				_colour if not is_drop else C_DROP if _favour == 0 else C_OURS if _favour > 0 else C_LOST)
 	if _receiver != null:
 		_stamp(self, &"receiver", _receiver.drawn_spot(), 0.0, _colour, position)
 

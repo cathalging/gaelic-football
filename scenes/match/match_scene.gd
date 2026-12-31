@@ -1756,7 +1756,7 @@ func _ai_tackles(delta: float) -> void:
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
-		var eagerness := TackleRules.AI_EAGERNESS if victim.is_human_controlled else 1.0
+		var eagerness := TackleRules.AI_EAGERNESS / d.difficulty.tackle_time if victim.is_human_controlled else 1.0
 		if _rng.randf() > Referee.AI_TACKLE_CHANCE * eagerness * _shot_pace.pace:   # which is for a whole step
 			continue
 		if victim.is_human_controlled:
@@ -2046,24 +2046,56 @@ func _settle_high_ball(landed: bool, result: Dictionary, players: Array,
 	_say_high_ball(contest, outcome, winner, players)
 
 
+const _AIR_WORDS: Dictionary[HighBall.Outcome, String] = {HighBall.Outcome.CATCH: "High catch!",
+		HighBall.Outcome.PUNCH: "Punched away!", HighBall.Outcome.BREAK: "Breaking ball!"}
+
+
 ## Tell people how the contest went: the result if they had a part in it, or what was wrong
 ## with their timing.
 func _say_high_ball(contest: HighBall, outcome: HighBall.Outcome, winner: AIPlayer, players: Array) -> void:
 	for slot in _contest_pressed:
 		var i := players.find(slot.controlled)
 		if slot.controlled != winner and i != -1 and contest.has_pressed(i) \
-				and contest.grade(i) != HighBall.Grade.GOOD:
+				and contest.grade(i) < HighBall.Grade.GOOD:
 			_hud.show_event("Too late!" if contest.was_late(i) else "Too early!", 0.8)
+			return
+		if i != -1 and contest.has_pressed(i) and winner != null and winner.team != slot.team:
+			_hud.show_event_to(slot.team, _why_beaten(contest, i, winner, players), _AIR_WORDS.get(outcome, ""), 1.2)
 			return
 	if _contest_pressed.is_empty() and (winner == null or not winner.is_human_controlled):
 		return
 	if winner != null and _humans_on(winner.team).is_empty() and outcome != HighBall.Outcome.BREAK:
 		_hud.show_event("Beaten in the air!", 1.0)
 		return
-	match outcome:
-		HighBall.Outcome.CATCH: _hud.show_event("High catch!", 1.0)
-		HighBall.Outcome.PUNCH: _hud.show_event("Punched away!", 1.0)
-		HighBall.Outcome.BREAK: _hud.show_event("Breaking ball!", 1.0)
+	if _AIR_WORDS.has(outcome):
+		_hud.show_event(_AIR_WORDS[outcome], 1.0)
+
+
+## Why a good press by `player` didn't win it.
+func _why_beaten(contest: HighBall, player: int, winner: AIPlayer, players: Array) -> String:
+	var positions := PackedVector2Array(players.map(func(p: AIPlayer) -> Vector2: return p.global_position))
+	if not contest.in_reach(positions[player]):
+		return "Too far from the ball!"
+	var by := players.find(winner)
+	match contest.why_lost(player, by, positions):
+		HighBall.Reason.IN_FRONT: return "They were in front!"
+		HighBall.Reason.NEARER:   return "They were nearer the spot!"
+		HighBall.Reason.HIGHER:   return "They got up higher!"
+	return "Their timing was perfect!" if contest.grade(by) == HighBall.Grade.PERFECT else "They timed it better!"
+
+
+## Whether the people at this computer are better placed for the high ball: 1, or -1 for the other side.
+## 0 if it is even, or they are on both teams.
+func _high_ball_favour() -> int:
+	var teams := {}
+	for s in _slots:
+		if GameManager.match_line == null or (s as PlayerInput).peer == GameManager.match_line.me:
+			teams[(s as PlayerInput).team] = true
+	if _high_ball == null or teams.size() != 1:
+		return 0
+	var better := _high_ball.favourite(PackedVector2Array(_all_players().map(
+			func(p: AIPlayer) -> Vector2: return p.global_position)))
+	return 0 if better == -1 else 1 if teams.has(better) else -1
 
 
 func _end_high_ball() -> void:
@@ -3207,7 +3239,7 @@ func _update_kick_preview() -> void:
 			return   # over the line but not judged until the next tick: keep the last marks
 		var fall := KickForecast.run(_ball.global_position, _ball.velocity, _ball.height,
 				_ball.vertical_speed, _ball.drift(), tick, _ball.shooter != null)
-		_kick_preview.show_flight(fall, _high_ball != null, _ball.is_two)
+		_kick_preview.show_flight(fall, _high_ball != null, _ball.is_two, _high_ball_favour())
 		if on.is_empty():
 			_camera.look_at_spot = fall.landing
 			_camera.is_hurried   = _high_ball != null

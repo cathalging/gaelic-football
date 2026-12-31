@@ -75,6 +75,10 @@ func _check_rules() -> void:
 	_expect("a punch is easier to time", _contest(0, 0, 0.15, 0.15, true), HighBall.Outcome.PUNCH, 1)
 	_expect("equal timing goes to the one who gets up higher", _contest(0, 0, 0.0, 0.0, false, 1, 1.0), CATCH, 0)
 	_expect("…and not to a small one", _contest(0, 0, 0.0, 0.0, false, 1, -1.0), CATCH, 1)
+	_expect("a perfect press wins from the worse place", _contest(20, -5, 0.06, 0.09), CATCH, 0)
+	_expect("…two of them go to the better placed", _contest(20, -5, 0.0, 0.06), CATCH, 1)
+	_expect("neither perfect: the better timing wins from anywhere", _contest(20, -5, 0.10, 0.12), CATCH, 0)
+	_check_placing()
 	_expect("…but good timing beats height", _contest(0, 0, 0.08, 0.0, false, 1, 1.0), CATCH, 1)
 	_check("height and jump both count", HighBall.reach_of(1.0625, 70) == 1.0 and HighBall.reach_of(0.9375, 30) == -1.0
 			and HighBall.reach_of(1.0, 50) == 0.0 and HighBall.reach_of(1.0, 60) > 0.0 and HighBall.reach_of(1.03, 50) > 0.0)
@@ -92,6 +96,23 @@ func _check_rules() -> void:
 	var rng := RandomNumberGenerator.new()
 	_check("a hand pass isn't a high ball", HighBall.begin(Vector2.ZERO, Vector2(500, 0), Vector2.ZERO,
 			BallPhysics.HAND_PASS_H0, BallPhysics.HAND_PASS_V0, [0, 1], [0.0, 0.0], rng) == null)
+
+
+## The mark on the grass says who would win with two perfect presses, and the words say why they lost.
+func _check_placing() -> void:
+	var ball := HighBall.begin(Vector2.ZERO, Vector2(400, 0), Vector2.ZERO, 5.0, 150.0, [0, 1], [0.0, 1.0], RandomNumberGenerator.new())
+	var spots := func(a: Vector2, b: Vector2) -> PackedVector2Array: return PackedVector2Array([ball.spot + a, ball.spot + b])
+	ball._punches = {0: false, 1: false}
+	ball._offsets = {0: 0.0, 1: 0.0}
+	for place: Array in [["nearer", Vector2(0, 30), Vector2(0, -3), 1, HighBall.Reason.NEARER], ["in front", Vector2(9, 0), Vector2(-9, 0), 1, HighBall.Reason.IN_FRONT],
+			["higher", Vector2(0, 10), Vector2(0, -10), 1, HighBall.Reason.HIGHER]]:
+		var at: PackedVector2Array = spots.call(place[1], place[2])
+		_check("the mark shows who is %s" % place[0], ball.favourite(at) == place[3])
+		_check("…and the words say it", ball.why_lost(0, 1, at) == place[4])
+	_check("the mark favours us when we are nearer", ball.favourite(spots.call(Vector2.ZERO, Vector2(0, 35))) == 0)
+	_check("nobody is favoured with nobody near", ball.favourite(spots.call(Vector2(0, 300), Vector2(0, -300))) == -1)
+	ball._offsets = {0: 0.1, 1: 0.0}
+	_check("a worse press lost on timing", ball.why_lost(0, 1, spots.call(Vector2(9, 0), Vector2(-9, 0))) == HighBall.Reason.TIMING)
 
 
 ## Two AI players under the same ball: better levels catch more, and neither side is favoured.

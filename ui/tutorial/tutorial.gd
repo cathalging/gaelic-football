@@ -56,7 +56,7 @@ const MECHANICS := [
 	],
 	[
 		"Winning a high ball",
-		"Four yellow arrows on the grass show where a high ball will land. Get there, and watch the ring closing on [b]your player[/b]. When it meets the still ring around them is the perfect moment to go up, but any press while it is [b]white[/b] can win it. Faint rings mean you aren't near enough. You get one press: [b]tackle[/b] to catch it, or [b]pass[/b] to punch it away, which is easier to time. The moment is each player's own: it comes sooner for somebody tall with a big jump, and sooner in front of where the ball lands than behind it. If you both time it well, the best timing wins, helped by being on the spot, in front, and higher in the air.",
+		"Four yellow arrows on the grass show where a high ball will land. Get there, and watch the ring closing on [b]your player[/b]. When it meets the still ring around them it turns [color=#5CE666]green[/color], the perfect moment to go up, but any press while it is [b]white[/b] can win it. Faint rings mean you aren't near enough. You get one press: [b]tackle[/b] to catch it, or [b]pass[/b] to punch it away, which is easier to time. The moment is each player's own: it comes sooner for somebody tall with a big jump, and sooner in front of where the ball lands than behind it. Green always beats white. If you are both green, the better placed player wins: on the spot, in front, and higher in the air. The arrows are green while that is you and red while it is them. If neither is green, the better timing wins.",
 	],
 	[
 		"Moving the whole team",

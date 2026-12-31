@@ -229,10 +229,18 @@ you run. A player you switch to, or pass to, always has at least one full dash.
 When a long kick is in the air, **four yellow arrows on the grass** point at the spot where it will land. As it
 drops, a ring closes on **your player**. When it meets the still ring around them is the perfect moment for
 that player to go up. Press once, while the ring and your player are **white**. That lasts about a third of
-a second, long enough to wait for it, but the nearer to the moment the rings meet the better.
+a second, long enough to wait for it. As the rings meet they turn **green**: a press then is perfect.
+
+1. **Green beats white.** A perfect press can only be beaten by another perfect one.
+2. **Both green:** the better placed player wins. That is whoever is nearer the spot, in front, taller and with a better jump.
+3. **Both white:** the one nearer to their moment wins, wherever they stand.
+
+The **arrows on the grass** show who is better placed: **green** for you, **red** for them, yellow if it is even. If you
+lose one you timed well, the game says why.
 
 | Your press, from the moment the rings meet | Catch (tackle button) | Punch (pass button) |
 |--------------------------------------------|-----------------------|---------------------|
+| Within 0.07 s either way (green)           | Wins the ball | Sends it the way you aim |
 | Up to 0.20 s early or 0.16 s late (white)  | Wins the ball | Sends it the way you aim |
 | Up to 0.28 s early                         | Breaks loose  | Sends it the way you aim |
 | Up to 0.40 s early, or later than that     | Breaks loose  | Breaks loose |
@@ -241,9 +249,7 @@ a second, long enough to wait for it, but the nearer to the moment the rings mee
 - **The moment is your player's own.** It comes sooner for a tall player with a big jump, who meets the ball
   higher up, and sooner if you stand in front of where it lands than behind it. The ring allows for all of that.
 - **Faint rings** mean you aren't near enough yet. After you press, the ring stops where it was: **green** was
-  good, **amber** only gets a touch and **red** misses.
-- If both of you time it well, the better timing wins, helped by being **on the spot**, **in front** of
-  your opponent, **taller** and with a **better jump**. There is no luck in it.
+  perfect, **white** was good, **amber** only gets a touch and **red** misses.
 - If nobody presses well enough, the better placed player gets it.
 - **Expect company.** Defenders go up for a long pass whenever they can get there, even if your player is nearer. A short
   kickout to a free player is the safe one. Catch it cleanly and whoever went up against you takes half a second to turn.
