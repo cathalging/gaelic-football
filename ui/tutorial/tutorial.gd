@@ -55,6 +55,10 @@ const MECHANICS := [
 		"Four yellow arrows on the grass show where a high ball will land. Get there, and watch the ring closing on [b]your player[/b]. When it meets the still ring around them is the perfect moment to go up, but any press while it is [b]white[/b] can win it. Faint rings mean you aren't near enough. You get one press: [b]tackle[/b] to catch it, or [b]pass[/b] to punch it away, which is easier to time. The moment is each player's own: it comes sooner for somebody tall with a big jump, and sooner in front of where the ball lands than behind it. If you both time it well, the best timing wins, helped by being on the spot, in front, and higher in the air.",
 	],
 	[
+		"Moving the whole team",
+		"You can change how your team plays without stopping the match. [b]Attack[/b] sends everybody forward and looks for the ball in behind, but leaves room at the back. [b]Press[/b] sends two at a time at whoever has the ball, which tires a team out. [b]Sit back[/b] brings the forwards back to help and gives the ball a bit of room, with fewer to aim at when you win it. Press the same one again to go back to your usual tactics. What is on is shown beside your name. In a Player Career that is up to your manager.",
+	],
+	[
 		"Blocking a kick",
 		"Standing in front of a kick doesn't stop it. Get in front of somebody drawing the leg back and a ring closes on [b]your player[/b]: press [b]tackle[/b] once when it turns [b]white[/b], and your arms are up as the ball is struck. Too early or too late and you are off balance for a moment. Low shots are the easiest to block. A point climbs over your hands unless you are close. Against a person there is no ring, so read them. AI players try to block your kicks too: when one goes early, hold on and then shoot past them.",
 	],

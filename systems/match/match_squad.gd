@@ -60,6 +60,8 @@ var has_assistant := true
 ## The computer runs the team, so it changes with the score near the end (see LateGame).
 var reacts := false
 var stance := LateGame.Stance.USUAL
+## What somebody playing has asked of the team as play goes on. See ask_for().
+var quick := QuickTactics.Kind.NONE
 ## What everybody's attributes are multiplied by on the field, to bring the teams closer. See even_out().
 var level := 1.0
 ## Named tactics the manager can switch to.
@@ -264,15 +266,21 @@ func read_score(margin: int, minute: int) -> bool:
 	return true
 
 
+## Somebody playing wants the team to attack, press or sit back, from now on. Take up tactics_now() after it.
+func ask_for(kind: QuickTactics.Kind, minute: int) -> void:
+	quick = kind
+	_efforts.append(Vector2(minute, effort(tactics_now())))
+
+
 ## Whether how the team plays goes by who is on: then take up tactics_now() again after a change.
 func has_style() -> bool:
 	return reacts and tactics.style != TeamStyle.Kind.NONE
 
 
-## The tactics with the habits of the team's style, and as the score has changed them. At a difficulty level, pass
+## The tactics with the habits of the team's style, and as the score or a person playing has changed them. At a difficulty level, pass
 ## what Difficulty made of them.
 func tactics_now(from: TacticsData = tactics) -> TacticsData:
-	if stance == LateGame.Stance.USUAL and not has_style():
+	if stance == LateGame.Stance.USUAL and quick == QuickTactics.Kind.NONE and not has_style():
 		return from
 	var out := from.duplicate() as TacticsData
 	if has_style():
@@ -281,6 +289,7 @@ func tactics_now(from: TacticsData = tactics) -> TacticsData:
 			on.append(players[i] if is_on(i) else null)
 		TeamStyle.add_habits(out, on)
 	LateGame.apply(out, stance)
+	QuickTactics.apply(out, quick)
 	return out
 
 

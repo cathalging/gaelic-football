@@ -717,7 +717,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 
 | Action      | Keyboard         | Controller                     | Notes                                      |
 |-------------|------------------|--------------------------------|--------------------------------------------|
-| `move_*`    | WASD             | Left stick + D-pad             |                                            |
+| `move_*`    | WASD             | Left stick                     |                                            |
 | `pass`      | Left click       | A button                       | Tap = hand pass, struck as it is let go; hold = kick pass (power from hold). Under a high ball it punches |
 | `shoot`     | Right click      | B button                       | Hold = point attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
 | `goal`      | Space            | Right bumper                   | With the ball: hold = goal attempt. Shares its button with `tackle`, so it is ignored for `AIPlayer.GOAL_WAIT` after getting the ball |
@@ -726,6 +726,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball. With the ball: send a team-mate on a run (`LinkPlay`) |
+| `quick_attack`, `quick_press`, `quick_sit_back` | 1, 2, 3 | D-pad up, right, down | The whole team, as play goes on. The same again stops it (`QuickTactics`) |
 | `pause`     | Esc              | Start                          |                                            |
 | aim dir     | Mouse position   | Player's facing direction      | No named action — read directly. Gamepad aims where the player faces; mouse aims at the cursor. |
 | menu nav    | Arrows / WASD    | Left stick / D-pad (`ui_*`)    |                                            |
@@ -844,6 +845,11 @@ tunables, with their home file:
   simulated finishes with a lead of 1 to 6 at 48 minutes, the leaders are caught 29% of the time, against 23% without. Keeping the ball
   must stay mild (`KEEP_FOR`): nobody should have to chase it for long. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/late_game_test_cli.gd`.
+- **Quick tactics.** `QuickTactics` (`systems/match/quick_tactics.gd`) is attack, press or sit back, asked for by a person as they
+  play (`match_scene._ask_team()`, `MatchSquad.ask_for()`) and laid over their team's tactics in `tactics_now()` until they ask again. Never
+  for the computer, nor for somebody who plays as one player. The HUD tells only their own team. None may be the
+  right answer all the time: measure `"quick 1"` to `"quick 3"` with `measure.gd`. The D-pad is for this, and doesn't move anybody. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/quick_tactics_test_cli.gd`.
 - **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
   difficulty, and settles for longer (`SHOT_SETTLE`). Without that, anything that makes AI players release the ball
   sooner leaves them tapping over every chance of a goal. Four or five goals a match is usual.

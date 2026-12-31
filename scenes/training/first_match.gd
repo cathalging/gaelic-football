@@ -124,6 +124,7 @@ func _comes_up(id: StringName) -> bool:
 		&"tackle": return moment == ControlGuide.Moment.DEFENDING and _lunger == null \
 				and me.is_ready_to_tackle() and me.tackle_phase(_current_carrier()) == TackleRules.Phase.WHITE
 		&"switch": return moment == ControlGuide.Moment.DEFENDING and _with_ball > SETTLED and _is_far_off(me)
+		&"quick": return moment == ControlGuide.Moment.DEFENDING and done.has(&"switch") and _with_ball > SETTLED
 	if moment != ControlGuide.Moment.ON_BALL or _ball.carried_for < SETTLED or _windup_victim == me or me.is_winding_up():
 		return false
 	var to_goal := absf(me._goal_centre.x - me.global_position.x)
@@ -216,6 +217,12 @@ func _switch_player(slot: PlayerInput) -> void:
 	super(slot)
 	if slot.controlled != before and _opponent_carrier_of(slot.team) != null:
 		_did(&"switch")
+
+
+func _ask_team(team: int, kind: QuickTactics.Kind) -> void:
+	super(team, kind)
+	if team == _seat.team:
+		_did(&"quick")
 
 
 func _on_ball_struck(by: Node2D, kind: StringName, direction: Vector2) -> void:

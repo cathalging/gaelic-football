@@ -106,6 +106,11 @@ func _input(event: InputEvent) -> void:
 	_follow_device(event)
 
 
+## A drill needs its players to play in the usual way.
+func _can_ask_team() -> bool:
+	return false
+
+
 ## Nobody gets hurt in training.
 func _has_injuries() -> bool:
 	return false

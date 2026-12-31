@@ -901,6 +901,30 @@ func _use_tactics(team: int) -> void:
 	_take_up_tactics()
 
 
+## Somebody playing asks their whole team to attack, press or sit back, or to stop if it was doing that already.
+## Not for whoever plays as one player, who isn't in charge of the others.
+func _poll_quick_tactics() -> void:
+	if not _can_ask_team():
+		return
+	for slot: PlayerInput in _slots:
+		for action in QuickTactics.ACTIONS:
+			if slot.player_id == 0 and slot.just_pressed(action):
+				var kind := QuickTactics.ACTIONS[action]
+				_ask_team(slot.team, kind if _squads[slot.team].quick != kind else QuickTactics.Kind.NONE)
+
+
+func _can_ask_team() -> bool:
+	return not _halftime_pause and not _full_time and _play_state not in [Play.REPLAY, Play.SHOOTOUT]
+
+
+func _ask_team(team: int, kind: QuickTactics.Kind) -> void:
+	if _squads[team].quick == kind:
+		return
+	_squads[team].ask_for(kind, _recorder.minute)
+	_use_tactics(team)
+	_hud.show_quick(team, kind)
+
+
 ## The ball is dead: each team makes its changes.
 func _make_changes() -> void:
 	var lead := _lead()
@@ -1067,6 +1091,8 @@ func _setup_slots() -> void:
 	_all_seats = _slots.duplicate()
 	_seat_own_players()
 	_hud.setup_player_hud(_slots)
+	_hud.quick_told.connect(func(kind: int) -> void:
+		UiAudio.play(&"accept" if kind != QuickTactics.Kind.NONE else &"back"))
 
 
 ## The input for `seat`, which has `place` in the match's list of them.
@@ -1104,6 +1130,8 @@ func remove_seat(slot: PlayerInput) -> void:
 	_all_seats[_all_seats.find(slot)] = null
 	slot.queue_free()
 	_hud.setup_player_hud(_slots)
+	if _roaming_humans_on(slot.team).is_empty():
+		_ask_team(slot.team, QuickTactics.Kind.NONE)   # there is nobody left to stop it
 	_show_own_view()
 
 
@@ -1348,6 +1376,7 @@ func _switch_in_direction(slot: PlayerInput, dir: Vector2) -> void:
 ## and poll the switch / tackle buttons per seat. Tackle is handled in every play
 ## state (the handler gates itself); switching only while play is LIVE.
 func _poll_seat_actions() -> void:
+	_poll_quick_tactics()
 	for s in _slots:
 		var slot := s as PlayerInput
 		if _is_contest_open():

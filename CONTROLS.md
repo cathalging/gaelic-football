@@ -13,7 +13,7 @@
 
 | Action       | Keyboard          | Controller                  | Notes                                        |
 |--------------|-------------------|-----------------------------|----------------------------------------------|
-| Move         | WASD              | Left stick / D-pad          |                                              |
+| Move         | WASD              | Left stick                  |                                              |
 | Dash         | Shift             | Right trigger               | Short burst for any player you control; weaker when their stamina bar is low |
 | Aim          | Mouse position    | Player's facing direction   | No named action — read directly              |
 | Pass (hand)  | Left click (tap)  | A (tap)                     | Quick punch pass in aim direction            |
@@ -27,12 +27,28 @@
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press while the ring on you is white (see below) |
 | Punch a high ball | Left click   | A                           | Same button as pass: easier to time, but only sends the ball away |
 | Jockey       | E (hold)          | Left trigger (hold)         | **Defender only** — shadow the carrier at a controlled speed to line up a tackle |
+| Team: attack | 1                 | D-pad up                    | Your whole team, while play goes on (see below) |
+| Team: press  | 2                 | D-pad right                 |                                              |
+| Team: sit back | 3               | D-pad down                  |                                              |
 | Pause / Menu | Esc               | Start                       | Returns to main menu in Quick Play           |
 
 Switching player on defence is on **Q / left bumper** (`switch_player`) — hands you the
 teammate nearest the ball, which is usually already in tackle range. On a controller,
 flicking the **right stick** switches to the nearest teammate in that direction. You
 can't switch to a player another human is controlling.
+
+### Moving the whole team
+One press changes how your team plays, without stopping. Press the same one again to go back to your usual tactics.
+
+| | What the others do | What it costs |
+|---|---|---|
+| **Attack** | Half backs, midfielders and forwards all push up and run in behind | Room at the back |
+| **Press** | They go straight in on the ball, two at a time | Tired legs in a career, and gaps if beaten |
+| **Sit back** | Forwards come back to help and nobody is drawn out | Fewer to aim at when you win it |
+
+It goes over the tactics set in the match menu, and stays on until you change it. What is on is shown beside
+your name at the bottom left, and only to your team. With two people on a team, either can change it. In a
+Player Career the manager decides, so these do nothing.
 
 ### Jockeying (contain)
 You don't have to chase a carrier flat-out. **Hold Jockey** (defender, no ball) to move
@@ -52,7 +68,7 @@ the ball it does nothing, so a late tackle press never kicks the ball away.
 Hold `shoot` or `goal` within 50 m of the end line and:
 
 - Your player keeps running the way they were going, at three quarters of their speed.
-- **Stick or D-pad:** up and down now slide your aim along the goal line. It starts from where you were
+- **Stick:** up and down now slide your aim along the goal line. It starts from where you were
   facing. A mouse aims at the cursor, as ever.
 - The camera pulls back enough to show the goal, and play slows to 0.7 of its speed for up to 1.2 seconds. That is for everybody, and
   it happens too when a computer player lines one up close to you.

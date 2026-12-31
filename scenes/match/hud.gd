@@ -5,6 +5,8 @@ extends CanvasLayer
 ## This was shown or heard, so that a computer that only shows the match can do the same (see
 ## MatchBroadcast.CUES).
 signal cued(what: StringName, args: Array)
+## A team with somebody here has been asked to play in another way (QuickTactics.Kind).
+signal quick_told(kind: int)
 
 @onready var _home_label:  Label       = %HomeLabel
 @onready var _away_label:  Label       = %AwayLabel
@@ -29,7 +31,14 @@ const BACKING_PAD := 10.0
 # per human seat, so players can be told apart. Built by setup_player_hud.
 const PHUD_W     := 168.0
 const PHUD_BOTTOM := ControlBar.BOTTOM + ControlBar.HEIGHT + 34.0   # clear of the control bar
-var _player_panels: Array = []   # [{root: Control, target: Label}]
+var _player_panels: Array = []   # [{root: Control, target: Label, quick: Label}]
+## What each team has been asked to do (QuickTactics.Kind). Only shown for teams with somebody here.
+var _quick: Array[int] = [QuickTactics.Kind.NONE, QuickTactics.Kind.NONE]
+var _teams_here: Array[int] = []
+var _quick_words := Label.new()   # says it as it changes, over the power bar
+var _quick_fade: Tween = null
+const QUICK_BOTTOM := 158.0       # px from the bottom of the screen
+const C_QUICK: Array[Color] = [Color.WHITE, Color(1.0, 0.62, 0.25), Color(1.0, 0.45, 0.42), Color(0.5, 0.78, 1.0)]
 const C_TARGET_MET := Color(0.45, 0.95, 0.45)
 
 # Minimap (bottom-right).
@@ -80,6 +89,7 @@ func _ready() -> void:
 	_setup_card()
 	$UIRoot.add_child(control_bar)
 	$UIRoot.add_child(commentary)
+	_setup_quick_words()
 	_setup_goal()
 
 
@@ -231,6 +241,9 @@ func as_it_is() -> Array[Array]:
 		out.append([&"set_status", [_status_label.text]])
 	if not _absent.is_empty():
 		out.append([&"show_absences", [_absent]])
+	for team in 2:
+		if _quick[team] != QuickTactics.Kind.NONE:
+			out.append([&"show_quick", [team, _quick[team]]])
 	return out
 
 
@@ -423,6 +436,7 @@ func setup_player_hud(slots: Array) -> void:
 		if is_instance_valid(p["root"]):
 			p["root"].queue_free()
 	_player_panels.clear()
+	_teams_here.clear()
 	for i in slots.size():
 		var slot = slots[i]
 		var root := Control.new()
@@ -452,8 +466,16 @@ func setup_player_hud(slots: Array) -> void:
 		target.position.x = label.get_combined_minimum_size().x + 18.0
 		root.add_child(target)
 
+		var quick := Label.new()
+		quick.name = "Quick"
+		quick.add_theme_font_size_override("font_size", 20)
+		root.add_child(quick)
+
 		$UIRoot.add_child(root)
-		_player_panels.append({"root": root, "style": style, "target": target})
+		_player_panels.append({"root": root, "style": style, "target": target, "quick": quick, "team": slot.team})
+		if not slot.is_away and slot.player_id == 0:
+			_teams_here.append(slot.team)
+		_line_up_panel(_player_panels[-1])
 
 
 ## Beside a seat's name: what the player they have is known for.
@@ -465,9 +487,7 @@ func set_style(seat: int, kind: PlayerStyle.Kind) -> void:
 		return
 	label.text = PlayerStyle.NAMES[kind]
 	label.add_theme_color_override("font_color", StyleBadge.COLORS[kind])
-	label.position.x = _player_panels[seat]["root"].get_node("Seat").get_combined_minimum_size().x + 18.0
-	_player_panels[seat]["target"].position.x = label.position.x \
-			+ (0.0 if label.text == "" else label.get_combined_minimum_size().x + 18.0)
+	_line_up_panel(_player_panels[seat])
 
 
 ## Beside a seat's name: what they are to do in the match, and how much of it is done.
@@ -477,6 +497,53 @@ func set_target(seat: int, text: String, is_met: bool) -> void:
 		return
 	label.text = text
 	label.add_theme_color_override("font_color", C_TARGET_MET if is_met else Color.WHITE)
+	_line_up_panel(_player_panels[seat])
+
+
+## `team` has been asked to do something new, or NONE for its own tactics again (see QuickTactics).
+func show_quick(team: int, kind: int) -> void:
+	if team not in [0, 1] or kind < 0 or kind >= QuickTactics.NAMES.size():
+		return
+	cued.emit(&"show_quick", [team, kind])
+	_quick[team] = kind
+	for panel: Dictionary in _player_panels:
+		_line_up_panel(panel)
+	if team not in _teams_here:
+		return   # it is for that team to know
+	quick_told.emit(kind)
+	_quick_words.text = "Team: %s" % (QuickTactics.NAMES[kind] if kind != QuickTactics.Kind.NONE else "Usual tactics")
+	_quick_words.add_theme_color_override("font_color", C_QUICK[kind])
+	_quick_words.self_modulate.a = 1.0
+	if _quick_fade != null:
+		_quick_fade.kill()
+	_quick_fade = create_tween()
+	_quick_fade.tween_interval(1.1)
+	_quick_fade.tween_property(_quick_words, "self_modulate:a", 0.0, 0.4)   # as set_break() has the other
+
+
+func _setup_quick_words() -> void:
+	_quick_words.name = "QuickWords"
+	_quick_words.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_quick_words.offset_top = -QUICK_BOTTOM - 40.0
+	_quick_words.offset_bottom = -QUICK_BOTTOM
+	_quick_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_quick_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quick_words.add_theme_font_size_override("font_size", 30)
+	_quick_words.self_modulate.a = 0.0
+	$UIRoot.add_child(_quick_words)
+
+
+## Put what is said in a seat's line one after another, leaving out what is empty.
+func _line_up_panel(panel: Dictionary) -> void:
+	var quick: Label = panel["quick"]
+	var kind := _quick[panel["team"]] if panel["team"] in _teams_here else QuickTactics.Kind.NONE
+	quick.text = QuickTactics.NAMES[kind]
+	quick.add_theme_color_override("font_color", C_QUICK[kind])
+	var x := 0.0
+	for label: Label in [panel["root"].get_node("Seat"), panel["style"], panel["target"], quick]:
+		label.position.x = x
+		if label.text != "":
+			x += label.get_combined_minimum_size().x + 18.0
 
 
 # ── Minimap ──────────────────────────────────────────────────────────────────--
