@@ -32,6 +32,7 @@ static func defend() -> GameDrill:
 	d.goal = 3
 	d.how = [
 		"Press {switch_player} to take over the team-mate nearest the ball.",
+		"Or hold {team_press} to send a team-mate at the ball while you mark somebody.",
 		"Stay between them and the goal, let them come to you, and tackle on the white with {tackle}.",
 		"A kick takes them time to charge, and your ring fills faster while they do.",
 	]

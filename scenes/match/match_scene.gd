@@ -682,7 +682,7 @@ func _physics_process(delta: float) -> void:
 	_resolve_pickups()
 	_update_restart_runs(delta)
 	_update_team_phases(delta)
-	_update_ball_chasers()
+	_update_ball_chasers(delta)
 	_update_human_assignment()
 	_tick_lunge()
 	_ai_tackles(delta)
@@ -2073,7 +2073,14 @@ func _resolve_pickups() -> void:
 
 # ── Ball chaser assignment ────────────────────────────────────────────────────
 
-func _update_ball_chasers() -> void:
+var _presses: Array[TeamPress] = [TeamPress.new(), TeamPress.new()]   # one for each team
+
+
+func _update_ball_chasers(delta: float) -> void:
+	for team in 2:
+		var is_held := _humans_on(team).any(func(s: PlayerInput) -> bool: return s.pressed("team_press"))
+		if _presses[team].hold(is_held, delta):
+			_hud.show_event("Out of breath!", 0.8)
 	_assign_chaser(_team_a)
 	_assign_chaser(_team_b)
 
@@ -2086,17 +2093,20 @@ func _assign_chaser(team: Array) -> void:
 		var ai := t as AIPlayer
 		ai.is_ball_chaser = false
 		ai.is_press_support = false
+		ai.is_sent_to_press = false
 
 	# In possession the team stretches into its attacking shape. When defending a
 	# carrier, assign a primary chaser plus one goalside cover defender; the rest keep
 	# their marks and lanes so pressure stays compact rather than congested.
 	for t in team:
 		if (t as AIPlayer).is_carrying or (t as AIPlayer).running_onto_ball:
+			_presses[(t as AIPlayer).team].call_off()
 			return
 	var enemy_carrier := _opponent_carrier_of((team[0] as AIPlayer).team)
 	if enemy_carrier != null:
 		_assign_press_pair(team, enemy_carrier)
 		return
+	_presses[(team[0] as AIPlayer).team].call_off()
 
 	# Ball is loose — designate the closest eligible AI as chaser. The keeper is
 	# never the chaser; it holds its line and only gathers balls that come to it.
@@ -2135,6 +2145,12 @@ func _assign_press_pair(team: Array, carrier: AIPlayer) -> void:
 		ranked.append(ai)
 	ranked.sort_custom(func(a: AIPlayer, b: AIPlayer) -> bool:
 		return a.global_position.distance_to(carrier.global_position) < b.global_position.distance_to(carrier.global_position))
+	var press := _presses[_other_team(carrier.team)]
+	var sent := press.send(ranked, carrier, Vector2(_defend_goal_x(_other_team(carrier.team)), 0.0))
+	if sent != null:
+		sent.is_sent_to_press = true
+		ranked.erase(sent)
+		ranked.push_front(sent)
 	if not ranked.is_empty():
 		ranked[0].is_ball_chaser = true
 	if ranked.size() > 1:

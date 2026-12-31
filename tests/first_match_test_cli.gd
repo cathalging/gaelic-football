@@ -9,7 +9,7 @@ const LIMIT := 30000   # frames
 const JUMPS: Array[int] = [9000, 14000]   # when the clock goes on to the end of a half, to save time
 const PAD: Dictionary[String, JoyButton] = {
 	"pass": JOY_BUTTON_A, "shoot": JOY_BUTTON_B, "solo": JOY_BUTTON_X, "tackle": JOY_BUTTON_RIGHT_SHOULDER,
-	"goal": JOY_BUTTON_RIGHT_SHOULDER, "switch_player": JOY_BUTTON_LEFT_SHOULDER, "ui_accept": JOY_BUTTON_A,
+	"goal": JOY_BUTTON_RIGHT_SHOULDER, "switch_player": JOY_BUTTON_LEFT_SHOULDER, "team_press": JOY_BUTTON_Y, "ui_accept": JOY_BUTTON_A,
 }
 
 var _failures := 0
@@ -260,7 +260,7 @@ func _play_match() -> void:
 	_check("the match is played to the end", _match._full_time)
 	_check("no card comes up more than it should", Lesson.all().all(func(l: Lesson) -> bool:
 		return _seen.count(l.id) <= (1 if not l.is_timed else 1 + int(_match._shown.get(l.id, 0) / 4))))
-	for id: StringName in [&"hand_pass", &"switch", &"dash", &"runner"]:
+	for id: StringName in [&"hand_pass", &"switch", &"team_press", &"dash", &"runner"]:
 		_check("%s comes up and can be done" % id, id in _seen and id in ids)
 	_check("what they do before being told counts too", &"tackle" in ids and &"kick_pass" in ids and &"solo" in ids and &"point" in ids)
 	var frames := 0
@@ -295,7 +295,7 @@ func _answer_card() -> void:
 		return
 	_press(PAD[lesson.action], true)
 	_held = PAD[lesson.action]
-	_hold = {&"kick_pass": 26, &"kickout": 40, &"free": 40, &"point": 34, &"goal": 34}.get(lesson.id, 3)
+	_hold = {&"kick_pass": 26, &"kickout": 40, &"free": 40, &"point": 34, &"goal": 34, &"team_press": 40}.get(lesson.id, 3)
 	_rest = 40
 	await _frames(1)
 
@@ -316,6 +316,7 @@ func _play() -> void:
 	var foe: AIPlayer = _match._opponent_carrier_of(0)
 	var contest: HighBall = _match._high_ball
 	_dash(false)
+	_press(JOY_BUTTON_Y, not me.is_carrying and _match._shown.has(&"team_press"))
 	if me.is_carrying:
 		var to_goal: float = 900.0 - me.global_position.x
 		_steer(_aim_at())
