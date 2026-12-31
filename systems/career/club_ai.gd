@@ -184,6 +184,7 @@ static func answer_bid(career: Career, m: InboxMessage, choice: int) -> bool:
 	if choice == 2:
 		if buyer.reputation > seller.reputation + 3:
 			p.morale = maxi(p.morale - 10, 0)
+			FallingOut.upset(p, FallingOut.Cause.MOVE)
 			m.text += "\n\n%s had hoped to go." % p.display_name
 		return true
 	var fee := m.amount

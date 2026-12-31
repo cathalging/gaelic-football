@@ -387,7 +387,13 @@ then `ui/career_hub/`, whose panels are handed the `Career` and report presses a
   `SquadLife.morale_settles()` is where a squad's morale goes by itself.
 - **Building and asking.** `Facilities` is what a manager has built (stand, training ground, academy; a county only a training
   ground), one at a time over weeks. `BoardFavours` is what they can ask the board for, once a season each. Neither has any luck in
-  it: `problem()` says why not, and favours, and a county's building, are paid for in `board_confidence`. Computer clubs do neither.
+  it: `problem()` says why not, and favours, and a county's building, are paid for in `board_confidence`. Computer clubs ask for nothing,
+  and build by `ClubBuilders`: from money to spare or a very happy county board, and one deep in debt loses a level (`cut_back()`).
+- **Falling out.** `FallingOut` is players who stop speaking to their manager or to each other, only at clubs people manage. The first is never
+  luck: call `upset()` with a `Cause` for anything new a manager does that a player would mind, and it fades with time and games. Sitting on
+  the bench alone never gets there, as they ask for games first. It touches morale, and new contracts, and nothing in a match. `forget()` when somebody
+  leaves a squad (`SquadRules.remove()` does it). `unsettle()` puts a few good players elsewhere up for sale before each window. Check with
+  `godot --headless --path . -s tests/falling_out_test_cli.gd`, which does the building too.
 - **Derbies.** `Derbies` has each club's rivals, as data. A derby moves a manager's morale and board a little more and fills the ground.
 - **Season preview.** `SeasonPreview` is a newspaper's guess at the table, mailed as a season starts and kept on the History page. No rule goes by it.
 - **Not a chore.** A weekly job must be one that `Delegation` can hand to the assistant, who does it safely every week. The front page

@@ -146,6 +146,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 		var lift := Bainisteoir.extra_morale(manager, career.current_round)
 		var settles := morale_settles(career, club)
 		var blow := DressingRoom.blow(career, club)
+		var minds := manager != null and not ClubChampionship.is_on(career)
 		for i in club.squad.size():
 			var p := club.squad[i]
 			if county != null and p in county.squad:
@@ -165,7 +166,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			else:
 				_train(club, manager, p, minf(share, 1.0), season_weeks, rng)
 			_tire_and_recover(club, manager, p, share, rng)
-			_mood(p, settles, lift, started, played, rating if share > 0.0 else 0.0, margin, standard, blow)
+			_mood(p, settles - FallingOut.weighs_on(p), minds, lift, started, played, rating if share > 0.0 else 0.0, margin, standard, blow)
 			_health(career, club, manager, p, stats, share, rng)
 			_discipline(career, club, p, stats, played or had_series.has(p))
 	if not career.is_player_career():
@@ -174,7 +175,8 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 
 ## Where a club's morale settles when nothing else moves it.
 static func morale_settles(career: Career, club: ClubData) -> int:
-	return _NEUTRAL + Backroom.extra_morale(club) + Nature.fun(club.squad) + DressingRoom.settles(career, club)
+	return _NEUTRAL + Backroom.extra_morale(club) + Nature.fun(club.squad) + DressingRoom.settles(career, club) \
+			- FallingOut.splits(career, club)
 
 
 static func _club_rng(career: Career, club: ClubData) -> RandomNumberGenerator:
@@ -197,6 +199,7 @@ static func new_season(p: PlayerData) -> void:
 	p.promise_weeks = 0
 	p.talk_rest = 0
 	p.lift = 0
+	FallingOut.forget_all([p] as Array[PlayerData])
 	if not p.seasons.is_empty():
 		var oldest := p.seasons[-1].season - SEASONS_KEPT
 		p.seasons = p.seasons.filter(func(s: PlayerSeasonStats) -> bool: return s.season > oldest)
@@ -252,9 +255,9 @@ static func _tire_and_recover(club: ClubData, manager: ManagerData, p: PlayerDat
 	p.condition = clampi(roundi(condition + (100.0 - condition) * recovery), 1, 100)
 
 
-## `settles` is where morale goes if nothing happens, `lift` what their manager adds, `blow` how much of a
+## `settles` is where morale goes if nothing happens, `minds` whether a person is to blame, `lift` what their manager adds, `blow` how much of a
 ## defeat they feel, and `rating` is how they played, out of ten, or 0 if they didn't.
-static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played: bool, rating: float,
+static func _mood(p: PlayerData, settles: int, minds: bool, lift: int, started: bool, played: bool, rating: float,
 		margin: int, standard: int, blow: float) -> void:
 	var target := float(_NEUTRAL)
 	if rating > 0.0:
@@ -272,6 +275,8 @@ static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played:
 		p.weeks_out += 1
 		if p.weeks_out >= Nature.patience(p, _PATIENCE) and SquadRules.natural_rating(p) >= standard:
 			morale += _LEFT_OUT_MORALE
+			if minds:
+				FallingOut.upset(p, FallingOut.Cause.BENCH)
 	# A promise is about matches they could have started.
 	if p.promise_weeks > 0 and played and (started or is_available(p)):
 		p.promised_starts -= int(started)
@@ -280,6 +285,8 @@ static func _mood(p: PlayerData, settles: int, lift: int, started: bool, played:
 			p.promise_weeks = 0
 		elif p.promise_weeks == 0:
 			morale -= 30.0
+			if minds:
+				FallingOut.upset(p, FallingOut.Cause.PROMISE)
 	p.morale = clampi(roundi(morale), 0, 100)
 
 
@@ -386,7 +393,7 @@ static func _hear_from_players(career: Career, rng: RandomNumberGenerator) -> vo
 	var standard := _starting_standard(club)
 	for p in club.squad:
 		if p.weeks_out >= Nature.patience(p, _PATIENCE) and p.morale < _ASKS_BELOW and p.promise_weeks == 0 \
-				and not asked.has(p.id) \
+				and not p.is_at_odds and not asked.has(p.id) \
 				and SquadRules.natural_rating(p) >= standard and rng.randf() < 0.5:
 			var m := Inbox.ask(career, Inbox.WANTS_GAMES, "%s wants to play" % p.display_name,
 					"%s has not started for %d weeks and thinks they are good enough to.\n\nIf you promise games, they will expect to start %d of the next %d matches." % [

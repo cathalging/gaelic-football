@@ -22,6 +22,11 @@ const AUTUMN_CLUB := "autumn_club"
 ## A club wants a county player back for a match. Answers: let them go, or keep them.
 const CLUB_REQUEST := "club_request"
 
+## A player has fallen out with the manager, or two with each other (see FallingOut). The answers are in
+## InboxMessage.offers.
+const AT_ODDS := "at_odds"
+const FEUD := "feud"
+
 # In a Player Career.
 ## Another club wants the player. Answers: join, ask for more, or stay.
 const TRANSFER_OFFER := "transfer_offer"
@@ -152,6 +157,11 @@ static func answer(career: Career, id: int, choice: int) -> bool:
 			if place == -1:
 				return false
 			SquadLife.answer_wants_games(career.managed_club.squad[place], choice == 0)
+			if choice != 0:
+				FallingOut.upset(career.managed_club.squad[place], FallingOut.Cause.REFUSED)
+		AT_ODDS, FEUD:
+			if not FallingOut.answer(career, m, choice):
+				return false
 		CONTRACTS:
 			if choice == 0:
 				m.text += "\n\n" + ContractRules.renew_all(career)
@@ -198,4 +208,8 @@ static func after_week(career: Career) -> void:
 	for m in career.inbox:
 		if m.kind == CLUB_REQUEST and can_answer(m) and m.weeks_left == 1:
 			ClubTerms.ignored(career, m)
+		elif m.kind == WANTS_GAMES and can_answer(m) and m.weeks_left == 1:   # no answer is an answer
+			var place := DecisionRules.place_of(career.managed_club, m.player_id)
+			if place != -1:
+				FallingOut.upset(career.managed_club.squad[place], FallingOut.Cause.REFUSED)
 		m.weeks_left = maxi(m.weeks_left - 1, 0)

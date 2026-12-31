@@ -22,6 +22,8 @@ func show_career(career: Career) -> void:
 			% Managers.names_text(DressingRoom.leaders(career, club).map(
 			func(p: PlayerData) -> String: return p.display_name))
 	%Pairs.text = "%d of %d young players learning from somebody" % [DressingRoom.pupils(club).size(), DressingRoom.MOST_PAIRS]
+	%Rows.text = FallingOut.summary(club)
+	%Rows.visible = %Rows.text != ""
 	%Players.show_players(DressingRoom.by_standing(career, club), career)
 
 
@@ -55,7 +57,7 @@ func _on_player_selected(player_id: int) -> void:
 		return
 	var p := club.squad[place]
 	%Name.text = "%s: %s" % [p.display_name, Nature.name_of(p).to_lower()]
-	%Nature.text = Nature.about(p)
+	%Nature.text = " ".join([Nature.about(p), FallingOut.about(club, p)]).strip_edges()
 	var is_captain := club.captain == p.id
 	%MakeCaptain.text = "Take the captaincy away" if is_captain else "Make captain"
 	%CaptainNote.text = "They would be hurt by it: morale %d." % DressingRoom.OLD_CAPTAIN if is_captain \

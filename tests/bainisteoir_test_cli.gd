@@ -439,7 +439,7 @@ func _test_preview() -> void:
 	CareerFactory.start_next_season(career)
 	_check(career.managers[0].seasons[0].tipped == tipped, "the tip is kept with the season")
 	_check(career.inbox.filter(func(m: InboxMessage) -> bool:
-		return m.sender_job == People.PAPER and m.season == career.season).size() == 1, "one preview for the new season")
+		return m.title.begins_with("We tip") and m.season == career.season).size() == 1, "one preview for the new season")
 
 
 func _decide(career: Career, kind: String, numbers: Array[int]) -> bool:

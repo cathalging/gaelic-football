@@ -66,6 +66,14 @@ enum Foot { RIGHT, LEFT, BOTH }
 @export var lift: int = 0
 ## What they work on by themselves: a place in PlayerFactory.ATTRIBUTES, from 1. 0 = with everyone else.
 @export var own_training: int = 0
+## How much they hold against their manager (0–100), over what (a FallingOut.Cause, from 1), and whether they have
+## stopped speaking to them.
+@export var grievance: int = 0
+@export var grievance_over: int = 0
+@export var is_at_odds: bool = false
+## PlayerData.id of the team-mate they aren't speaking to (0 = nobody), and how bitter it still is (0–100).
+@export var feud: int = 0
+@export var feud_left: int = 0
 ## PlayerData.id of the older player they learn from (see DressingRoom). 0 = nobody.
 @export var teacher: int = 0
 ## Their rating when the season began, to show how they have come on. 0 = not known.

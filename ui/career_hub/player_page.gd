@@ -43,7 +43,7 @@ func show_player(career: Career, p: PlayerData) -> void:
 			PlayerWords.in_the_air(p), PlayerWords.promise(p)]
 	%KnownFor.text = PlayerStyle.text(p)   # beside the numbers, as there is no room for it under the rest
 	%KnownFor.visible = %KnownFor.text != ""
-	%Nature.text = "%s. %s" % [Nature.name_of(p), Nature.about(p)]
+	%Nature.text = "%s. %s" % [Nature.name_of(p), " ".join([Nature.about(p), FallingOut.about(_club, p)]).strip_edges()]
 	if not SquadLife.is_available(p):
 		%About.text += "\n" + PlayerWords.out_text(p)
 	%Season.text = _season_text(career, p)
