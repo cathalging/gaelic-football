@@ -18,6 +18,8 @@ const TALKS: Array[Array] = [
 const REST := 3
 ## How much more a quiet player makes of what is said to them.
 const _TO_HEART := 1.5
+## What an arm around them takes off a grievance.
+const _KIND_WORD := 12
 ## A change in the morale of a leader that the others notice, and what it does to them.
 const _WORTH_TELLING := 9
 const _WORD_GETS_ROUND := 2
@@ -85,6 +87,10 @@ static func talk_to(career: Career, p: PlayerData, talk: int) -> bool:
 	for effect: Effect in changes:
 		Mail.change(career, effect, changes[effect], p)
 	p.talk_rest = REST
+	if talk == Talk.WARN and p.form >= _UP:
+		FallingOut.upset(p, FallingOut.Cause.HARSH)
+	elif talk == Talk.REASSURE:
+		FallingOut.soothe(p, _KIND_WORD)
 	return true
 
 

@@ -4,7 +4,7 @@ extends RefCounted
 ## youth academy, one at a time. A professional club pays with money. A county's board pays itself, but
 ## a manager has to have its confidence, and uses some of it up.
 ##
-## The computer's clubs build nothing, and a level of 0 changes nothing (an academy starts at 1).
+## What the computer's clubs build is up to ClubBuilders. A level of 0 changes nothing (an academy starts at 1).
 
 enum Work { STAND, TRAINING_GROUND, ACADEMY }
 

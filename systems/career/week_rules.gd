@@ -44,6 +44,10 @@ static func finish_week(career: Career) -> void:
 		CountyBoard.after_week(career)
 	if is_managed:
 		Facilities.after_weeks(career)
+		ClubBuilders.after_week(career)
+		Managers.each_in_turn(career, FallingOut.after_week.bind(career))
+		if career.world == Career.PRO and career.current_round + 1 == TransferRules.WINDOWS[1][0]:
+			FallingOut.unsettle(career)
 		Managers.each_in_turn(career, func() -> void:
 			Bainisteoir.after_week(career)
 			CareerHistory.after_week(career)

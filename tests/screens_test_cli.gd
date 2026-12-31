@@ -65,6 +65,13 @@ func _run() -> void:
 		form.background = Bainisteoir.BACKGROUNDS.keys()[0]
 		_careers.set_profile(form)
 		_careers.active_career.managers[0].profile.points = 12
+		squad[0].grievance = 80   # two rows and one brewing, for the most the Dressing room has to say
+		squad[0].grievance_over = FallingOut.Cause.REFUSED + 1
+		squad[0].is_at_odds = true
+		squad[0].feud = squad[1].id
+		squad[1].feud = squad[0].id
+		squad[2].grievance = 40
+		squad[2].grievance_over = 1
 		_careers.team_changed.emit()
 		await _check_hub(world)
 		current_scene.get_node("%OverviewPanel/%Aim").text = "The board's target: " \

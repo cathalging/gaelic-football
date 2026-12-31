@@ -30,7 +30,7 @@ static func wage_demand(career: Career, p: PlayerData, club: ClubData, seasons: 
 ## Whether they would think about playing for the club at all.
 static func is_interested(p: PlayerData, club: ClubData, home: ClubData) -> bool:
 	if home == club:
-		return p.morale >= 15
+		return p.morale >= 15 and not p.is_at_odds
 	var limit := _TOO_GOOD if home != null and not p.is_listed else _TOO_GOOD_IF_AVAILABLE
 	return SquadRules.natural_rating(p) <= club.reputation + limit
 
@@ -46,6 +46,8 @@ static func problem(career: Career, p: PlayerData, club: ClubData, wage: int, un
 	if p.next_club != 0:
 		return "They have agreed to join %s when the season ends." % (
 				"you" if p.next_club == club.id else DecisionRules.club_by_id(career, p.next_club).club_name)
+	if home == club and p.is_at_odds:
+		return "%s isn't speaking to you." % p.display_name
 	if wage < PlayerMarket.MIN_WAGE or until < career.season or until >= career.season + LONGEST:
 		return "That is not a contract."
 	if EarlyDeals.can_approach(career, p, club, home):
