@@ -1811,7 +1811,7 @@ func _ai_pass_to(target: AIPlayer) -> void:
 	# Match launch power to the actual landing distance. The old AI always threw a
 	# full-power hand pass, even when its selected target was far beyond its arc.
 	var dist := global_position.distance_to(spot)
-	if dist > HAND_PASS_RANGE:
+	if dist > HAND_PASS_RANGE or ball.on_ground:
 		_kick_pass_ball(dir, BallPhysics.kick_pass_power_for_distance(dist), target)
 	else:
 		ball.release_hand_pass(dir, BallPhysics.hand_pass_power_for_distance(dist), target)
@@ -2349,6 +2349,9 @@ func _human_hand_pass() -> void:
 	if is_taking_kickout():
 		_human_kick_pass(0.0)   # it has to be kicked: the shortest there is
 		return
+	if ball.on_ground and not _is_fisted_finish():
+		_human_kick_pass(0.0)
+		return
 	is_carrying = false
 	if _is_fisted_finish():
 		_shoot_ball(aim_dir, FISTED_POWER, true, 0.0)
@@ -2625,8 +2628,10 @@ func next_kick() -> Dictionary:
 		return _kick(KickForecast.GOAL if _is_going_for_goal() else KickForecast.POINT, _shot_power())
 	if goals_only:
 		return _kick(KickForecast.GOAL, GOAL_MIN_POWER)
-	if _is_fisted_finish():
+	if _is_fisted_finish():   # tapped along the ground, at a penalty
 		return _kick(KickForecast.GOAL, FISTED_POWER)
+	if ball.on_ground:
+		return _kick(KickForecast.KICK_PASS, 0.0)
 	return _kick(KickForecast.HAND_PASS, _hand_pass_power())
 
 

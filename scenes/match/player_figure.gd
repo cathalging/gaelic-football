@@ -42,6 +42,7 @@ var _anim: StringName = &"idle"
 var _direction := 0
 var _frame := 0
 var _held: Texture2D = null
+var _held_at := Vector3.INF
 
 
 ## `number` 0 leaves the back of the jersey plain.
@@ -55,14 +56,16 @@ func _init(look: LookData, kit: KitData, number: int = 0) -> void:
 		_set_number(number)
 
 
-## `held` is a texture to draw in the hands, such as the ball, or null.
-func show_frame(anim: StringName, direction: int, frame: int, held: Texture2D = null) -> void:
-	if anim == _anim and direction == _direction and frame == _frame and held == _held:
+## `held` is a texture to draw in the hands, such as the ball, or null. `at` puts it somewhere else: x and y from
+## the feet, and z = 1 for in front of the body.
+func show_frame(anim: StringName, direction: int, frame: int, held: Texture2D = null, at := Vector3.INF) -> void:
+	if anim == _anim and direction == _direction and frame == _frame and held == _held and at == _held_at:
 		return
 	_anim      = anim
 	_direction = direction
 	_frame     = frame
 	_held      = held
+	_held_at   = at
 	_place_number()
 	queue_redraw()
 
@@ -70,7 +73,7 @@ func show_frame(anim: StringName, direction: int, frame: int, held: Texture2D = 
 func _draw() -> void:
 	var anchor := Vector3.ZERO
 	if _held != null:
-		anchor = PlayerFrames.ball_anchor(_anim, _direction, _frame)
+		anchor = _held_at if _held_at.is_finite() else PlayerFrames.ball_anchor(_anim, _direction, _frame)
 		if anchor.z < 0.5:
 			_draw_held(anchor)
 	PlayerFrames.draw(self, _anim, _direction, _frame, _look, _BODY_SHEET, _KIT_SHEET)

@@ -367,7 +367,7 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 		if ai._stun_timer > 0.0 and ai.is_winding_up():
 			ai.cancel_windup()
 		ai.is_steered_here = ai == _own
-		var pose := now.poses[i] if now.poses[i] >> 7 < PlayerFrames.ANIMATIONS.size() else 0
+		var pose := now.poses[i] if now.poses[i] >> PlayerAnimator.ANIM_BITS < PlayerFrames.ANIMATIONS.size() else 0
 		if ai == _own:
 			ai.show_steered_pose(pose, delta)
 		else:
@@ -404,6 +404,7 @@ func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
 	_ball.is_two = now.is_two
 	_ball.is_45 = now.is_45
 	_ball.carrier = _all_thirty()[now.carrier] if now.carrier != MatchSnapshot.NOBODY else null
+	_ball.on_ground = now.carrier != MatchSnapshot.NOBODY and (now.poses[now.carrier] >> 1 & 1) == 1
 	_ball.kickout_team = _ball.carrier.team if now.is_kickout and _ball.carrier != null else -1
 	_ball.shooter = _all_thirty()[0] if now.is_shot else null   # who it was doesn't matter here
 	if _ball.carrier != null and not now.is_replay:

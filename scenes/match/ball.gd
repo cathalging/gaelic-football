@@ -59,6 +59,9 @@ var shooter: Node2D = null
 var is_two := false
 ## Placed for a 45, which is only ever worth one. Set by match_scene, and cleared on pick-up.
 var is_45 := false
+## Placed on the grass for a kick that has to be off the ground: a kickout, a 45 or a penalty. Set by match_scene,
+## and cleared once it is kicked or picked up.
+var on_ground := false
 ## The team whose kickout this is until it has gone outside the arc, or -1. They can't gather it
 ## before then (see KickoutRules). Set by match_scene, and cleared on pick-up.
 var kickout_team := -1
@@ -232,6 +235,7 @@ func pick_up(new_carrier: Node2D, placed: bool = false) -> void:
 	shooter      = null   # a fresh carry — clear any stale shooter credit
 	is_two       = false
 	is_45        = false
+	on_ground    = false
 	kickout_team = -1
 	intended_receiver = null
 	height       = 0.0
@@ -353,6 +357,7 @@ func clear_kick() -> void:
 
 func _begin_flight() -> void:
 	ball_state  = State.FLYING
+	on_ground   = false
 	struck_from = global_position
 	is_kicked   = true
 	air_time    = 0.0

@@ -28,6 +28,9 @@ func _run() -> void:
 	await _check_ai("frees", func() -> void:
 		_match._award_free(1, FREE_SPOTS[randi() % 3] * Vector2(-1.0, 1.0)), 12)
 	await _check_arc()
+	await _check_ground()
+	await _check_penalty_places()
+	await _check_switching()
 	print("Restart checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -140,6 +143,110 @@ func _check_arc() -> void:
 	_check("a mark is caught on or past the 45", KickoutRules.is_mark(HUMAN_TEAM, Vector2(-315.0, 100.0))
 			and not KickoutRules.is_mark(HUMAN_TEAM, Vector2(-330.0, 100.0))
 			and KickoutRules.is_mark(1, Vector2(-50.0, 0.0)) and not KickoutRules.is_mark(1, Vector2(330.0, 0.0)))
+
+
+## Kickouts, 45s and penalties are off the ground, so there is no hand pass from one. A free is as it was.
+func _check_ground() -> void:
+	var ball: Ball = _match._ball
+	var awards := {
+		"a kickout": func() -> void: _match._award_kickout(HUMAN_TEAM),
+		"a 45": func() -> void: _match._award_45(HUMAN_TEAM, 1.0, 100.0),
+		"a penalty": func() -> void: _penalty(HUMAN_TEAM),
+	}
+	for what: String in awards:
+		awards[what].call()
+		await _frames(3)
+		var taker: AIPlayer = _match._sp_taker
+		_check("%s is on the ground" % what, ball.on_ground and taker._render.animator.ball_is_down)
+		_check("…with the taker drawn behind it", taker._render._behind.x < -5.0
+				and ball.global_position == taker.global_position)
+		_check("…and a tap is a kick", taker.next_kick()["kind"] != KickForecast.HAND_PASS)
+		taker._human_hand_pass()
+		_check("…that leaves the ground", ball.is_kicked and not ball.on_ground
+				and ball.ball_state == Ball.State.FLYING)
+		await _frames(40)
+		_check("…and the taker is back where they are", taker._render._behind == Vector2.ZERO)
+	_match._award_free(HUMAN_TEAM, Vector2(100.0, 0.0))
+	await _frames(3)
+	_check("a free is from the hands", not ball.on_ground and not _match._sp_taker._render.animator.ball_is_down)
+	_match._award_45(1, -1.0, 100.0)
+	var ai: AIPlayer = _match._sp_taker
+	var near: AIPlayer = _match._team_b[9] if ai != _match._team_b[9] else _match._team_b[10]
+	near.global_position = ai.global_position + Vector2(60.0, 0.0)
+	ai._ai_pass_to(near)
+	_check("an AI kicks a short 45 too", ball.is_kicked)
+
+
+## Only the taker and the goalkeeper are inside the 20 m line and the D at a penalty.
+func _check_penalty_places() -> void:
+	for team in 2:
+		var end_sign := signf(_match._attack_goal_x(team))
+		for p: AIPlayer in _match._all_players():
+			if not p.is_keeper:
+				p.global_position = Vector2(end_sign * (600.0 + 9.0 * p.jersey), -200.0 + 25.0 * p.jersey)
+		_penalty(team)
+		var inside := 0
+		var keeper: AIPlayer = _match._everyone[1 - team][0]
+		await _frames(10)   # they start on top of each other, so there is some shoving
+		for i in 50:
+			await physics_frame
+			for p: AIPlayer in _match._all_players():
+				var gap := p.global_position.distance_to(Referee.clear_of_penalty(p.global_position, end_sign))
+				if p != _match._sp_taker and not (p.is_keeper and p.team != team) and gap > 15.0:   # markers lean on each other
+					inside += 1
+			if _match._play_state != _match.Play.SET_PIECE:
+				break
+		_check("everybody is outside the D at a penalty (team %d)" % team, inside == 0)
+		_check("…with the goalkeeper on the line, between the posts", absf(keeper.global_position.x) > 870.0
+				and absf(keeper.global_position.y) <= PitchGeometry.GOAL_HW + 1.0)
+
+
+func _penalty(team: int) -> void:
+	var spot: Vector2 = _match._penalty_spot(team)
+	_match._award_set_piece("Penalty!", spot, _match._everyone[team][13])
+
+
+## A person can change player while the other side take a kickout or a free, and go on through the team.
+func _check_switching() -> void:
+	var seat: PlayerInput = _match._slots[0]
+	var awards := {
+		"a kickout": func() -> void: _match._award_kickout(1),
+		"a free": func() -> void: _match._award_free(1, Vector2(200.0, 100.0)),
+	}
+	for what: String in awards:
+		awards[what].call()
+		_match._sp_countdown = 60.0   # hold it, to have the time
+		await _frames(2)
+		var seen := {}
+		for i in 14:
+			await _tap(seat, "switch_player")
+			await _frames(25)   # slower than SWITCH_CYCLE_TIME
+			seen[seat.controlled] = true
+		_check("%s: every outfielder can be reached (%d)" % [what, seen.size()], seen.size() == 14)
+		var from: AIPlayer = seat.controlled
+		var at := from.global_position
+		_match._switch_in_direction(seat, Vector2.LEFT)
+		_check("…and the stick picks one too", seat.controlled != from or at.x < -300.0)
+		_check("…with nothing else changed", _match._play_state == _match.Play.SET_PIECE
+				and _match._sp_taker.is_carrying and not _match._sp_taker.is_human_controlled)
+		_check("…and the line of controls says so",
+				_match._moment_of(seat.controlled) == ControlGuide.Moment.RESTART_AGAINST)
+	_match._award_free(HUMAN_TEAM, Vector2(200.0, 100.0))
+	var taker: AIPlayer = _match._sp_taker
+	await _tap(seat, "switch_player")
+	_check("but not off our own taker", seat.controlled == taker)
+
+
+func _tap(seat: PlayerInput, action: String) -> void:
+	seat._pressed[action] = true
+	await _frames(2)
+	seat._pressed[action] = false
+	await _frames(1)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
 
 
 ## AI takers find a runner, and usually keep the ball.

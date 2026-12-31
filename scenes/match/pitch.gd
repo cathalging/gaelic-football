@@ -13,7 +13,7 @@ const HALF_WIDTH  := PitchGeometry.HALF_WIDTH    # sideline-to-sideline
 
 # Distances (px) from each end line where cross-lines are drawn:
 # 13 m, 20 m, 45 m, 65 m — the four standard Gaelic football lines.
-const LINES_FROM_END: Array[float] = [170.0, 260.0, 585.0, 845.0]
+const LINES_FROM_END: Array[float] = [170.0, Referee.TWENTY_LINE, 585.0, 845.0]
 
 # Small rectangle: 14 m wide × 4.5 m deep, centred on the goal.
 const SMALL_SQ_DEPTH := 58.0
@@ -24,7 +24,7 @@ const LARGE_SQ_HW    := 124.0
 
 const STRIPE_W   := 130.0   # about how wide a mowing stripe is; rounded to fit the pitch
 const GOAL_WEAR  := 120.0   # how far the worn patch reaches out from each goal
-const ARC_PARTS  := 48      # straight pieces the 40 m arc is painted with
+const ARC_PARTS  := 48      # straight pieces the 40 m arc is painted with, and the D
 const LINE_PX    := 2       # line width in art pixels
 ## Grass beyond the lines, up to the front of the stands (GroundPlan.GAP).
 const MARGIN     := PitchGeometry.RUN_OFF
@@ -120,7 +120,7 @@ func _paint_lines(on: CanvasItem) -> void:
 		_vline(on,  HALF_LENGTH - dist)
 	for end_x: float in [-HALF_LENGTH, HALF_LENGTH]:
 		_rectangles(on, end_x, -signf(end_x))
-		_arc(on, end_x, -signf(end_x))
+		_arcs(on, end_x, -signf(end_x))
 
 
 func _vline(on: CanvasItem, x: float) -> void:
@@ -142,13 +142,19 @@ func _rect_open_to_field(on: CanvasItem, end_x: float, facing: float, depth: flo
 	_wline(on, Vector2(front_x,  hw), Vector2(end_x,    hw))  # bottom side
 
 
-## The 40 m arc: a kick over the bar from outside it is worth two. It stops at the 20 m line.
-func _arc(on: CanvasItem, end_x: float, facing: float) -> void:
-	var most := acos(LINES_FROM_END[1] / Referee.ARC_RADIUS)
+## The 40 m arc: a kick over the bar from outside it is worth two. It stops at the 20 m line. The D is a
+## half circle on that line, which everybody stays out of at a penalty.
+func _arcs(on: CanvasItem, end_x: float, facing: float) -> void:
+	_arc(on, end_x, facing, Referee.ARC_RADIUS, acos(Referee.TWENTY_LINE / Referee.ARC_RADIUS))
+	_arc(on, end_x + facing * Referee.TWENTY_LINE, facing, Referee.D_RADIUS, PI * 0.5)
+
+
+## Part of a circle around the middle of the pitch at `centre_x`, `most` radians to either side of `facing`.
+func _arc(on: CanvasItem, centre_x: float, facing: float, radius: float, most: float) -> void:
 	var from := Vector2.INF
 	for i in ARC_PARTS + 1:
 		var angle := lerpf(-most, most, float(i) / ARC_PARTS)
-		var to := Vector2(end_x + facing * cos(angle) * Referee.ARC_RADIUS, sin(angle) * Referee.ARC_RADIUS)
+		var to := Vector2(centre_x + facing * cos(angle) * radius, sin(angle) * radius)
 		if from.is_finite():
 			_wline(on, from, to)
 		from = to

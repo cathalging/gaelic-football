@@ -38,6 +38,10 @@ teammate nearest the ball, which is usually already in tackle range. On a contro
 flicking the **right stick** switches to the nearest teammate in that direction. You
 can't switch to a player another human is controlling.
 
+While the other side have a **free, a 45, a sideline ball or a kickout** to take, you can switch as often as you like.
+Each press takes the next player out from the ball (from halfway, for a kickout) until you have been through the whole
+team, so there is no hurry. The right stick works too.
+
 ### Moving the whole team
 One press changes how your team plays, without stopping. Press the same one again to go back to your usual tactics.
 
@@ -170,6 +174,11 @@ moved back 13 metres and can't tackle you for the first few steps.
 - Press it as soon as the whistle goes and you are off the moment your player reaches the ball.
 - Not at a 45, a sideline ball or a kickout, and not within 20 metres of the other side's end line.
 - Computer players do it too, when the way ahead is open.
+
+### Off the ground
+Kickouts, 45s and penalties are kicked off the ground, so there is no hand pass from them: a tap of **pass** is a short
+kick. A free or a sideline ball is from the hands. At a penalty everybody but the taker and the goalkeeper stands
+outside the 20 metre line and the **D**, the half circle on it.
 
 ### Kickouts
 A kickout is taken from the 20 metre line and has to leave the arc before your own team can play it.

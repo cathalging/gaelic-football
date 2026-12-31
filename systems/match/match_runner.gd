@@ -51,6 +51,7 @@ var _throwing_in := false       # mirrors match_scene._throwing_in
 var _sp_is_mark := false        # mirrors match_scene._sp_is_mark
 var _sp_goes := false           # a free that will be taken as a solo and go
 var _sp_is_45 := false          # mirrors Ball.is_45
+var _sp_is_penalty := false
 var _sp_time := 0.0            # seconds since the set piece was given
 var _sp_taker: SimPlayer = null
 
@@ -770,13 +771,14 @@ func _shot_accuracy(p: SimPlayer) -> float:
 
 func _ai_pass_to(p: SimPlayer, target: SimPlayer) -> void:
 	var spot := _pass_spot(p, target)
-	_recorder.passed(p.stats, p.pos.distance_to(spot) > AIPlayer.HAND_PASS_RANGE)
+	var dist := p.pos.distance_to(spot)
+	var is_kick := dist > AIPlayer.HAND_PASS_RANGE or (_play == Play.SET_PIECE and _sp_is_45)   # off the ground
+	_recorder.passed(p.stats, is_kick)
 	var dir := (spot - p.pos).normalized()
 	p.is_carrying = false
 	p.carry_timer = 0.0
 	p.pass_cd     = AIPlayer.PASS_COOLDOWN
-	var dist := p.pos.distance_to(spot)
-	if dist > AIPlayer.HAND_PASS_RANGE:
+	if is_kick:
 		var power := BallPhysics.kick_pass_power_for_distance(dist)
 		var spread := KickPower.spread(power, Trademarks.kicking(p.data, false) * p.ability if p.data != null else 50.0) \
 				* _attr_mult(Trademarks.kicking(p.data, false) * p.ability if p.data != null else 50.0, -AIPlayer.PASS_ACCURACY_SPREAD)
@@ -1838,6 +1840,8 @@ func _award_penalty(team: int) -> void:
 	var goal_x := Referee.attack_goal_x(team)
 	var spot := Vector2(goal_x - signf(goal_x) * Referee.PENALTY_DIST, 0.0)
 	_begin_set_piece(spot, _nearest_player(team, spot), false)
+	_sp_is_penalty = true
+	_clear_for_penalty()
 
 
 func _award_45(team: int, end_sign: float, y: float) -> void:
@@ -1897,6 +1901,7 @@ func _begin_set_piece(spot: Vector2, taker: SimPlayer, reset_home: bool) -> void
 	_sp_timer = AI_SET_PIECE_DELAY + _st.rng.randf_range(0.0, AI_SET_PIECE_VARIES)
 	_sp_time  = 0.0
 	_sp_is_45 = false
+	_sp_is_penalty = false
 	_sp_goes  = false
 	_sp_is_mark = false
 	_advanced_mark.cancel()
@@ -2006,9 +2011,23 @@ func _push_opponents_back(taker_team: int, spot: Vector2) -> void:
 		var p := t as SimPlayer
 		var off := p.pos - spot
 		var d := off.length()
-		if d < retreat:
+		if d < retreat and not (_sp_is_penalty and p.is_keeper):
 			var dir := off.normalized() if d > 0.01 else Vector2.UP
 			p.pos = Referee.clamp_to_pitch(spot + dir * retreat)
+	if _sp_is_penalty:
+		_clear_for_penalty()
+
+
+## Mirrors match_scene._clear_for_penalty.
+func _clear_for_penalty() -> void:
+	var end_sign := signf(Referee.attack_goal_x(_sp_taker.team))
+	for t in _st.players:
+		var p := t as SimPlayer
+		if p.is_keeper and p.team != _sp_taker.team:
+			p.pos = Vector2(end_sign * (PitchGeometry.HALF_LENGTH - Goalkeeping.GUARD_MIN_X),
+					clampf(p.pos.y, -PitchGeometry.GOAL_HW, PitchGeometry.GOAL_HW))
+		elif p != _sp_taker:
+			p.pos = Referee.clear_of_penalty(p.pos, end_sign)
 
 
 # ── Half-time / restart ───────────────────────────────────────────────────────────
