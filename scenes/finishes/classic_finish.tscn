@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/match/MatchScene.tscn" id="1_match"]
+[ext_resource type="Script" path="res://scenes/finishes/classic_finish.gd" id="2_root"]
+[ext_resource type="Script" path="res://scenes/finishes/finish_card.gd" id="3_card"]
+[ext_resource type="Script" path="res://ui/medal_icon/medal_icon.gd" id="4_medal"]
+
+; The match scene, with a script of its own.
+[node name="ClassicFinish" instance=ExtResource("1_match")]
+script = ExtResource("2_root")
+
+; What each medal takes, with the one there would be now lit.
+[node name="FinishPanel" type="PanelContainer" parent="HUD/UIRoot"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 18.0
+offset_top = 56.0
+mouse_filter = 2
+
+[node name="Lines" type="VBoxContainer" parent="HUD/UIRoot/FinishPanel"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="FinishTitle" type="Label" parent="HUD/UIRoot/FinishPanel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Targets" type="VBoxContainer" parent="HUD/UIRoot/FinishPanel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="FinishCard" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+process_mode = 3
+layer = 6
+script = ExtResource("3_card")
+
+[node name="Dim" type="ColorRect" parent="FinishCard"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.1, 0.5)
+
+[node name="Middle" type="CenterContainer" parent="FinishCard"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="FinishCard/Middle"]
+layout_mode = 2
+
+[node name="Lines" type="VBoxContainer" parent="FinishCard/Middle/Card"]
+custom_minimum_size = Vector2(1100, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Medal" type="Control" parent="FinishCard/Middle/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("4_medal")
+
+[node name="Result" type="Label" parent="FinishCard/Middle/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+horizontal_alignment = 1
+
+[node name="Score" type="Label" parent="FinishCard/Middle/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+horizontal_alignment = 1
+
+[node name="Note" type="Label" parent="FinishCard/Middle/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TipLabel"
+horizontal_alignment = 1
+
+[node name="Target" type="Label" parent="FinishCard/Middle/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="History" type="Label" parent="FinishCard/Middle/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="FinishCard/Middle/Card/Lines"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Again" type="Button" parent="FinishCard/Middle/Card/Lines/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 72)
+text = "Try again"
+
+[node name="Next" type="Button" parent="FinishCard/Middle/Card/Lines/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Next finish"
+
+[node name="Leave" type="Button" parent="FinishCard/Middle/Card/Lines/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "All finishes"
+
+[connection signal="again_requested" from="FinishCard" to="." method="start_again"]
+[connection signal="next_requested" from="FinishCard" to="." method="start_next"]
+[connection signal="leave_requested" from="FinishCard" to="." method="_leave"]
+[connection signal="pressed" from="FinishCard/Middle/Card/Lines/Buttons/Again" to="FinishCard" method="_on_again_pressed"]
+[connection signal="pressed" from="FinishCard/Middle/Card/Lines/Buttons/Next" to="FinishCard" method="_on_next_pressed"]
+[connection signal="pressed" from="FinishCard/Middle/Card/Lines/Buttons/Leave" to="FinishCard" method="_on_leave_pressed"]
+[connection signal="start_again_requested" from="MatchMenu" to="." method="start_again"]

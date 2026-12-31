@@ -6,6 +6,8 @@ extends CanvasLayer
 
 signal resumed
 signal leave_requested
+## Only where can_start_again is set.
+signal start_again_requested
 ## The manager wants a change: a MatchSquad order. Call show_team() again once it is carried out.
 signal ordered(kind: String, numbers: Array[int])
 ## The manager of the other team wants the menu.
@@ -14,6 +16,9 @@ signal other_team_requested
 ## Seconds the report ignores buttons at full time, so that a press meant for the match
 ## doesn't skip it.
 const FULL_TIME_GUARD := 0.8
+
+## The match can be started again from here.
+var can_start_again := false
 
 ## Leaving takes a second press when it would lose the match.
 var _warning := ""
@@ -46,6 +51,7 @@ func open(score: String, leave_warning: String, report: MatchReport, colors: Arr
 		team: int = -1) -> void:
 	%Score.text = score
 	_warning = leave_warning
+	%AgainButton.visible = can_start_again
 	%Note.text = ""
 	%Report.show_report("", report, colors, _is_over, team)
 	visible = true
@@ -132,6 +138,10 @@ func _open(button: Button) -> void:
 
 func _on_other_team_pressed() -> void:
 	other_team_requested.emit()
+
+
+func _on_again_pressed() -> void:
+	start_again_requested.emit()
 
 
 func _on_leave_pressed() -> void:

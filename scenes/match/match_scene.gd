@@ -2956,7 +2956,12 @@ func _finish() -> void:
 	_show_ending(winner, has_cup)
 	await _hold_break(celebration)
 	%BreakBoard.hide()
-	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), report, _team_colors,
+	_show_result(result, report)
+
+
+## What is on screen once the celebrations are over, with the way out.
+func _show_result(result: Dictionary, final_report: MatchReport) -> void:
+	%MatchMenu.show_full_time(_score_line() + MatchEnding.text(result), final_report, _team_colors,
 			-1 if _both_managed else _managed_team)
 
 
