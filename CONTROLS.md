@@ -44,7 +44,7 @@ One press changes how your team plays, without stopping. Press the same one agai
 |---|---|---|
 | **Attack** | Half backs, midfielders and forwards all push up and run in behind | Room at the back |
 | **Press** | They go straight in on the ball, two at a time | Tired legs in a career, and gaps if beaten |
-| **Sit back** | Forwards come back to help and nobody is drawn out | Fewer to aim at when you win it |
+| **Sit back** | Half backs and midfielders stay at home, and forwards come back to help | Fewer to aim at when you win it |
 
 It goes over the tactics set in the match menu, and stays on until you change it. What is on is shown beside
 your name at the bottom left, and only to your team. With two people on a team, either can change it. In a

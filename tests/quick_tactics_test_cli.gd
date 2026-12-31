@@ -42,7 +42,8 @@ func _check_squad() -> void:
 	_check("and is never slower than they press already",
 			squad.tactics_now().press_patience <= squad.tactics.press_patience)
 	squad.ask_for(Kind.SIT_BACK, 11)
-	_check("sitting back overrules it", squad.tactics_now().double_up == 0.0 and squad.tactics_now().press_patience > 1.1)
+	_check("sitting back overrules it", squad.tactics_now().double_up == 0.0 and squad.tactics_now().press_patience >= 1.1
+			and squad.tactics_now().duties[5] == Formation.Duty.HOLD)
 	squad.ask_for(Kind.ATTACK, 12)
 	_check("their own tactics are left alone", CareerStore.pack(squad.tactics) == before)
 	squad.ask_for(Kind.NONE, 13)

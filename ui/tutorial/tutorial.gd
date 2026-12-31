@@ -56,7 +56,7 @@ const MECHANICS := [
 	],
 	[
 		"Moving the whole team",
-		"You can change how your team plays without stopping the match. [b]Attack[/b] sends everybody forward and looks for the ball in behind, but leaves room at the back. [b]Press[/b] sends two at a time at whoever has the ball, which tires a team out. [b]Sit back[/b] brings the forwards back to help and gives the ball a bit of room, with fewer to aim at when you win it. Press the same one again to go back to your usual tactics. What is on is shown beside your name. In a Player Career that is up to your manager.",
+		"You can change how your team plays without stopping the match. [b]Attack[/b] sends everybody forward and looks for the ball in behind, but leaves room at the back. [b]Press[/b] sends two at a time at whoever has the ball, which tires a team out. [b]Sit back[/b] keeps the half backs and midfielders at home and brings the forwards back to help, with fewer to aim at when you win it. Press the same one again to go back to your usual tactics. What is on is shown beside your name. In a Player Career that is up to your manager.",
 	],
 	[
 		"Blocking a kick",
