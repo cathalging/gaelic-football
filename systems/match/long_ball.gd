@@ -34,7 +34,7 @@ static func target_man(players: Array[PlayerData], tactics: TacticsData) -> int:
 	var best := 0
 	var most := -INF
 	for i in range(1, mini(places.size(), players.size())):
-		if Formation.line_of(i, places[i]) != Formation.Line.FULL_FORWARD:
+		if players[i] == null or Formation.line_of(i, places[i]) != Formation.Line.FULL_FORWARD:
 			continue
 		var look := Appearance.look_of(players[i])
 		var worth := HighBall.reach_of(look.height, players[i].jump) + PlayerStyle.strength_of(look) / 50.0

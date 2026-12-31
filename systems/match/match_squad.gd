@@ -264,15 +264,22 @@ func read_score(margin: int, minute: int) -> bool:
 	return true
 
 
+## Whether how the team plays goes by who is on: then take up tactics_now() again after a change.
+func has_style() -> bool:
+	return reacts and tactics.style != TeamStyle.Kind.NONE
+
+
 ## The tactics with the habits of the team's style, and as the score has changed them. At a difficulty level, pass
 ## what Difficulty made of them.
 func tactics_now(from: TacticsData = tactics) -> TacticsData:
-	var has_style := reacts and from.style != TeamStyle.Kind.NONE
-	if stance == LateGame.Stance.USUAL and not has_style:
+	if stance == LateGame.Stance.USUAL and not has_style():
 		return from
 	var out := from.duplicate() as TacticsData
-	if has_style:
-		TeamStyle.add_habits(out, players)
+	if has_style():
+		var on: Array[PlayerData] = []
+		for i in players.size():
+			on.append(players[i] if is_on(i) else null)
+		TeamStyle.add_habits(out, on)
 	LateGame.apply(out, stance)
 	return out
 
@@ -391,6 +398,7 @@ func _come_back(minute: int, changed: Array[int]) -> void:
 		var cover: PlayerData = _cover.get(p)
 		_cover.erase(p)
 		var place := players.find(p)
+		stats[place].is_away = false
 		var cover_at := players.find(cover)
 		if cover_at != -1 and is_on(cover_at):
 			_trade(place, cover_at, changed)
@@ -407,6 +415,7 @@ func _send_off(recorder: MatchRecorder, changed: Array[int]) -> void:
 		away[p] = NEVER if back == NEVER else recorder.minute + back
 		hurt.erase(p)
 		var place := players.find(p)
+		stats[place].is_away = true
 		if back == NEVER:
 			stats[place].went_off = recorder.minute
 		changed.append(place)
@@ -467,6 +476,11 @@ func _replace_hurt(recorder: MatchRecorder, changed: Array[int]) -> void:
 		hurt.erase(p)
 		_bring_on(place, on, recorder)
 		changed.append(place)
+
+
+## Whether anybody can come on for the player at `place`.
+func has_cover(place: int) -> bool:
+	return subs_left > 0 and _best_on_bench(Formation.roles_of(tactics)[place]) != null
 
 
 ## The best substitute for a role, or null if there is nobody who should play there.

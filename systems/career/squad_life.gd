@@ -130,6 +130,11 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 	var counties_rng := rng
 	var season_weeks := LeagueRules.last_round(career)
 	var margins := _margins(career)
+	var had_series: Dictionary[PlayerData, bool] = {}   # whose team at the World Series had a match
+	for team in career.series_teams:
+		if margins.has(team):
+			for p in team.squad:
+				had_series[p] = true
 	for club: ClubData in career.clubs + career.county_clubs:
 		var county := CountyClubs.county_of(career, club) if club.county_id != 0 else null
 		if county != null:
@@ -162,7 +167,7 @@ static func after_week(career: Career, appearances: Dictionary[int, PlayerMatchS
 			_tire_and_recover(club, manager, p, share, rng)
 			_mood(p, settles, lift, started, played, rating if share > 0.0 else 0.0, margin, standard, blow)
 			_health(career, club, manager, p, stats, share, rng)
-			_discipline(career, club, p, stats, played)
+			_discipline(career, club, p, stats, played or had_series.has(p))
 	if not career.is_player_career():
 		Managers.each_in_turn(career, _hear_from_players.bind(career, counties_rng))
 

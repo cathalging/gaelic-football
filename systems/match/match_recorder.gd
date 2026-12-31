@@ -184,7 +184,7 @@ func scored(by: PlayerMatchStats, is_goal: bool, is_two: bool = false) -> void:
 	if is_goal:
 		by.goals += 1
 		for s in report.players:
-			s.conceded += int(s.team != by.team and s.role == "GK" and s.went_off == 0)
+			s.conceded += int(s.team != by.team and s.role == "GK" and s.went_off == 0 and not s.is_away)
 	else:
 		by.points += worth
 		by.two_pointers += int(is_two)

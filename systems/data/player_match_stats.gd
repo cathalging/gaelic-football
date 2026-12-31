@@ -36,6 +36,8 @@ class_name PlayerMatchStats
 @export var is_injury_known: bool = false
 ## Out of ten, worked out at the end by MatchRatings.
 @export var rating: float = 0.0
+## Off the pitch for a card at the moment. Only for use during the match.
+var is_away := false
 
 
 ## How many times they scored, whatever each was worth.
@@ -45,4 +47,5 @@ func scores() -> int:
 
 ## A red card that wasn't for a second offence, which costs the next match too.
 func has_straight_red() -> bool:
-	return cards.size() == 1 and cards[0] == Referee.Card.RED
+	# After an earlier yellow it is the second card. Two yellows are kept as yellow, yellow, red.
+	return not cards.is_empty() and cards.size() <= 2 and cards[-1] == Referee.Card.RED

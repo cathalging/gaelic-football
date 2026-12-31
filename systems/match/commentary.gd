@@ -24,6 +24,7 @@ const WIDES: Array[int] = [4, 6, 8, 10, 12]        # wides by one team
 const SAVES_FROM := 3
 const DROUGHT := 9             # minutes without a score by either side …
 const TEAM_DROUGHT := 12       # … or by one of them
+const SLOW_START := 5          # minutes before a team's first score is "at last"
 const CLEAR := 7               # points ahead that is pulling away
 const CLOSE := 3               # points behind that is within reach of one score
 const WAY_BACK := 6            # points down that make a win a comeback
@@ -129,7 +130,7 @@ func scored(team: int, by: PlayerMatchStats, worth: int, from: From, set_up_by: 
 		_say(&"late_gap", weight, team, names)
 	elif _scores[0] + _scores[1] == 1:
 		_say(&"first", weight, team, names)
-	elif _scores[team] == 1:
+	elif _scores[team] == 1 and waited >= SLOW_START:
 		_say(&"off_the_mark", weight, team, names)
 	elif after == 0:
 		if ORDINALS.has(_times_level):

@@ -103,6 +103,8 @@ func _check_long_ball() -> void:
 	var squad := MatchSquad.of(club, 0, club.squad)
 	squad.reacts = true
 	_check("the biggest inside forward is the target", squad.tactics_now().target_man == 15)
+	squad.away[club.squad[14]] = MatchSquad.NEVER
+	_check("… until sent off, and then it is somebody else", squad.tactics_now().target_man not in [0, 15])
 	var target := Vector2(560, 0)
 	var from := Vector2(150, 0)
 	var on := func(enemies: Array, room := INF) -> bool: return LongBall.is_on(from, target, Vector2.RIGHT, room, enemies)

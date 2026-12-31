@@ -153,12 +153,13 @@ static func winner(career: Career) -> ClubData:
 
 # ── Picking teams ──────────────────────────────────────────────────────────────
 
-## Everyone who could play for a team, best first: how good they are and the form they are in.
+## Everyone who could be called up by a team, best first: how good they are and the form they are in. Somebody
+## with a ban only misses the first match.
 static func candidates(career: Career, team: ClubData) -> Array[PlayerData]:
 	var rows: Array[Array] = []
 	for club in career.clubs:
 		for p in club.squad:
-			if SquadLife.is_available(p) and name_of_team(career, p) == team.club_name:
+			if p.injury_weeks == 0 and name_of_team(career, p) == team.club_name:
 				rows.append([SquadRules.rating_today(p, p.position), p])
 	rows.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[0] > b[0] if a[0] != b[0] else a[1].id < b[1].id)
@@ -194,7 +195,7 @@ static func replace_injured(career: Career) -> void:
 		return   # the teams aren't picked yet
 	for team in career.series_teams:
 		for p: PlayerData in team.squad.duplicate():
-			if SquadLife.is_available(p):
+			if p.injury_weeks == 0:
 				continue
 			for other in candidates(career, team):
 				if other.position == p.position and other not in team.squad:
@@ -266,7 +267,7 @@ static func _tell_of_call_up(career: Career) -> void:
 		var wanted := team_named(career, name_of_team(career, me))
 		Inbox.post(career, Inbox.NEWS, "The %s teams are picked" % NAME,
 				"%s have picked their panel for the %s, and you are %s." % [wanted.club_name, NAME,
-				"injured, so they have gone without you" if not SquadLife.is_available(me) else "not in it"])
+				"injured, so they have gone without you" if me.injury_weeks > 0 else "not in it"])
 		return
 	var others: Array[String] = []
 	for row in table(career, group_of(career, team)):
@@ -275,7 +276,7 @@ static func _tell_of_call_up(career: Career) -> void:
 	var starts := team.squad.find(me) < SquadRules.STARTERS
 	Inbox.post(career, Inbox.NEWS, "%s have called you up" % team.club_name,
 			"You are in the %s panel for the %s, picked from the players of every club. %s\n\nYou meet %s, %s and %s, one a week, and the winners of the two groups play the final." % [
-			team.club_name, NAME, "You start the first match." if starts \
+			team.club_name, NAME, "You miss the first match for your red card." if me.ban > 0 else "You start the first match." if starts \
 			else "You start on the bench." if me in MatchSquad.bench_of(team) \
 			else "You will have to fight for a place in the squad for each match.",
 			others[0], others[1], others[2]])

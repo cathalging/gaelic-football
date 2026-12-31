@@ -26,7 +26,7 @@ const STYLES: Array[Dictionary] = [
 	{
 		"name": "Long ball",
 		"does": "kick it early, in on top of their big full forward",
-		"advice": "Keep somebody in front of him, and go up for everything.",
+		"advice": "Keep somebody in front of that player, and go up for everything.",
 		"choices": {4: 2, 8: 2, 7: 0, 2: 0},
 		"habits": {"long_ball": 0.7},
 		"times": {"press_trigger_distance": 1.1},
@@ -78,7 +78,8 @@ static func give(tactics: TacticsData, style: Kind) -> void:
 	tactics.style = style
 
 
-## Lay the habits of its style over `t`, which must be a copy, for a team of these players.
+## Lay the habits of its style over `t`, which must be a copy, for a team of these players, with null for anybody
+## who is off the pitch.
 static func add_habits(t: TacticsData, players: Array[PlayerData]) -> void:
 	var habits: Dictionary = STYLES[t.style]["habits"]
 	for field: String in habits:
