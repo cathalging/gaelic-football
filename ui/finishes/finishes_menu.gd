@@ -1,7 +1,7 @@
 extends Control
 ## The list of classic finishes, with the medals won at the difficulty chosen here. Pressing one plays it.
 
-const MEDAL_HEIGHT := 39.0
+const MEDAL_HEIGHT := 42.0
 
 var _records := FinishRecords.load_saved()
 var _shown := 0

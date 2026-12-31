@@ -113,7 +113,7 @@ func _build_panel() -> void:
 	for kind: Finish.Medal in [Finish.Medal.BRONZE, Finish.Medal.SILVER, Finish.Medal.GOLD]:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(MedalIcon.make(kind, 26.0))
+		row.add_child(MedalIcon.make(kind, 28.0))
 		var words := Label.new()
 		words.theme_type_variation = &"SmallLabel"
 		words.text = finish.target(kind)

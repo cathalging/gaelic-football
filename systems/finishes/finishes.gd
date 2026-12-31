@@ -97,7 +97,7 @@ static func _kerry_22() -> Finish:
 	f.start = Finish.Start.FREE_OURS
 	f.spot = Vector2(290, 90)
 	f.wind = Vector2(-0.6, 0.1)
-	f.story = "Level, deep into injury time, and a free from a long way out, into the wind. Today it would be worth two."
+	f.story = "Deep into injury time, and you have a free from a long way out, into the wind. Today it would be worth two."
 	f.history = "The free went over with the last kick of the match, and Kerry went on to win the final."
 	return f
 
