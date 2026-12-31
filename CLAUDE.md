@@ -1036,6 +1036,14 @@ tunables, with their home file:
   though they and the ball are at the same spot for every rule. It goes to replays and guests in the packed pose (`ball_is_down`).
   At a penalty `_clear_for_penalty()` keeps everybody outside the 20 m line and the D (`Referee.clear_of_penalty()`), with the
   goalkeeper on the line. `MatchRunner` does the same.
+- **Penalties head-on.** `PenaltyView` (`scenes/match/penalty_view.gd`) is a picture laid over the match while there is a penalty, in a
+  match, a shoot-out or a drill: `HeadOn` says where things are in it and `PenaltyGround` paints the ground. It only shows what is
+  happening on the flat pitch, and decides nothing. While it is open `PlayerInput.head_on` turns the stick and the mouse, so that left on screen is
+  left; everything after that, and what guests send, is flat as ever. So never turn a direction anywhere else. A stick moves the aim
+  along the goal line (`AIPlayer.aims_at_goal`). Somebody whose team gives a penalty away goes in goal for it, with a `PenaltyDuel` as in a
+  shoot-out, but nobody whose seat is tied to an outfield player does. `_look_from_behind()` opens it and `_end_penalty()` closes it, as
+  soon as play goes on. Something new to see at a penalty has to be drawn there too. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/penalty_test_cli.gd`.
 - **Runs at restarts.** `RestartRuns` (`systems/match/restart_runs.gd`) moves both teams while a
   kickout or free is taken, for the played match and `MatchRunner`. The runs are data: lists of
   `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,

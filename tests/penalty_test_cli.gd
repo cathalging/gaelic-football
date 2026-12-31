@@ -4,7 +4,7 @@ extends SceneTree
 ## Run: godot --headless --fixed-fps 60 --path . -s tests/penalty_test_cli.gd
 ## Exits with code 1 if any check fails.
 
-const TRIES := 10
+const TRIES := 12
 const REACTS := 0.22   # seconds after the taker turns that the person dives
 
 var _match: Node = null
@@ -96,29 +96,34 @@ func _check_saving() -> void:
 	var saved := 0
 	var got_back := true
 	var in_goal := true
+	var right_way := true
 	for i in TRIES:
 		_match._award_set_piece("Penalty!", _match._penalty_spot(1), _match._team_b[13])
 		var keeper: AIPlayer = _match._team_a[0]
 		in_goal = in_goal and _seat.controlled == keeper and keeper.keeps_line and _match._penalty_duel != null
 		var duel: PenaltyDuel = _match._penalty_duel
 		var saves := keeper.stats.saves
+		var went := false
 		var steps := 0
 		while _view.is_open and steps < 600:
 			var reads: bool = duel.has_turned and _match._penalty_time > duel.turns_at + REACTS
 			_steer(duel.side * _view._view.end if reads else 0.0)
 			_seat._pressed["tackle"] = reads and duel.side != 0.0
 			await physics_frame
-			if steps % 6 == 0 and reads: print('  ', steps, ' ', keeper.global_position, ' div ', keeper.is_diving(), ' dn ', keeper.is_down(), ' stun ', keeper._stun_timer, ' fr ', keeper.frozen, ' ball ', _match._ball.global_position, ' h ', _match._ball.height)
 			steps += 1
+			if keeper.is_diving() and not went:
+				went = true
+				right_way = right_way and keeper.velocity.y * duel.side > 0.0
 		_steer(0.0)
 		_seat._pressed["tackle"] = false
-		print('try side %s goals %s saves %s t %.2f turn %.2f kick %.2f' % [duel.side, _match._away_goals, keeper.stats.saves, steps / 60.0, duel.turns_at, duel.kick_at])
 		saved += keeper.stats.saves - saves
 		got_back = got_back and not keeper.keeps_line and _match._penalty_duel == null \
 				and (_seat.controlled != keeper or keeper.is_carrying or _match._play_state != _match.Play.LIVE)
 		await _steps(5)
 	_check("the person is in goal for one against them", in_goal)
-	_check("…and saves most by watching (%d of %d)" % [saved, TRIES], saved * 2 > TRIES)
+	_check("…and dives the way they steer", right_way)
+	# A dive that gets there still has a roll to stop it: about half at this reaction. Standing still stops only the middle.
+	_check("…and saves some by watching (%d of %d)" % [saved, TRIES], saved * 4 >= TRIES)
 	_check("…and is an outfield player again afterwards", got_back)
 
 

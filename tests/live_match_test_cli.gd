@@ -94,6 +94,18 @@ func _be_host() -> void:
 	_check("they can kick", await _until(func() -> bool: return scene._ball.shooter == shooter))
 	_leave_note("shot-power", str(scene._ball.velocity.length()))
 
+	# Ann has a penalty, with Ben in goal, who sees it from behind her.
+	await _until(func() -> bool: return scene._play_state == scene.Play.LIVE)
+	scene._award_set_piece("Penalty!", scene._penalty_spot(0), scene._team_a[13])
+	var keeper: AIPlayer = scene._team_b[0]
+	_check("they go in goal for a penalty", ben.controlled == keeper and keeper.keeps_line)
+	_leave_note("penalty", "")
+	_check("and dive to the side that is right for them", await _until(func() -> bool: return keeper.is_diving())
+			and keeper.velocity.y > 0.0)
+	_check("having seen it from behind the kicker", await _until(func() -> bool: return _has_note("penalty-seen")))
+	scene._play_state = scene.Play.LIVE
+	scene._end_penalty()
+
 	# Ann scores, and it is seen at both ends.
 	await _until(func() -> bool: return scene._play_state == scene.Play.LIVE)
 	scene._ball.shooter = scene._team_a[13]
@@ -267,6 +279,21 @@ func _play_as_guest() -> void:
 	await _until(func() -> bool: return _has_note("shot-power"))
 	var speed: float = BallPhysics.shot(Vector2.RIGHT, shown_power, false)["velocity"].length()
 	_check("and is what the kick gets", absf(speed - _read_note("shot-power").to_float()) < speed * 0.12)
+
+	await _until(func() -> bool: return _has_note("penalty"))
+	_check("a penalty is seen from behind the kicker", await _until(func() -> bool:
+		var on: AIPlayer = scene._slots[1].controlled
+		return scene._penalty_view.is_open and scene._device.head_on == scene._penalty_view and on != null and on.is_keeper))
+	await _picture("live-guest-penalty")
+	_key(KEY_D, true)
+	await _frames(12)
+	_key(KEY_F, true)
+	await _frames(12)
+	_key(KEY_F, false)
+	_key(KEY_D, false)
+	_leave_note("penalty-seen", "")
+	_check("and the usual view comes back", await _until(func() -> bool:
+		return not scene._penalty_view.is_open and scene._device.head_on == null))
 
 	_key(KEY_2, true)
 	await _frames(3)

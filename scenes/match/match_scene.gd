@@ -3687,6 +3687,8 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 ## somebody on the other team goes in goal.
 func _start_penalty(taker: AIPlayer) -> void:
 	var keeper := (_team_b if taker.team == 0 else _team_a)[0] as AIPlayer
+	keeper.get_up()   # they may have dived just before it was given
+	keeper.velocity = Vector2.ZERO
 	_man_the_goal(taker, keeper)
 	if keeper.keeps_line:
 		keeper.global_position.y = 0.0
