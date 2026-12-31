@@ -84,6 +84,8 @@ var is_high_ball := false
 ## Place of the carrier in the list of all players, or NOBODY.
 var carrier := NOBODY
 var ring_fill := 0.0
+## Their stamina, or below 0 when it isn't shown (AIPlayer.shows_dash).
+var carrier_dash := -1.0
 
 var official_position := Vector2.ZERO
 var official_pose := 0
@@ -113,6 +115,7 @@ func to_bytes() -> PackedByteArray:
 	b.put_u8(roundi(pace * 100.0))
 	b.put_u8(carrier)
 	b.put_u8(roundi(clampf(ring_fill, 0.0, 1.0) * 255.0))
+	b.put_u8(255 if carrier_dash < 0.0 else roundi(clampf(carrier_dash, 0.0, 1.0) * 200.0))
 	_put_spot(b, official_position)
 	b.put_u16(official_pose)
 	for i in PLAYERS:
@@ -144,7 +147,7 @@ func to_bytes() -> PackedByteArray:
 
 ## The snapshot in a packet, or null if it isn't one.
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
-	const HEAD := 44
+	const HEAD := 45
 	const EACH := 9
 	const SEAT := 49
 	var seats_at := HEAD + PLAYERS * EACH
@@ -178,6 +181,8 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	s.pace = clampf(b.get_u8() / 100.0, ShotPace.SLOWEST, 1.0)
 	s.carrier = _player_number(b.get_u8())
 	s.ring_fill = b.get_u8() / 255.0
+	var dash := b.get_u8()
+	s.carrier_dash = dash / 200.0 if dash <= 200 else -1.0
 	s.official_position = _get_spot(b)
 	s.official_pose = b.get_u16()
 	for i in PLAYERS:

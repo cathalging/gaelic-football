@@ -40,7 +40,7 @@ const MECHANICS := [
 	],
 	[
 		"Tackling",
-		"Get near the carrier and a ring on them starts to fill. When it is full and they are in reach, they flash [b]white[/b]: press [b]tackle[/b] then to win the ball. Press early and you stumble and lose the ring. Press late, on [color=#FFB81A]gold[/color], and you only knock the ball loose. The ring is fastest when you are straight in front of them, and gets slower with a shorter white the further round you are. From behind you can only knock it loose. A loose ball skids away from you while you get your balance back, so it is a race. [b]Jockey[/b] (hold) helps you stay close and square.",
+		"Get near the carrier and a ring on them starts to fill. When it is full and they are in reach, they flash [b]white[/b]: press [b]tackle[/b] while it shows and the ball is yours. Press early and you stumble and lose the ring. [color=#FFB81A]Gold[/color] only knocks the ball loose: that is when you leave it late, or come from behind. The ring is fastest when you are straight in front of them, and slower the further round you are. A loose ball skids away towards where you are pushing, while you get your balance back, so it is a race. [b]Jockey[/b] (hold) helps you stay close and square.",
 	],
 	[
 		"Pressing together",
@@ -48,7 +48,7 @@ const MECHANICS := [
 	],
 	[
 		"Beating a tackle",
-		"AI players fill a slower ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] and break the tackle, which leaves them behind, or to pass or shoot. AI players break your tackles with a dash too, so press as soon as they flash white, or stay with them until they have no dash left.",
+		"AI players fill a slower ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] and break the tackle, which leaves them behind, or to pass or shoot. Leave it and you lose the ball. AI players dash out of your tackles too while the ring is still filling, but not once it is full. The bar at their feet shows if they have a dash left. Get in front of them, or stay with them until it has run out.",
 	],
 	[
 		"Cutting out passes",

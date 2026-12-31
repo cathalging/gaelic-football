@@ -124,7 +124,7 @@ func _comes_up(id: StringName) -> bool:
 		&"catch": return me.catch_on and me.can_pick_up()
 		&"dash": return _windup_victim == me
 		&"tackle": return moment == ControlGuide.Moment.DEFENDING and _lunger == null \
-				and me.is_ready_to_tackle() and me.tackle_phase(_current_carrier()) == TackleRules.Phase.WHITE
+				and me.is_ready_to_tackle() and me.tackle_phase() == TackleRules.Phase.WHITE
 		&"switch": return moment == ControlGuide.Moment.DEFENDING and _with_ball > SETTLED and _is_far_off(me)
 		&"team_press": return moment == ControlGuide.Moment.DEFENDING and _with_ball > SETTLED and _shown.has(&"switch")
 		&"quick": return moment == ControlGuide.Moment.DEFENDING and _with_ball > SETTLED and _shown.has(&"team_press")

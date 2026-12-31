@@ -33,7 +33,7 @@ static func all() -> Array[Lesson]:
 				"A red glow and a ! mean this defender is about to tackle you. A dash takes you clear. So does getting the ball away in time.",
 				"Press {sprint} now to dash", "When a defender glows red with a !, press {sprint} to dash clear", [M.ON_BALL]),
 		_timed(&"tackle", "Tackle", "tackle",
-				"A ring fills on the player with the ball while you are near them, fastest from straight in front. When they flash white, as now, press once. Too early and you stumble, too late and the ball only comes loose.",
+				"A ring fills on the player with the ball while you are near them, fastest from straight in front. When they flash white, as now, press once and the ball is yours. Too early and you stumble. Gold, late or from behind, only knocks it loose.",
 				"Press {tackle} now to win the ball", "Get in front of the player with the ball, and press {tackle} when they flash white", [M.DEFENDING]),
 		_of(&"free", "Take a free", "shoot",
 				"Hold {shoot} to kick it over the bar, or {pass} to pass. If you are far out, {solo} plays it to yourself, and you run on with nobody near you.",

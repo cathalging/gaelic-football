@@ -1605,8 +1605,8 @@ func _on_tackle_pressed(slot: PlayerInput) -> void:
 		return
 	if victim.is_shielded():
 		return
-	var chance := defender.tackle_chance(victim)
-	var phase := defender.tackle_phase(victim)
+	var chance := defender.tackle_chance()
+	var phase := defender.tackle_phase()
 	if slot is FrameInput:   # go by what was on their screen
 		phase  = (slot as FrameInput).tackle_seen()[0]
 		chance = (slot as FrameInput).tackle_seen()[1]
@@ -1656,8 +1656,9 @@ func _tick_lunge() -> void:
 		_hud.show_event("Clean tackle!", 1.0)
 	else:
 		_audio.play(&"tackle", 0.8)
-		defender.knock_loose(victim, TackleRules.spill_direction(
-				defender.global_position, victim.global_position, _rng))
+		var by := _slot_controlling(defender)
+		defender.knock_loose(victim, TackleRules.spill_towards(defender.global_position, victim.global_position,
+				by.move_vector() if by != null else Vector2.ZERO))
 		_hud.show_event("Ball loose!", 1.0)
 
 
@@ -1684,6 +1685,8 @@ func _cancel_tackles() -> void:
 	_end_windup()
 	for t in _all_players():
 		(t as AIPlayer).ring_phase = TackleRules.Phase.NONE
+		(t as AIPlayer).is_caught  = false
+		(t as AIPlayer).shows_dash = false
 		(t as AIPlayer).block_left = INF
 	for s in _slots:
 		if s is FrameInput:
@@ -1694,12 +1697,14 @@ func _cancel_tackles() -> void:
 func _update_tackle_ring() -> void:
 	for t in _all_players():
 		(t as AIPlayer).ring_phase = TackleRules.Phase.NONE
+		(t as AIPlayer).shows_dash = false
 	var carrier := _current_carrier()
 	for s in _slots:
 		if s is FrameInput:
 			_remember_tackle(s as FrameInput, carrier)
 	if carrier == null:
 		return
+	carrier.shows_dash = not carrier.is_human_controlled and not _humans_on(_other_team(carrier.team)).is_empty()
 	if carrier == _lunge_victim:
 		carrier.ring_phase = _lunge_phase
 		return
@@ -1708,10 +1713,10 @@ func _update_tackle_ring() -> void:
 		var defender := (s as PlayerInput).controlled as AIPlayer
 		if defender == null or not defender.is_ready_to_tackle() or defender._tackle_ring <= 0.0:
 			continue
-		if best == null or _ring_rank(defender, carrier) > _ring_rank(best, carrier):
+		if best == null or _ring_rank(defender) > _ring_rank(best):
 			best = defender
 	if best != null:
-		carrier.ring_phase = best.tackle_phase(carrier)
+		carrier.ring_phase = best.tackle_phase()
 		carrier.ring_fill  = minf(best._tackle_ring, 1.0)
 
 
@@ -1720,19 +1725,19 @@ func _remember_tackle(slot: FrameInput, carrier: AIPlayer) -> void:
 	if carrier == null or defender == null or defender.team == carrier.team:
 		slot.remember_tackle(TackleRules.Phase.NONE, TackleRules.Chance.NONE)
 	else:
-		slot.remember_tackle(defender.tackle_phase(carrier), defender.tackle_chance(carrier))
+		slot.remember_tackle(defender.tackle_phase(), defender.tackle_chance())
 
 
 ## White first, then gold, then the fullest ring.
-func _ring_rank(defender: AIPlayer, carrier: AIPlayer) -> float:
-	match defender.tackle_phase(carrier):
+func _ring_rank(defender: AIPlayer) -> float:
+	match defender.tackle_phase():
 		TackleRules.Phase.WHITE:  return 3.0
-		TackleRules.Phase.FADING: return 2.0
+		TackleRules.Phase.LOOSE, TackleRules.Phase.FADING: return 2.0
 	return defender._tackle_ring
 
 
 ## AI defenders tackle automatically: an in-range eligible defender commits with a small
-## per-frame chance, then a seeded roll decides the outcome. Against a person it winds up
+## per-frame chance, then a seeded roll decides the outcome. Against a person nothing is rolled for: it winds up
 ## first, in plain view, so they can dash clear or release the ball.
 func _ai_tackles(delta: float) -> void:
 	if _windup_defender != null:
@@ -1748,12 +1753,13 @@ func _ai_tackles(delta: float) -> void:
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
-		if _rng.randf() > Referee.AI_TACKLE_CHANCE * _shot_pace.pace:   # which is for a whole step
+		var eagerness := TackleRules.AI_EAGERNESS if victim.is_human_controlled else 1.0
+		if _rng.randf() > Referee.AI_TACKLE_CHANCE * eagerness * _shot_pace.pace:   # which is for a whole step
 			continue
 		if victim.is_human_controlled:
 			_windup_defender = d
 			_windup_victim   = victim
-			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * d.difficulty.tackle_warning + victim.input.lag
+			d.tackle_windup  = TackleRules.AI_WINDUP_TIME * d.difficulty.tackle_warning / d._tactics().tackle_bite + victim.input.lag
 			if _break_hints > 0:
 				_break_hints -= 1
 				_hud.show_event("Dash to break the tackle!", d.tackle_windup)
@@ -1780,34 +1786,60 @@ func _tick_windup(delta: float) -> void:
 		_impacts.strike(MatchImpacts.Kind.STUMBLE, defender)
 		_hud.show_event("Tackle broken!", 0.8)
 	else:
-		_ai_attempt_tackle(defender, victim)
+		_land_ai_tackle(defender, victim)
 
 
-## An AI on the ball breaks a person's tackle with a dash, a moment after it is on. The person
-## who presses first has them.
+## An AI on the ball sees a person's tackle coming, and dashes clear or gets a pass away if the ring isn't full yet when they do.
+## Once it is, the person has them.
 func _ai_breaks(delta: float) -> void:
+	for t in _all_players():
+		(t as AIPlayer).is_caught = false
 	var carrier := _current_carrier()
 	if carrier == null or carrier.is_human_controlled or carrier == _lunge_victim:
 		_break_in = INF
 		return
-	var tackler: AIPlayer = null
+	var is_coming := false
+	var is_too_late := false
 	for s in _humans_on(_other_team(carrier.team)):
 		var player := (s as PlayerInput).controlled as AIPlayer
-		if player != null and player.tackle_chance(carrier) != TackleRules.Chance.NONE:
-			tackler = player
-			break
-	if tackler == null:
+		if player == null or not player.is_ready_to_tackle():
+			continue
+		if player.tackle_chance() != TackleRules.Chance.NONE:
+			carrier.is_caught = true
+		if player._tackle_ring >= 1.0:
+			is_too_late = true   # it only waits for them to be in reach
+		is_coming = is_coming or (player._tackle_ring > 0.0
+				and player.global_position.distance_to(carrier.global_position) <= TackleRules.HOLD_RANGE)
+	if not is_coming or is_too_late:
 		_break_in = INF
 		return
 	if _break_in == INF:
-		_break_in = TackleRules.AI_BREAK_TIME * carrier.difficulty.break_time * _rng.randf_range(
-				1.0 - TackleRules.AI_BREAK_SPREAD, 1.0 + TackleRules.AI_BREAK_SPREAD) + tackler.input.lag
+		_break_in = TackleRules.AI_NOTICE_TIME * carrier.difficulty.break_time
 	_break_in -= delta
-	if _break_in <= 0.0 and carrier.break_tackle():
+	if _break_in > 0.0:
+		return
+	if carrier.break_tackle():
 		_break_in = INF
-		_hud.show_event("They broke the tackle!", 0.8)
+		_hud.show_event("They dashed clear!", 0.8)
+	elif carrier.pass_out_of_tackle():
+		_break_in = INF
 
 
+## An AI's tackle on a person lands. Where it came from says what it does, with no luck in it but the
+## odd foul.
+func _land_ai_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
+	if _rng.randf() < TackleRules.AI_FOUL_SHARE and _is_foul(defender, victim):
+		_on_tackle_foul(defender, victim)
+		return
+	_audio.play(&"tackle", 0.7)
+	_impacts.strike(MatchImpacts.Kind.TACKLE, victim, defender)
+	if TackleRules.ai_chance(defender.tackle_degrees(victim)) == TackleRules.Chance.CLEAN:
+		defender.steal_from(victim)
+	else:
+		defender.knock_loose(victim, TackleRules.spill_towards(defender.global_position, victim.global_position))
+
+
+## An AI's tackle on an AI, by the odds in Referee.
 func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 	var roll := _rng.randf()
 	# A tackler who is better than the carrier widens both success bands; evenly matched
@@ -1816,9 +1848,6 @@ func _ai_attempt_tackle(defender: AIPlayer, victim: AIPlayer) -> void:
 			* defender._tactics().tackle_bite
 	var perfect := Referee.AI_PERFECT_CHANCE * skill
 	var success := minf(Referee.AI_SUCCESS_CHANCE * skill, 1.0)
-	# From behind, a person can't be robbed cleanly either, so turning away shields the ball.
-	if victim.is_human_controlled and not defender.is_legal_tackle_angle(victim):
-		perfect = 0.0
 	if roll < success:
 		_audio.play(&"tackle", 0.7)
 		_impacts.strike(MatchImpacts.Kind.TACKLE, victim, defender)
@@ -2247,7 +2276,7 @@ func _update_blocks(delta: float) -> void:
 			continue
 		if not ai.is_human_controlled:
 			able.append(i)
-		elif not kicker.is_human_controlled and ai.tackle_chance(kicker) == TackleRules.Chance.NONE:
+		elif not kicker.is_human_controlled and ai.tackle_chance() == TackleRules.Chance.NONE:
 			ai.block_left = kicker.time_to_kick() - ai.input.lag
 	for i in _blocks.ai_goes(able, kicker.time_to_kick(), _difficulties[1 - kicker.team].catch_timing, _rng, delta,
 			_difficulties[1 - kicker.team].block_rate):
@@ -3979,6 +4008,7 @@ func snapshot() -> MatchSnapshot:
 		if ai.is_carrying:
 			out.carrier = i
 			out.ring_fill = ai.ring_fill
+			out.carrier_dash = ai.stamina if ai.shows_dash else -1.0
 		out.positions.append(ai.global_position)
 		out.facings.append(ai.facing.angle())
 		out.poses.append(ai.recorded_pose())

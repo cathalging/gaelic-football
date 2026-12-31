@@ -33,7 +33,7 @@ const C_TACKLE_CD  := Color(0.55, 0.30, 0.28, 0.55)  # post-tackle recovery (can
 const C_RING_TRACK := Color(0.05, 0.08, 0.15, 0.45)  # carrier: tackle ring, empty part …
 const C_RING_FILL  := Color(0.45, 0.78, 1.00, 0.85)  # … and the part filled so far
 const C_GLOW_WHITE := Color(1.00, 1.00, 1.00)        # carrier: tackle now
-const C_GLOW_LATE  := Color(1.00, 0.72, 0.10)        # carrier: late, only knocks it loose
+const C_GLOW_LATE  := Color(1.00, 0.72, 0.10)        # carrier: late or from behind, only knocks it loose
 const C_GLOW_WARN  := Color(1.00, 0.15, 0.15)        # AI about to tackle a person
 const C_RUN        := Color(0.55, 0.95, 1.00)        # team-mate on a run for the ball
 const LEAP_HEIGHT  := 12.0                           # px a player rises for a high ball
@@ -199,10 +199,11 @@ func _draw() -> void:
 			if _p._tackle_cd > 0.0:
 				draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 10.0, 0.0, TAU, 32, C_TACKLE_CD, 2.0, true)
 	var glow := _glow_color()
-	if _p.ring_phase == TackleRules.Phase.FILLING and not _p.replay:
+	if _p.ring_phase in [TackleRules.Phase.FILLING, TackleRules.Phase.FILLING_LOOSE] and not _p.replay:
 		var ring := AIPlayer.PLAYER_RADIUS + 8.0
 		draw_arc(Vector2.ZERO, ring, 0.0, TAU, 32, C_RING_TRACK, 4.0, true)
-		draw_arc(Vector2.ZERO, ring, PI * 0.5, PI * 0.5 + TAU * _p.ring_fill, 32, C_RING_FILL, 4.0, true)
+		draw_arc(Vector2.ZERO, ring, PI * 0.5, PI * 0.5 + TAU * _p.ring_fill, 32,
+				C_RING_FILL if _p.ring_phase == TackleRules.Phase.FILLING else C_GLOW_LATE, 4.0, true)
 	if glow.a > 0.0:
 		draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 8.0, 0.0, TAU, 32, glow, 4.0, true)
 
@@ -254,6 +255,8 @@ func _draw() -> void:
 		_draw_dash_bar()
 		if _p.is_carrying:
 			_draw_step_dots()
+	elif _p.shows_dash:
+		_draw_dash_bar()
 
 
 ## The outline and ring that mark a tackle or catch: on a person's player under a high ball
@@ -268,7 +271,7 @@ func _glow_color() -> Color:
 		return C_GLOW_WHITE
 	match _p.ring_phase:
 		TackleRules.Phase.WHITE:  return C_GLOW_WHITE
-		TackleRules.Phase.FADING: return C_GLOW_LATE
+		TackleRules.Phase.FADING, TackleRules.Phase.LOOSE: return C_GLOW_LATE
 	return Color.TRANSPARENT
 
 
@@ -320,7 +323,7 @@ func _draw_facing_chevron() -> void:
 	draw_colored_polygon(PackedVector2Array([bl, br, tip]), C_CHEVRON)
 
 
-## The stamina bar at a controlled player's feet, in one block per full dash. A block is green
+## The stamina bar at the feet of a controlled player, or an AI on the ball against a person, in one block per full dash. A block is green
 ## once it holds a full dash, and amber while it refills.
 func _draw_dash_bar() -> void:
 	var bar := Rect2(Vector2(-DASH_BAR.x * 0.5, DASH_BAR_Y), DASH_BAR)

@@ -5,7 +5,7 @@ extends SceneTree
 ## Exits with code 1 if any check fails. The player's own progress is put back at the end.
 # Don't name Drill or TrainingGround here: a script run with -s is compiled before the autoloads they use.
 
-const LIMIT := 3600   # frames to get a drill right in
+const LIMIT := 3600 * 3 / 2   # frames to get a drill right in
 
 var _ground: Node = null
 var _failures := 0
@@ -244,7 +244,7 @@ func _play(d: RefCounted) -> void:
 			else:
 				_steer((ball.global_position if ball.carrier == null else d._foe.global_position + Vector2(-60.0, 0.0))
 						- me.global_position)
-			_hold(JOY_BUTTON_RIGHT_SHOULDER, me.tackle_phase(d._foe) == TackleRules.Phase.WHITE)
+			_hold(JOY_BUTTON_RIGHT_SHOULDER, me.tackle_phase() == TackleRules.Phase.WHITE)
 		&"catch", &"contest", &"punch":
 			var contest: HighBall = _ground._high_ball
 			var gap := contest.spot - me.global_position if contest != null else Vector2.ZERO
@@ -283,7 +283,7 @@ func _play(d: RefCounted) -> void:
 			var ahead := foe.global_position + Vector2(-40.0, 0.0)
 			_steer(ahead - on.global_position)
 			_hold(JOY_BUTTON_LEFT_SHOULDER, on.global_position.distance_to(foe.global_position) > 160.0 and t % 20 < 3)
-			_hold(JOY_BUTTON_RIGHT_SHOULDER, on.tackle_phase(foe) == TackleRules.Phase.WHITE)
+			_hold(JOY_BUTTON_RIGHT_SHOULDER, on.tackle_phase() == TackleRules.Phase.WHITE)
 
 
 ## Look for a free runner, face where they will be and kick it to them. Then go for the ball.

@@ -364,6 +364,9 @@ func _show(now: MatchSnapshot, next: MatchSnapshot, part: float, delta: float) -
 		ai.is_carrying = i == now.carrier
 		ai.show_marks(now.marks[i])
 		ai.ring_fill   = now.ring_fill
+		ai.shows_dash  = i == now.carrier and now.carrier_dash >= 0.0
+		if ai.shows_dash:
+			ai.stamina = now.carrier_dash
 		if ai._stun_timer > 0.0 and ai.is_winding_up():
 			ai.cancel_windup()
 		ai.is_steered_here = ai == _own

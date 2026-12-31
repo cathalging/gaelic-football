@@ -361,6 +361,7 @@ var _stun_timer      := 0.0  # >0 while stunned (can't move, act, pick up or tac
 var _tackle_cd       := 0.0  # >0 while this player can't start another tackle
 var _tackle_immunity := 0.0  # >0 while this carrier can't be tackled
 var _engage_time     := 0.0  # seconds spent within engage radius of the enemy carrier
+var _ring_degrees    := 0.0  # where it is judged from, settled once it is full
 var _tackle_ring     := 0.0  # how far this defender's ring on the enemy carrier has got (TackleRules.advance)
 var _lunge_time      := 0.0  # >0 while lunging into a tackle
 var _lunge_target: AIPlayer = null
@@ -408,6 +409,10 @@ var tackle_windup := 0.0
 ## The ring to draw on this carrier, and how full it is (0..1). Set by match_scene.
 var ring_phase := TackleRules.Phase.NONE
 var ring_fill := 0.0
+## An AI on the ball with a person's tackle on: too late to dash or pass. Set by match_scene.
+var is_caught := false
+## Their stamina is drawn, for a person to see whether they can dash out of a tackle. Set by match_scene.
+var shows_dash := false
 
 # Wind-up for human pass / shoot
 var _pass_held_t  := 0.0
@@ -729,9 +734,12 @@ func _update_tackle_engagement(delta: float) -> void:
 	var carrier := _current_enemy_carrier()
 	if carrier != null and not carrier.shakes_off_tacklers() and _tackle_cd <= 0.0:
 		var distance := global_position.distance_to(carrier.global_position)
-		var rate := carrier.tackle_rate() * Referee.tackle_speed(data, carrier.data, ability, carrier.ability)
+		var is_behind := TackleRules.is_from_behind(tackle_degrees(carrier))   # who can't see the leg go back
+		var rate := (1.0 if is_behind else carrier.tackle_rate()) * Referee.tackle_speed(data, carrier.data, ability, carrier.ability)
+		if _tackle_ring <= 1.0:
+			_ring_degrees = tackle_degrees(carrier)
 		if is_human_controlled:
-			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, tackle_degrees(carrier), tackle_skill(), rate)
+			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, _ring_degrees, tackle_skill(), rate)
 		else:
 			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance,
 					tackle_degrees(carrier), difficulty.tackle_time, rate)
@@ -765,16 +773,14 @@ func can_tackle(victim: AIPlayer) -> bool:
 			and (_tackle_ring >= 1.0 if victim.is_human_controlled else _engage_time >= TACKLE_ENGAGE_TIME)
 
 
-## The tackle open to a person controlling this defender against `carrier`.
-func tackle_chance(carrier: AIPlayer) -> TackleRules.Chance:
-	if not is_ready_to_tackle():
-		return TackleRules.Chance.NONE
-	return TackleRules.chance(tackle_phase(carrier), tackle_degrees(carrier))
+## The tackle open to a person controlling this defender.
+func tackle_chance() -> TackleRules.Chance:
+	return TackleRules.chance(tackle_phase()) if is_ready_to_tackle() else TackleRules.Chance.NONE
 
 
-## What this defender's ring on `carrier` shows.
-func tackle_phase(carrier: AIPlayer) -> TackleRules.Phase:
-	return TackleRules.phase(_tackle_ring, tackle_degrees(carrier), tackle_skill())
+## What this defender's ring on the carrier shows.
+func tackle_phase() -> TackleRules.Phase:
+	return TackleRules.phase(_tackle_ring, _ring_degrees, tackle_skill())
 
 
 ## Degrees this defender is off dead ahead of `carrier`.
@@ -795,7 +801,7 @@ func is_shielded() -> bool:
 	return _tackle_immunity > 0.0 and (is_human_controlled or _broke_tackle)
 
 
-## An AI carrier's answer to a person's tackle: drop what they were doing and dash clear, just
+## An AI carrier's answer to a person's ring filling: drop what they were doing and dash clear, just
 ## as a person would. Returns false if they can't, for want of a full dash or because they are
 ## committed to a shot.
 func break_tackle() -> bool:
@@ -807,6 +813,21 @@ func break_tackle() -> bool:
 	_start_dash(_carry_steer_dir())
 	_apply_sidestep()
 	_broke_tackle = true
+	return true
+
+
+## … or, with no dash to do it with, get the ball away to the best team-mate there is. False if there is nobody.
+func pass_out_of_tackle() -> bool:
+	if not is_carrying or frozen or ordered_to.is_finite() or _stun_timer > 0.0 or _solo_slow > 0.0 \
+			or _ai_kick == KickForecast.POINT or _ai_kick == KickForecast.GOAL or _pass_cd > 0.0 or _carry_timer < AIBrain.settle_time(INF) * difficulty.settle:
+		return false
+	var target := _best_pass_target()
+	if target == null or global_position.distance_to(_pass_spot(target)) > HAND_PASS_RANGE:
+		target = _hurried_pass_target()
+	if target == null or global_position.distance_to(_pass_spot(target)) > HAND_PASS_RANGE:
+		return false   # a kick takes too long
+	_ai_kick = &""
+	_begin_ai_pass(target)
 	return true
 
 
@@ -1313,10 +1334,17 @@ func _maybe_ai_dash() -> void:
 func _run_with_ball(delta: float) -> void:
 	_carry_timer += delta
 	if _ai_kick != &"":
+		if _ai_kick == KickForecast.KICK_PASS and is_caught:
+			_move_dir(_carry_steer_dir(), _carry_speed(), delta)   # it waits
+			return
 		if _ai_kick == KickForecast.KICK_PASS and not _ai_kick_target.link.is_asked and _give_it_back(delta):
 			_ai_kick = &""   # the return is better than the kick they had in mind
 			return
 		_charge_ai_kick(delta)
+		return
+
+	if is_caught:
+		_move_dir(_carry_steer_dir(), _carry_speed(), delta)
 		return
 
 	if _give_it_back(delta):
@@ -1352,8 +1380,10 @@ func _run_with_ball(delta: float) -> void:
 		_begin_ai_shot(false)
 		return
 
+	# A person's tackle can't be escaped once it is on, so they look to pass sooner.
+	var is_person := _nearest_enemy_node() != null and _nearest_enemy_node().is_human_controlled
 	var pressured := _nearest_enemy_distance() < AIBrain.pressure_range(dist_goal, POINT_RANGE,
-			_tactics().press_trigger_distance)
+			_tactics().press_trigger_distance) * (AIBrain.PERSON_WARY if is_person else 1.0)
 	_pressured_for = _pressured_for + delta if pressured else 0.0
 	var stuck := _carry_is_stuck(delta)
 
@@ -1362,7 +1392,7 @@ func _run_with_ball(delta: float) -> void:
 
 	# Only offload when actually pressured (or grinding to a halt). Otherwise back
 	# yourself to carry — this is what leaves a defender a carrier to engage.
-	if (_pressured_for >= AIBrain.composure_at(dist_goal, _tactics().composure) or stuck) and _pass_cd <= 0.0:
+	if (_pressured_for >= AIBrain.composure_at(dist_goal, _tactics().composure) * (AIBrain.PERSON_COMPOSURE if is_person else 1.0) or stuck) and _pass_cd <= 0.0:
 		var target := _best_pass_target()
 		if target and not AIBrain.should_wait_to_pass(global_position, _pass_spot(target), _enemy_positions(),
 				_tactics().kick_bias, PassCut.EXPECTED_READ * difficulty.pass_reading):

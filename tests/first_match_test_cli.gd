@@ -182,7 +182,7 @@ func _check_moments() -> void:
 	me.is_carrying = false
 	me.data = PlayerData.new()   # neither is stronger, so that the ring is full before they are past
 	foe.data = PlayerData.new()
-	foe.global_position = me.global_position + Vector2(70.0, 0.0)
+	foe.global_position = me.global_position + Vector2(110.0, 0.0)
 	foe.teammates = [foe]
 	foe.pick_up_ball()
 	await _wait_for(&"tackle")
@@ -340,7 +340,7 @@ func _play() -> void:
 		_steer(ahead if ahead.length() > 8.0 else Vector2.ZERO)
 		_press(JOY_BUTTON_X, false)
 		_press(JOY_BUTTON_LEFT_SHOULDER, ahead.length() > 170.0 and _match._shown.has(&"switch") and frame_in(40) < 3)
-		_press(JOY_BUTTON_RIGHT_SHOULDER, me.tackle_phase(foe) == TackleRules.Phase.WHITE)
+		_press(JOY_BUTTON_RIGHT_SHOULDER, me.tackle_phase() == TackleRules.Phase.WHITE)
 	else:
 		var to := (contest.spot if contest != null else ball.global_position) - me.global_position
 		_steer(to if to.length() > 8.0 else Vector2.ZERO)
