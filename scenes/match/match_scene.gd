@@ -1425,6 +1425,9 @@ func _poll_seat_actions() -> void:
 			_on_tackle_pressed(slot)
 	for s in _slots:
 		var slot := s as PlayerInput
+		if _play_state == Play.SET_PIECE and _sp_taker != null and slot.controlled == _sp_taker \
+				and slot.just_pressed("switch_player"):
+			_call_restart_runs()
 		if _play_state != Play.LIVE and not _is_facing_restart(slot):
 			continue
 		var on := slot.controlled as AIPlayer
@@ -3689,7 +3692,15 @@ func _begin_restart_runs(is_kickout: bool) -> void:
 		if ai == _sp_taker or ai.is_down() or ai.is_human_controlled or ai.is_off:
 			busy.append(ai.jersey)
 	_set_restart_runs(RestartRuns.begin(is_kickout, tactics, team, _sp_taker.global_position,
-			positions, busy))
+			positions, busy, _sp_taker.is_human_controlled))
+
+
+## A person about to take a kickout, a free or the like sends the others on their runs.
+func _call_restart_runs() -> bool:
+	var is_on := _restart_runs != null and _restart_runs.call_runs()
+	if is_on:
+		_hud.show_event("Go!", 0.6)
+	return is_on
 
 
 ## Keep the runs going until somebody gathers the kick.
@@ -3697,6 +3708,8 @@ func _update_restart_runs(delta: float) -> void:
 	if _restart_runs == null:
 		return
 	var in_hand := _play_state == Play.SET_PIECE
+	if in_hand and _sp_taker != null and not _sp_taker.is_human_controlled:
+		_restart_runs.stop_holding()   # whoever was to take it has left
 	if (not in_hand and _ball.carrier != null) or not _restart_runs.advance(delta, in_hand):
 		_set_restart_runs(null)
 

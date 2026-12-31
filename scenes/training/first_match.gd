@@ -115,12 +115,14 @@ func _comes_up(id: StringName) -> bool:
 	if me == null or _halftime_pause:
 		return false
 	var moment := _moment_of(me)
-	if id in [&"free", &"kickout"] and (_sp_timer < RESTART_WAIT or me.is_winding_up()):
+	if id in [&"free", &"kickout", &"restart_runs"] and (_sp_timer < RESTART_WAIT or me.is_winding_up()):
 		return false
 	match id:
 		&"free": return moment in [ControlGuide.Moment.FREE, ControlGuide.Moment.SOLO_FREE] \
 				and _sp_label in [FREE_KICK, FREE_OUT]
 		&"kickout": return moment == ControlGuide.Moment.KICKOUT
+		&"restart_runs": return me == _sp_taker and _restart_runs != null and _restart_runs.can_call() \
+				and (_shown.has(&"free") or _shown.has(&"kickout"))
 		&"catch": return me.catch_on and me.can_pick_up()
 		&"dash": return _windup_victim == me
 		&"tackle": return moment == ControlGuide.Moment.DEFENDING and _lunger == null \
@@ -232,6 +234,13 @@ func _ask_team(team: int, kind: QuickTactics.Kind) -> void:
 	super(team, kind)
 	if team == _seat.team:
 		_did(&"quick")
+
+
+func _call_restart_runs() -> bool:
+	var is_on := super()
+	if is_on:
+		_did(&"restart_runs")
+	return is_on
 
 
 func _on_ball_struck(by: Node2D, kind: StringName, direction: Vector2) -> void:
