@@ -27,7 +27,7 @@ static func all() -> Array[Lesson]:
 	const M := ControlGuide.Moment
 	return [
 		_timed(&"catch", "Catch a high ball", "tackle",
-				"Get to the yellow arrows on the grass, where the ball will land. A ring closes on your player, and when it turns white, as now, it is time to go up. You get one press.",
+				"Get to the yellow arrows on the grass, where the ball will land. A ring closes on your player, and when it turns white, as now, it is time to go up. Green, as it meets the still ring, is best of all. You get one press.",
 				"Press {tackle} now to catch it", "Get to the arrows, and press {tackle} once when your ring turns white", [M.HIGH_BALL]),
 		_timed(&"dash", "Break a tackle", "sprint",
 				"A red glow and a ! mean this defender is about to tackle you. A dash takes you clear. So does getting the ball away in time.",
