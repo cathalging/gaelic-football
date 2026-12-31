@@ -22,6 +22,7 @@
 | Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
 | One-two      | Shift, straight after a hand pass | Right trigger, straight after a hand pass | Keep running, and your teammate gives it back (see below) |
 | Send a runner | Q                | Left bumper                 | **With the ball** — sends the teammate you are aiming at on a run (see below) |
+| Send the runs | Q                | Left bumper                 | **At your own free, 45, sideline ball or kickout** — everybody who is waiting runs at once (see below) |
 | Hop / solo   | C                 | X                           | Starts your four steps again; a hop and a solo in turn (see below) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press while the ring on you is white (see below) |
@@ -179,6 +180,21 @@ moved back 13 metres and can't tackle you for the first few steps.
 Kickouts, 45s and penalties are kicked off the ground, so there is no hand pass from them: a tap of **pass** is a short
 kick. A free or a sideline ball is from the hands. At a penalty everybody but the taker and the goalkeeper stands
 outside the 20 metre line and the **D**, the half circle on it.
+
+### Sending the runs
+At your own free, 45, sideline ball or kickout, your teammates take up their places and wait for you. Press **Switch
+player** (**Q / left bumper**) and they all go at once, with two blue arrows over them. After about three seconds they go
+back, and you can send them again. You can press it while you hold a kick.
+
+For a free, the places depend on where it is:
+
+- **Near your own goal**: one up the line, one coming to the ball, one gone long.
+- **In the middle**: one out wide, one coming to the ball, one in behind.
+- **In front of the posts**: two in at either post, one behind them, and one round the back for a shot from the arc.
+- **Out near a corner**: three across the goal, and one coming out to the arc for a shot.
+
+Somebody always shows for a short one without being asked. If you kick without sending anybody, play just goes on. A
+manager's own free runs, from the tactics screen, are used wherever the free is.
 
 ### Kickouts
 A kickout is taken from the 20 metre line and has to leave the arc before your own team can play it.

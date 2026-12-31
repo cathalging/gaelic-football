@@ -2162,6 +2162,8 @@ func run_is_shown() -> bool:
 	var carrier := ball.carrier as AIPlayer
 	if is_sent_to_press and is_ball_chaser:
 		return true
+	if restart_runs != null and restart_runs.is_called(team, jersey):
+		return true
 	return link.is_on() and carrier != null and carrier.team == team and carrier.is_human_controlled
 
 

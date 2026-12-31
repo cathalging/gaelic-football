@@ -203,6 +203,8 @@ func _refresh_runs() -> void:
 	%RunsHeading.text = "Kickouts" if restart == TacticsEdits.Restart.KICKOUT else "Frees"
 	%RunsHelp.text = "%s, %d runs" % ["Your own" if TacticsEdits.has_own_runs(_tactics, restart)
 			else "Standard", runs.size()]
+	if restart == TacticsEdits.Restart.FREE and not TacticsEdits.has_own_runs(_tactics, restart):
+		%RunsHelp.text = "Standard, from midfield"   # nearer either goal they are others (RestartRuns.Where)
 	%StandardRuns.disabled = not TacticsEdits.has_own_runs(_tactics, restart)
 	%AddRun.disabled = runs.size() >= TacticsEdits.MAX_RUNS
 	%RemoveRun.disabled = runs.size() == 1

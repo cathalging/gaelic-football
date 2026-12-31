@@ -6,6 +6,7 @@ extends SceneTree
 const HUMAN_TEAM := 0
 const FREE_SPOTS: Array[Vector2] = [
 	Vector2(-500.0, 200.0), Vector2(-100.0, -300.0), Vector2(100.0, 0.0), Vector2(450.0, 350.0),
+	Vector2(480.0, 60.0), Vector2(650.0, -420.0),
 ]
 
 var _match: Node = null
@@ -27,6 +28,7 @@ func _run() -> void:
 	await _check_ai("kickouts", func() -> void: _match._award_kickout(1), 12)
 	await _check_ai("frees", func() -> void:
 		_match._award_free(1, FREE_SPOTS[randi() % 3] * Vector2(-1.0, 1.0)), 12)
+	await _check_kick_unsent()
 	await _check_arc()
 	await _check_ground()
 	await _check_penalty_places()
@@ -60,7 +62,7 @@ func _check_pairs() -> void:
 	_check("runners are followed by the players who mark them", same)
 
 
-## A person takes their time: both teams keep moving, and there is usually somebody free.
+## Everybody waits for a person to send them, they go together, and somebody gets free.
 func _check_person_waits(what: String, award: Callable) -> void:
 	award.call()
 	var taker: AIPlayer = _match._sp_taker
@@ -69,8 +71,23 @@ func _check_person_waits(what: String, award: Callable) -> void:
 	var open_ticks := 0
 	var most_open := 0
 	var crowd := 0
+	var early := 0
+	var sent := 0
+	var widest := 0.0   # the most room anybody who was sent had
+	var is_close: bool = what != "a kickout" and RestartRuns.where_is(HUMAN_TEAM, taker.global_position) \
+			in [RestartRuns.Where.IN_RANGE, RestartRuns.Where.CORNER]
 	const TICKS := 480
 	for i in TICKS:
+		var called: Array = _match._team_a.filter(func(p: AIPlayer) -> bool: return p.run_is_shown())
+		if i <= 180:
+			early = maxi(early, called.size())
+		sent = maxi(sent, called.size())
+		for p: AIPlayer in called:
+			widest = maxf(widest, taker._nearest_enemy_to(p.global_position))
+		if i in [180, 360]:   # time to get into place, or back to it
+			_match._slots[0]._pressed["switch_player"] = true
+		elif i in [182, 362]:
+			_match._slots[0]._pressed["switch_player"] = false
 		for p: AIPlayer in _match._all_players():
 			before[p] = p.global_position
 		await physics_frame
@@ -88,7 +105,7 @@ func _check_person_waits(what: String, award: Callable) -> void:
 				free += 1
 			if mate.global_position.distance_to(taker._goal_centre) < 230.0:
 				near_goal += 1
-		if i >= 60:
+		if i >= 180:
 			open_ticks += int(free > 0)
 			most_open = maxi(most_open, free)
 			crowd = maxi(crowd, near_goal)
@@ -96,11 +113,30 @@ func _check_person_waits(what: String, award: Callable) -> void:
 	for p: AIPlayer in moved:
 		busy[p.team] += int(moved[p] > 100.0)
 	print("      %s: moving %d and %d, free man %d%% of the time, up to %d at once, %d near goal" % [
-			what, busy[0], busy[1], 100 * open_ticks / (TICKS - 60), most_open, crowd])
+			what, busy[0], busy[1], 100 * open_ticks / (TICKS - 180), most_open, crowd])
 	_check("%s: both teams move" % what, busy[0] >= 6 and busy[1] >= 5)
-	_check("%s: a person sees options" % what, open_ticks > (TICKS - 60) / 2 and most_open >= 2)
-	_check("%s: forwards don't crowd the goal" % what, crowd <= 2)
+	_check("%s: a person sees options (%d px of room for a runner)" % [what, widest], widest > 85.0
+			and (is_close or open_ticks > (TICKS - 180) / 2 and most_open >= 2))   # near goal it takes a high ball
+	_check("%s: nobody goes until they are sent, then several at once (%d)" % [what, sent], early == 0 and sent >= 3)
+	_check("%s: forwards don't crowd the goal" % what, crowd <= (4 if is_close else 2))
+	_check("%s: nobody is in the small square" % what, _match._team_a.all(func(p: AIPlayer) -> bool:
+		return not Referee.in_small_square(p.global_position, 1.0)))
 	_check("%s: the ball stays with the taker" % what, taker.is_carrying)
+
+
+## Kicked with nobody sent, play goes on and nobody stands waiting.
+func _check_kick_unsent() -> void:
+	_match._award_free(HUMAN_TEAM, Vector2(100.0, 0.0))
+	await _frames(120)
+	var runs: RestartRuns = _match._restart_runs
+	_check("runs can be sent", runs.can_call())
+	_match._sp_taker.aim_dir = Vector2.LEFT
+	_match._sp_taker._human_hand_pass()
+	await _frames(3)
+	var held := range(2, 16).filter(func(n: int) -> bool: return runs.has_run(HUMAN_TEAM, n) and not runs.is_running(n))
+	_check("kicked without sending them, nobody is kept waiting", held.is_empty() and not runs.can_call())
+	_match._award_free(1, Vector2(100.0, 0.0))
+	_check("the computer's runs need no sending", not _match._restart_runs.can_call())
 
 
 ## A kickout has to leave the arc before the kicker's team can play it.

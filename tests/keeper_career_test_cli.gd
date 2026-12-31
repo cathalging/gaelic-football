@@ -80,6 +80,7 @@ func _check_kickouts() -> void:
 		await _physics(120)
 		var to: AIPlayer = null
 		while to == null:
+			scene._call_restart_runs()   # does nothing while they are still going
 			to = own._free_kickout_target()
 			await _physics(5)
 		own.facing = own.global_position.direction_to(own._pass_spot(to))
