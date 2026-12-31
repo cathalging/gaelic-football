@@ -311,6 +311,8 @@ func _make_changes() -> void:
 			p.stamina = 1.0
 			p.is_hurt = p.data in squad.hurt
 			p.ability = squad.ability_in_play(place, _recorder.minute)
+		if squad.has_style() and not changed.is_empty():
+			_use_tactics(squad.team)
 		if squad.count_on() != on or not squad.moves.is_empty():
 			_line_up()
 			_st.take_up_tactics()

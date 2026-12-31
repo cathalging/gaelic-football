@@ -112,6 +112,7 @@ func _check_scores() -> void:
 	var away := _player(1, "Seán Burke")
 	_score(c, home)
 	_check_is("the first score", &"first")
+	c.minute_began(Commentary.SLOW_START)
 	_score(c, away)
 	_check_is("the other side's first", &"off_the_mark")
 	_score(c, _player(1, "Pat Daly"))
@@ -132,6 +133,11 @@ func _check_scores() -> void:
 	_check_is("a second goal", &"goal_again")
 	c.scored(0, away, 3, Commentary.From.PLAY, "")
 	_check_is("one in their own net", &"goal_odd")
+
+	c = _begin()
+	_score(c, home)
+	_score(c, away)
+	_check_is("nobody waited for an answer at once", &"level")
 
 	c = _begin()
 	c._lead = -1

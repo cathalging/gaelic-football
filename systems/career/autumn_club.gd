@@ -65,6 +65,7 @@ static func go_home(career: Career) -> void:
 			manager.honours.append("%d %s with %s" % [career.season, f.cup, manager.club.club_name])
 	Inbox.post(career, Inbox.NEWS, "Back to %s" % manager.county.club_name, _farewell(career, manager))
 	_take_tactics(manager.club, manager.county)
+	ClubStyles.give(manager.club)   # the computer has it again
 	manager.club = manager.county
 	manager.county = null
 

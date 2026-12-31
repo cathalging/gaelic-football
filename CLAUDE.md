@@ -990,7 +990,8 @@ tunables, with their home file:
 - **Injuries** come from `SquadLife.match_injury_chance()`, rolled by `MatchSquad.draw_luck()` as a match starts, with random numbers of
   its own. Play never stops for one: the player limps on (`HURT_ABILITY`) until the ball is dead, and then somebody comes on, even
   when a person makes their own changes. Exhibition sides have six made-up substitutes for it. After the match the career uses that injury.
-- **Bans.** A straight red costs the next match (`PlayerData.ban`, served in `SquadLife`). Ask `SquadLife.is_available()` whether
+- **Bans.** A straight red costs the next match (`PlayerData.ban`, served in `SquadLife`), whichever team it is with: a banned
+  player is still called up for the World Series, and only misses the first match there. Ask `SquadLife.is_available()` whether
   somebody can play, never `injury_weeks`, and say why not with `PlayerWords.out_text()`. Check cards, injuries and bans with
   `godot --headless --fixed-fps 60 --path . -s tests/discipline_test_cli.gd`.
 - **The referee on the pitch** is `MatchOfficial` (`scenes/match/match_official.gd`):

@@ -23,6 +23,7 @@ func _run() -> void:
 	_check_shootout()
 	_check_simulated()
 	_check_career()
+	_check_series_ban()
 	await _check_played()
 	print("Discipline checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -87,6 +88,10 @@ func _check_covering() -> void:
 	_check("for good", s.count_on() == 14 and s.away[back] == MatchSquad.NEVER)
 	_check("the report has both cards, and no ban for it", s.stats[s.players.find(back)].cards == [C.BLACK, C.YELLOW, C.RED]
 			and not s.stats[s.players.find(back)].has_straight_red())
+	s.book(9, C.YELLOW, r)
+	s.book(9, C.RED, r)
+	_check("a straight red for somebody with a yellow is still a ban", s.stats[9].has_straight_red())
+	s._going.clear()
 	s.book(13, C.RED, r)
 	var was := s.players.duplicate()
 	s.make_changes(r)
@@ -100,18 +105,21 @@ func _check_keeper() -> void:
 	s.make_changes(r)
 	_check("the reserve keeper comes on for a forward", s.is_on(0) and s.players[0].position == "GK"
 			and s.subs_left == MatchSquad.MAX_SUBS - 1 and s.count_on() == 14)
-	s = _squad(MatchRecorder.new())
-	s.book(0, C.BLACK, s_recorder(s))
-	s.make_changes(s_recorder(s))
+	r = MatchRecorder.new()
+	s = _squad(r)
+	s.book(0, C.BLACK, r)
+	var keeper := s.stats[0]
+	s.make_changes(r)
 	_check("for ten minutes an outfielder goes in goal", s.is_on(0) and s.players[0].position != "GK")
-
-
-var _recorders: Dictionary = {}
-
-func s_recorder(s: MatchSquad) -> MatchRecorder:
-	if not _recorders.has(s):
-		_recorders[s] = MatchRecorder.new()
-	return _recorders[s]
+	r.scored(PlayerMatchStats.new(), true)
+	var other := PlayerMatchStats.new()
+	other.team = 1
+	r.scored(other, true)
+	_check("the keeper lets nothing in from the sin bin", keeper.conceded == 0)
+	r.minute = 11
+	s.make_changes(r)
+	r.scored(other, true)
+	_check("but does once back", keeper.conceded == 1 and s.stats[0] == keeper)
 
 
 func _check_hurt() -> void:
@@ -230,6 +238,25 @@ func _check_career() -> void:
 	_check("then they can play again", sent_off.ban == 0)
 
 
+## Sent off in the last match before the World Series, or during it, somebody misses one match and no more.
+func _check_series_ban() -> void:
+	var career := PlayerCareerFactory.create(ProWorld.CLUBS[0][0], 5, "Con", "Daly", "Ireland", "FWD", 0, LookData.new())
+	while career.current_round != SeriesRules.call_up_week(career):
+		career.current_round += 1
+	var team := career.series_teams[0]
+	var p := SeriesRules.candidates(career, team)[0]
+	p.ban = 1
+	SeriesRules.after_week(career)
+	team = SeriesRules.team_named(career, SeriesRules.name_of_team(career, p))
+	_check("a banned player is called up, but doesn't start", p in team.squad and team.squad.find(p) >= SquadRules.STARTERS
+			and p not in MatchSquad.bench_of(team))
+	career.current_round += 1
+	WeekRules.finish_week(career)
+	_check("they miss one match", p.ban == 0 and p in team.squad and p.seasons.all(func(s: PlayerSeasonStats) -> bool:
+		return s.appearances == 0))
+	_check("and are picked again", p.injury_weeks > 0 or team.squad.find(p) < SquadRules.STARTERS)
+
+
 func _check_played() -> void:
 	await process_frame
 	var games := root.get_node("GameManager")
@@ -250,6 +277,10 @@ func _check_played() -> void:
 		_check("a card is shown", true)
 	_match._show_late_card()
 	_check("the referee shows it", _match._official._card != C.NONE)
+	_match._card = C.BLACK
+	_match._book(_match._everyone[1][5], false, false)
+	_check("a card isn't lost to another foul", _match._card != C.BLACK)
+	_match._card = C.NONE
 	_match._award_free(1, Vector2(100.0, 0.0))
 	var place: int = _match._squads[0].players.find(who)
 	var node: AIPlayer = _match._everyone[0][place]

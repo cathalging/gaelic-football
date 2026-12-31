@@ -114,6 +114,7 @@ var _whistle_spot  := Vector2.ZERO
 # A clean catch from a kickout that travels beyond the 45 m line wins a free (mark).
 var _advanced_mark := AdvancedMark.new()
 var _throwing_in := false       # the ball is up at the start of a half
+var _sp_is_foul := false        # given for a foul, and not a mark or a sideline ball
 var _sp_is_mark := false        # an advanced mark, which an AI always takes a point from
 var _sp_is_free := false        # a free, which can be taken as a solo and go
 var _sp_ai_goes := false        # …and an AI is about to
@@ -915,8 +916,10 @@ func _make_changes() -> void:
 			(roster[place] as AIPlayer).become(p, squad.stats[place], squad.shirt_of(p))
 			(roster[place] as AIPlayer).ability = squad.ability_in_play(place, _recorder.minute)
 		var news: PackedStringArray = squad.news
-		if squad.read_score(lead if squad.team == 0 else -lead, _recorder.minute):
+		var is_new_stance := squad.read_score(lead if squad.team == 0 else -lead, _recorder.minute)
+		if is_new_stance or (squad.has_style() and not changed.is_empty()):
 			_use_tactics(squad.team)
+		if is_new_stance:
 			if squad.stance != LateGame.Stance.USUAL:
 				news.append(LateGame.words(squad.stance))
 		for event: MatchEvent in _recorder.report.events.slice(seen):
@@ -928,7 +931,8 @@ func _make_changes() -> void:
 			all_news.append("%s\n%s" % [_club_of(squad.team).club_name, "\n".join(news)])
 	for squad in _squads:
 		for p in squad.returned:
-			_commentary.came_back(squad.stats[squad.players.find(p)])
+			if p in squad.players:   # or a substitute has taken their place already
+				_commentary.came_back(squad.stats[squad.players.find(p)])
 	if not all_news.is_empty():
 		_hud.show_event("\n".join(all_news), 3.5)
 	_see_absences()
@@ -1017,7 +1021,7 @@ func _see_injuries() -> void:
 			continue
 		var stats := squad.stats[squad.players.find(p)]
 		_hud.show_event("%s is hurt%s" % [stats.player_name.get_slice(" ", 1) if p.id != 0 else stats.player_name,
-				"" if squad.subs_left > 0 and not squad.bench.is_empty() else "\nNobody is left to come on"], 2.0)
+				"" if squad.has_cover(squad.players.find(p)) else "\nNobody is left to come on"], 2.0)
 		_commentary.hurt(stats)
 		_see_absences()
 		if _live != null:
@@ -1998,7 +2002,8 @@ func _shot_from() -> Commentary.From:
 	if not _ball.from_set_piece:
 		return Commentary.From.PLAY
 	return Commentary.From.PENALTY if _sp_label == PENALTY \
-			else Commentary.From.FORTY_FIVE if _sp_label == "45" else Commentary.From.FREE
+			else Commentary.From.FORTY_FIVE if _sp_label == "45" \
+			else Commentary.From.FREE if _sp_is_foul else Commentary.From.PLAY
 
 
 ## True if a kick over the bar by `kicker`, from where they stand, is worth two.
@@ -3197,6 +3202,7 @@ func _on_tackle_foul(defender: AIPlayer, victim: AIPlayer) -> void:
 ## Decide on a card for `by`. It is shown with the free, or once there has been an advantage, and a player who
 ## has to go does so when the ball is next dead.
 func _book(by: AIPlayer, from_behind: bool, stopped_chance: bool) -> void:
+	_show_late_card()   # for a foul just before, or nobody would know who goes off for it
 	var squad := _squads[by.team]
 	var given := Discipline.card_for(from_behind, stopped_chance, squad.roll())
 	_card = squad.book(by.jersey - 1, given, _recorder)
@@ -3402,6 +3408,7 @@ func _award_square_ball(defending_team: int) -> void:
 ## first. Play resumes the moment the taker releases the ball.
 func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home: bool = false) -> void:
 	taker = _place_kicker_for(label, spot, taker)
+	_sp_is_foul = _play_state == Play.WHISTLE
 	if _play_state != Play.WHISTLE:   # already blown for a foul
 		_audio.play(&"whistle_short")
 	_recorder.ball_dead()

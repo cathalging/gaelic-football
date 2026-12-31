@@ -239,6 +239,7 @@ func _check_autumn() -> void:
 	_check("they had their matches (%d)" % had_match, had_match >= 3)
 	_check("the year ends back with the county", career.managed_club == county and career.managers[0].county == null
 			and county.saved_tactics.size() == 1)
+	_check("and the club has its own way of playing again", club.tactics.style == ClubStyles.of(club))
 	_check("whose line-up is as it was", county.squad == line_up)
 	CareerFactory.start_next_season(career)
 	_play_to_autumn(career)
