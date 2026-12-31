@@ -27,6 +27,7 @@ const CATCH_MEMORY := 0.12  # a ball gathered this soon after flying was caught,
 const FALL_FPS := 11.0      # going down and getting up after a foul
 const DIVE_FPS := 9.0       # a keeper's dive, which starts on its second frame and lands on its fifth
 const LYING_FRAME := 4
+const ANIM_BITS := 8        # how far up the animation is in a packed pose
 const TURN_SLACK := 0.12    # rad past a direction's edge before the sprite turns to the next
 
 # One-shot playback speeds, frames per second.
@@ -42,6 +43,8 @@ var direction := 0
 var frame := 0
 ## True while the player holds the ball, when PlayerVisual draws it and the Ball node doesn't.
 var shows_ball := false
+## … and it is on the grass in front of them, not in their hands (Ball.on_ground).
+var ball_is_down := false
 
 var _one_shot: StringName = &""
 var _time := 0.0            # position in the one-shot, in frames
@@ -72,6 +75,7 @@ func stagger(forward: bool) -> void:
 ## Advance by `delta` and choose the frame for the player's current state.
 func update(p: AIPlayer, delta: float) -> void:
 	_notice_changes(p, delta)
+	ball_is_down = p.is_carrying and p.ball != null and p.ball.on_ground
 	var speed := p.velocity.length() if not p.frozen else 0.0
 	_moving = speed > (RUN_STOP if _moving else RUN_START)
 
@@ -105,15 +109,16 @@ func update(p: AIPlayer, delta: float) -> void:
 ## The current frame packed into one int, for the goal replay buffer.
 func pack() -> int:
 	var index := PlayerFrames.ANIMATIONS.find(anim)
-	return (((index << 3 | direction) << 3) | frame) << 1 | int(shows_ball)
+	return ((((index << 3 | direction) << 3) | frame) << 1 | int(ball_is_down)) << 1 | int(shows_ball)
 
 
 ## Show a frame recorded with pack().
 func unpack(pose: int) -> void:
-	shows_ball = (pose & 1) == 1
-	frame      = (pose >> 1) & 7
-	direction  = (pose >> 4) & 7
-	anim       = PlayerFrames.ANIMATIONS[pose >> 7]
+	shows_ball   = (pose & 1) == 1
+	ball_is_down = (pose >> 1 & 1) == 1
+	frame        = (pose >> 2) & 7
+	direction    = (pose >> 5) & 7
+	anim         = PlayerFrames.ANIMATIONS[mini(pose >> ANIM_BITS, PlayerFrames.ANIMATIONS.size() - 1)]
 
 
 ## After unpack(): if they are only running or standing, do so the way `p` is moving now.
@@ -188,7 +193,7 @@ func _choose_loop(p: AIPlayer, speed: float, delta: float) -> void:
 	elif _moving:
 		_loop(&"carry_run" if p.is_carrying else &"run", minf(speed / STRIDE, MAX_CYCLES), delta)
 	else:
-		_loop(&"carry" if p.is_carrying else &"idle", IDLE_FPS / PlayerFrames.FRAME_COUNT, delta)
+		_loop(&"carry" if p.is_carrying and not ball_is_down else &"idle", IDLE_FPS / PlayerFrames.FRAME_COUNT, delta)
 
 
 func _show(which: StringName, at_frame: int) -> void:
@@ -207,7 +212,7 @@ func _is_winding_up(p: AIPlayer) -> bool:
 
 ## Draw the leg back as the power bar fills; a hand pass has no bar and just cocks the fist.
 func _show_wind_up(p: AIPlayer) -> void:
-	if not p.is_charging_kick():
+	if not p.is_charging_kick() and not ball_is_down:
 		_show(&"hand_pass", 1)
 		return
 	_show(&"kick", int(clampf(p.windup_power() * 4.0, 0.0, STRIKE_FRAME - 1.0)))

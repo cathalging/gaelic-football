@@ -726,7 +726,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `team_press` | Space (hold)    | Y button (hold)                | Without the ball: the nearest team-mate goes straight at the carrier (`TeamPress`). Shares its key with `goal`, which needs the ball |
-| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball. With the ball: send a team-mate on a run (`LinkPlay`) |
+| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball, or the next one out from it while the other side have a restart to take (`_switch_at_restart()`). With the ball: send a team-mate on a run (`LinkPlay`) |
 | `quick_attack`, `quick_press`, `quick_sit_back` | 1, 2, 3 | D-pad up, right, down | The whole team, as play goes on. The same again stops it (`QuickTactics`) |
 | `pause`     | Esc              | Start                          |                                            |
 | aim dir     | Mouse position   | Player's facing direction      | No named action — read directly. Gamepad aims where the player faces; mouse aims at the cursor. |
@@ -1023,6 +1023,11 @@ tunables, with their home file:
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.
+- **Off the ground.** Kickouts, 45s and penalties are (`match_scene.OFF_THE_GROUND`), and frees and sideline balls are from the hands.
+  `Ball.on_ground` says so until the kick: no hand pass, and the taker is *drawn* behind the ball (`PlayerVisual._stand_to_ball()`),
+  though they and the ball are at the same spot for every rule. It goes to replays and guests in the packed pose (`ball_is_down`).
+  At a penalty `_clear_for_penalty()` keeps everybody outside the 20 m line and the D (`Referee.clear_of_penalty()`), with the
+  goalkeeper on the line. `MatchRunner` does the same.
 - **Runs at restarts.** `RestartRuns` (`systems/match/restart_runs.gd`) moves both teams while a
   kickout or free is taken, for the played match and `MatchRunner`. The runs are data: lists of
   `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,

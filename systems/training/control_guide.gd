@@ -7,7 +7,7 @@ extends RefCounted
 ## What somebody can do at one moment of a match. The OWN ones are for whoever plays as one player, who
 ## calls for the ball and never changes player.
 enum Moment { NONE, ON_BALL, SHOOTING, KICKING, TEAM_BALL, DEFENDING, BLOCKING, LOOSE_BALL, HIGH_BALL, FREE, SOLO_FREE,
-		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING }
+		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING, RESTART_AGAINST }
 
 ## Pressing these isn't doing them: it only counts once it wins the ball (see HintProgress).
 const TO_WIN_THE_BALL: Array[String] = ["{tackle} tackle on the white flash", "{tackle} catch on the white ring"]
@@ -20,20 +20,21 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.SHOOTING: ["Let go in the green to shoot", "{sprint} pull out"],
 	Moment.KICKING: ["Let go in the green to kick", "{sprint} pull out"],
 	Moment.TEAM_BALL: ["{sprint} dash", "{quick_attack} team attacks", "{quick_press} team presses", "{quick_sit_back} team sits back"],
-	Moment.DEFENDING: ["{tackle} tackle on the white flash", "{team_press} hold to send a team-mate", "{jockey} hold to stay in front",
-			"{switch_player} change player", "{sprint} dash"],
+	Moment.DEFENDING: ["{tackle} tackle on the white flash", "{team_press} hold to send help", "{jockey} hold to shadow",
+			"{switch_player} change player"],
 	Moment.BLOCKING: ["{tackle} block the kick on the white ring"],
 	Moment.LOOSE_BALL: ["{sprint} dash", "{switch_player} change player"],
 	Moment.HIGH_BALL: ["Get to the arrows", "{tackle} catch on the white ring", "{pass} punch"],
 	Moment.FREE: ["{pass} pass", "{shoot} hold to shoot"],
 	Moment.SOLO_FREE: ["{pass} pass", "{shoot} hold to shoot", "{solo} solo and go"],
 	Moment.KICKOUT: ["{pass} hold to kick farther", "{shoot} drive it long"],
+	Moment.RESTART_AGAINST: ["{switch_player} change player", "{sprint} dash"],
 	Moment.PENALTY: ["Aim for a corner", "{shoot} hold and let go"],
 	Moment.KEEPER: ["{tackle} tackle on the white flash", "{pass} call for the ball", "{sprint} dash"],
 	Moment.KEEPER_WAITING: ["{switch_player} hold to speed up", "{pass} call for the ball", "{sprint} dash"],
 	Moment.IN_GOAL: ["Up or down to pick a side", "{tackle} dive"],
 	Moment.OWN_TEAM_BALL: ["{pass} call for the ball", "{sprint} dash"],
-	Moment.OWN_DEFENDING: ["{tackle} tackle on the white flash", "{team_press} hold to send a team-mate", "{jockey} hold to stay in front", "{sprint} dash"],
+	Moment.OWN_DEFENDING: ["{tackle} tackle on the white flash", "{team_press} hold to send help", "{jockey} hold to shadow", "{sprint} dash"],
 	Moment.OWN_LOOSE_BALL: ["{sprint} dash"],
 }
 
@@ -63,7 +64,7 @@ const ALL: Array[Array] = [
 		["Dive in goal", "tackle", "", "As a goalkeeper: steer to a side when they shoot"],
 		["Stay in front", "jockey", "hold", "Shadow the carrier, to set up a tackle"],
 		["Send a team-mate", "team_press", "hold", "They go for the ball while you cover the pass"],
-		["Change player", "switch_player", "", "Take the player nearest the ball"],
+		["Change player", "switch_player", "", "The one nearest the ball. At a restart, again for more"],
 	]],
 	["Under a high ball", [
 		["Catch", "tackle", "", "At the arrows, once, while your ring is white"],

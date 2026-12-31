@@ -244,6 +244,11 @@ func _draw_pitch() -> void:
 			var x := side * (half.x - metres * METRE)
 			draw_line(_to_board(Vector2(x, -half.y)), _to_board(Vector2(x, half.y)),
 					Color(LINE, 0.35), 2.0)
+		var d := PackedVector2Array()
+		for i in 17:
+			d.append(_to_board(Vector2(side * (half.x - Referee.TWENTY_LINE), 0.0)
+					- side * Vector2.from_angle(PI * (i / 16.0 - 0.5)) * Referee.D_RADIUS))
+		draw_polyline(d, Color(LINE, 0.35), 2.0)
 		draw_rect(_board_rect(Vector2(side * half.x, -PitchGeometry.GOAL_HW),
 				Vector2(side * (half.x + 18.0), PitchGeometry.GOAL_HW)).abs(), Color.WHITE)
 

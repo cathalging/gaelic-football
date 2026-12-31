@@ -45,6 +45,10 @@ const ROCK_TIME    := 0.34                           # seconds a player is off b
 const ROCK_PEAK    := 0.05                           # … soonest at its worst
 const ROCK_SHOVE   := 6.0                            # px they are drawn off their spot …
 const ROCK_TILT    := 0.24                           # … and rad they lean, at most
+const BEHIND_BALL  := 26.0                           # px a taker waits behind a ball on the ground …
+const AT_BALL      := 12.0                           # … and is from it as they kick
+const STEP_UP      := 110.0                          # px/s between the two
+const STEPS_UP_IN  := 1.0                            # seconds an AI waits before going up to it
 const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
 
 ## The player this renders. Set by AIPlayer right after add_child; also resolved from
@@ -60,6 +64,8 @@ var _shadow: CastShadow = null
 var _motion := StepMotion.new()
 var _rock := Vector2.ZERO    # the last knock: which way on the flat pitch, and how hard
 var _rock_time := ROCK_TIME  # seconds since it
+var _behind := Vector2.ZERO  # where they are drawn from where they are, on the flat pitch, to kick off the ground
+var _placed_for := 0.0       # seconds the ball has been on the ground for them
 
 
 func _ready() -> void:
@@ -120,6 +126,29 @@ func _process(delta: float) -> void:
 	if _rock_time < ROCK_TIME:
 		_rock_time += delta
 		queue_redraw()
+	_stand_to_ball(delta)
+
+
+## Behind a ball on the ground, going up to it for the kick and on through it afterwards. The ball is where it
+## counts, and only the figure is anywhere else.
+func _stand_to_ball(delta: float) -> void:
+	if not animator.ball_is_down:
+		_placed_for = 0.0
+		if _behind != Vector2.ZERO:
+			_behind = _behind.move_toward(Vector2.ZERO, STEP_UP * delta)
+			queue_redraw()
+		return
+	var goes_up := animator.anim == &"kick" or (not _p.is_human_controlled and _placed_for > STEPS_UP_IN)
+	var spot := Vector2.from_angle(animator.direction * TAU / PlayerFrames.DIRECTIONS) * -(AT_BALL if goes_up else BEHIND_BALL)
+	_behind = _behind.move_toward(spot, STEP_UP * delta) if _placed_for > 0.0 else spot
+	_placed_for += delta
+	queue_redraw()
+
+
+## Where the ball on the ground is from their feet, for PlayerFigure.show_frame().
+func _ball_from_feet(feet: Vector2, scale_now: float) -> Vector3:
+	var at := (PitchProjection.ground(_p.global_position) - feet) / scale_now
+	return Vector3(at.x, at.y - MatchSprites.HELD_SIZE * PlayerFrames.DRAW_SCALE * 0.5, 1.0 if _behind.y <= 0.0 else 0.0)
 
 
 ## How far into the last knock they are drawn: quickly out, and slowly back.
@@ -150,10 +179,13 @@ func _draw() -> void:
 	#   • the UPRIGHT labels — selection marker, step dots, stun, anchored above
 	#     the head. (KickPreview shows the aim.)
 	var gp   := _p.global_position
-	var s    := PitchProjection.scale_at(gp.y)
-	var base := PitchProjection.ground(gp) - gp   # node origin → projected ground
+	var s    := PitchProjection.scale_at(gp.y + _behind.y)
+	var base := PitchProjection.ground(gp + _behind) - gp   # node origin → projected ground
 
 	# ── Ground plane ────────────────────────────────────────────────────────────
+	if animator.ball_is_down:
+		draw_set_transform(PitchProjection.ground(gp) - gp, 0.0, Vector2(s, s * 0.5))
+		draw_circle(Vector2.ZERO, MatchSprites.HELD_SIZE * 0.6, Color(0.0, 0.0, 0.0, 0.3))
 	draw_set_transform(base, 0.0, Vector2(s, s * 0.5))
 	draw_circle(Vector2.ZERO, AIPlayer.PLAYER_RADIUS * 1.05, Color(0.0, 0.0, 0.0, 0.28))
 	if not _p.replay:
@@ -191,7 +223,8 @@ func _draw() -> void:
 	_glow.show_frame(glow, GLOW_WIDTH, animator.anim, animator.direction, animator.frame)
 	_figure.transform = standing
 	_figure.show_frame(animator.anim, animator.direction, animator.frame,
-			MatchSprites.held_ball() if animator.shows_ball else null)
+			MatchSprites.held_ball() if animator.shows_ball else null,
+			_ball_from_feet(base + gp, s * _p.look.height) if animator.ball_is_down else Vector3.INF)
 
 	# ── Upright labels (above the head) ──────────────────────────
 	draw_set_transform(base, 0.0, Vector2(s, s))

@@ -21,6 +21,8 @@ const LARGE_SQ_DEPTH := 170.0    # large rectangle (13 m line) — penalty area
 const LARGE_SQ_HW    := 124.0
 const FORTY_FIVE_X   := 315.0    # |x| of the 45 m line (900 − 585; see pitch.gd)
 const ARC_RADIUS     := 520.0    # the 40 m arc, from the middle of the goal: a kick from outside it is worth two
+const TWENTY_LINE    := 260.0    # the 20 m line, from the end line
+const D_RADIUS       := 169.0    # the D: 13 m from the middle of the 20 m line, on the side away from goal
 const ARC_LINE       := 5.0      # px inside it that still counts as on the line
 const PENALTY_DIST   := 143.0    # penalty spot, 11 m out from goal
 const SET_PIECE_RETREAT := 170.0 # opposition must stand 13 m back from the ball
@@ -138,6 +140,18 @@ static func in_large_square(pos: Vector2, goal_sign: float) -> bool:
 ## True if a player at `pos` is on or outside the 40 m arc in front of the goal at `goal_centre`.
 static func is_outside_arc(pos: Vector2, goal_centre: Vector2) -> bool:
 	return pos.distance_to(goal_centre) >= ARC_RADIUS - ARC_LINE
+
+
+## `pos`, or the nearest place to it where a player may stand while a penalty is taken at the end
+## `end_sign`: outside the 20 m line and the D.
+static func clear_of_penalty(pos: Vector2, end_sign: float) -> Vector2:
+	var line := PitchGeometry.HALF_LENGTH - TWENTY_LINE
+	var middle := Vector2(line * end_sign, 0.0)
+	var out := Vector2(minf(pos.x * end_sign, line) * end_sign, pos.y)
+	var gap := out - middle
+	if gap.length() >= D_RADIUS:
+		return out
+	return middle + (gap.normalized() if gap.length() > 0.01 else Vector2(-end_sign, 0.0)) * D_RADIUS
 
 
 ## True if a ball crossing an end line at `y` passes between the posts.

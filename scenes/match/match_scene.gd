@@ -89,6 +89,10 @@ const WHISTLE_TIME     := 1.3    # shortest stop before the free can be taken
 const FREE_KICK        := "Free kick"
 const FREE_OUT         := "Free out"
 const PENALTY          := "Penalty!"
+const KICKOUT          := "Kickout"
+const FORTY_FIVE       := "45"
+## Kicks that have to be off the ground. A free can be from the hands too, and is.
+const OFF_THE_GROUND: Array[String] = [KICKOUT, FORTY_FIVE, PENALTY]
 const WHISTLE_MAX_TIME := 3.0    # longest wait for the taker to get there
 const WHISTLE_ARRIVED  := 16.0   # px from the spot that counts as there
 const STAND_BACK_SPEED := 135.0  # how fast the other team is moved back from the spot
@@ -226,6 +230,7 @@ var _match_seed := 0
 # right-stick flick instead grabs the nearest player in that direction. The cycle
 # state lives per seat on the PlayerInput.
 const SWITCH_CYCLE_TIME := 0.3
+const PLAYERS_A_SIDE := 15
 ## Someone who plays as one person sees more of the pitch, as they are often far from the ball.
 const OWN_PLAYER_ZOOM := 1.7
 ## The same with several people like that, who may be far apart.
@@ -1296,10 +1301,14 @@ func _release(slot: PlayerInput) -> void:
 ## Switching grabs the seat's teammate closest to the ball — or to the opposition
 ## carrier, if there is one — skipping anyone another human already controls.
 ## Repeated presses within SWITCH_CYCLE_TIME step out to the next-closest. Under a high ball it is
-## where the ball will land that counts, as the ball itself may still be at the other end.
+## where the ball will land that counts, as the ball itself may still be at the other end. While the other side
+## take a restart there is time to choose, so presses go on through the whole team, however slowly they come.
 func _switch_player(slot: PlayerInput) -> void:
+	if _is_facing_restart(slot):
+		_switch_at_restart(slot)
+		return
 	if _play_state != Play.LIVE:
-		return   # control stays put during set pieces, settles and replays
+		return   # control stays put during our own set pieces, settles and replays
 	var ref_pos := _high_ball.spot if _high_ball != null else _ball.global_position
 	var carrier := _opponent_carrier_of(slot.team)
 	if carrier:
@@ -1316,6 +1325,34 @@ func _switch_player(slot: PlayerInput) -> void:
 		_assign(slot, slot.switch_cycle[slot.switch_index])
 
 
+## True while the other side have a free, a kickout or the like to take.
+func _is_facing_restart(slot: PlayerInput) -> bool:
+	return _play_state in [Play.SET_PIECE, Play.WHISTLE] and _sp_taker != null and slot.team != _sp_taker.team
+
+
+## The next of the seat's team, from the ball outwards, or from halfway for a kickout, which is where a long one
+## drops. Whoever they started with comes last, and then it goes round again.
+func _switch_at_restart(slot: PlayerInput) -> void:
+	if slot.switch_cycle.is_empty():
+		var from := _whistle_spot if _play_state == Play.WHISTLE \
+				else Vector2.ZERO if _ball.kickout_team != -1 else _sp_taker.global_position
+		slot.switch_cycle = _switch_shortlist(slot, from, PLAYERS_A_SIDE)
+		if slot.controlled != null:
+			slot.switch_cycle.append(slot.controlled)
+		slot.switch_index = -1
+	for i in slot.switch_cycle.size():
+		slot.switch_index = (slot.switch_index + 1) % slot.switch_cycle.size()
+		var next := slot.switch_cycle[slot.switch_index] as AIPlayer
+		if next != slot.controlled and _slot_controlling(next) == null:
+			_assign(slot, next)
+			return
+
+
+func _forget_switches() -> void:
+	for slot: PlayerInput in _slots:
+		slot.switch_cycle = []
+
+
 ## The carrier on the team opposing `team`, if any.
 func _opponent_carrier_of(team: int) -> AIPlayer:
 	for t in (_team_b if team == 0 else _team_a):
@@ -1327,7 +1364,7 @@ func _opponent_carrier_of(team: int) -> AIPlayer:
 ## The seat's outfielders nearest `ref_pos`, closest first — excluding the keeper,
 ## the seat's current player, and anyone another human already controls (no
 ## poaching another player's man).
-func _switch_shortlist(slot: PlayerInput, ref_pos: Vector2) -> Array:
+func _switch_shortlist(slot: PlayerInput, ref_pos: Vector2, most := 3) -> Array:
 	var pool: Array = []
 	for t in (_team_a if slot.team == 0 else _team_b):
 		var ai := t as AIPlayer
@@ -1339,7 +1376,7 @@ func _switch_shortlist(slot: PlayerInput, ref_pos: Vector2) -> Array:
 		pool.append(ai)
 	pool.sort_custom(func(a, b):
 		return a.global_position.distance_to(ref_pos) < b.global_position.distance_to(ref_pos))
-	return pool.slice(0, 3)
+	return pool.slice(0, most)
 
 
 ## Switch `slot` to the closest free teammate lying roughly in `dir` from the
@@ -1374,7 +1411,7 @@ func _switch_in_direction(slot: PlayerInput, dir: Vector2) -> void:
 
 ## Read each joypad seat's right stick for a flick-to-switch (edge-triggered),
 ## and poll the switch / tackle buttons per seat. Tackle is handled in every play
-## state (the handler gates itself); switching only while play is LIVE.
+## state (the handler gates itself); switching while play is LIVE, or the other side have a restart to take.
 func _poll_seat_actions() -> void:
 	_poll_quick_tactics()
 	for s in _slots:
@@ -1386,10 +1423,10 @@ func _poll_seat_actions() -> void:
 				_on_contest_pressed(slot, true)
 		elif slot.just_pressed("tackle") and _contest_grace <= 0.0:
 			_on_tackle_pressed(slot)
-	if _play_state != Play.LIVE:
-		return
 	for s in _slots:
 		var slot := s as PlayerInput
+		if _play_state != Play.LIVE and not _is_facing_restart(slot):
+			continue
 		var on := slot.controlled as AIPlayer
 		if on != null and slot.just_pressed("sprint"):
 			_ask_for_return(slot, on)
@@ -2031,7 +2068,7 @@ func _shot_from() -> Commentary.From:
 	if not _ball.from_set_piece:
 		return Commentary.From.PLAY
 	return Commentary.From.PENALTY if _sp_label == PENALTY \
-			else Commentary.From.FORTY_FIVE if _sp_label == "45" \
+			else Commentary.From.FORTY_FIVE if _sp_label == FORTY_FIVE \
 			else Commentary.From.FREE if _sp_is_foul else Commentary.From.PLAY
 
 
@@ -2881,6 +2918,8 @@ func _place_penalty() -> void:
 	taker.goals_only         = true
 	_ball.dead = false
 	_give_ball_to(taker, spot)
+	_ball.on_ground = true
+	taker.facing = Vector2(SHOOTOUT_END, 0.0)
 	_set_set_piece_controller(taker)
 	_set_set_piece_controller(keeper)
 	keeper.keeps_line = keeper.is_human_controlled
@@ -3069,6 +3108,8 @@ func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
 	if player.is_carrying and _play_state == Play.SET_PIECE:
 		return ControlGuide.Moment.KICKOUT if _ball.kickout_team != -1 \
 				else ControlGuide.Moment.SOLO_FREE if _sp_is_free else ControlGuide.Moment.FREE
+	if _play_state == Play.SET_PIECE and not player.is_own_player and _sp_taker != null and _sp_taker.team != player.team:
+		return ControlGuide.Moment.RESTART_AGAINST
 	if player.is_carrying and player.windup_power() >= 0.0:
 		return ControlGuide.Moment.SHOOTING if player.is_shooting() else ControlGuide.Moment.KICKING
 	if player.is_carrying:
@@ -3339,6 +3380,7 @@ func _blow_whistle(event: String, label: String, team: int, spot: Vector2, card:
 	_ball.dead    = true
 	_sp_taker = _nearest_player(team, _whistle_spot)
 	_sp_taker.ordered_to = _whistle_spot
+	_forget_switches()
 	_camera.ball = _sp_taker   # the ball may be far from where the free is
 
 
@@ -3348,6 +3390,8 @@ func _tick_whistle(delta: float) -> void:
 		_whistle_go = _whistle_go or slot.just_pressed("solo")
 	_update_hud_indicators()
 	_push_opponents_back(_sp_taker.team, _whistle_spot, STAND_BACK_SPEED * delta)
+	if _is_penalty():
+		_clear_for_penalty(_sp_taker, STAND_BACK_SPEED * delta)
 	var there := _sp_taker.global_position.distance_to(_whistle_spot) <= WHISTLE_ARRIVED
 	var goes := _whistle_go and _whistle_label == FREE_KICK \
 			and SoloAndGo.is_allowed(_sp_taker.team, _whistle_spot)
@@ -3407,7 +3451,7 @@ func _penalty_spot(team: int) -> Vector2:
 
 func _award_45(team: int, end_sign: float, y: float) -> void:
 	var spot := Vector2(end_sign * Referee.FORTY_FIVE_X, clampf(y, -HALF_WIDTH + 40.0, HALF_WIDTH - 40.0))
-	_award_set_piece("45", spot, _nearest_player(team, spot))
+	_award_set_piece(FORTY_FIVE, spot, _nearest_player(team, spot))
 	_ball.is_45 = true
 
 
@@ -3422,7 +3466,7 @@ func _award_kickout(team: int) -> void:
 		return
 	# The conceding/defending keeper restarts from the 20 m line (see KickoutRules).
 	var keeper := _everyone[team][0] as AIPlayer
-	_award_set_piece("Kickout", KickoutRules.spot(team), keeper, true)
+	_award_set_piece(KICKOUT, KickoutRules.spot(team), keeper, true)
 	_ball.kickout_team = team
 	# Arm the mark: the first clean catch beyond the 45 wins a free. Set after the
 	# set-piece call, which clears any previous pending mark.
@@ -3501,6 +3545,10 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 
 	taker.global_position = spot
 	_give_ball_to(taker, spot)
+	_ball.on_ground = label in OFF_THE_GROUND
+	if _ball.on_ground:
+		taker.facing = Vector2(signf(_attack_goal_x(taker.team)), 0.0)
+	_forget_switches()
 	if reset_home:
 		_official.take_position()
 	taker.is_set_piece_taker = true
@@ -3509,6 +3557,8 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 
 	# Opposition must retreat the regulation distance from the ball.
 	_push_opponents_back(taker.team, spot)
+	if _is_penalty():
+		_clear_for_penalty(taker)
 	# Clear anyone (either team) overlapping the taker's new spot, so a player who
 	# was standing where the ball is placed — e.g. whoever just gave away a steps
 	# free — is nudged off instead of jittering against the taker's body.
@@ -3536,12 +3586,12 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 
 ## `taker`, or a person in goal who takes this kind of kick for their team.
 func _place_kicker_for(label: String, spot: Vector2, taker: AIPlayer) -> AIPlayer:
-	if label not in ["45", FREE_KICK]:
+	if label not in [FORTY_FIVE, FREE_KICK]:
 		return taker
 	for seat in _own_player_seats():
 		var own := seat.controlled as AIPlayer
 		if own != null and own != taker and own.is_keeper and own.team == taker.team and own.data.shooting >= PLACE_KICKER \
-				and ShotRules.is_for_place_kicker(spot, own._goal_centre, label == "45"):
+				and ShotRules.is_for_place_kicker(spot, own._goal_centre, label == FORTY_FIVE):
 			own.get_up()
 			_hud.show_event("%s comes up to take it" % seat.label, 1.4)
 			return own
@@ -3566,6 +3616,8 @@ func _tick_set_piece(delta: float) -> void:
 	# distance — hold them out each frame so no one creeps onto the ball before
 	# it is kicked (and the human can't park a defender on the taker).
 	_push_opponents_back(_sp_taker.team, _sp_taker.global_position)
+	if _is_penalty():
+		_clear_for_penalty(_sp_taker)
 
 	# Phase 1 — the ball is placed and a 3-second countdown runs. Nobody may act.
 	if _sp_countdown > 0.0:
@@ -3651,6 +3703,7 @@ func _resume_play() -> void:
 		# Grace period so the restart isn't tackled the instant play resumes.
 		_sp_taker._tackle_immunity = AIPlayer.TACKLE_IMMUNITY
 	_sp_taker = null
+	_forget_switches()
 
 
 ## Hand a human seat on the taker's team control of the set-piece taker (the seat
@@ -3680,6 +3733,10 @@ func _reset_to_home_positions() -> void:
 		ai.get_up()
 
 
+func _is_penalty() -> bool:
+	return (_whistle_label if _play_state == Play.WHISTLE else _sp_label) == PENALTY
+
+
 ## Move every opponent of `taker_team` out to Referee.SET_PIECE_RETREAT from the ball, by at
 ## most `step` px each.
 func _push_opponents_back(taker_team: int, spot: Vector2, step: float = INF) -> void:
@@ -3689,9 +3746,24 @@ func _push_opponents_back(taker_team: int, spot: Vector2, step: float = INF) -> 
 		var ai := t as AIPlayer
 		var off := ai.global_position - spot
 		var d := off.length()
-		if d < retreat and not ai.is_down():
+		if d < retreat and not ai.is_down() and not (ai.is_keeper and _is_penalty()):
 			var dir := off.normalized() if d > 0.01 else Vector2.UP
 			ai.global_position = _clamp_to_pitch(spot + dir * minf(retreat, d + step))
+
+
+## Move everybody outside the 20 m line and the D, by at most `step` px each, but for `taker` and the goalkeeper
+## facing them, who has to be on the goal line.
+func _clear_for_penalty(taker: AIPlayer, step: float = INF) -> void:
+	var end_sign := signf(_attack_goal_x(taker.team))
+	for t in _team_a + _team_b:
+		var ai := t as AIPlayer
+		if ai == taker or ai.is_down():
+			continue
+		var out := Referee.clear_of_penalty(ai.global_position, end_sign)
+		if ai.is_keeper and ai.team != taker.team:
+			out = Vector2(end_sign * (HALF_LENGTH - Goalkeeping.GUARD_MIN_X),
+					clampf(ai.global_position.y, -PitchGeometry.GOAL_HW, PitchGeometry.GOAL_HW))
+		ai.global_position += (out - ai.global_position).limit_length(step)
 
 
 ## Push any player overlapping the taker out to a clear gap, so a teammate (or the
