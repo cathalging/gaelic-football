@@ -8,7 +8,7 @@ extends RefCounted
 ## A score this soon after winning the ball, in seconds of play, came from winning it.
 const QUICK_SCORE := 10.0
 ## A kickout gathered this far up the pitch, from the middle and towards the other goal, was long.
-const LONG_KICKOUT_FROM := -300.0
+const LONG_KICKOUT_FROM := 340.0 - KickoutRules.SPOT_X
 
 var report := MatchReport.new()
 ## The minute being played, from 1.

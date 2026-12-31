@@ -136,7 +136,7 @@ func _check_shot_rules() -> void:
 	for is_goal: bool in [false, true]:
 		for bend: float in [-1.0, -0.4, 0.4, 1.0]:
 			for from: Vector2 in [Vector2(600.0, -240.0), Vector2(760.0, 90.0), Vector2(450.0, 0.0)]:
-				var aim := from.direction_to(Vector2(900.0, 20.0))
+				var aim := from.direction_to(Vector2(PitchGeometry.HALF_LENGTH, 20.0))
 				var kick := ShotRules.launch(from, aim, 0.6, is_goal, bend)
 				var f := KickForecast.run(from, kick["velocity"], kick["height"], kick["vertical_speed"], kick["curl"],
 						1.0 / 60.0, true)

@@ -105,9 +105,9 @@ func _check_crowd() -> void:
 	var crowd: CrowdAudio = _match.get_node("CrowdAudio")
 	_match.set_physics_process(false)
 	_ball.last_touch_team = 0
-	_ball.global_position = Vector2(-800.0, 0.0)
+	_ball.global_position = Vector2(100.0 - LINE, 0.0)
 	var own_end := crowd._target_tension()
-	_ball.global_position = Vector2(800.0, 0.0)
+	_ball.global_position = Vector2(LINE - 100.0, 0.0)
 	_check("the crowd rises near goal, not at a team's own end", own_end == 0.0 and crowd._target_tension() > 0.9)
 	crowd.react_score(0, true)
 	_check("and roars at a goal", (crowd._reactions[&"crowd_goal"] as AudioStreamPlayer).playing)
@@ -179,7 +179,7 @@ func _check_finish(crowd: CrowdAudio) -> void:
 	var late := _settle(crowd)
 	_check("midfield play late in a close match is watched in a hush (%.0f dB)" % (late.x - early.x),
 			late.x < early.x - 4.0)
-	_ball.global_position = Vector2(850.0, 0.0)
+	_ball.global_position = Vector2(LINE - 50.0, 0.0)
 	var near := _settle(crowd)
 	_check("but not play near goal", crowd.hush == 0.0 and near.y > late.y + 20.0)
 	_ball.ball_state = Ball.State.FLYING
@@ -195,7 +195,7 @@ func _check_finish(crowd: CrowdAudio) -> void:
 
 	_ball.ball_state = Ball.State.CARRIED
 	_ball.carrier = _match._team_a[13]
-	crowd.hold_breath(850.0)
+	crowd.hold_breath(LINE - 50.0)
 	_settle(crowd)
 	_check("they hold their breath for a penalty", crowd.hush == 1.0)
 	_ball.global_position.x = 700.0

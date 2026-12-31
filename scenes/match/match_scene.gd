@@ -3198,7 +3198,7 @@ func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
 		return ControlGuide.Moment.NONE
 	if player.goals_only and player.is_carrying:
 		return ControlGuide.Moment.PENALTY
-	if _penalty_view.is_open and player == _penalty_view.taker and player.is_carrying and player.windup_power() < 0.0:
+	if _penalty_view.is_open and player == _penalty_view.taker and player.is_carrying:
 		return ControlGuide.Moment.PENALTY_IN_PLAY
 	if _penalty_view.is_open and player == _penalty_view.keeper:
 		return ControlGuide.Moment.PENALTY_AGAINST

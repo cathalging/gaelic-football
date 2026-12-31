@@ -38,10 +38,11 @@ func _check_views() -> void:
 
 	await _settle(Vector2(0.0, 0.0))
 	_check("play in midfield is shown as ever", is_equal_approx(_camera.zoom.x, 2.0))
-	for spot: Vector2 in [Vector2(700.0, 0.0), Vector2(-640.0, 200.0), Vector2(620.0, -180.0), Vector2(-700.0, 250.0)]:
+	for spot: Vector2 in [Vector2(PitchGeometry.HALF_LENGTH - 200.0, 0.0), Vector2(260.0 - PitchGeometry.HALF_LENGTH, 200.0),
+			Vector2(PitchGeometry.HALF_LENGTH - 280.0, -180.0), Vector2(200.0 - PitchGeometry.HALF_LENGTH, 250.0)]:
 		await _settle(spot)
 		_check("an attack at %s is closer (%.2f), with ball and goal on screen" % [spot, _camera.zoom.x],
-				_camera.zoom.x > 2.2 and _is_shown(spot) and _is_shown(Vector2(signf(spot.x) * 900.0, 0.0)))
+				_camera.zoom.x > 2.2 and _is_shown(spot) and _is_shown(Vector2(signf(spot.x) * PitchGeometry.HALF_LENGTH, 0.0)))
 	for spot: Vector2 in [Vector2(860.0, 520.0), Vector2(-860.0, -520.0), Vector2(500.0, 500.0)]:
 		await _settle(spot)
 		_check("a ball at %s is on screen" % spot, _is_shown(spot))

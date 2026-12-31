@@ -379,9 +379,11 @@ func _play_as_guest() -> void:
 	_key(KEY_S, true)
 	_check("and their own player", await _until(func() -> bool: return own.global_position.y > still.y + 40.0))
 	_key(KEY_S, false)
+	var left := current_scene.get_instance_id()
 	_leave_note("back-in-it", "")
-	await _until(func() -> bool: return current_scene != null and current_scene.name == "LiveSetup")
-	await _until(func() -> bool: return current_scene != null and current_scene.name == "GuestMatch")
+	# The lobby in between can be gone before it is looked at, when the host starts again at once.
+	await _until(func() -> bool: return (current_scene != null and current_scene.name == "GuestMatch"
+			and current_scene.get_instance_id() != left))
 	_check("they are told why it ended", await _until(func() -> bool:
 		return current_scene != null and current_scene.name == "LiveSetup" \
 				and "Lost the connection" in current_scene.get_node("%Status").text))

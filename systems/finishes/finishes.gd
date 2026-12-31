@@ -71,7 +71,7 @@ static func _offaly_82() -> Finish:
 	var f := _make(&"offaly_1982", "Five in a row", "All-Ireland final, 1982",
 			"Offaly", Vector2i(0, 15), "Kerry", Vector2i(0, 17), 2)
 	f.start = Finish.Start.FREE_OURS
-	f.spot = Vector2(160, -150)
+	f.spot = Vector2(PitchGeometry.HALF_LENGTH - 740.0, -150)
 	f.gold_extra = Finish.Extra.A_GOAL
 	f.margins = [0, 1, 1]
 	f.story = "Kerry are two minutes from five All-Irelands in a row, which nobody has ever won. You have a free, and time for one good attack."
@@ -83,7 +83,7 @@ static func _kerry_82() -> Finish:
 	var f := _make(&"kerry_1982", "Rewrite history", "All-Ireland final, 1982",
 			"Kerry", Vector2i(0, 17), "Offaly", Vector2i(0, 15), 2)
 	f.start = Finish.Start.FREE_THEIRS
-	f.spot = Vector2(-345, 150)
+	f.spot = Vector2(555.0 - PitchGeometry.HALF_LENGTH, 150)
 	f.gold_extra = Finish.Extra.NO_SCORES
 	f.margins = [0, 1, 1]
 	f.story = "The same two minutes from the other side. Offaly have the free, and they need a goal. This time, stop it."
@@ -95,7 +95,7 @@ static func _kerry_22() -> Finish:
 	var f := _make(&"kerry_2022", "The last kick", "All-Ireland semi-final, 2022",
 			"Kerry", Vector2i(1, 13), "Dublin", Vector2i(1, 13), 1)
 	f.start = Finish.Start.FREE_OURS
-	f.spot = Vector2(290, 90)
+	f.spot = Vector2(PitchGeometry.HALF_LENGTH - 610.0, 90)
 	f.wind = Vector2(-0.6, 0.1)
 	f.story = "Deep into injury time, and you have a free from a long way out, into the wind. Today it would be worth two."
 	f.history = "The free went over with the last kick of the match, and Kerry went on to win the final."
@@ -106,7 +106,7 @@ static func _armagh_24() -> Finish:
 	var f := _make(&"armagh_2024", "Hold on", "All-Ireland final, 2024",
 			"Armagh", Vector2i(1, 11), "Galway", Vector2i(0, 13), 6)
 	f.start = Finish.Start.FREE_THEIRS
-	f.spot = Vector2(-400, -330)
+	f.spot = Vector2(500.0 - PitchGeometry.HALF_LENGTH, -330)
 	f.gold_extra = Finish.Extra.NO_SCORES
 	f.margins = [0, 1, 1]
 	f.story = "A point up with six minutes left, and Galway have a free in your half. Win it back, or keep them out."
@@ -139,7 +139,7 @@ static func _mayo_17() -> Finish:
 	var f := _make(&"mayo_2017", "Off the post", "All-Ireland final, 2017",
 			"Mayo", Vector2i(1, 16), "Dublin", Vector2i(1, 16), 3)
 	f.start = Finish.Start.FREE_OURS
-	f.spot = Vector2(420, 230)
+	f.spot = Vector2(PitchGeometry.HALF_LENGTH - 480.0, 230)
 	f.we_lack = 6
 	f.they_lack = 5
 	f.story = "Level in injury time, fourteen against fourteen, and Mayo have waited since 1951. The free is yours."
