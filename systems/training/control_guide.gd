@@ -7,7 +7,8 @@ extends RefCounted
 ## What somebody can do at one moment of a match. The OWN ones are for whoever plays as one player, who
 ## calls for the ball and never changes player.
 enum Moment { NONE, ON_BALL, SHOOTING, KICKING, TEAM_BALL, DEFENDING, BLOCKING, LOOSE_BALL, HIGH_BALL, FREE, SOLO_FREE,
-		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING, RESTART_AGAINST }
+		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING, RESTART_AGAINST,
+		PENALTY_AGAINST, PENALTY_IN_PLAY }
 
 ## Pressing these isn't doing them: it only counts once it wins the ball (see HintProgress).
 const TO_WIN_THE_BALL: Array[String] = ["{tackle} tackle on the white flash", "{tackle} catch on the white ring"]
@@ -30,6 +31,8 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.KICKOUT: ["{switch_player} send the runs", "{pass} hold to kick farther", "{shoot} drive it long"],
 	Moment.RESTART_AGAINST: ["{switch_player} change player", "{sprint} dash"],
 	Moment.PENALTY: ["Aim for a corner", "{shoot} hold and let go"],
+	Moment.PENALTY_IN_PLAY: ["Aim for a corner", "{goal} hold for a goal", "{shoot} hold for a point"],
+	Moment.PENALTY_AGAINST: ["Watch which way they turn", "Left or right and {tackle} dive"],
 	Moment.KEEPER: ["{tackle} tackle on the white flash", "{pass} call for the ball", "{sprint} dash"],
 	Moment.KEEPER_WAITING: ["{switch_player} hold to speed up", "{pass} call for the ball", "{sprint} dash"],
 	Moment.IN_GOAL: ["Up or down to pick a side", "{tackle} dive"],

@@ -48,6 +48,11 @@ func _add_part(depth: float, area: Rect2, paint: Callable) -> PixelLayer:
 	return art
 
 
+## The net of the goal at `end`: -1 for the left, 1 for the right.
+func net_at(end: float) -> NetShake:
+	return _nets[0 if end < 0.0 else 1]
+
+
 func _process(delta: float) -> void:
 	if ball != null:
 		_watch(delta)

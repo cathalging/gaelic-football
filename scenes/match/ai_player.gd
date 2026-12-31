@@ -323,6 +323,8 @@ var half_order := 0
 var wants_to_go := false
 ## Taking a penalty in a shoot-out: every kick is for a goal, and there is no pass.
 var goals_only := false
+## Taking a penalty, when a stick moves a spot along the goal line and doesn't turn them. Set by match_scene.
+var aims_at_goal := false
 ## A person in goal for a penalty in a shoot-out: they keep to the line and dive when told to,
 ## where any other keeper goes for a shot by themselves.
 var keeps_line := false
@@ -593,7 +595,7 @@ func _physics_process(delta: float) -> void:
 		# No move_and_slide(): even standing still it lets a body on the spot shove them off it.
 		velocity = Vector2.ZERO
 		if is_set_piece_taker and is_human_controlled:
-			_aim_in_place()
+			_aim_in_place(delta)
 			_update_aim()
 			if not set_piece_locked:
 				_process_human_actions(delta)
@@ -2188,10 +2190,16 @@ func _update_aim() -> void:
 ## direction. On a joypad seat the movement input turns the player (aim follows
 ## facing); the keyboard seat aims with the mouse, so this does nothing — the
 ## cursor already steers the kick.
-func _aim_in_place() -> void:
+func _aim_in_place(delta: float) -> void:
 	if input == null or input.is_keyboard or is_lining_up():
 		return
 	var dir := input.move_vector()
+	if aims_at_goal:
+		var line := _goal_centre.x - global_position.x
+		var from := global_position.y + facing.y / facing.x * line if facing.dot(_attack_dir) > 0.1 else 0.0
+		facing = global_position.direction_to(Vector2(_goal_centre.x,
+				clampf(from + dir.y * AIM_SPEED * delta, -AIM_REACH, AIM_REACH)))
+		return
 	if dir != Vector2.ZERO:
 		facing = dir.normalized()
 
@@ -2658,7 +2666,7 @@ func next_kick() -> Dictionary:
 		return _kick(KickForecast.KICK_PASS, _held_power(_pass_held_t, KICK_PASS_MIN_POWER))
 	if _shot != &"":
 		return _kick(KickForecast.GOAL if _is_going_for_goal() else KickForecast.POINT, _shot_power())
-	if goals_only:
+	if goals_only or aims_at_goal:
 		return _kick(KickForecast.GOAL, GOAL_MIN_POWER)
 	if _is_fisted_finish():   # tapped along the ground, at a penalty
 		return _kick(KickForecast.GOAL, FISTED_POWER)
@@ -2673,7 +2681,7 @@ func _kick(kind: StringName, power: float) -> Dictionary:
 	match kind:
 		KickForecast.KICK_PASS: spread = _pass_spread(power)
 		KickForecast.POINT, KickForecast.GOAL:
-			bend = 0.0 if _shot == &"" and not goals_only else _bend(aim_dir)
+			bend = 0.0 if _shot == &"" and not goals_only and not aims_at_goal else _bend(aim_dir)
 			spread = _shot_spread(aim_dir, power, bend,
 					_held_power(_shoot_held_t, 0.0) if _shot != &"" else 1.0)
 	if is_taking_kickout() and kind != KickForecast.KICK_PASS:
@@ -2969,6 +2977,11 @@ func drawn_spot() -> Vector2:
 ## The figure's current animation frame packed into an int, for the goal replay buffer.
 func recorded_pose() -> int:
 	return _render.animator.pack()
+
+
+## What their figure is doing, for another view of them (see PenaltyView).
+func animator() -> PlayerAnimator:
+	return _render.animator
 
 
 ## Show a frame recorded with recorded_pose(). Used by match_scene during the replay.

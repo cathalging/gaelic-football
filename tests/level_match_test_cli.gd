@@ -205,6 +205,7 @@ func _check_taking_penalties() -> void:
 			_steer(scene._penalty_duel.side if reads else 0.0)
 			seat._pressed["tackle"] = reads
 		await physics_frame
+	_check("and so does the view", not scene._penalty_view.is_open and seat.head_on == null)
 	# It is on its way to the celebrations already, from how play is shown.
 	_check("the camera goes back afterwards", not scene._camera.is_close_up()
 			and scene._camera.usual_zoom() == scene._usual_zoom)
@@ -220,10 +221,10 @@ func _check_taking_penalties() -> void:
 	_finished += 1
 
 
-## Push the controller's stick up (-1) or down (1).
+## Push the controller's stick left (-1) or right (1).
 func _steer(across: float) -> void:
 	var stick := InputEventJoypadMotion.new()
-	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis = JOY_AXIS_LEFT_X
 	stick.axis_value = across
 	Input.parse_input_event(stick)
 

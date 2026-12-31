@@ -259,7 +259,8 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 		_slip *= exp(-EASE * delta)
 		if player != null and seat.is_taker and not _snapshots[-1].is_replay:
 			player.goals_only = _camera.is_close_up()   # a shoot-out
-			player._aim_in_place()
+			player.aims_at_goal = _penalty_view.is_open
+			player._aim_in_place(delta)
 			player._update_aim()
 			if seat.can_kick:
 				player.follow_kick(delta)
@@ -295,6 +296,11 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 func _foretell(player: AIPlayer, slot: FrameInput, i: int) -> void:
 	slot.use(_sent[i], _sent[i - 1].buttons if i > 0 else 0)
 	player.foretell(STEP * _snapshots[-1].pace)
+
+
+func _turn_controls() -> void:
+	if _device != null:
+		_device.head_on = _penalty_view if _penalty_view.is_open else null
 
 
 ## Give a seat the player in this place in the list of all of them.

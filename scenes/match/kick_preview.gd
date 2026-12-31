@@ -140,6 +140,19 @@ func show_flight(forecast: KickForecast, is_high: bool, is_two: bool, favour := 
 	modulate.a = 1.0
 
 
+## The kick being aimed, for the PenaltyView to show in its own way, or null.
+func kick_shown() -> KickForecast:
+	return _forecast if _show_path else null
+
+
+func colour_shown() -> Color:
+	return Color(_colour, modulate.a)
+
+
+func spread_shown() -> float:
+	return _spread
+
+
 ## Hide everything.
 func clear() -> void:
 	if _forecast != null:

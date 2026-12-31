@@ -40,6 +40,9 @@ var label: String = "P1"
 ## The AIPlayer this seat currently controls (set by the match scene).
 var controlled: Node = null
 
+## The view of a penalty while it is on screen, or null. A stick and a mouse then go by that.
+var head_on: PenaltyView = null
+
 # Per-seat player-switching cycle (driven by the match scene): the current
 # shortlist of switch targets, the cursor into it, and the lapse timer.
 var switch_cycle: Array = []
@@ -162,8 +165,13 @@ func just_pressed(action: String) -> bool:
 			or (_pressed.get(action, false) and not _prev_pressed.get(action, false))
 
 
-## Normalised movement for this seat (≤1 in length, zero inside the deadzone).
+## Normalised movement on the pitch for this seat (≤1 in length, zero inside the deadzone).
 func move_vector() -> Vector2:
+	return head_on.turned(_steered()) if head_on != null else _steered()
+
+
+## The same as it is on screen.
+func _steered() -> Vector2:
 	if is_keyboard:
 		var kx := _key_axis("move_right") - _key_axis("move_left")
 		var ky := _key_axis("move_down") - _key_axis("move_up")
@@ -190,6 +198,8 @@ func _key_axis(action: String) -> float:
 
 ## The spot on the pitch a mouse points at, as seen by `player`. Only for a seat with a mouse.
 func aim_spot(player: CanvasItem) -> Vector2:
+	if head_on != null:
+		return head_on.aim_spot()
 	# The cursor is over the drawn, tilted pitch, so find the spot on the pitch under it.
 	return PitchProjection.unproject(player.get_global_mouse_position())
 
