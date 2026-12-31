@@ -40,7 +40,7 @@ var settle := 1.0
 var tackle_time := 1.0
 ## Times the warning a person gets before that tackle lands.
 var tackle_warning := 1.0
-## Times the seconds an AI on the ball takes to break a person's tackle once it is on.
+## Times the seconds an AI on the ball takes to see a person's tackle coming and dash clear.
 var break_time := 1.0
 ## Times the seconds an AI needs to read a pass before going to cut it out, and those it
 ## expects of opponents when choosing its own, so a lower number is also a more careful passer.
@@ -62,9 +62,9 @@ static func of(wanted: Level) -> Difficulty:
 	var d := Difficulty.new()
 	d.level = wanted
 	match wanted:
-		Level.EASY:        d._set_all(1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 1.45, 2.4, 4.0, 8.0, 1.6, 1.7, 0.5)
-		Level.HARD:        d._set_all(0.6, 0.9, 0.8, 1.1, 0.8, 0.75, 0.87, 0.8, 0.9, 1.0, 0.8, 0.8, 1.3)
-		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.5, 1.3, 0.4, 0.4, 0.65, 0.5, 0.7, 1.0, 0.4, 0.45, 1.7)
+		Level.EASY:        d._set_all(1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 1.45, 1.6, 4.0, 8.0, 1.6, 1.7, 0.5)
+		Level.HARD:        d._set_all(0.6, 0.9, 0.8, 1.1, 0.8, 0.75, 0.87, 0.85, 0.9, 1.0, 0.8, 0.8, 1.3)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.5, 1.3, 0.4, 0.4, 0.65, 0.65, 0.7, 1.0, 0.4, 0.45, 1.7)
 	return d
 
 

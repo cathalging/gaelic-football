@@ -14,8 +14,8 @@ func _init() -> void:
 	hint = "Stay in front of them, and press {tackle} once when they flash white"
 	how = [
 		"Get in front of them, and a ring on them starts to fill. When it is full they flash white: press {tackle} once.",
-		"Too early and you stumble. Too late, when it is gold, and the ball only comes loose.",
-		"The ring is fastest from straight ahead and slowest from behind. Hold {jockey} to stay square to them.",
+		"Too early and you stumble. Gold, when you are late or behind them, only knocks the ball loose.",
+		"The ring is fastest from straight ahead. From elsewhere they can dash out before it is full. Hold {jockey} to stay square.",
 	]
 
 

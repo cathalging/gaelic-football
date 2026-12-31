@@ -53,6 +53,11 @@ const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside t
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 const BRAVE_SHOT_CHANCE := 0.5     # how often a shooter goes low at goal with somebody in the way
 
+## With a person the nearest to them, times how near they have to be to make an AI on the ball look for a pass, and
+## times how long it holds on first.
+const PERSON_WARY      := 1.3
+const PERSON_COMPOSURE := 0.6
+
 # Off-ball positioning — the zonal block's slide toward the ball. Forwards' holding
 # spots and runs live in TeamPlanner.
 const SHIFT_X_MAX := 200.0   # how far the zonal block slides toward the ball (x)

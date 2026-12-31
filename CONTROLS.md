@@ -242,29 +242,32 @@ fill. When it is full and they are in reach, they flash **white**: press **Tackl
 your player lunges in. If they run straight at you, the ring is full by the time they arrive.
 
 What matters is your angle to the way they are facing: 0° is dead ahead of them, 180° right
-behind. Every degree further round makes the ring slower and the white shorter.
+behind. Anywhere within 30° is in front, and as quick as it gets. Every degree further round makes the ring slower.
 
-| Your angle    | Ring fills in | White lasts | A tackle on white |
-|---------------|---------------|-------------|-------------------|
-| 0° (dead ahead)    | 0.20 s   | 0.28 s      | Wins the ball     |
-| 45°                | 0.38 s   | 0.23 s      | Wins the ball     |
-| 90° (beside)       | 0.50 s   | 0.20 s      | Wins the ball     |
-| 135°               | 0.60 s   | 0.18 s      | Knocks it loose   |
-| 180° (behind)      | 0.70 s   | 0.15 s      | Knocks it loose   |
+| Your angle    | Ring fills in | It stays on for | Colour | A tackle then |
+|---------------|---------------|-----------------|--------|---------------|
+| Up to 30° (in front) | 0.20 s   | 0.42 s      | White | Wins the ball     |
+| 45°                | 0.32 s   | 0.41 s      | White | Wins the ball     |
+| 90° (beside)       | 0.53 s   | 0.38 s      | White | Wins the ball     |
+| 135°               | 0.70 s   | 0.37 s      | Gold  | Knocks it loose   |
+| 180° (behind)      | 0.85 s   | 0.35 s      | Gold  | Knocks it loose   |
 
-Past 100° you can only knock the ball loose.
+**White wins the ball, and gold knocks it loose.** Past 100° the ring fills in gold, so you know before you press.
 
+- **White is a promise.** Press while it shows and the ball is yours, even if they turn or start to run. Computer
+  players can't dash or pass once it is on. Only a shot they had already begun can still get away.
 - **Ring still filling** → too early. You stumble, the ring empties and you can't tackle for
   about a second, so spamming the button never works.
-- **AI players break tackles too.** Leave it and they dash clear, which costs them stamina. Press
-  as soon as they flash white, or stay with them until they have no dash left.
-- **Gold** → you left it late, and only knock the ball loose. Then the ring starts again.
-- **A loose ball** skids away from the tackler, and nobody can gather it for the first third of
+- **Computer players see your ring filling** and dash clear, or give a quick hand pass, after about a third of a second. From in front it
+  is full by then. From the side or behind they get away, if they have a **green block** in the bar at their feet.
+  Each dash uses one up, so stay with them until they have none.
+- **White turned gold** → you left it late, and only knock the ball loose. Then the ring starts again.
+- **A loose ball** skids away from the tackler, towards the way you are pushing. Nobody can gather it for the first third of
   a second. You are off balance for a moment too, so it is a race: use a teammate.
-- The ring fills faster while the carrier is charging a kick.
+- The ring fills faster while the carrier is charging a kick, unless you are behind them.
 - The ring changes speed as you move around the carrier, so get between them and the goal.
 
-Better tacklers get a longer white flash. Fouls are rare, and come from mistimed tackles in
+Better tacklers get longer to press. Fouls are rare, and come from mistimed tackles in
 contact, more often from behind.
 
 ### Cards and injuries
@@ -282,6 +285,7 @@ of the match menu (**Esc**) by switching two players.
 AI players have to fill a slower ring to tackle you, so turning your back shields the ball.
 When you have the ball, an AI defender about to tackle you glows **red** with a **!** above
 them. **Dash** in that half second and you break the tackle. Passing or shooting in time works too.
+If you do nothing it always lands: from in front of you they take the ball, and from the side or behind they knock it loose.
 
 ### Blocking a kick
 Standing in front of a kick doesn't stop it. When an AI player within about 7 m of you draws the leg

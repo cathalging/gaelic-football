@@ -31,8 +31,9 @@ func _run() -> void:
 		var side := "%d degrees" % angle
 		var full := ceili(TackleRules.fill_time(angle) * 60.0)
 		var white := int(TackleRules.white_time(angle, 1.0) * 60.0)
+		var filling := TackleRules.Phase.FILLING_LOOSE if angle == BEHIND else TackleRules.Phase.FILLING
 		var defender := await _stage(keyboard, false, 5, angle)
-		_check("%s: the ring starts by filling" % side, ai_carrier.ring_phase == TackleRules.Phase.FILLING)
+		_check("%s: the ring starts by filling, in the colour of what it is for" % side, ai_carrier.ring_phase == filling)
 		await _tap_key(KEY_F)
 		await _frames(12)
 		# Or, rarely, a foul: the odds are seeded.
@@ -40,9 +41,10 @@ func _run() -> void:
 				(ai_carrier.is_carrying or ai_carrier.is_down()) and defender._tackle_cd > 0.0)
 		_check("%s: an early press empties the ring" % side, defender._tackle_ring == 0.0)
 		await _stage(keyboard, false, full - 4, angle)
-		_check("%s: not white too soon" % side, ai_carrier.ring_phase == TackleRules.Phase.FILLING)
+		_check("%s: not on too soon" % side, ai_carrier.ring_phase == filling)
 		defender = await _stage(keyboard, false, full + 4, angle)
-		_check("%s: white when full" % side, ai_carrier.ring_phase == TackleRules.Phase.WHITE)
+		_check("%s: on when full, and gold from behind" % side,
+				ai_carrier.ring_phase == (TackleRules.Phase.LOOSE if angle == BEHIND else TackleRules.Phase.WHITE))
 		await _tap_key(KEY_F)
 		_check("%s: play is not frozen" % side, not _match._team_a[3].frozen)
 		await _frames(7)
@@ -68,6 +70,8 @@ func _run() -> void:
 
 	await _check_loose_ball(keyboard, ai_carrier)
 	await _check_ai_breaks(keyboard, ai_carrier)
+	await _check_promise(keyboard, ai_carrier)
+	await _check_ai_tackle_places(pad)
 
 	for gap: int in [4, 8, 10]:
 		_check("spamming every %d frames never wins the ball" % gap, await _spam(keyboard, gap) == 0)
@@ -125,18 +129,23 @@ func _run() -> void:
 ## Every degree further round the carrier is harder, with no jumps, and the same on both sides.
 func _check_angles() -> void:
 	var smooth := true
-	for degrees in 180:
+	for degrees in range(int(TackleRules.IN_FRONT_DEGREES), 180):
 		var slower := TackleRules.fill_time(degrees + 1.0) - TackleRules.fill_time(degrees)
 		var shorter := TackleRules.white_time(degrees, 1.0) - TackleRules.white_time(degrees + 1.0, 1.0)
-		smooth = smooth and slower > 0.0 and slower < 0.02 and shorter > 0.0 and shorter < 0.02
+		smooth = smooth and slower > 0.0 and slower < 0.03 and shorter > 0.0 and shorter < 0.02
 	_check("the ring gets steadily harder with the angle", smooth)
 	var up := TackleRules.degrees_off(Vector2.RIGHT, Vector2.from_angle(-1.0))
 	var down := TackleRules.degrees_off(Vector2.RIGHT, Vector2.from_angle(1.0))
 	_check("both sides of the carrier are the same", is_equal_approx(up, down))
 	var cutoff := TackleRules.LOOSE_ONLY_DEGREES
 	_check("a clean win stops at the cut-off",
-			TackleRules.chance(TackleRules.Phase.WHITE, cutoff - 1.0) == TackleRules.Chance.CLEAN
-			and TackleRules.chance(TackleRules.Phase.WHITE, cutoff + 1.0) == TackleRules.Chance.LOOSE)
+			TackleRules.chance(TackleRules.phase(1.1, cutoff - 1.0, 1.0)) == TackleRules.Chance.CLEAN
+			and TackleRules.chance(TackleRules.phase(1.1, cutoff + 1.0, 1.0)) == TackleRules.Chance.LOOSE)
+	_check("there is time to react to every white, a poor tackler's too", TackleRules.white_time(180.0, 0.7) >= 0.3)
+	var toward := TackleRules.spill_towards(Vector2.ZERO, Vector2(30, 0), Vector2.UP)
+	_check("a loose ball goes the way they push", toward.y < -0.5 and toward.x > 0.0)
+	_check("…never back to them", TackleRules.spill_towards(Vector2.ZERO, Vector2(30, 0), Vector2(-1, 0.1)).x > 0.0)
+	_check("…and straight on if they don't", TackleRules.spill_towards(Vector2.ZERO, Vector2(30, 0)) == Vector2.RIGHT)
 
 
 ## A ball knocked loose runs away from the tackler, and nobody can gather it straight away.
@@ -161,20 +170,56 @@ func _check_loose_ball(seat: PlayerInput, carrier: AIPlayer) -> void:
 	_check("then the nearest player can", ball.carrier == bystander)
 
 
-## An AI with a dash in hand breaks a tackle that is left too long; a quick press still wins.
+## An AI with a dash in hand gets clear of a ring that fills slowly, but never of one that is full.
 func _check_ai_breaks(seat: PlayerInput, carrier: AIPlayer) -> void:
-	var white := ceili(TackleRules.fill_time(AHEAD) * 60.0) + 2
-	var slowest := ceili(TackleRules.AI_BREAK_TIME * (1.0 + TackleRules.AI_BREAK_SPREAD) * 60.0)
+	var notice := ceili(TackleRules.AI_NOTICE_TIME * 60.0)
 	_carrier_stamina = 1.0
-	await _stage(seat, false, white, AHEAD)
-	_check("an AI doesn't break a tackle at once", not carrier.is_shielded())
-	await _tap_key(KEY_F)
-	await _frames(10)
-	_check("a quick press beats the break", not carrier.is_carrying)
-	await _stage(seat, false, white + slowest + 2, AHEAD)
-	_carrier_stamina = 0.0
-	_check("an AI breaks a tackle left too long", carrier.is_shielded() and carrier.is_carrying)
+	await _stage(seat, false, notice - 3, BEHIND)
+	_check("an AI takes a moment to see a tackle coming", not carrier.is_shielded() and carrier.shows_dash)
+	await _stage(seat, false, notice + 3, BEHIND)
+	_check("then dashes clear before the ring is full", carrier.is_shielded() and carrier.is_carrying)
 	_check("and it costs them a dash", carrier.stamina < 0.9)
+	var white := ceili(TackleRules.fill_time(AHEAD) * 60.0) + 2
+	var stays := ceili(TackleRules.white_time(AHEAD, 1.0) * 60.0) - 4
+	await _stage(seat, false, white + stays, AHEAD)
+	_check("from in front they are caught, dash or no dash", not carrier.is_shielded() and carrier.is_caught
+			and carrier.ring_phase == TackleRules.Phase.WHITE)
+	_carrier_stamina = 0.0
+
+
+## White is a promise: turning, moving off a little or wanting to pass doesn't take it back.
+func _check_promise(seat: PlayerInput, carrier: AIPlayer) -> void:
+	var white := ceili(TackleRules.fill_time(AHEAD) * 60.0) + 3
+	var defender := await _stage(seat, false, white, AHEAD)
+	await _hold(defender, carrier, 6, BEHIND, 1.7)
+	_check("a carrier who turns and runs is still white", carrier.ring_phase == TackleRules.Phase.WHITE)
+	await _tap_key(KEY_F)
+	await _frames(12)
+	_check("and a press still wins the ball cleanly", defender.is_carrying)
+	await _stage(seat, false, white, AHEAD)
+	carrier._begin_ai_kick(KickForecast.KICK_PASS, 0.1)
+	carrier._ai_kick_target = _match._team_b[8]
+	await _hold(defender, carrier, 14, AHEAD)
+	_check("a kick pass waits until the chance has gone", carrier.is_carrying)
+	carrier._ai_kick = &""
+
+
+## What an AI's tackle on a person does goes by where it came from, every time.
+func _check_ai_tackle_places(pad: PlayerInput) -> void:
+	for angle: float in [AHEAD, BESIDE, BEHIND]:
+		var clean := 0
+		var loose := 0
+		for i in 12:
+			await _stage(pad, true, 1)
+			var carrier: AIPlayer = _match._team_a[7]
+			var tackler: AIPlayer = _match._team_b[7]
+			_match._assign(pad, _match._team_b[12])
+			await _hold(tackler, carrier, 1, angle)
+			_match._land_ai_tackle(tackler, carrier)
+			clean += int(tackler.is_carrying)
+			loose += int(_match._ball.carrier == null and not carrier.is_down())
+		_check("an AI's tackle from %d degrees is always the same, but for a rare foul (%d clean, %d loose)" % [angle, clean, loose],
+				clean >= 9 and loose == 0 if angle == AHEAD else loose >= 9 and clean == 0)
 
 
 func _start_match() -> void:
@@ -195,6 +240,7 @@ func _start_match() -> void:
 func _stage(seat: PlayerInput, person_carries: bool, frames: int = 15,
 		angle: float = AHEAD, spread: float = 1.0) -> AIPlayer:
 	_match._cancel_tackles()
+	_match._foul.close()   # from an early press that was a foul
 	_match._play_state = 0   # LIVE
 	for p: AIPlayer in _match._all_players():
 		p.reset_for_restart(p.home_position)

@@ -723,7 +723,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `goal`      | Space            | Right bumper                   | With the ball: hold = goal attempt. Shares its button with `tackle`, so it is ignored for `AIPlayer.GOAL_WAIT` after getting the ball |
 | `sprint`    | Shift            | Right trigger                  | Dash burst, always available to any controlled player. The bar at their feet holds two full dashes; with less than one left the burst is weaker. A player you take control of always has at least one. Numbers are in `DashRules` |
 | `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
-| `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
+| `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball; gold, late or from behind, knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `team_press` | Space (hold)    | Y button (hold)                | Without the ball: the nearest team-mate goes straight at the carrier (`TeamPress`). Shares its key with `goal`, which needs the ball |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball. With the ball: send a team-mate on a run (`LinkPlay`) |
@@ -938,15 +938,19 @@ tunables, with their home file:
   reach, the ring's timing and the AI wind-up, for tackles involving a person;
   reach and lunge speed scale with the `AIPlayer` constants. Pressing before the ring is
   full must never pay off, and an AI fills a slower ring (`AI_FILL_TIME_*`) to tackle a person. Timing runs smoothly from the `*_AHEAD` to the
-  `*_BEHIND` values by `difficulty()` of the angle off dead ahead (`ANGLE_CURVE` below 1 narrows the
-  head-on advantage); past `LOOSE_ONLY_DEGREES` a tackle only knocks the ball loose. A ball
+  `*_BEHIND` values by `difficulty()` of the angle past `IN_FRONT_DEGREES`, which is wide because an AI swerves round whoever stands in its way; past `LOOSE_ONLY_DEGREES` a tackle only knocks the ball loose. A ball
   knocked loose must stay a race: `SPILL_SPEED`, `SKID_TIME` (nobody can gather it) and
   `OFF_BALANCE_TIME` (the tackler) apply to every tackle, simulator included. The ring starts at
   `fill_range()`, out of reach, so that it is full as a carrier running at you arrives. `match_scene.gd` resolves them. AI-on-AI tackles use
   the odds in `Referee`, shared with `MatchRunner`. An AI tackling a person must always show
-  its wind-up first. Either side breaks a tackle with a full dash: an AI does it `AI_BREAK_TIME`
-  after a person's ring turns white (`_ai_breaks()`), so a press has to beat it, and never once it is
-  committed to a shot. Check with
+  its wind-up first. **White is a promise**, as Cathal found tackles inconsistent: what it offers is settled as it comes on
+  (`_ring_degrees`), it lasts longer than a reaction (`WHITE_LEAST`), and the carrier `is_caught`: no dash or pass, and only a shot
+  already begun gets away. Gold always means a loose ball, late or from behind. So an AI escapes only while the ring fills, `AI_NOTICE_TIME`
+  after it starts (`_ai_breaks()`): with a dash, which people see at its feet (`shows_dash`), or a hand pass. An AI's tackle on a person has no dice
+  either (`ai_chance()`): it goes by the angle, and only a dash, pass or shot beats it. Before this the carrier dashed out of half of all whites
+  0.08 s after they came on. Never add luck to a tackle with a person in it. That made the
+  game about 3 points a half easier for a scripted person, so AI carriers look to pass sooner with a person near (`AIBrain.PERSON_*`) and go for their own tackles sooner
+  (`AI_EAGERNESS`). After: +2.1 a half on Normal (0.9 before) and -0.1 on All-Ireland (-0.5), each about 1.5 either way. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
 - **Sending a team-mate to press.** `TeamPress` (`systems/match/team_press.gd`) is who goes, how fast and what it costs, while a person
   holds `team_press`; the match scene has one for each team. They become the ball chaser with `AIPlayer.is_sent_to_press`, which only
