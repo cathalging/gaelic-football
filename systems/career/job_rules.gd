@@ -149,6 +149,7 @@ static func _ask(career: Career, kind: String, title: String, text: String,
 		text += "\n%s: %s, rated %d. Aim: %s." % [
 				club.club_name, LeagueRules.league_of(career, club).league_name,
 				SquadRules.team_rating(club), _aim(club)]
+		text += " %s" % ClubBuilders.about(club)
 		if not club.is_county:
 			text += " Budget %s." % PlayerMarket.money_text(club.transfer_budget)
 	choices.append_array(more_choices)
@@ -176,6 +177,9 @@ static func leave_club(manager: ManagerData) -> void:
 	for p in manager.club.squad:   # nobody is left to keep a promise
 		p.promised_starts = 0
 		p.promise_weeks = 0
+	for club: ClubData in [manager.club, manager.county]:
+		if club != null:
+			FallingOut.forget_all(club.squad)
 	for m in manager.inbox:   # matters for the next manager
 		if Inbox.can_answer(m):
 			m.weeks_left = 0

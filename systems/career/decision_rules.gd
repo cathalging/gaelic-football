@@ -134,7 +134,12 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 			club.squad[place].own_training = d.numbers[1]
 			return true
 		SET_CAPTAIN:
-			return d.numbers.size() == 1 and DressingRoom.set_captain(club, d.numbers[0])
+			var before := DressingRoom.captain(club)
+			if d.numbers.size() != 1 or not DressingRoom.set_captain(club, d.numbers[0]):
+				return false
+			if before != null:
+				FallingOut.upset(before, FallingOut.Cause.CAPTAINCY)
+			return true
 		SET_TEACHER:
 			return d.numbers.size() == 2 and DressingRoom.set_teacher(club, d.numbers[0], d.numbers[1])
 		HIRE:
