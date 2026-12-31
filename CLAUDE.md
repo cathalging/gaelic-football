@@ -725,6 +725,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball (from behind, to knock it loose); gold is late and knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
+| `team_press` | Space (hold)    | Y button (hold)                | Without the ball: the nearest team-mate goes straight at the carrier (`TeamPress`). Shares its key with `goal`, which needs the ball |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball. With the ball: send a team-mate on a run (`LinkPlay`) |
 | `quick_attack`, `quick_press`, `quick_sit_back` | 1, 2, 3 | D-pad up, right, down | The whole team, as play goes on. The same again stops it (`QuickTactics`) |
 | `pause`     | Esc              | Start                          |                                            |
@@ -947,6 +948,13 @@ tunables, with their home file:
   after a person's ring turns white (`_ai_breaks()`), so a press has to beat it, and never once it is
   committed to a shot. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
+- **Sending a team-mate to press.** `TeamPress` (`systems/match/team_press.gd`) is who goes, how fast and what it costs, while a person
+  holds `team_press`; the match scene has one for each team. They become the ball chaser with `AIPlayer.is_sent_to_press`, which only
+  takes away the standing off: their tackles have the same odds as any. It must cost something, or people would hold it all the
+  time: the marked man is free, and the team's `breath` lasts about three seconds. A scripted person, over 24 halves
+  each way on All-Ireland, lost by 1.0 a half without it. Holding it all the time won by 0.5 (1.4 before there was breath), and only near their own
+  goal by 0.6, with half the pressing; the error is about 0.9 on each. Only people do it, so `MatchRunner` has none of it. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/team_press_test_cli.gd`.
 - **Cutting out passes.** `PassCut` (`systems/match/pass_cut.gd`) is how a flat pass, one too low to be
   a `HighBall`, is intercepted in the air, for the played match and `MatchRunner`. It is all position,
   with no press and no odds. AI defenders step into passes they can reach (`READ_TIME`), and AI

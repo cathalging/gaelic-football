@@ -15,6 +15,7 @@ const SEEN_STEPS := 3        # steps a timed moment is on before the match stops
 const RESTART_WAIT := 0.6    # seconds into a free or kickout, when the camera has got there
 const STOPS_AGAIN := 4       # a timed lesson stops the match every so many chances, until it is done
 const TRY_TIME := 1.5        # seconds the press that carried on has to come to something
+const PRESS_TIME := 0.5       # seconds a team-mate has to be sent for
 const PRAISE_TIME := 3.0
 const NEAR_MATE := 170.0     # px within which a hand pass finds a team-mate
 const GOAL_RANGE := 235.0    # px from goal
@@ -46,6 +47,7 @@ var _steps := 0.0
 var _carrier: AIPlayer = null
 var _was_wound_up := false    # a tackle on them was coming
 var _dashed := false
+var _pressed_for := 0.0
 var _one_two: AIPlayer = null
 
 
@@ -124,7 +126,8 @@ func _comes_up(id: StringName) -> bool:
 		&"tackle": return moment == ControlGuide.Moment.DEFENDING and _lunger == null \
 				and me.is_ready_to_tackle() and me.tackle_phase(_current_carrier()) == TackleRules.Phase.WHITE
 		&"switch": return moment == ControlGuide.Moment.DEFENDING and _with_ball > SETTLED and _is_far_off(me)
-		&"quick": return moment == ControlGuide.Moment.DEFENDING and done.has(&"switch") and _with_ball > SETTLED
+		&"team_press": return moment == ControlGuide.Moment.DEFENDING and _with_ball > SETTLED and _shown.has(&"switch")
+		&"quick": return moment == ControlGuide.Moment.DEFENDING and _with_ball > SETTLED and _shown.has(&"team_press")
 	if moment != ControlGuide.Moment.ON_BALL or _ball.carried_for < SETTLED or _windup_victim == me or me.is_winding_up():
 		return false
 	var to_goal := absf(me._goal_centre.x - me.global_position.x)
@@ -184,6 +187,12 @@ func _watch(delta: float) -> void:
 	_carrier = carrier
 	_steps = me.steps_taken if is_on_ball else 0.0
 	_watch_dash(me, is_on_ball)
+	if not _seat.pressed("team_press"):
+		_pressed_for = 0.0
+	elif _presses[_seat.team].sent != null:   # it goes on through a pass
+		_pressed_for += delta
+	if _pressed_for >= PRESS_TIME:
+		_did(&"team_press")
 	if _is_my_shot and _ball.is_goal_attempt:
 		_did(&"goal")
 	for t in _team_a:

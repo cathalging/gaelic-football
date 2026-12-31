@@ -105,6 +105,7 @@ func _check_mistakes() -> void:
 	_check("nor does standing in the way", await _attempt(&"block", func(d: RefCounted) -> void:
 		var gap: Vector2 = d._foe.global_position + d._foe.facing * 38.0 - _ground.trainee.global_position
 		_steer(gap if gap.length() > 6.0 else Vector2.ZERO)) == 0)
+	_check("they have to be sent", await _attempt(&"team_press", func(_d: RefCounted) -> void: pass) == 0)
 	_check("mashing doesn't win a tackle", await _attempt(&"tackle", func(_d: RefCounted) -> void:
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, _frame % 8 < 4)) == 0)
 	_check("running with no solo gives too many steps", await _attempt(&"carry", func(_d: RefCounted) -> void:
@@ -156,6 +157,7 @@ func _check_finishing() -> void:
 func _attempt(id: StringName, how: Callable) -> int:
 	for d: RefCounted in _ground.drills:
 		if d.id == id:
+			_ground.rng.seed = 7
 			_ground.open_drill(d)
 	_frame = 0
 	while _ground._is_trying and _frame < 1200:
@@ -265,6 +267,13 @@ func _play(d: RefCounted) -> void:
 			var goal := Vector2(900.0, 0.0)
 			_steer(on.global_position.direction_to(goal))
 			_hold(JOY_BUTTON_B, on.is_carrying and t % 60 < int(66 * AIBrain.point_power(on.global_position.distance_to(goal))))
+		&"team_press":   # hold it, and stand between the two of them
+			_hold(JOY_BUTTON_Y, t > 5)
+			var foe: AIPlayer = ball.carrier
+			var to := ball.global_position
+			if foe != null and foe.team == 1:
+				to = foe.global_position.lerp((d._other if foe == d._foe else d._foe).global_position, 0.6)
+			_steer(to - me.global_position if to.distance_to(me.global_position) > 8.0 else Vector2.ZERO)
 		&"defend":
 			var on: AIPlayer = _ground._slots[0].controlled
 			var foe: AIPlayer = ball.carrier

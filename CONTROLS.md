@@ -27,6 +27,7 @@
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press while the ring on you is white (see below) |
 | Punch a high ball | Left click   | A                           | Same button as pass: easier to time, but only sends the ball away |
 | Jockey       | E (hold)          | Left trigger (hold)         | **Defender only** — shadow the carrier at a controlled speed to line up a tackle |
+| Send a team-mate | Space (hold)  | Y (hold)                    | **Without the ball** — the nearest teammate goes for the ball while you cover the pass (see below) |
 | Team: attack | 1                 | D-pad up                    | Your whole team, while play goes on (see below) |
 | Team: press  | 2                 | D-pad right                 |                                              |
 | Team: sit back | 3               | D-pad down                  |                                              |
@@ -56,6 +57,18 @@ at a slower, controlled speed while automatically staying **square to the carrie
 short blue arc shows who you're containing. Shepherd them away from goal and onto their
 weak side, then press **Tackle** when they glow. Only a tackle from the front or side can win
 the ball cleanly. Defending is about position, not pace.
+
+### Pressing together
+**Hold Send a team-mate** (**Space / Y**) while the other side has the ball. The nearest teammate you don't control goes
+straight at the carrier, with two blue arrows over them, and tackles if they get there. You are free to stand where the
+pass has to go.
+
+- Without it, that teammate stands off until the carrier has had the ball for a second or so.
+- Your team has the breath for about three seconds of it, whoever goes. Then they stop, and you have to let go. It takes about eight
+  seconds to come back in full, and two before you can send anybody again.
+- Whoever they were marking is left free, so a quick pass beats it.
+- One teammate goes at a time. If the ball is passed, the one nearest to it goes next.
+- In a Player Career it works too, for the player you are.
 
 ### Tap and hold
 Let go of `pass` within **0.18 s** and it is a hand pass, which goes at once. Hold it longer and it
@@ -351,7 +364,7 @@ The steps are in `tools/package/READ-ME.txt`.
 
 ## Training Ground
 
-On the main menu. Twenty-two drills teach the controls one at a time, from hand passing to a three on
+On the main menu. Twenty-three drills teach the controls one at a time, from hand passing to a three on
 three. Do one five times (three for the small games) to finish it. Pick up a controller or the keyboard
 at any time and the words change to match. **Esc / Start** goes back to the list of drills.
 

@@ -20,7 +20,7 @@ var drills: Array[Drill] = [
 	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.curler(), ShootingDrill.goals(),
 	ShootingDrill.two_points(), SetPieceDrill.free_kick(), SoloGoDrill.new(),
 	PenaltyDrill.taking(),
-	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), BlockDrill.new(),
+	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), PressDrill.new(), BlockDrill.new(),
 	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), SaveDrill.new(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
 	LinkDrill.one_two(), LinkDrill.called_run(),
 	GameDrill.attack(), GameDrill.defend(),
@@ -330,6 +330,7 @@ func open_drill(chosen: Drill) -> void:
 func _start_attempt() -> void:
 	_cancel_tackles()
 	_close_foul()
+	_presses.assign([TeamPress.new(), TeamPress.new()])
 	if _play_state == Play.SHOOTOUT:
 		_leave_penalty()
 	if _play_state in [Play.SET_PIECE, Play.SHOOTOUT]:

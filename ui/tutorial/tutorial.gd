@@ -43,6 +43,10 @@ const MECHANICS := [
 		"Get near the carrier and a ring on them starts to fill. When it is full and they are in reach, they flash [b]white[/b]: press [b]tackle[/b] then to win the ball. Press early and you stumble and lose the ring. Press late, on [color=#FFB81A]gold[/color], and you only knock the ball loose. The ring is fastest when you are straight in front of them, and gets slower with a shorter white the further round you are. From behind you can only knock it loose. A loose ball skids away from you while you get your balance back, so it is a race. [b]Jockey[/b] (hold) helps you stay close and square.",
 	],
 	[
+		"Pressing together",
+		"Hold [b]send a team-mate[/b] and the nearest one goes straight at the ball, with blue arrows over them, while you get between the carrier and whoever wants the pass. Without it they stand off for a moment first. It costs you: whoever they were marking is free, and your team only has the breath for about three seconds of it. Let go to get it back, and pick your moment: near your own goal, or when they have nobody to pass to.",
+	],
+	[
 		"Beating a tackle",
 		"AI players fill a slower ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] and break the tackle, which leaves them behind, or to pass or shoot. AI players break your tackles with a dash too, so press as soon as they flash white, or stay with them until they have no dash left.",
 	],
