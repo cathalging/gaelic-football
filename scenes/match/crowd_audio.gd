@@ -29,8 +29,8 @@ const UNDER := -6.0
 ## The away support is smaller, so its scores are quieter by this much.
 const AWAY_LEVEL := -3.0
 
-const TENSE_FROM := 380.0   # px from halfway at which an attack starts to lift the crowd
-const TENSE_FULL := 800.0
+const TENSE_FROM := PitchGeometry.HALF_LENGTH - 520.0   # px from halfway at which an attack starts to lift the crowd
+const TENSE_FULL := PitchGeometry.HALF_LENGTH - 100.0
 const SHOT_TENSION := 0.45  # added while a shot is in the air
 const RISE := 1.4           # tension gained per second at most …
 const FALL := 0.35          # … and lost: a crowd takes longer to settle

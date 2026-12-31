@@ -131,7 +131,7 @@ func _check_solo_and_go() -> void:
 		nearest = minf(nearest, p.global_position.distance_to(taker.global_position))
 	_check("with the other side standing back", nearest > Referee.SET_PIECE_RETREAT - 10.0)
 
-	for award: Callable in [func() -> void: _match._award_free(0, Vector2(700.0, 100.0)),
+	for award: Callable in [func() -> void: _match._award_free(0, Vector2(PitchGeometry.HALF_LENGTH - 200.0, 100.0)),
 			func() -> void: _match._award_45(0, 1.0, 50.0), func() -> void: _match._award_kickout(0)]:
 		award.call()
 		_match._sp_taker.wants_to_go = true

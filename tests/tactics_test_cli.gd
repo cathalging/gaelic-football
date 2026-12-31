@@ -210,14 +210,14 @@ func _check_editor() -> void:
 	await _press(KEY_ESCAPE)
 	_check("cancel puts them back, and stays on the screen", Formation.places_of(t)[4] == held
 			and current_scene.name == "CareerHub")
-	await _drag(board, Vector2(205, 0), Vector2(100, 60))
+	await _drag(board, Formation.on_pitch(Vector2(205, 0)), Formation.on_pitch(Vector2(100, 60)))
 	_check("the mouse drags a player", Formation.places_of(t)[10].distance_to(Vector2(100, 60)) < 3.0)
-	await _drag(board, Vector2(100, 60), Vector2(205, 275))
+	await _drag(board, Formation.on_pitch(Vector2(100, 60)), Formation.on_pitch(Vector2(205, 275)))
 	_check("a player can't be dropped on another", Formation.places_of(t)[10].distance_to(Vector2(100, 60)) < 3.0
 			and "close" in editor.get_node("%Hint").text)
 	editor.get_node("%KickoutsTab").pressed.emit()
 	await _frames(2)
-	await _drag(board, Vector2(-640 + 90, -490), Vector2(-640 + 300, -420))
+	await _drag(board, Vector2(-KickoutRules.SPOT_X + 90, -490), Vector2(-KickoutRules.SPOT_X + 300, -420))
 	_check("the end of a run can be dragged", t.kickout_runs.size() == 9
 			and t.kickout_runs[0].run_to.distance_to(Vector2(300, -420)) < 3.0)
 	editor.get_node("%AddRun").pressed.emit()

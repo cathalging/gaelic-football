@@ -7,6 +7,7 @@ extends SceneTree
 const SPOT := Vector2(100.0, 0.0)
 const KICK_FROM := Vector2(-360.0, 0.0)
 const FAR := Vector2(-700.0, 400.0)
+const PITCH_MORE := PitchGeometry.HALF_LENGTH - 900.0   # the places below are for a goal line at 900
 
 var _match: Node = null
 var _seat: PlayerInput = null
@@ -287,7 +288,7 @@ func _check_own_kickout() -> void:
 
 ## Where a kickout to the wing lands is on screen well before the ball gets there.
 func _check_view() -> void:
-	var from := Vector2(640.0, 0.0)
+	var from := Vector2(KickoutRules.SPOT_X, 0.0)
 	await _kick(from, _match._team_b[7])
 	_match._team_b[7].pick_up_ball()   # _kick() sent it along the middle
 	_match._team_b[7].is_carrying = false
@@ -315,17 +316,17 @@ func _check_mark_rule() -> void:
 			["not after a bounce", 300.0, 650.0, 0, 0.3, false]]
 	for case: Array in cases:
 		var mark := AdvancedMark.new()
-		mark.kicked(0, Vector2(case[1], 0.0))
+		mark.kicked(0, Vector2(PITCH_MORE + case[1], 0.0))
 		mark.advance(1.0, false)
 		mark.advance(case[4], true)
-		_check("a mark: " + case[0], mark.gathered(case[3], Vector2(case[2], 0.0)) == case[5])
-		_check("…and only once", not mark.gathered(0, Vector2(650.0, 0.0)))
+		_check("a mark: " + case[0], mark.gathered(case[3], Vector2(PITCH_MORE + case[2], 0.0)) == case[5])
+		_check("…and only once", not mark.gathered(0, Vector2(PITCH_MORE + 650.0, 0.0)))
 
 
 ## The same in a match: play stops for a free to whoever caught it.
 func _check_mark() -> void:
 	var mate: AIPlayer = _match._team_a[12]
-	await _kick(Vector2(250.0, 0.0), _match._team_a[7])
+	await _kick(Vector2(PITCH_MORE + 250.0, 0.0), _match._team_a[7])
 	_match._team_a[7].pick_up_ball()   # _kick() sent it the other way
 	_match._team_a[7].is_carrying = false
 	_match._ball.release_kick_pass(Vector2.RIGHT, BallPhysics.kick_pass_power_for_distance(430.0), mate)

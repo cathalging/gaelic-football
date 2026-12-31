@@ -123,7 +123,7 @@ func _refresh_formation() -> void:
 	var places := Formation.places_of(_tactics)
 	var spots: Array[BoardSpot] = []
 	for i in Formation.SIZE:
-		var spot := _player_spot(i, places[i])
+		var spot := _player_spot(i, Formation.on_pitch(places[i]))
 		spot.is_fixed = i == 0
 		spots.append(spot)
 	%Board.ball = Vector2.INF
@@ -270,6 +270,7 @@ func _on_board_picked(index: int) -> void:
 
 func _on_board_moved(index: int, place: Vector2) -> void:
 	if _tab == 0:
+		place = Formation.from_pitch(place)
 		var problem := Formation.problem_with(TacticsEdits.moved(_tactics, index, place))
 		_send(TacticsEdits.MOVE_PLACE, [index, roundi(place.x), roundi(place.y)])
 		if problem != "":

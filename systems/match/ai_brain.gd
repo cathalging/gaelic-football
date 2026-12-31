@@ -312,7 +312,7 @@ static func swarm_rate(double_up: float) -> float:
 static func tactical_position(home_position: Vector2, ball_pos: Vector2, width: float) -> Vector2:
 	var shift_x := clampf(ball_pos.x * 0.40, -SHIFT_X_MAX, SHIFT_X_MAX)
 	var shift_y := clampf(ball_pos.y * 0.30, -SHIFT_Y_MAX, SHIFT_Y_MAX)
-	var tx := clampf(home_position.x + shift_x, -860.0, 860.0)
+	var tx := clampf(home_position.x + shift_x, 40.0 - PitchGeometry.HALF_LENGTH, PitchGeometry.HALF_LENGTH - 40.0)
 	var ty := clampf(home_position.y * width + shift_y, -540.0, 540.0)
 	return Vector2(tx, ty)
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## time. Painted into a PixelLayer by Crowd, under the stands.
 
 ## Canvas area painted: as much as the camera sees when it pulls back.
-const AREA := Rect2(-1560.0, -900.0, 3120.0, 1900.0)
+const AREA := Rect2(-PitchGeometry.HALF_LENGTH - 660.0, -900.0, PitchGeometry.HALF_LENGTH * 2.0 + 1320.0, 1900.0)
 ## The plain colour everywhere else.
 const BASE := {
 	GroundPlan.Outside.COUNTRY: Color8(44, 96, 50),

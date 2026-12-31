@@ -21,8 +21,8 @@ extends RefCounted
 
 # ── Match shape ────────────────────────────────────────────────────────────────--
 ## Attacks each team mounts across the match. Drives the scoreline's overall volume;
-## 30 gives even teams about 16 points each, as MatchRunner does.
-const ATTACKS_PER_TEAM := 30
+## 26 gives even teams about 14 points each. Lower it with MatchRunner's scores.
+const ATTACKS_PER_TEAM := 26
 ## Game-minutes the match spans, for stamping events on a timeline (two halves of 30).
 const MATCH_MINUTES := 60
 

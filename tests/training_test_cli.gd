@@ -181,8 +181,8 @@ func _play(d: RefCounted) -> void:
 			_hold(JOY_BUTTON_A, t > 20 and t < 24)
 		&"kick_pass", &"points", &"two_points", &"goals":
 			var target: Vector2 = d._mate.global_position if d.id == &"kick_pass" \
-					else Vector2(900.0, 0.0) if d.id in [&"points", &"two_points"] \
-					else Vector2(900.0, -signf(me.global_position.y) * 42.0)
+					else Vector2(PitchGeometry.HALF_LENGTH, 0.0) if d.id in [&"points", &"two_points"] \
+					else Vector2(PitchGeometry.HALF_LENGTH, -signf(me.global_position.y) * 42.0)
 			var far := me.global_position.distance_to(target)
 			_steer(me.global_position.direction_to(target) if t < 6 else Vector2.ZERO)
 			if d.id == &"goals":   # aim at one corner, and move to the other late
@@ -208,11 +208,11 @@ func _play(d: RefCounted) -> void:
 			_steer(me.global_position.direction_to(d._ring))
 			_hold(JOY_BUTTON_X, t == 20 or me.steps_taken > 3.0)
 		&"free":
-			var far := me.global_position.distance_to(Vector2(900.0, 0.0))
-			_steer(me.global_position.direction_to(Vector2(900.0, 0.0)) if t < 12 else Vector2.ZERO)
+			var far := me.global_position.distance_to(Vector2(PitchGeometry.HALF_LENGTH, 0.0))
+			_steer(me.global_position.direction_to(Vector2(PitchGeometry.HALF_LENGTH, 0.0)) if t < 12 else Vector2.ZERO)
 			_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(66 * AIBrain.point_power(far)))
 		&"penalty":
-			_steer(me.global_position.direction_to(Vector2(900.0, -42.0)) if t < 60
+			_steer(me.global_position.direction_to(Vector2(PitchGeometry.HALF_LENGTH, -42.0)) if t < 60
 					else Vector2.DOWN if t > 96 else Vector2.ZERO)
 			_hold(JOY_BUTTON_B, t > 80 and t < 80 + 45)
 		&"save_shot":
@@ -264,7 +264,7 @@ func _play(d: RefCounted) -> void:
 			_hold_for(JOY_BUTTON_A, BallPhysics.kick_pass_power_for_distance(me.global_position.distance_to(spot)), t)
 		&"attack":
 			var on: AIPlayer = _ground._slots[0].controlled
-			var goal := Vector2(900.0, 0.0)
+			var goal := Vector2(PitchGeometry.HALF_LENGTH, 0.0)
 			_steer(on.global_position.direction_to(goal))
 			_hold(JOY_BUTTON_B, on.is_carrying and t % 60 < int(66 * AIBrain.point_power(on.global_position.distance_to(goal))))
 		&"team_press":   # hold it, and stand between the two of them
