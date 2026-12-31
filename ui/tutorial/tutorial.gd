@@ -44,7 +44,7 @@ const MECHANICS := [
 	],
 	[
 		"Pressing together",
-		"Hold [b]send a team-mate[/b] and the nearest one goes straight at the ball, with blue arrows over them, while you get between the carrier and whoever wants the pass. Without it they stand off for a moment first. It costs you: whoever they were marking is free, and it uses up their stamina, so they slow down if you hold it for long. Let go and they get their breath back.",
+		"Hold [b]send a team-mate[/b] and the nearest one goes straight at the ball, with blue arrows over them, while you get between the carrier and whoever wants the pass. Without it they stand off for a moment first. It costs you: whoever they were marking is free, and your team only has the breath for about three seconds of it. Let go to get it back, and pick your moment: near your own goal, or when they have nobody to pass to.",
 	],
 	[
 		"Beating a tackle",

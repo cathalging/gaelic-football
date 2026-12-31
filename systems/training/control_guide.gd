@@ -61,7 +61,7 @@ const ALL: Array[Array] = [
 		["Block a kick", "tackle", "", "In front of the kicker, once your ring turns white"],
 		["Dive in goal", "tackle", "", "As a goalkeeper: steer to a side when they shoot"],
 		["Stay in front", "jockey", "hold", "Shadow the carrier, to set up a tackle"],
-		["Send a team-mate", "team_press", "hold", "They go for the ball while you cover the pass. It tires them"],
+		["Send a team-mate", "team_press", "hold", "They go for the ball while you cover the pass. For a few seconds"],
 		["Change player", "switch_player", "", "Take the player nearest the ball"],
 	]],
 	["Under a high ball", [

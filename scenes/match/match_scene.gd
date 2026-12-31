@@ -682,7 +682,7 @@ func _physics_process(delta: float) -> void:
 	_resolve_pickups()
 	_update_restart_runs(delta)
 	_update_team_phases(delta)
-	_update_ball_chasers()
+	_update_ball_chasers(delta)
 	_update_human_assignment()
 	_tick_lunge()
 	_ai_tackles(delta)
@@ -2073,12 +2073,14 @@ func _resolve_pickups() -> void:
 
 # ── Ball chaser assignment ────────────────────────────────────────────────────
 
-# Whoever each team has sent to press, and the carrier they went for (see TeamPress).
-var _sent: Array[AIPlayer] = [null, null]
-var _sent_at: Array[AIPlayer] = [null, null]
+var _presses: Array[TeamPress] = [TeamPress.new(), TeamPress.new()]   # one for each team
 
 
-func _update_ball_chasers() -> void:
+func _update_ball_chasers(delta: float) -> void:
+	for team in 2:
+		var is_held := _humans_on(team).any(func(s: PlayerInput) -> bool: return s.pressed("team_press"))
+		if _presses[team].hold(is_held, delta):
+			_hud.show_event("Out of breath!", 0.8)
 	_assign_chaser(_team_a)
 	_assign_chaser(_team_b)
 
@@ -2098,11 +2100,13 @@ func _assign_chaser(team: Array) -> void:
 	# their marks and lanes so pressure stays compact rather than congested.
 	for t in team:
 		if (t as AIPlayer).is_carrying or (t as AIPlayer).running_onto_ball:
+			_presses[(t as AIPlayer).team].call_off()
 			return
 	var enemy_carrier := _opponent_carrier_of((team[0] as AIPlayer).team)
 	if enemy_carrier != null:
 		_assign_press_pair(team, enemy_carrier)
 		return
+	_presses[(team[0] as AIPlayer).team].call_off()
 
 	# Ball is loose — designate the closest eligible AI as chaser. The keeper is
 	# never the chaser; it holds its line and only gathers balls that come to it.
@@ -2141,30 +2145,16 @@ func _assign_press_pair(team: Array, carrier: AIPlayer) -> void:
 		ranked.append(ai)
 	ranked.sort_custom(func(a: AIPlayer, b: AIPlayer) -> bool:
 		return a.global_position.distance_to(carrier.global_position) < b.global_position.distance_to(carrier.global_position))
-	var sent := _send_to_press(ranked, carrier)
+	var press := _presses[_other_team(carrier.team)]
+	var sent := press.send(ranked, carrier, Vector2(_defend_goal_x(_other_team(carrier.team)), 0.0))
 	if sent != null:
+		sent.is_sent_to_press = true
 		ranked.erase(sent)
 		ranked.push_front(sent)
 	if not ranked.is_empty():
 		ranked[0].is_ball_chaser = true
 	if ranked.size() > 1:
 		ranked[1].is_press_support = true
-
-
-## Send one of `free` straight at the carrier while a person on their team holds `team_press`. The same one keeps
-## going until the ball moves on. Returns who, or null if nobody is asking.
-func _send_to_press(free: Array[AIPlayer], carrier: AIPlayer) -> AIPlayer:
-	var team := _other_team(carrier.team)
-	if free.is_empty() or not _humans_on(team).any(func(s: PlayerInput) -> bool: return s.pressed("team_press")):
-		_sent[team] = null
-		return null
-	if _sent[team] not in free or _sent_at[team] != carrier:
-		var spots: Array[Vector2] = []
-		spots.assign(free.map(func(p: AIPlayer) -> Vector2: return p.global_position))
-		_sent[team] = free[TeamPress.pick(carrier.global_position, Vector2(_defend_goal_x(team), 0.0), spots)]
-		_sent_at[team] = carrier
-	_sent[team].is_sent_to_press = true
-	return _sent[team]
 
 
 # ── Blocking kicks (charge-down) ─────────────────────────────────────────────────

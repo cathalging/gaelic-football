@@ -325,6 +325,7 @@ func open_drill(chosen: Drill) -> void:
 func _start_attempt() -> void:
 	_cancel_tackles()
 	_close_foul()
+	_presses.assign([TeamPress.new(), TeamPress.new()])
 	if _play_state == Play.SHOOTOUT:
 		_leave_penalty()
 	if _play_state in [Play.SET_PIECE, Play.SHOOTOUT]:

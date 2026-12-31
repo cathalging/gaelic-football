@@ -17,7 +17,7 @@ func _init() -> void:
 	how = [
 		"Hold {team_press} and a team-mate goes straight at the player with the ball. Arrows over them show they are going.",
 		"They will look to pass, so stand where it has to go. A low pass that reaches you is yours, with no button.",
-		"Let go when it isn't working. It tires your team-mate, and leaves whoever they were marking.",
+		"Your team only has the breath for about three seconds of it, and it leaves a player free, so let go when it isn't working.",
 	]
 
 

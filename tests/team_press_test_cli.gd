@@ -45,8 +45,7 @@ func _check_rules() -> void:
 	_check("the nearest goes", TeamPress.pick(Vector2.ZERO, goal, [Vector2(-200.0, 0.0), Vector2(-90.0, 0.0)]) == 1)
 	_check("...but rather one who is goalside", TeamPress.pick(Vector2.ZERO, goal, [Vector2(80.0, 0.0), Vector2(-100.0, 0.0)]) == 1)
 	_check("nobody is no answer", TeamPress.pick(Vector2.ZERO, goal, []) == -1)
-	_check("they catch somebody with the ball, until they tire", TeamPress.speed(1.0) > AIPlayer.WALK_SPEED
-			and TeamPress.speed(0.0) < AIPlayer.WALK_SPEED)
+	_check("they catch somebody with the ball", TeamPress.SPEED > AIPlayer.WALK_SPEED)
 	_finished += 1
 
 
@@ -86,27 +85,32 @@ func _check_sending() -> void:
 	_finished += 1
 
 
-## It uses their stamina, which comes back once they are let go.
+## The team has breath for a few seconds of it, whoever goes, and gets it back by letting go.
 func _check_tiring() -> void:
 	var foe: AIPlayer = _match._team_b[10]
 	await _set_up(foe)
-	var mate: AIPlayer = _match._team_a[5]
+	var press: TeamPress = _match._presses[0]
+	press.breath = 1.0
 	_seat._pressed["team_press"] = true
-	for i in 260:
-		foe._tackle_immunity = 1.0
-		foe.steps_taken = 0.0
-		foe._pass_cd = 1.0
-		foe.global_position = SPOT
-		mate.global_position = SPOT + Vector2(-200.0, 0.0)   # never there, so never dashing
-		await physics_frame
-	_check("holding it tires them", mate.is_sent_to_press and mate.stamina == 0.0
-			and is_equal_approx(mate._chase_speed(), TeamPress.TIRED_SPEED * mate._pace_mult()))
+	await _hold_carrier(foe, int(60.0 / TeamPress.DRAIN) - 20)
+	_check("it lasts a few seconds", press.sent != null)
+	await _hold_carrier(foe, 40)
+	_check("then they are out of breath", press.sent == null)
+	await _hold_carrier(foe, 200)
+	_check("and holding on doesn't help", press.sent == null and press.breath > TeamPress.LEAST)
 	_seat._pressed["team_press"] = false
-	for i in 60:
-		foe.global_position = SPOT
-		foe._tackle_immunity = 1.0
-		await physics_frame
-	_check("and a rest brings it back", mate.stamina > 0.2)
+	await _hold_carrier(foe, 2)
+	_seat._pressed["team_press"] = true
+	await _hold_carrier(foe, 2)
+	_check("pressing it again does", press.sent != null)
+	press.breath = 0.1
+	_seat._pressed["team_press"] = false
+	await _hold_carrier(foe, 2)
+	_seat._pressed["team_press"] = true
+	await _hold_carrier(foe, 2)
+	_check("but not before they have some back", press.sent == null)
+	_seat._pressed["team_press"] = false
+	press.breath = 1.0
 	_finished += 1
 
 
@@ -151,6 +155,7 @@ func _set_up(foe: AIPlayer) -> void:
 func _hold_carrier(foe: AIPlayer, steps: int) -> void:
 	for i in steps:
 		foe._tackle_immunity = 1.0
+		foe.steps_taken = 0.0
 		foe.global_position = SPOT
 		foe._pass_cd = 1.0
 		_ball.carried_for = 0.0

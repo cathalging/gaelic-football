@@ -48,7 +48,8 @@ straight at the carrier, with two blue arrows over them, and tackles if they get
 pass has to go.
 
 - Without it, that teammate stands off until the carrier has had the ball for a second or so.
-- It uses their stamina. After about four seconds, or less with a dash, they are down to a jog until you let go.
+- Your team has the breath for about three seconds of it, whoever goes. Then they stop, and you have to let go. It takes about eight
+  seconds to come back in full, and two before you can send anybody again.
 - Whoever they were marking is left free, so a quick pass beats it.
 - One teammate goes at a time. If the ball is passed, the one nearest to it goes next.
 - In a Player Career it works too, for the player you are.

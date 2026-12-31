@@ -943,10 +943,11 @@ tunables, with their home file:
   committed to a shot. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
 - **Sending a team-mate to press.** `TeamPress` (`systems/match/team_press.gd`) is who goes, how fast and what it costs, while a person
-  holds `team_press`. `match_scene._send_to_press()` makes them the ball chaser with `AIPlayer.is_sent_to_press`, which only takes away
-  the standing off: their tackles have the same odds as any. It must cost something, or people would hold it all the time: the marked
-  man is free, and `DRAIN` tires them. On Normal, over 24 scripted halves each way, holding it whenever the
-  other side had the ball was worth 0.7 points a half, with an error of 1.0. Only people do it, so `MatchRunner` has none of it. Check with
+  holds `team_press`; the match scene has one for each team. They become the ball chaser with `AIPlayer.is_sent_to_press`, which only
+  takes away the standing off: their tackles have the same odds as any. It must cost something, or people would hold it all the
+  time: the marked man is free, and the team's `breath` lasts about three seconds. A scripted person, over 24 halves
+  each way on All-Ireland, lost by 1.0 a half without it. Holding it all the time won by 0.5 (1.4 before there was breath), and only near their own
+  goal by 0.6, with half the pressing; the error is about 0.9 on each. Only people do it, so `MatchRunner` has none of it. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/team_press_test_cli.gd`.
 - **Cutting out passes.** `PassCut` (`systems/match/pass_cut.gd`) is how a flat pass, one too low to be
   a `HighBall`, is intercepted in the air, for the played match and `MatchRunner`. It is all position,

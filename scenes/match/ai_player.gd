@@ -745,11 +745,9 @@ func _update_tackle_engagement(delta: float) -> void:
 		_engage_time = 0.0
 
 
-## Refill the stamina bar, except just after a dash. Fitter players refill faster. Being sent to press uses it.
+## Refill the stamina bar, except just after a dash. Fitter players refill faster.
 func _update_stamina(delta: float) -> void:
-	if is_sent_to_press and is_ball_chaser:
-		stamina = maxf(0.0, stamina - TeamPress.DRAIN * delta)
-	elif _dash_cd <= 0.0:
+	if _dash_cd <= 0.0:
 		stamina = DashRules.refill(stamina, delta,
 				_attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD) * Trademarks.refill(data))
 
@@ -1212,7 +1210,7 @@ func _chase_speed() -> float:
 	if ball != null and ball.ball_state == Ball.State.CARRIED and ball.carrier != null:
 		var c := ball.carrier as AIPlayer
 		if c != null and c.team != team and is_sent_to_press:
-			return TeamPress.speed(stamina) * _pace_mult()
+			return TeamPress.SPEED * _pace_mult()
 		if c != null and c.team != team:
 			return lerpf(PRESS_SPEED, WALK_SPEED, AIBrain.danger(c.global_position,
 					Vector2(-_goal_centre.x, 0.0))) * _pace_mult()

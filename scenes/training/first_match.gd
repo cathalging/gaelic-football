@@ -188,7 +188,7 @@ func _watch(delta: float) -> void:
 	_watch_dash(me, is_on_ball)
 	if not _seat.pressed("team_press"):
 		_pressed_for = 0.0
-	elif _sent[_seat.team] != null:   # it goes on through a pass
+	elif _presses[_seat.team].sent != null:   # it goes on through a pass
 		_pressed_for += delta
 	if _pressed_for >= PRESS_TIME:
 		_did(&"team_press")
