@@ -20,7 +20,7 @@ static func catching() -> HighBallDrill:
 	d.hint = "Get to the arrows on the grass, and press {tackle} once while the ring on you is white"
 	d.how = [
 		"Four arrows on the grass show where the ball will land. Get there: the rings on you are faint until you are near enough.",
-		"A ring closes on your player. Press {tackle} once while it is white. Best of all is the moment it meets the still ring.",
+		"A ring closes on your player. Press {tackle} once while it is white. Best of all is green, as it meets the still ring.",
 		"You get one press for each ball, so wait for the white. Too early or too late and it breaks loose.",
 	]
 	return d
@@ -35,8 +35,8 @@ static func contest() -> HighBallDrill:
 	d.hint = "Get there first, and press {tackle} once as the ring on you meets the still one"
 	d.how = [
 		"The same catch, against somebody who wants it. Press {tackle} as the ring closes.",
-		"The better timing wins. If you both time it well, it goes to whoever is nearer the spot and in front.",
-		"There is no luck in it, so get there first.",
+		"Green beats white. If you are both green, it goes to whoever is better placed: near the spot, and in front.",
+		"The arrows on the grass are green while that is you, and red while it is them.",
 	]
 	return d
 
@@ -101,7 +101,8 @@ func on_high_ball(contest: HighBall, outcome: HighBall.Outcome, winner: AIPlayer
 			ground.fail("Press %s as the ring closes" % button)
 	elif winner == me and (outcome == HighBall.Outcome.PUNCH or outcome == HighBall.Outcome.CATCH):
 		ground.try_again("Well timed, but press %s this time" % button)
-	elif contest.grade(mine) == HighBall.Grade.GOOD:
-		ground.fail("Good timing, but theirs was better")
+	elif contest.grade(mine) >= HighBall.Grade.GOOD:
+		ground.fail("Good, but green beats white" if contest.grade(mine) == HighBall.Grade.GOOD
+				else "Perfect, but so were they, and better placed")
 	else:
 		ground.fail("Too late!" if contest.was_late(mine) else "Too early!")

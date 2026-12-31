@@ -415,6 +415,8 @@ func _show_ball(now: MatchSnapshot, next: MatchSnapshot, part: float) -> void:
 	if now.is_high_ball and _ball.ball_state == Ball.State.FLYING:
 		if _high_ball == null:
 			_high_ball = HighBall.new()
+			_high_ball.watch(PackedInt32Array(_all_players().map(func(p: AIPlayer) -> int: return p.team)),
+					PackedFloat32Array(_all_players().map(func(p: AIPlayer) -> float: return p.high_ball_reach())))
 		_high_ball.follow(_ball.height, _ball.vertical_speed)
 		_high_ball.spot = _ball.predicted_landing_point()
 		_high_ball.heading = _ball.velocity.normalized()

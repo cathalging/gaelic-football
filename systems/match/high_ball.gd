@@ -6,14 +6,20 @@ extends RefCounted
 ## As the ball comes down, everyone under it gets one press: catch it, or punch it clear. Each has a
 ## moment of their own at which it is perfect (moment()): sooner for somebody tall, with a good jump
 ## or in front of where the ball lands, who meets it higher up. A ring closing on a person's player
-## shows theirs. The best timed press wins, helped by standing on the spot, in front of the opponent,
-## and by height and jump. Nothing is rolled for: the only luck is how well an AI times its press. A
+## shows theirs. The rules are few, so that people can tell why they won or lost:
+## 1. A PERFECT press, shown in green, beats any other.
+## 2. If both are perfect the better placed wins: on the spot, in front, tall and with a good jump. The mark
+##    on the grass shows who that is (favourite()).
+## 3. If neither is, the press nearer to its moment wins, wherever they stand.
+## Nothing is rolled for: the only luck is how well an AI times its press. A
 ## press a little off only breaks the ball loose, and one further off is a miss, so holding or
 ## tapping the button never pays. With no press that counts, position decides.
 ##
 ## Players are known by their index in the arrays passed in, home team first.
 
-enum Grade { MISSED, TOUCH, GOOD }
+enum Grade { MISSED, TOUCH, GOOD, PERFECT }
+## What decided it, for telling somebody why they lost.
+enum Reason { TIMING, IN_FRONT, NEARER, HIGHER }
 enum Outcome { NONE, CATCH, PUNCH, BREAK, POSITION }
 
 const MIN_PEAK := 24.0   # px a ball must rise to be a high one: longer kick passes, kickouts, points
@@ -30,6 +36,7 @@ const SLOWEST    := 200.0   # px/s: a ball dropping straight down passes everyon
 # of a second to react to it, so any less and waiting for the white is always too late.
 const CATCH_EARLY := 0.20
 const PUNCH_EARLY := 0.28
+const PERFECT     := 0.07   # either side. Catch or punch, it can only be beaten by another
 const LATE        := 0.16   # for both. The winner takes the ball once this has passed.
 const TOUCH_EARLY := 0.40   # earlier than this is a miss; any press after LATE is a touch
 
@@ -39,12 +46,13 @@ const CONTEST_RANGE := 60.0   # an opponent this near makes it a contest
 ## contests, and more long passes lost: at 0.3 a match had about 3 points fewer between the teams.
 const CONTEST_SPARE := 0.5
 
-# What position is worth, against 1.0 for a press at the very edge of its window.
+# What position costs. It only counts between two perfect presses, or with none.
 const FAR_COST    := 0.8   # at the edge of REACH
 const BEHIND_COST := 0.3   # with an opponent between you and the ball
 const BEHIND_GAP  := 8.0   # px nearer the ball that counts as in front
 const BEHIND_WIDE := 30.0  # px to the side that still does
 const REACH_WORTH := 0.25  # what being the tallest with the best jump takes off
+const EVEN        := 0.08  # a difference this small shows as neither being better placed
 
 const HEIGHT_RANGE := 1.0 / 16.0   # how far LookData.height goes either side of 1
 const JUMP_RANGE   := 20.0         # … and PlayerData.jump either side of 50
@@ -114,6 +122,12 @@ static func goes_up(distance: float, speed: float, time: float, is_short_kickout
 	return not is_short_kickout and distance - REACH <= speed * (time - CONTEST_SPARE)
 
 
+## Know who is who without holding a contest, for showing one that another computer runs.
+func watch(teams: PackedInt32Array, reaches: PackedFloat32Array) -> void:
+	_teams = teams
+	_reaches = reaches
+
+
 ## How high a ball in the air will still get.
 static func peak(height: float, vertical_speed: float) -> float:
 	var climb := maxf(vertical_speed, 0.0)
@@ -142,7 +156,7 @@ func time_until(player: int, pos: Vector2) -> float:
 
 ## True while a press would catch the ball cleanly.
 func is_catch_on(player: int, pos: Vector2) -> bool:
-	return grade_of(-time_until(player, pos), false) == Grade.GOOD
+	return grade_of(-time_until(player, pos), false) >= Grade.GOOD
 
 
 ## A player at `pos` goes for the ball now. Each gets one go; returns false if it is used up or the
@@ -209,7 +223,7 @@ func settle(landed: bool, able: PackedInt32Array, positions: PackedVector2Array,
 			there.append(i)
 	if not landed and not over:
 		return _result(Outcome.NONE, -1)
-	var best := _best(there.filter(func(i: int) -> bool: return grade(i) == Grade.GOOD), positions, rng)
+	var best := _best(there.filter(func(i: int) -> bool: return grade(i) >= Grade.GOOD), positions, rng)
 	if best != -1:
 		return _result(Outcome.PUNCH if _punches[best] else Outcome.CATCH, best)
 	if not landed:
@@ -250,6 +264,8 @@ func punch_target(player: int, attack: Vector2, positions: PackedVector2Array) -
 
 ## How good a press `offset` seconds from a player's moment is. Negative is early.
 static func grade_of(offset: float, punch: bool) -> Grade:
+	if absf(offset) <= PERFECT:
+		return Grade.PERFECT
 	if offset < -TOUCH_EARLY:
 		return Grade.MISSED
 	if offset > LATE or offset < -(PUNCH_EARLY if punch else CATCH_EARLY):
@@ -257,12 +273,36 @@ static func grade_of(offset: float, punch: bool) -> Grade:
 	return Grade.GOOD
 
 
-## The lowest cost wins, and a dead heat is a coin flip. -1 if `players` is empty.
+## Which team is better placed for it as they stand: 0 or 1, or -1 if it is even or nobody is near.
+func favourite(positions: PackedVector2Array) -> int:
+	var costs := [INF, INF]
+	for i in positions.size():
+		if positions[i].distance_to(spot) <= CONTEST_RANGE:
+			costs[_teams[i]] = minf(costs[_teams[i]], _position_cost(i, positions))
+	if minf(costs[0], costs[1]) == INF or absf(costs[0] - costs[1]) <= EVEN:
+		return -1
+	return 0 if costs[0] < costs[1] else 1
+
+
+## Why `loser`, who pressed well enough, was beaten by `winner`.
+func why_lost(loser: int, winner: int, positions: PackedVector2Array) -> Reason:
+	if grade(loser) != Grade.PERFECT or grade(winner) != Grade.PERFECT:
+		return Reason.TIMING
+	if _is_behind(loser, positions):
+		return Reason.IN_FRONT
+	var nearer := (positions[loser].distance_to(spot) - positions[winner].distance_to(spot)) * FAR_COST / REACH
+	return Reason.NEARER if nearer >= (_reaches[winner] - _reaches[loser]) * REACH_WORTH else Reason.HIGHER
+
+
+## Whoever pressed best, or the better placed of two perfect presses or of none. A dead heat is a coin flip.
+## -1 if `players` is empty.
 func _best(players: Array, positions: PackedVector2Array, rng: RandomNumberGenerator) -> int:
 	var best := -1
 	var best_cost := INF
 	for i: int in players:
-		var cost := _timing_cost(i) + _position_cost(i, positions)
+		var cost := _position_cost(i, positions)
+		if _offsets.has(i) and grade(i) != Grade.PERFECT:
+			cost = 100.0 + _timing_cost(i)
 		var tied := best != -1 and is_equal_approx(cost, best_cost)
 		if (tied and rng.randf() < 0.5) or (not tied and cost < best_cost):
 			best = i
@@ -270,10 +310,8 @@ func _best(players: Array, positions: PackedVector2Array, rng: RandomNumberGener
 	return best
 
 
-## 0 for a perfect press, 1 at the edge of its window.
+## 0 for a press right on the moment, 1 at the edge of its window.
 func _timing_cost(player: int) -> float:
-	if not _offsets.has(player):
-		return 0.0
 	var offset := _offsets[player]
 	if offset > 0.0:
 		return offset / LATE
@@ -282,14 +320,19 @@ func _timing_cost(player: int) -> float:
 
 func _position_cost(player: int, positions: PackedVector2Array) -> float:
 	var pos := positions[player]
-	var cost := FAR_COST * pos.distance_to(spot) / REACH - REACH_WORTH * _reaches[player]
+	return FAR_COST * pos.distance_to(spot) / REACH - REACH_WORTH * _reaches[player] \
+			+ (BEHIND_COST if _is_behind(player, positions) else 0.0)
+
+
+## True with an opponent between them and the ball.
+func _is_behind(player: int, positions: PackedVector2Array) -> bool:
 	for i in positions.size():
 		if _teams[i] == _teams[player] or not in_reach(positions[i]):
 			continue
-		var gap := positions[i] - pos
+		var gap := positions[i] - positions[player]
 		if gap.dot(-heading) > BEHIND_GAP and absf(gap.cross(heading)) < BEHIND_WIDE:
-			return cost + BEHIND_COST
-	return cost
+			return true
+	return false
 
 
 ## True if an opponent in reach is clearly better placed, when an AI punches rather than catches.

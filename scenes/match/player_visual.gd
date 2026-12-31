@@ -268,7 +268,7 @@ func _glow_color() -> Color:
 	if _p.tackle_windup > 0.0:
 		return C_GLOW_WARN
 	if _p.catch_on:
-		return C_GLOW_WHITE
+		return C_DASH_READY if absf(_p.catch_left) <= HighBall.PERFECT else C_GLOW_WHITE
 	match _p.ring_phase:
 		TackleRules.Phase.WHITE:  return C_GLOW_WHITE
 		TackleRules.Phase.FADING, TackleRules.Phase.LOOSE: return C_GLOW_LATE
@@ -276,19 +276,20 @@ func _glow_color() -> Color:
 
 
 ## The ring closing on somebody under a high ball. When it meets the still one is the perfect moment
-## for them, from where they stand. It is white while a press would catch the ball, and once they have
-## pressed it stays put, coloured by how good that was. Faint = they aren't near enough yet.
+## for them, from where they stand. It is white while a press would catch the ball, and green while it would be
+## perfect. Once they have pressed it stays put, coloured by how good that was. Faint = they aren't near enough yet.
 func _draw_catch_ring() -> void:
 	var near := _p.global_position.distance_to(_p.high_ball_spot) <= HighBall.REACH
 	var alpha := 1.0 if near else CATCH_FAR
 	var colour := C_RING_FILL
 	if _p.leap_left > 0.0:
 		match HighBall.grade_of(-_p.catch_left, _p.is_leap_punch):
-			HighBall.Grade.GOOD:  colour = C_DASH_READY
+			HighBall.Grade.PERFECT: colour = C_DASH_READY
+			HighBall.Grade.GOOD:  colour = C_GLOW_WHITE
 			HighBall.Grade.TOUCH: colour = C_GLOW_LATE
 			_:                    colour = C_GLOW_WARN
 	elif _p.catch_on:
-		colour = C_GLOW_WHITE
+		colour = C_DASH_READY if absf(_p.catch_left) <= HighBall.PERFECT else C_GLOW_WHITE
 	var radius := maxf(CATCH_RING + _p.catch_left * CATCH_CLOSES, CATCH_THIN)
 	var width := 6.0 if _p.catch_on else 4.0
 	draw_arc(Vector2.ZERO, CATCH_RING, 0.0, TAU, 32, Color(MatchSprites.OUTLINE, 0.8 * alpha), 7.0)

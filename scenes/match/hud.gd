@@ -35,6 +35,7 @@ var _player_panels: Array = []   # [{root: Control, target: Label, quick: Label}
 ## What each team has been asked to do (QuickTactics.Kind). Only shown for teams with somebody here.
 var _quick: Array[int] = [QuickTactics.Kind.NONE, QuickTactics.Kind.NONE]
 var _teams_here: Array[int] = []
+var _sides_here: Array[int] = []   # the same, with those who play as one player too
 var _quick_words := Label.new()   # says it as it changes, over the power bar
 var _quick_fade: Tween = null
 const QUICK_BOTTOM := 158.0       # px from the bottom of the screen
@@ -308,6 +309,12 @@ func show_event(text: String, duration: float = 2.0) -> void:
 	show_words(text, duration)
 
 
+## The same, with `text` only where somebody of `team` plays, and `others` everywhere else.
+func show_event_to(team: int, text: String, others: String, duration: float) -> void:
+	cued.emit(&"show_event_to", [team, text, others, duration])
+	show_words(text if team in _sides_here else others, duration)
+
+
 ## The same, for this computer only.
 func show_words(text: String, duration: float) -> void:
 	_event_label.text    = text
@@ -437,6 +444,7 @@ func setup_player_hud(slots: Array) -> void:
 			p["root"].queue_free()
 	_player_panels.clear()
 	_teams_here.clear()
+	_sides_here.clear()
 	for i in slots.size():
 		var slot = slots[i]
 		var root := Control.new()
@@ -473,6 +481,8 @@ func setup_player_hud(slots: Array) -> void:
 
 		$UIRoot.add_child(root)
 		_player_panels.append({"root": root, "style": style, "target": target, "quick": quick, "team": slot.team})
+		if not slot.is_away:
+			_sides_here.append(slot.team)
 		if not slot.is_away and slot.player_id == 0:
 			_teams_here.append(slot.team)
 		_line_up_panel(_player_panels[-1])
