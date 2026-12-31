@@ -98,7 +98,7 @@ func _check_mistakes() -> void:
 	_check("standing still loses the tackle", await _attempt(&"tackle", func(_d: RefCounted) -> void: pass) == 0)
 	_check("standing still loses the catch", await _attempt(&"catch", func(_d: RefCounted) -> void: pass) == 0)
 	_check("diving first is sent the wrong way", await _attempt(&"save", func(_d: RefCounted) -> void:
-		_steer(Vector2.DOWN)
+		_steer(Vector2.RIGHT)
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, _ground._penalty_duel.turns_at - _ground._penalty_time < 0.2)) == 0)
 	_check("nobody dives for them", await _attempt(&"save_shot", func(_d: RefCounted) -> void: pass) == 0)
 	_check("standing still blocks nothing", await _attempt(&"block", func(_d: RefCounted) -> void: pass) == 0)
@@ -212,8 +212,7 @@ func _play(d: RefCounted) -> void:
 			_steer(me.global_position.direction_to(Vector2(900.0, 0.0)) if t < 12 else Vector2.ZERO)
 			_hold(JOY_BUTTON_B, t > 20 and t < 20 + int(66 * AIBrain.point_power(far)))
 		&"penalty":
-			_steer(me.global_position.direction_to(Vector2(900.0, -42.0)) if t < 60
-					else Vector2.DOWN if t > 96 else Vector2.ZERO)
+			_steer(Vector2.LEFT if t < 15 else Vector2.RIGHT if t > 96 else Vector2.ZERO)
 			_hold(JOY_BUTTON_B, t > 80 and t < 80 + 45)
 		&"save_shot":
 			# Somebody who sees where it is going, a third of a second late.
@@ -225,7 +224,7 @@ func _play(d: RefCounted) -> void:
 			# Somebody who sees the taker turn, a quarter of a second late.
 			var duel: PenaltyDuel = _ground._penalty_duel
 			var saw: bool = duel.has_turned and d.elapsed > duel.turns_at + 0.25
-			_steer(Vector2(0.0, duel.side) if saw else Vector2.ZERO)
+			_steer(Vector2(duel.side, 0.0) if saw else Vector2.ZERO)
 			_hold(JOY_BUTTON_RIGHT_SHOULDER, saw and duel.side != 0.0)
 		&"kickout":
 			_play_kickout(me, ball)

@@ -360,10 +360,12 @@ func _start_attempt() -> void:
 
 ## Put back what a penalty changes about the players and the view.
 func _leave_penalty() -> void:
+	_penalty_view.close()
 	_camera.pull_back(_play_zoom())
 	for p in _all_players():
 		var ai := p as AIPlayer
 		ai.goals_only = false
+		ai.aims_at_goal = false
 		ai.keeps_line = false
 		ai.cancel_windup()
 		ai.attack_end(1.0 if ai.team == 0 else -1.0)

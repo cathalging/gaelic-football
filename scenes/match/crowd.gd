@@ -65,6 +65,9 @@ var _outside: GroundOutside = null   # kept until it has painted
 var _cheering := Vector2.ZERO   # home, away
 var _shader_material: ShaderMaterial = null
 var _spectators: MultiMesh = null
+var _behind_goals: Array[MultiMesh] = []   # the same people, for a penalty seen head-on
+var _shirts: Array[Array] = []             # colours, for each side
+var _is_empty := false
 
 
 func _ready() -> void:
@@ -82,10 +85,35 @@ func dress(home: KitData, away: KitData, occasion: MatchOccasion = null) -> void
 	_outside_layer = PixelLayer.new(GroundOutside.AREA, _outside.paint)
 	add_child(_outside_layer)
 	add_child(PixelLayer.new(_stand_area(), _paint_stands))
-	var shirts: Array[Array] = []
 	for kit: KitData in [home, away]:
-		shirts.append([kit.primary, kit.primary.darkened(0.18), kit.primary.darkened(0.08), kit.secondary])
-	add_child(_build_spectators(shirts))
+		_shirts.append([kit.primary, kit.primary.darkened(0.18), kit.primary.darkened(0.08), kit.secondary])
+	add_child(_build_spectators())
+
+
+func plan() -> GroundPlan:
+	return _plan
+
+
+## The people in the stand behind a goal, as seen from in front of it (see PenaltyGround). They cheer with the
+## others. Call after dress().
+func people_behind(view: HeadOn) -> MultiMeshInstance2D:
+	var s := _plan.behind_goal(view.end)
+	var seats: Array[Dictionary] = []
+	for row in range(s.rows - 1, -1, -1):   # the back first
+		var at := SEAT_STEP * (0.5 if row % 2 == 0 else 0.9)
+		while at < s.length:
+			if _rng.randf() < _occasion.filled * s.filled:
+				var seat := _spectator(s, row, at + _rng.randf_range(-2.0, 2.0))
+				var world := s.start + s.out * (row + 0.5) * GroundPlan.ROW_DEPTH + s.along * at
+				var size := view.scale_at(world) * PixelLayer.PIXEL
+				seat["transform"] = Transform2D(0.0, Vector2(size, size), 0.0, view.spot(world, s.height(row)))
+				seats.append(seat)
+			at += SEAT_STEP
+	var node := _show_people(seats)
+	_behind_goals.append(node.multimesh)
+	if _is_empty:
+		node.multimesh.visible_instance_count = 0
+	return node
 
 
 ## Canvas positions of the floodlights.
@@ -114,7 +142,9 @@ func shelter(is_raining: bool) -> void:
 
 ## Nobody has come, as on the training ground.
 func empty_stands() -> void:
-	_spectators.visible_instance_count = 0
+	_is_empty = true
+	for people: MultiMesh in _behind_goals + [_spectators]:
+		people.visible_instance_count = 0
 
 
 ## `team` (0 = home, 1 = away) scored: its supporters jump up, then settle again.
@@ -281,7 +311,7 @@ func _quad(on: CanvasItem, a: Vector2, b: Vector2, c: Vector2, d: Vector2, colou
 
 # ── Spectators ────────────────────────────────────────────────────────────────
 
-func _build_spectators(shirts: Array[Array]) -> MultiMeshInstance2D:
+func _build_spectators() -> MultiMeshInstance2D:
 	var seats: Array[Dictionary] = []
 	for s in _plan.stands:
 		var aisles := _aisles(s)
@@ -294,7 +324,18 @@ func _build_spectators(shirts: Array[Array]) -> MultiMeshInstance2D:
 				at += SEAT_STEP
 	# Furthest from the camera first, so nearer rows overlap the ones behind.
 	seats.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["depth"] < b["depth"])
+	_shader_material = ShaderMaterial.new()
+	_shader_material.shader = _SHADER
+	_shader_material.set_shader_parameter("kit", _KIT)
+	_shader_material.set_shader_parameter("cells", Vector2(POSES, LOOKS * 2.0))
+	_shader_material.set_shader_parameter("dim", DIM)
+	var node := _show_people(seats)
+	_spectators = node.multimesh
+	return node
 
+
+## One node that draws all of `seats`, from _spectator(), in that order.
+func _show_people(seats: Array[Dictionary]) -> MultiMeshInstance2D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_2D
 	mm.use_colors = true
@@ -305,17 +346,10 @@ func _build_spectators(shirts: Array[Array]) -> MultiMeshInstance2D:
 		mm.set_instance_transform_2d(i, seats[i]["transform"])
 		var side: int = seats[i]["custom"].b
 		var pick: int = seats[i]["pick"]
-		mm.set_instance_color(i, shirts[side][pick % 4] if side < 2 else OTHER_SHIRTS[pick % OTHER_SHIRTS.size()])
+		mm.set_instance_color(i, _shirts[side][pick % 4] if side < 2 else OTHER_SHIRTS[pick % OTHER_SHIRTS.size()])
 		mm.set_instance_custom_data(i, seats[i]["custom"])
-
-	_shader_material = ShaderMaterial.new()
-	_shader_material.shader = _SHADER
-	_shader_material.set_shader_parameter("kit", _KIT)
-	_shader_material.set_shader_parameter("cells", Vector2(POSES, LOOKS * 2.0))
-	_shader_material.set_shader_parameter("dim", DIM)
 	var node := MultiMeshInstance2D.new()
 	node.multimesh = mm
-	_spectators = mm
 	node.texture   = _BODY
 	node.material  = _shader_material
 	return node

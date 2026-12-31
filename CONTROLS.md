@@ -319,10 +319,13 @@ button: the ball is yours if it comes to you, and you knock it down if it is at 
 reach. Opponents do the same to your passes, and step into ones they read in time, so look for a
 clear way through, or kick it over them.
 
-### Penalty shoot-outs
-**Taking one:** aim, hold **shoot** and let go. Every kick is for goal.
+### Penalties
+Penalties are seen from behind the kicker, in a match and in a shoot-out, so left is left. In a match, you go in goal for
+one against you.
 
-**Saving one:** steer **up or down** and press **Tackle** to dive that way. The ball is too quick to
+**Taking one:** aim, hold **shoot** and let go. In a shoot-out every kick is for goal.
+
+**Saving one:** steer **left or right** and press **Tackle** to dive that way. The ball is too quick to
 react to, so watch the taker: they turn towards their corner just before they kick, and can't change
 their mind after that. Dive any sooner and they go the other way. If they don't turn, it is going
 down the middle, so stay where you are. Harder difficulty levels give you less warning.

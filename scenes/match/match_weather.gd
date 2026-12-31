@@ -125,9 +125,9 @@ func _fill_air() -> void:
 	m.shader = _AIR
 	m.set_shader_parameter("rain", RAIN if is_raining else 0.0)
 	m.set_shader_parameter("fog", 0.0 if is_raining else FOG)
-	# Over the match and under the HUD, which is layer 1.
+	# Over the match and the PenaltyView, and under the HUD, which is in the same layer and later.
 	var layer := CanvasLayer.new()
-	layer.layer = 0
+	layer.layer = 1
 	var screen := ColorRect.new()
 	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -108,6 +108,14 @@ func _add(start: Vector2, along: Vector2, out: Vector2, length: float, rows: int
 	return s
 
 
+## The stand behind the goal at `end`: 1 for the right of the usual view, -1 for the left.
+func behind_goal(end: float) -> Stand:
+	for s in stands:
+		if s.out.x == end:
+			return s
+	return stands[0]
+
+
 ## Half-extents of the grass inside the stands.
 static func _edge() -> Vector2:
 	return Vector2(PitchGeometry.HALF_LENGTH, PitchGeometry.HALF_WIDTH) + Vector2.ONE * GAP

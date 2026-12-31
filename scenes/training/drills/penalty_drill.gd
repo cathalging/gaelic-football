@@ -25,9 +25,9 @@ static func saving() -> PenaltyDrill:
 	d.id = &"save"
 	d.title = "Save a penalty"
 	d.aim = "Keep the penalty out"
-	d.hint = "Watch which way they turn, steer up or down that way and press {tackle} to dive"
+	d.hint = "Watch which way they turn, steer left or right that way and press {tackle} to dive"
 	d.how = [
-		"Steer up or down and press {tackle} to dive that way.",
+		"Steer left or right and press {tackle} to dive that way.",
 		"You can't react to the ball, so watch the taker. They turn towards their corner just before they kick.",
 		"Dive before they turn and they will go the other way.",
 		"If they never turn it is coming down the middle, so stay where you are.",
@@ -56,4 +56,4 @@ func on_penalty(is_goal: bool, miss: String) -> void:
 	elif ground.trainee.is_down():
 		ground.fail("Goal. Dive just after they turn, the way they turn")
 	else:
-		ground.fail("Goal. Steer up or down and press {tackle} to dive")
+		ground.fail("Goal. Steer left or right and press {tackle} to dive")

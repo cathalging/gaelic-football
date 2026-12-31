@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://ui/break_board/break_board.tscn" id="12_break"]
 [ext_resource type="Script" path="res://scenes/match/match_ceremony.gd"  id="13_ceremony"]
 [ext_resource type="Script" path="res://scenes/match/match_impacts.gd"   id="14_impacts"]
+[ext_resource type="Script" path="res://scenes/match/penalty_view.gd"    id="15_penalty"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_ball"]
 radius = 7.0
@@ -62,6 +63,11 @@ script = ExtResource("7_goals")
 [node name="BroadcastCamera" type="Camera2D" parent="."]
 zoom = Vector2(2, 2)
 script = ExtResource("8_camera")
+
+; ── Penalties ─────────────────────────────────────────────────────────────────
+; The view from behind the kicker, over everything but the weather and the HUD.
+[node name="PenaltyView" type="CanvasLayer" parent="."]
+script = ExtResource("15_penalty")
 
 ; ── HUD ───────────────────────────────────────────────────────────────────────
 [node name="HUD" type="CanvasLayer" parent="."]
