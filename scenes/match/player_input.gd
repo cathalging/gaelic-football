@@ -52,7 +52,7 @@ const DEADZONE := 0.2
 # (menus), and aim is read live (mouse / stick), so neither is listed here.
 const _ACTIONS: Array[String] = [
 	"pass", "shoot", "sprint", "solo", "tackle", "jockey",
-	"switch_player", "pause", "goal", "team_press",
+	"switch_player", "pause", "goal", "team_press", "quick_attack", "quick_press", "quick_sit_back",
 ]
 
 # Held state, edge-updated from device-filtered events; previous-frame snapshot
@@ -171,10 +171,6 @@ func move_vector() -> Vector2:
 	var v := Vector2(
 		Input.get_joy_axis(device, JOY_AXIS_LEFT_X),
 		Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT):  v.x -= 1.0
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT): v.x += 1.0
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP):    v.y -= 1.0
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN):  v.y += 1.0
 	if v.length() < DEADZONE:
 		return Vector2.ZERO
 	return v.limit_length(1.0)

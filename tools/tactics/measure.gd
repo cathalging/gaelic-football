@@ -3,7 +3,7 @@ extends SceneTree
 ## team balanced in everything, half the matches at home. Prints one line a match with the numbers
 ## of TacticsEffects.NUMBERS, for summarise.py to turn into TacticsEffects.MEASURED.
 ##   godot --headless --path . -s tools/tactics/measure.gd -- 24 0 "choice 0 2" "formation 1" "duty 1 1"
-## "style 2" is a TeamStyle with its habits. The first two are how many matches and the number of the first. Measure "balanced" as well, to
+## "style 2" is a TeamStyle with its habits, and "quick 1" a QuickTactics for the whole match. The first two are how many matches and the number of the first. Measure "balanced" as well, to
 ## compare with. A match takes about 6 s, so run four at once and play at least 96 of each.
 
 
@@ -55,6 +55,8 @@ func _team(id: int, key: String) -> ClubData:
 				TeamStyle.add_habits(club.tactics, [])
 				if club.tactics.long_ball > 0.0:
 					club.tactics.target_man = 14   # the players are all the same
+			"quick":
+				QuickTactics.apply(club.tactics, int(words[1]) as QuickTactics.Kind)
 			"set":   # any number of TacticsData, to try out: "set long_kickouts 0.3"
 				club.tactics.set(words[1], str_to_var(words[2]))
 	return club

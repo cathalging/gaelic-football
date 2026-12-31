@@ -10,6 +10,7 @@ const JUMPS: Array[int] = [9000, 14000]   # when the clock goes on to the end of
 const PAD: Dictionary[String, JoyButton] = {
 	"pass": JOY_BUTTON_A, "shoot": JOY_BUTTON_B, "solo": JOY_BUTTON_X, "tackle": JOY_BUTTON_RIGHT_SHOULDER,
 	"goal": JOY_BUTTON_RIGHT_SHOULDER, "switch_player": JOY_BUTTON_LEFT_SHOULDER, "team_press": JOY_BUTTON_Y, "ui_accept": JOY_BUTTON_A,
+	"quick_press": JOY_BUTTON_DPAD_RIGHT,
 }
 
 var _failures := 0
@@ -260,7 +261,7 @@ func _play_match() -> void:
 	_check("the match is played to the end", _match._full_time)
 	_check("no card comes up more than it should", Lesson.all().all(func(l: Lesson) -> bool:
 		return _seen.count(l.id) <= (1 if not l.is_timed else 1 + int(_match._shown.get(l.id, 0) / 4))))
-	for id: StringName in [&"hand_pass", &"switch", &"team_press", &"dash", &"runner"]:
+	for id: StringName in [&"hand_pass", &"switch", &"team_press", &"quick", &"dash", &"runner"]:
 		_check("%s comes up and can be done" % id, id in _seen and id in ids)
 	_check("what they do before being told counts too", &"tackle" in ids and &"kick_pass" in ids and &"solo" in ids and &"point" in ids)
 	var frames := 0

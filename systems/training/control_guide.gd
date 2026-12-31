@@ -19,7 +19,7 @@ const AT: Dictionary[Moment, Array] = {
 			"{sprint} dash", "{switch_player} runner"],
 	Moment.SHOOTING: ["Let go in the green to shoot", "{sprint} pull out"],
 	Moment.KICKING: ["Let go in the green to kick", "{sprint} pull out"],
-	Moment.TEAM_BALL: ["{sprint} dash"],
+	Moment.TEAM_BALL: ["{sprint} dash", "{quick_attack} team attacks", "{quick_press} team presses", "{quick_sit_back} team sits back"],
 	Moment.DEFENDING: ["{tackle} tackle on the white flash", "{team_press} hold to send a team-mate", "{jockey} hold to stay in front",
 			"{switch_player} change player", "{sprint} dash"],
 	Moment.BLOCKING: ["{tackle} block the kick on the white ring"],
@@ -37,12 +37,13 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.OWN_LOOSE_BALL: ["{sprint} dash"],
 }
 
-## The whole list: [when, [what it is, action, how to press it, what it does]…]. "move" and "aim" have words of
-## their own. Each has to fit on one line of ControlsPage.
+## The whole list: [when, [what it is, action, how to press it, what it does]…]. "move", "aim" and
+## "team" have words of their own. Each has to fit on one line of ControlsPage.
 const ALL: Array[Array] = [
 	["", [
 		["Move", "move", "", ""],
 		["Aim", "aim", "", "Passes and shots go where you aim"],
+		["Team tactics", "team", "", "Attack, press or sit back. The same again stops it"],
 		["Pause", "pause", "", "Stops the match, and has this list"],
 	]],
 	["With the ball", [
@@ -61,7 +62,7 @@ const ALL: Array[Array] = [
 		["Block a kick", "tackle", "", "In front of the kicker, once your ring turns white"],
 		["Dive in goal", "tackle", "", "As a goalkeeper: steer to a side when they shoot"],
 		["Stay in front", "jockey", "hold", "Shadow the carrier, to set up a tackle"],
-		["Send a team-mate", "team_press", "hold", "They go for the ball while you cover the pass. For a few seconds"],
+		["Send a team-mate", "team_press", "hold", "They go for the ball while you cover the pass"],
 		["Change player", "switch_player", "", "Take the player nearest the ball"],
 	]],
 	["Under a high ball", [
@@ -76,6 +77,9 @@ static func press(action: String, how: String, is_keyboard: bool) -> String:
 	match action:
 		"move": return "WASD" if is_keyboard else "Left stick"
 		"aim": return "Mouse" if is_keyboard else "Where you face"
+		"team":
+			var names := QuickTactics.ACTIONS.keys().map(func(a: String) -> String: return ControlNames.of(a, is_keyboard))
+			return "D-pad " + " / ".join(names).replace("D-pad ", "") if "D-pad " in names[0] else " / ".join(names)
 	var control := ControlNames.of(action, is_keyboard)
 	if how != "":
 		control = "%s %s" % [how, control]

@@ -101,6 +101,8 @@ func _be_host() -> void:
 	scene._score_for_home(false)
 	_check("the guest sees the score", await _until(func() -> bool: return _has_note("scored")))
 
+	_check("the guest's team presses as they asked, and the host isn't told", scene._squads[1].quick == QuickTactics.Kind.PRESS
+			and scene._squads[0].quick == QuickTactics.Kind.NONE and scene._hud._player_panels[1]["quick"].text == "")
 	_check("the guest can stop the match", await _until(func() -> bool:
 		return paused and scene.get_node("HUD")._status_label.text == "Paused by Ben"))
 	_check("and start it again", await _until(func() -> bool: return not paused))
@@ -266,6 +268,11 @@ func _play_as_guest() -> void:
 	var speed: float = BallPhysics.shot(Vector2.RIGHT, shown_power, false)["velocity"].length()
 	_check("and is what the kick gets", absf(speed - _read_note("shot-power").to_float()) < speed * 0.12)
 
+	_key(KEY_2, true)
+	await _frames(3)
+	_key(KEY_2, false)
+	_check("they can have their team press, and see that it does", await _until(func() -> bool:
+		return scene._hud._player_panels[1]["quick"].text == "Press"))
 	_check("a score is seen", await _until(func() -> bool:
 		return scene.get_node("HUD")._home_label.text == "0-02"))
 	_leave_note("scored", "")

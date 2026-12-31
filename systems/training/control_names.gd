@@ -10,13 +10,15 @@ const PAD_BUTTONS := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "left bumper", JOY_BUTTON_RIGHT_SHOULDER: "right bumper",
 	JOY_BUTTON_START: "Start", JOY_BUTTON_BACK: "Back",
+	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down",
+	JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right",
 }
 ## Controls stand out from the words around them in this colour.
 const COLOUR := Color8(255, 200, 60)
 const PAD_AXES := {JOY_AXIS_TRIGGER_LEFT: "left trigger", JOY_AXIS_TRIGGER_RIGHT: "right trigger"}
 const _ACTIONS: Array[String] = [
 	"pass", "shoot", "sprint", "solo", "tackle", "jockey", "switch_player", "pause", "goal", "team_press",
-	"ui_accept",
+	"quick_attack", "quick_press", "quick_sit_back", "ui_accept",
 ]
 
 
