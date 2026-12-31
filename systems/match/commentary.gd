@@ -37,6 +37,9 @@ const ORDINALS: Dictionary[int, String] = {3: "third", 4: "fourth", 5: "fifth", 
 ## What a shot was struck from.
 enum From { PLAY, FREE, FORTY_FIVE, PENALTY }
 
+## Enough that nobody's next score is called their first.
+const EARLIER_SCORES := 10
+
 var _teams: Array[String] = ["", ""]
 var _passion := 0.0
 var _is_final := false
@@ -80,6 +83,14 @@ func started(period: int) -> void:
 		_say(&"second_close", Weight.USUAL, _leader())
 	else:
 		_say(&"second_led", Weight.USUAL, _leader())
+
+
+## The match is joined at `minute` with the home team `lead` points ahead, so there is nothing to say of what came before.
+func pick_up(lead: int, minute: int) -> void:
+	_lead = lead
+	_minute = minute
+	_scores = [EARLIER_SCORES, EARLIER_SCORES]
+	_scored_at = [minute, minute]
 
 
 ## A new minute has begun.

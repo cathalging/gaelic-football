@@ -71,6 +71,13 @@ custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 text = "Back to match"
 
+[node name="AgainButton" type="Button" parent="Margin/Page/Body/Nav"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+text = "Start again"
+
 [node name="StatsButton" type="Button" parent="Margin/Page/Body/Nav"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 64)
@@ -175,5 +182,6 @@ layout_mode = 2
 script = ExtResource("keeper")
 
 [connection signal="pressed" from="Margin/Page/Body/Nav/ResumeButton" to="." method="close"]
+[connection signal="pressed" from="Margin/Page/Body/Nav/AgainButton" to="." method="_on_again_pressed"]
 [connection signal="pressed" from="Margin/Page/Body/Nav/LeaveButton" to="." method="_on_leave_pressed"]
 [connection signal="pressed" from="Margin/Page/Body/Nav/OtherTeamButton" to="." method="_on_other_team_pressed"]

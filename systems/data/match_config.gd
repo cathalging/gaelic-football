@@ -52,6 +52,9 @@ const MAX_SEATS := 4
 @export var drill: StringName = &""
 @export var trainee: PlayerData = null
 
+## The classic finish this is, by Finish.id, or "" for any other match.
+@export var finish: StringName = &""
+
 ## What happens if it is level at full time.
 @export var ending: MatchEnding.Rule = MatchEnding.Rule.DRAW
 

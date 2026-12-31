@@ -19,6 +19,7 @@ sit on top of one shared simulation core.
    career modes are implemented.
    **First Match** — a match on Easy that teaches each control as it comes up. See "The guided first match".
    **Championship** — the All-Ireland on its own with one county. See "The championship on its own".
+   **Classic Finishes** — the last minutes of famous matches, for medals. See "Classic finishes".
    **Training Ground** — drills for each control, on the match itself. See "Training ground".
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
    tactics, squad, fixtures, transfers. Play matches yourself or simulate them.
@@ -45,6 +46,7 @@ res://
 │   └── ui_audio.gd        #   menu sounds, for every button by itself
 ├── scenes/                # Gameplay scenes (visual, interactive)
 │   ├── match/             #   the playable 2D match (presentation only)
+│   ├── finishes/          #   the match picked up near its end, for a medal
 │   └── training/          #   the training ground: the match with drills in place of the game; and the guided first match
 ├── ui/                    # Menus & HUD
 │   ├── theme/             #   menu_theme.tres, the look of every menu
@@ -56,6 +58,8 @@ res://
 │   ├── career_guide/      #   tips for somebody new to careers, in both hubs
 │   ├── championship_start/ #  pick a county for the championship on its own, or carry on
 │   ├── championship/      #   its home screen: next match, brackets, results
+│   ├── finishes/          #   the list of classic finishes, and the medals won
+│   ├── medal_icon/        #   a medal, in pixel art
 │   ├── career_hub/        #   a career's home screen and its panels
 │   ├── match_setup/       #   Quick Play lobby: mode + who plays for which team
 │   ├── invite_panel/      #   asks somebody at another computer to play a match live
@@ -78,6 +82,7 @@ res://
 │   ├── career/            #   Career root save object, league rules, saving
 │   └── data/              #   data resources: PlayerData, ClubData, FixtureData,
 │                          #   MatchConfig, MatchPlayerSlot
+│   ├── finishes/          #   the classic finishes as data, and the medals won
 │   ├── audio/             #   SoundTakes: loads sounds with several takes
 │   ├── training/          #   which drills are done, what each control does and what to call it
 │   └── network/           #   careers and matches shared between computers
@@ -509,6 +514,22 @@ saving work as they do there.
   `ChampionshipRules` changes, change the sizes of the rounds there.
 
 Check with `godot --headless --fixed-fps 60 --path . -s tests/championship_test_cli.gd`.
+
+---
+
+## Classic finishes
+
+`GameManager.open_finishes()`, *Classic Finishes* on the main menu, lists them, and `start_finish(id)` plays one:
+`classic_finish.tscn` is `MatchScene.tscn` with a script that extends `match_scene.gd`. It changes where the match
+starts (`_pick_up()`) and what is shown after it (`_show_result()`), and no rule in between.
+
+- **The finishes are data**, in `Finishes`: add a function there and put it in `all()`. Each is a real match, so check the score,
+  the time and what happened in reports, and never name a real player. `Finish.medal_for()` judges it, and `target()` puts it in words.
+- **Always start from a dead ball**, as the clock waits and nobody is caught unready. A minute is 7.5 s of play. A team that is ahead
+  is hard to catch, and one that is behind hardly scores from its own kickout: a free for them just outside the arc is a real threat.
+- **Medals** are in `FinishRecords`, in `user://finishes.cfg`, by `id` and difficulty, and never part of a career.
+
+Check with `godot --headless --fixed-fps 60 --path . -s tests/finishes_test_cli.gd`.
 
 ---
 
