@@ -20,8 +20,8 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.SHOOTING: ["Let go in the green to shoot", "{sprint} pull out"],
 	Moment.KICKING: ["Let go in the green to kick", "{sprint} pull out"],
 	Moment.TEAM_BALL: ["{sprint} dash"],
-	Moment.DEFENDING: ["{tackle} tackle on the white flash", "{jockey} hold to stay in front", "{switch_player} change player",
-			"{sprint} dash"],
+	Moment.DEFENDING: ["{tackle} tackle on the white flash", "{team_press} hold to send a team-mate", "{jockey} hold to stay in front",
+			"{switch_player} change player", "{sprint} dash"],
 	Moment.BLOCKING: ["{tackle} block the kick on the white ring"],
 	Moment.LOOSE_BALL: ["{sprint} dash", "{switch_player} change player"],
 	Moment.HIGH_BALL: ["Get to the arrows", "{tackle} catch on the white ring", "{pass} punch"],
@@ -33,7 +33,7 @@ const AT: Dictionary[Moment, Array] = {
 	Moment.KEEPER_WAITING: ["{switch_player} hold to speed up", "{pass} call for the ball", "{sprint} dash"],
 	Moment.IN_GOAL: ["Up or down to pick a side", "{tackle} dive"],
 	Moment.OWN_TEAM_BALL: ["{pass} call for the ball", "{sprint} dash"],
-	Moment.OWN_DEFENDING: ["{tackle} tackle on the white flash", "{jockey} hold to stay in front", "{sprint} dash"],
+	Moment.OWN_DEFENDING: ["{tackle} tackle on the white flash", "{team_press} hold to send a team-mate", "{jockey} hold to stay in front", "{sprint} dash"],
 	Moment.OWN_LOOSE_BALL: ["{sprint} dash"],
 }
 
@@ -61,6 +61,7 @@ const ALL: Array[Array] = [
 		["Block a kick", "tackle", "", "In front of the kicker, once your ring turns white"],
 		["Dive in goal", "tackle", "", "As a goalkeeper: steer to a side when they shoot"],
 		["Stay in front", "jockey", "hold", "Shadow the carrier, to set up a tackle"],
+		["Send a team-mate", "team_press", "hold", "They go for the ball while you cover the pass. It tires them"],
 		["Change player", "switch_player", "", "Take the player nearest the ball"],
 	]],
 	["Under a high ball", [

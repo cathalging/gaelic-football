@@ -237,6 +237,8 @@ var is_ball_chaser      := false
 ## The second defender in a coordinated press. They hold a goalside escape lane
 ## rather than converging on the carrier, so pressure creates decisions not a swarm.
 var is_press_support    := false
+## The ball chaser goes straight in, because a person on their team holds `team_press` (see TeamPress).
+var is_sent_to_press    := false
 ## Assigned centrally by MatchScene from TeamPlanner. The phase turns a formation
 ## into a starting shape: players can counter or recover together after a turnover.
 var team_phase := TeamPlanner.Phase.SETTLED_DEFENCE
@@ -743,9 +745,11 @@ func _update_tackle_engagement(delta: float) -> void:
 		_engage_time = 0.0
 
 
-## Refill the stamina bar, except just after a dash. Fitter players refill faster.
+## Refill the stamina bar, except just after a dash. Fitter players refill faster. Being sent to press uses it.
 func _update_stamina(delta: float) -> void:
-	if _dash_cd <= 0.0:
+	if is_sent_to_press and is_ball_chaser:
+		stamina = maxf(0.0, stamina - TeamPress.DRAIN * delta)
+	elif _dash_cd <= 0.0:
 		stamina = DashRules.refill(stamina, delta,
 				_attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD) * Trademarks.refill(data))
 
@@ -1207,6 +1211,8 @@ func strike(spot: Vector2) -> void:
 func _chase_speed() -> float:
 	if ball != null and ball.ball_state == Ball.State.CARRIED and ball.carrier != null:
 		var c := ball.carrier as AIPlayer
+		if c != null and c.team != team and is_sent_to_press:
+			return TeamPress.speed(stamina) * _pace_mult()
 		if c != null and c.team != team:
 			return lerpf(PRESS_SPEED, WALK_SPEED, AIBrain.danger(c.global_position,
 					Vector2(-_goal_centre.x, 0.0))) * _pace_mult()
@@ -1232,6 +1238,8 @@ func _ball_recovery_target() -> Vector2:
 					_tactics().contain_distance)
 		return landing
 	var carrier := _current_enemy_carrier()
+	if carrier != null and is_sent_to_press:
+		return TeamPress.meeting_point(global_position, carrier.global_position, carrier.velocity)
 	if carrier != null:
 		return AIBrain.press_target(carrier.global_position, Vector2(-_goal_centre.x, 0.0),
 				ball.carried_for, _tactics().press_patience, _tactics().contain_distance)
@@ -1297,8 +1305,8 @@ func _maybe_ai_dash() -> void:
 			_maybe_dash(target - global_position)
 	elif ball.ball_state == Ball.State.CARRIED and ball.carrier != null:
 		var c := ball.carrier as AIPlayer
-		if c.team != team and ball.carried_for >= AIBrain.patience_at(
-				c.global_position, Vector2(-_goal_centre.x, 0.0), _tactics().press_patience):
+		if c.team != team and (is_sent_to_press or ball.carried_for >= AIBrain.patience_at(
+				c.global_position, Vector2(-_goal_centre.x, 0.0), _tactics().press_patience)):
 			var d := global_position.distance_to(c.global_position)
 			if d >= 21.0 and d <= 91.0:
 				_maybe_dash(c.global_position - global_position)
@@ -2116,11 +2124,14 @@ func _receiver_of_one_two() -> AIPlayer:
 	return null
 
 
-## Whether to mark this player as running for the ball, for a person on their team who has it.
+## Whether to mark this player as running for the ball: for a person on their team who has it, or who has sent
+## them to win it.
 func run_is_shown() -> bool:
 	if is_puppet:
 		return _shows_run
 	var carrier := ball.carrier as AIPlayer
+	if is_sent_to_press and is_ball_chaser:
+		return true
 	return link.is_on() and carrier != null and carrier.team == team and carrier.is_human_controlled
 
 
@@ -2724,6 +2735,7 @@ func reset_for_restart(pos: Vector2) -> void:
 	facing           = _attack_dir
 	is_carrying      = false
 	is_press_support  = false
+	is_sent_to_press  = false
 	steps_taken      = 0.0
 	has_bounced      = false
 	_carry_timer     = 0.0

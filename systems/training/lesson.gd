@@ -65,6 +65,9 @@ static func all() -> Array[Lesson]:
 		_of(&"switch", "Change player", "switch_player",
 				"They have the ball, and you have a team-mate nearer to it. Take over that player instead of running all the way.",
 				"Press {switch_player} to change player", "Press {switch_player} to take the player nearest the ball", [M.DEFENDING]),
+		_of(&"team_press", "Send a team-mate", "team_press",
+				"You don't have to chase the ball yourself. Hold {team_press} and a team-mate goes straight at it, with blue arrows over them, while you get in the way of the pass. Let go when it isn't working, as it tires them and leaves a player free.",
+				"Hold {team_press} to send them", "Hold {team_press} to send a team-mate at the ball, and cover the pass", [M.DEFENDING]),
 	]
 
 
