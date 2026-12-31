@@ -73,6 +73,8 @@ static func start_next_season(career: Career) -> void:
 		Facilities.after_weeks(career, Finance.WEEKS_IN_YEAR - LeagueRules.last_round(career))
 	var reputations := career.managers.map(func(m: ManagerData) -> int: return m.club.reputation)
 	if is_pro:
+		if is_managed:
+			ClubBuilders.cut_back(career)
 		Finance.end_season(career)
 	else:
 		CountyBoard.end_season(career)
@@ -99,6 +101,7 @@ static func start_next_season(career: Career) -> void:
 		for i in ClubAI.PRE_SEASON_ROUNDS:
 			ClubAI.do_business(career, "pre-season %d" % i, i == ClubAI.PRE_SEASON_ROUNDS - 1)
 		LoanRules.between_clubs(career)
+		FallingOut.unsettle(career)   # after the others have done their business, so that they are still there
 		if is_managed:
 			Managers.each_in_turn(career, JobRules.season_ahead.bind(career))
 	else:

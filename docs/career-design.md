@@ -296,7 +296,7 @@ and a newspaper's guess at the table.
 
 *Tried and left out:* telling one player to mark an opponent. Over 56 matches it gained nothing that could be measured.
 Promises of games were there already (`SquadLife.answer_wants_games()`).
-*Not done:* players who fall out with each other, clubs run by the computer that build.
+Since then: clubs run by the computer that build (`ClubBuilders`), and players who fall out with the manager or each other (`FallingOut`).
 
 ## Open questions for Cathal
 

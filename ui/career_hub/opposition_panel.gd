@@ -24,6 +24,7 @@ func show_career(career: Career) -> void:
 	%Name.text = "%s, %s" % [rival.club_name, "at home" if f.home == club else "away"]
 	%Where.text = "%s  %s%s" % [Occasions.forecast(career, f), Mail.strength_text(
 			SquadRules.team_rating(rival) - SquadRules.team_rating(club)), Mail.missing(rival)]
+	%Where.text += "\n" + ClubBuilders.about(rival)
 	var is_secret := Managers.is_run_by_a_person(career, rival)
 	%Secret.visible = is_secret
 	%Field.visible = not is_secret

@@ -7,6 +7,8 @@ const STARTERS := 15
 const TRUST_WORTH := 0.1
 ## … and in goal, where a manager sticks with somebody they believe in.
 const TRUST_WORTH_KEEPER := 0.2
+## … and a start somebody was promised, so that an assistant doesn't break the manager's word.
+const PROMISE_WORTH := 12.0
 const ROLES: Array[String] = ["GK", "DEF", "MID", "FWD"]
 
 
@@ -93,7 +95,7 @@ static func best_change(club: ClubData) -> int:
 	other.tactics = club.tactics
 	other.squad = club.squad.duplicate()
 	pick_best(other)
-	return roundi(strength_today(other) - strength_today(club))
+	return maxi(roundi(strength_today(other) - strength_today(club)), 0)   # keeping a promise can cost some
 
 
 ## Reorder the squad so that the best fifteen for the next match start. Goalkeepers are only
@@ -116,6 +118,7 @@ static func pick_best(club: ClubData) -> void:
 ## Take a player out of the squad. If they were in the team, the best substitute takes their
 ## place, so that everyone else keeps theirs.
 static func remove(club: ClubData, p: PlayerData) -> void:
+	FallingOut.forget(club, p)
 	var place := club.squad.find(p)
 	if place < STARTERS and club.squad.size() > STARTERS:
 		var best := _best_for(line_up(club)[place], club.squad.slice(STARTERS))
@@ -148,7 +151,8 @@ static func _best_for(role: String, players: Array[PlayerData]) -> PlayerData:
 	var best: PlayerData = null
 	var best_score := -INF
 	for p in players:
-		var score := rating_today(p, role) + (p.trust - 50) * (TRUST_WORTH_KEEPER if role == "GK" else TRUST_WORTH)
+		var score := rating_today(p, role) + (p.trust - 50) * (TRUST_WORTH_KEEPER if role == "GK" else TRUST_WORTH) \
+				+ (PROMISE_WORTH if p.promise_weeks > 0 and p.promised_starts > 0 else 0.0)
 		score += 1000.0 if p.position == role else 0.0
 		score += 10000.0 if (p.position == "GK") == (role == "GK") else 0.0
 		score += 100000.0 if SquadLife.is_available(p) else 0.0
