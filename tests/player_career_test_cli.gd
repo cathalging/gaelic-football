@@ -177,7 +177,8 @@ func _check_series(career: Career) -> void:
 			_check(not seen.has(p), "nobody plays for two teams")
 			seen[p] = true
 			_check(SeriesRules.name_of_team(career, p) == team.club_name, "they play for their own")
-			_check(SquadLife.is_available(p), "and are fit")
+			_check(p.injury_weeks == 0, "and are fit")
+			_check(p.ban == 0 or team.squad.find(p) >= 15, "somebody with a ban doesn't start")
 		_check(counts == SeriesRules.PANEL, "a whole panel for %s" % team.club_name)
 	_check(LeagueRules.round_fixtures(career, career.current_round, 0).size() == (4 if number <= 3 else 1),
 			"four matches a week, then the final")
