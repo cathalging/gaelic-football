@@ -950,7 +950,8 @@ tunables, with their home file:
   either (`ai_chance()`): it goes by the angle, and only a dash, pass or shot beats it. Before this the carrier dashed out of half of all whites
   0.08 s after they came on. Never add luck to a tackle with a person in it. That made the
   game about 3 points a half easier for a scripted person, so AI carriers look to pass sooner with a person near (`AIBrain.PERSON_*`) and go for their own tackles sooner
-  (`AI_EAGERNESS`). After: +2.1 a half on Normal (0.9 before) and -0.1 on All-Ireland (-0.5), each about 1.5 either way. Check with
+  (`AI_EAGERNESS`, and sooner still where `Difficulty.tackle_time` is short). After: +2.1 a half on Normal (0.9 before) and -0.7 on All-Ireland (-0.5), each about 1.5 either way. One who kicks long
+  does better on All-Ireland (+3), so measure with `LONG=1` too. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
 - **Sending a team-mate to press.** `TeamPress` (`systems/match/team_press.gd`) is who goes, how fast and what it costs, while a person
   holds `team_press`; the match scene has one for each team. They become the ball chaser with `AIPlayer.is_sent_to_press`, which only
@@ -972,7 +973,10 @@ tunables, with their home file:
 - **High balls.** `HighBall` (`systems/match/high_ball.gd`) is the contest for a ball kicked above
   `MIN_PEAK`, for the played match and `MatchRunner`: the press windows, what position is worth, and
   when an AI jumps. One press each, and no odds: the only randomness is the AI's timing error
-  (`AI_SPREAD`, scaled by `Difficulty.catch_timing`). Each player has a `moment()` of their own, from where they
+  (`AI_SPREAD`, scaled by `Difficulty.catch_timing`). People have to be able to tell why they won or lost, so the
+  rules are three: a `PERFECT` press (green) beats any other, two of them go to the better placed, and otherwise the better timing wins from
+  anywhere. Position used to be added to timing, and a near-perfect press lost a third of the time from a metre further away. `favourite()` colours the arrows
+  on the grass, and `why_lost()` has the words, which only the losers' screens show (`HUD.show_event_to()`). Each player has a `moment()` of their own, from where they
   stand and `reach_of()` them (`LookData.height` and `PlayerData.jump`), and `PlayerVisual` draws it as a ring
   closing on them; `KickPreview` marks the landing spot with arrows. The white must last over 0.3 s, or nobody
   can react to it. Catch is the `tackle` action and punch is
