@@ -906,10 +906,10 @@ tunables, with their home file:
   one within about 4 points a match. See who is left free first: leaving a centre half forward unmarked
   cost All-out attack seven. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/formation_test_cli.gd`.
-- **Pace and space.** The pitch is 152 m long (13 px/m), a little over what the rules allow, as Cathal asked for it
+- **Pace and space.** The pitch is 166 m long (13 px/m), over the 145 m the rules allow, as Cathal asked twice for it
   longer. `HALF_LENGTH` is the one number: write anything near a goal as a distance from it, never as an x. Formations are written
   for `Formation.DRAWN_HALF` and saved so, and `on_pitch()` fits them. A longer pitch means fewer scores: 900 to 990 px took
-  about 2 points a team off a simulated match. To make it feel bigger or smaller otherwise, change the players: `SPRITE_HEIGHT`, `PLAYER_RADIUS`, the
+  about 2 points a team off a simulated match, and 1080 another one. To make it feel bigger or smaller otherwise, change the players: `SPRITE_HEIGHT`, `PLAYER_RADIUS`, the
   speeds in `ai_player.gd` and the camera zoom in `MatchScene.tscn`. Change `STRIDE` in
   `player_animator.gd` with the run speed. To change ball speed without changing kick
   range, follow the note at the top of `ball_physics.gd`.
