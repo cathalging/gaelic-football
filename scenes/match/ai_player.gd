@@ -158,6 +158,7 @@ const AI_SETTLE_RANGE  := 200.0  # an AI this close to goal stands still to char
 const HAND_PASS_POWER      := 1.0   # a tap has no hold to charge it; less to a near team-mate
 const KICK_PASS_MIN_POWER  := 0.2
 const POINT_MIN_POWER      := 0.4
+const FIRST_TIME_POWER     := 0.85
 const GOAL_MIN_POWER       := 0.3
 const FISTED_POWER         := 0.5   # a hand pass at goal from close in
 const FIST_RANGE       := 150.0  # within this, a hand pass at goal is a fisted finish
@@ -424,6 +425,7 @@ var _shoot_held_t := 0.0
 
 var _pass_held    := false   # pass was pressed with the ball, and is still down
 var _shot: StringName = &""  # the action being held to charge a shot, empty for none
+var _lined_up_at  := 0.0     # _shoot_held_t when they started to line up
 var _run_line     := Vector2.INF   # the way they run while lining up a shot, INF when they aren't
 var _aim_y        := 0.0     # where on the goal line a stick aims that shot
 var _had_ball_t   := 0.0     # seconds a person has had the ball (see GOAL_WAIT)
@@ -1781,7 +1783,7 @@ func _kicking(is_shot: bool) -> float:
 
 ## The power at which the kick a person is charging starts to stray.
 func green_ends() -> float:
-	return KickPower.risky_from(_kicking(_shot != &""))
+	return KickPower.risky_from(_kicking(_shot != &"" and not _is_long_kick()))
 
 
 ## Near enough to the end line for a shot to be lined up, and not only launched.
@@ -2004,7 +2006,7 @@ func _can_find(target: AIPlayer) -> bool:
 	var spot := _pass_spot(target)
 	var dist := global_position.distance_to(spot)
 	var ahead := (spot - global_position).dot(_attack_dir)
-	if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
+	if dist > AIBrain.LONGEST_PASS \
 			or ahead < (RETURN_AHEAD if target._gave_it > 0.0 else -KEEPER_BACK_PASS if target.is_keeper else -BACK_PASS):
 		return false
 	var low_from := global_position if dist <= HAND_PASS_RANGE else global_position.lerp(spot, LinkPlay.DROPS_FROM)
@@ -2468,10 +2470,6 @@ func _likely_receiver(launch: Dictionary) -> AIPlayer:
 
 
 func _human_shoot(power: float, is_goal: bool, effort: float) -> void:
-	if is_taking_kickout():
-		is_carrying = false
-		ball.release_kick(KickoutRules.aim(team, aim_dir), power, false)   # long, and nobody's shot
-		return
 	is_carrying = false
 	_shoot_ball(aim_dir, power, is_goal, _bend(aim_dir), effort)
 
@@ -2479,6 +2477,7 @@ func _human_shoot(power: float, is_goal: bool, effort: float) -> void:
 ## First-time strike: press shoot without the ball while a loose or incoming ball
 ## is right beside you, and you volley it goalward first time instead of gathering.
 ## A quick point attempt — fast, but the spread model makes it a real gamble.
+## Too far out for a shot it is a kick upfield, every bit as wild.
 func _try_first_time_shot() -> void:
 	if is_carrying or ball == null:
 		return
@@ -2489,7 +2488,13 @@ func _try_first_time_shot() -> void:
 	var to_goal := _goal_centre - global_position
 	var dir := aim_dir if aim_dir.length() > 0.01 else to_goal.normalized()
 	ball.carrier = null
-	_shoot_ball(dir, 0.85, false, 0.0, 0.0)
+	if not _is_in_shooting_range():
+		var spread := _shot_spread(dir, FIRST_TIME_POWER, 0.0, 0.0)
+		ball.carrier         = self
+		ball.last_touch_team = team
+		_kick_pass_ball(dir.rotated(_shot_rng.randf_range(-spread, spread)), FIRST_TIME_POWER, null)
+		return
+	_shoot_ball(dir, FIRST_TIME_POWER, false, 0.0, 0.0)
 
 
 ## The pass button. Let go of within TAP_THRESHOLD it is a hand pass, which goes at once. Held any
@@ -2524,7 +2529,8 @@ func _is_charging_pass() -> bool:
 
 
 ## The two shot buttons: "shoot" for a point and "goal" for a goal, with power from how long it is
-## held. In a shoot-out both go for goal. Dashing pulls out of it.
+## held. In a shoot-out both go for goal. Dashing pulls out of it. Too far out for a shot, and at a kickout,
+## they are a kick pass (_is_long_kick), which becomes a shot if the run brings them into range.
 func _process_shoot(delta: float) -> void:
 	if not is_carrying or input == null:
 		_end_shot()
@@ -2537,27 +2543,35 @@ func _process_shoot(delta: float) -> void:
 		elif input.just_pressed("goal") and _had_ball_t > GOAL_WAIT:
 			_shot = &"goal"
 		_shoot_held_t = 0.0
-		if _shot != &"" and _is_in_shooting_range():
+		if _shot != &"" and not _is_long_kick():
 			_line_up()
 		return
 	if input.just_pressed("sprint") and not frozen:
 		_end_shot()
 		return
 	_shoot_held_t += delta
-	if is_lining_up() and not input.is_keyboard and _shoot_held_t > AIM_WAIT:
+	if not is_lining_up() and not _is_long_kick():
+		_line_up()
+	if is_lining_up() and not input.is_keyboard and _shoot_held_t - _lined_up_at > AIM_WAIT:
 		_aim_y = clampf(_aim_y + input.move_vector().y * AIM_SPEED * delta, -AIM_REACH, AIM_REACH)
 		_update_aim()
 	if not input.pressed(_shot):
 		var power := _shot_power()
 		var is_goal := _is_going_for_goal()
 		var effort := _held_power(_shoot_held_t, 0.0)
+		var is_long := _is_long_kick()
 		_end_shot()
-		if not is_puppet:
+		if is_puppet:
+			return
+		if is_long:
+			_human_kick_pass(power)
+		else:
 			_human_shoot(power, is_goal, effort)
 
 
 ## Start lining up a shot: keep to this line, and aim from where they are facing.
 func _line_up() -> void:
+	_lined_up_at = _shoot_held_t
 	_run_line = velocity.normalized() if velocity.length() > ShotRules.RUNNING_SPEED else Vector2.ZERO
 	var line := _goal_centre.x - global_position.x
 	if facing.dot(_attack_dir) > 0.1:
@@ -2578,7 +2592,13 @@ func _end_shot() -> void:
 
 
 func _is_going_for_goal() -> bool:
-	return (_shot == &"goal" and not is_taking_kickout()) or goals_only
+	return (_shot == &"goal" and not _is_long_kick()) or goals_only
+
+
+## True while a person holds a shot button where there is no shot on: too far out, or at a kickout. It is a kick
+## pass then, so that neither button is ever the better one for distance.
+func _is_long_kick() -> bool:
+	return _shot != &"" and not goals_only and not is_lining_up() and (is_taking_kickout() or not _is_in_shooting_range())
 
 
 ## True while this player has the ball on the ground for a kickout.
@@ -2593,6 +2613,8 @@ func _kickout_power(power: float) -> float:
 
 ## The power of the shot being charged.
 func _shot_power() -> float:
+	if _is_long_kick():
+		return _held_power(_shoot_held_t, KICK_PASS_MIN_POWER)
 	return _held_power(_shoot_held_t, GOAL_MIN_POWER if _is_going_for_goal() else POINT_MIN_POWER)
 
 
@@ -2621,14 +2643,14 @@ func is_charging_kick() -> bool:
 
 ## How much faster than usual a tackle on this carrier gets ready.
 func tackle_rate() -> float:
-	if _shot != &"":
+	if _shot != &"" and not _is_long_kick():
 		return TackleRules.SHOOTING_RATE
-	return TackleRules.charging_rate(KickForecast.KICK_PASS if _is_charging_pass() else _ai_kick)
+	return TackleRules.charging_rate(KickForecast.KICK_PASS if _is_charging_pass() or _shot != &"" else _ai_kick)
 
 
 ## True while they are charging a shot, person or AI.
 func is_shooting() -> bool:
-	return _shot != &"" or _ai_kick == KickForecast.POINT or _ai_kick == KickForecast.GOAL
+	return (_shot != &"" and not _is_long_kick()) or _ai_kick == KickForecast.POINT or _ai_kick == KickForecast.GOAL
 
 
 ## True while a person holds a shot at goal.
@@ -2666,10 +2688,12 @@ func is_winding_up() -> bool:
 ## curls (see ShotRules); `committed` is
 ## false while no button is down.
 func next_kick() -> Dictionary:
-	if is_taking_kickout() and _shot == &"":
-		return _kick(KickForecast.KICK_PASS, _kickout_power(_held_power(_pass_held_t, 0.0) if _is_charging_pass() else 0.0))
+	if is_taking_kickout():
+		return _kick(KickForecast.KICK_PASS, _kickout_power(maxf(windup_power(), 0.0)))
 	if _is_charging_pass():
 		return _kick(KickForecast.KICK_PASS, _held_power(_pass_held_t, KICK_PASS_MIN_POWER))
+	if _is_long_kick():
+		return _kick(KickForecast.KICK_PASS, _shot_power())
 	if _shot != &"":
 		return _kick(KickForecast.GOAL if _is_going_for_goal() else KickForecast.POINT, _shot_power())
 	if goals_only or aims_at_goal:
@@ -2690,9 +2714,6 @@ func _kick(kind: StringName, power: float) -> Dictionary:
 			bend = 0.0 if _shot == &"" and not goals_only and not aims_at_goal else _bend(aim_dir)
 			spread = _shot_spread(aim_dir, power, bend, kind == KickForecast.GOAL,
 					_held_power(_shoot_held_t, 0.0) if _shot != &"" else 1.0)
-	if is_taking_kickout() and kind != KickForecast.KICK_PASS:
-		spread = 0.0   # not a shot, so it doesn't stray like one
-		bend = 0.0
 	return {
 		"kind":      kind,
 		"dir":       KickoutRules.aim(team, aim_dir) if is_taking_kickout() else aim_dir.normalized(),

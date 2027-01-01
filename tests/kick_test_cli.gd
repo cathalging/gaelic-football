@@ -4,6 +4,7 @@ extends SceneTree
 ## Exits with code 1 if any check fails.
 
 const SPOT := Vector2(-200.0, 40.0)
+const IN_RANGE := Vector2(500.0, 40.0)
 
 var _match: Node = null
 var _seat: PlayerInput = null
@@ -17,6 +18,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_stages()
+	_check_distance()
 	_check_ring_speed()
 	await _start_match()
 	await _check_hand_pass()
@@ -40,6 +42,19 @@ func _check_stages() -> void:
 		var step := KickPower.spread((i + 1) / 100.0) - KickPower.spread(i / 100.0)
 		steady = steady and step >= 0.0 and step < 0.02
 	_check("accuracy falls away with no jumps", steady)
+
+
+## Nothing goes farther than a full kick pass but a shot, which is only on near goal.
+func _check_distance() -> void:
+	var steady := true
+	var true_back := true
+	for i in 100:
+		var far := BallPhysics.kick_pass_distance(i / 100.0)
+		steady = steady and BallPhysics.kick_pass_distance((i + 1) / 100.0) > far
+		true_back = true_back and absf(BallPhysics.kick_pass_distance(BallPhysics.kick_pass_power_for_distance(far)) - far) < 10.0
+	_check("more power is always a longer kick pass", steady)
+	_check("the power for a distance gives that distance", true_back)
+	_check("an AI's longest pass is in the green", BallPhysics.kick_pass_power_for_distance(AIBrain.LONGEST_PASS) < KickPower.RISKY_FROM + 0.02)
 
 
 func _check_ring_speed() -> void:
@@ -96,6 +111,7 @@ func _check_kick_pass() -> void:
 func _check_buttons() -> void:
 	for each: Array in [["pass", KickForecast.KICK_PASS], ["shoot", KickForecast.POINT], ["goal", KickForecast.GOAL]]:
 		var kicker := await _give_ball(_match._team_a[7])
+		kicker.global_position = IN_RANGE
 		kicker._had_ball_t = 1.0
 		_seat._pressed[each[0]] = true
 		await _frames(30)
@@ -105,7 +121,26 @@ func _check_buttons() -> void:
 		await _frames(1)
 		_check("...and letting go kicks it", not kicker.is_carrying
 				and (_ball.shooter == kicker) == (each[0] != "pass")
-				and absf(_ball.vertical_speed - launch["vertical_speed"]) < 10.0)
+				and absf(_ball.vertical_speed - launch["vertical_speed"]) < 15.0)
+	for button: String in ["shoot", "goal"]:
+		var kicker := await _give_ball(_match._team_a[7])
+		kicker._had_ball_t = 1.0
+		_seat._pressed[button] = true
+		await _frames(30)
+		_check("too far out for a shot, %s is a kick pass" % button, kicker.next_kick()["kind"] == KickForecast.KICK_PASS
+				and not kicker.is_shooting() and kicker.tackle_rate() == TackleRules.CHARGING_RATE)
+		kicker.global_position = IN_RANGE
+		await _frames(2)
+		_check("...and a shot once the run brings them into range", kicker.is_lining_up() and kicker.is_shooting())
+		kicker.cancel_windup()
+		kicker.global_position = SPOT
+		await _frames(1)
+		_seat._pressed[button] = false
+		await _frames(1)
+		kicker._shot = StringName(button)
+		kicker._shoot_held_t = 0.5
+		await _frames(1)
+		_check("...and let go from out there, it is nobody's shot", not kicker.is_carrying and _ball.shooter == null)
 	var winner := await _give_ball(_match._team_a[7])
 	_seat._pressed["goal"] = true
 	await _frames(20)

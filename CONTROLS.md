@@ -17,7 +17,7 @@
 | Dash         | Shift             | Right trigger               | Short burst for any player you control; weaker when their stamina bar is low |
 | Aim          | Mouse position    | Player's facing direction   | No named action — read directly              |
 | Pass (hand)  | Left click (tap)  | A (tap)                     | Quick punch pass in aim direction            |
-| Pass (kick)  | Left click (hold) | A (hold)                    | Charged kick pass; longer hold = farther     |
+| Pass (kick)  | Left click (hold) | A (hold)                    | The longest kick; longer hold = farther      |
 | Shoot (point)| Right click (tap or hold) | B (tap or hold)     | Over the bar; longer hold = more power       |
 | Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
 | One-two      | Shift, straight after a hand pass | Right trigger, straight after a hand pass | Keep running, and your teammate gives it back (see below) |
@@ -83,7 +83,8 @@ Going for goal and tackling are the same button on a controller. For the first 0
 the ball it does nothing, so a late tackle press never kicks the ball away.
 
 ### Lining up a shot
-Hold `shoot` or `goal` within 50 m of the end line and:
+Shots are for scoring, so they are only on within 50 m of the end line. Farther out, and at a kickout, `shoot` and
+`goal` do just what a held `pass` does, which turns into a shot if you run into range while you hold it. Within 50 m:
 
 - Your player keeps running the way they were going, at three quarters of their speed.
 - **Stick:** up and down now slide your aim along the goal line. It starts from where you were
@@ -92,7 +93,7 @@ Hold `shoot` or `goal` within 50 m of the end line and:
   it happens too when a computer player lines one up close to you.
 - Defenders get their tackle ready 2.1 times as fast. **Dash** to pull out of the shot (or out of a kick pass).
 
-How far a shot can stray, shown by the dots either side of the ring, depends on:
+How far a shot can stray, shown by the width of the cone on the grass, depends on:
 
 | | |
 |---|---|
@@ -144,8 +145,9 @@ roll.
 - **Charging a kick pass or shot:** the path grows with the power, and the camera moves to
   keep the landing spot in view.
 - **Landing ring:** where the ball comes down. A shot that reaches the end line is ringed
-  at the height it crosses, so you can see it against the posts. Dots either side of
-  the ring show how far off line the kick could go.
+  at the height it crosses, so you can see it against the posts.
+- **Cone on the grass:** everywhere the kick could go. It is a thin line for a kick that will go just where you aim, and
+  widens with the risk. For a shot, the part that would miss the posts is **red**, so the less red, the better your chance.
 - **Ring and arrow on a teammate:** the player likely to reach the pass first.
 - **Red path and cross:** an opponent is likely to get there first, or the ball goes out.
   A red shot is going wide.
@@ -200,7 +202,8 @@ manager's own free runs, from the tactics screen, are used wherever the free is.
 A kickout is taken from the 20 metre line and has to leave the arc before your own team can play it.
 
 - **Pass**, tapped or held, is a kick pass. The shortest one drops just outside the arc whichever way you
-  aim, and holding sends it further. **Shoot** drives it long, to midfield or beyond.
+  aim, and holding sends it further: up to 44 m in the green, 64 m in the amber, and 77 m, high and wild, in the
+  red. **Shoot** does the same.
 - Until it is out, only the other team can play it.
 - A team-mate who gathers it on or past the 45 has a **mark**: a free from there.
 

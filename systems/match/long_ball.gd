@@ -5,7 +5,6 @@ extends RefCounted
 ## geometry, for the played match and MatchRunner alike.
 
 const SHORTEST := AIBrain.LONG_KICK
-const LONGEST_POWER := KickPower.WILD_FROM
 ## px the kicker has to have clear, so that there is time to charge it.
 const ROOM := 70.0
 ## At most this many opponents may be this near the target man. One is a fair fight in the air.
@@ -18,7 +17,7 @@ const LEAD := 18.0
 ## Whether a carrier at `from`, with nobody nearer than `room`, can drop it in on a target man at `spot`.
 static func is_on(from: Vector2, spot: Vector2, attack_dir: Vector2, room: float, enemy_positions: Array) -> bool:
 	var dist := from.distance_to(spot)
-	if room < ROOM or dist <= SHORTEST or dist > BallPhysics.kick_pass_distance(LONGEST_POWER) \
+	if room < ROOM or dist <= SHORTEST or dist > AIBrain.LONGEST_PASS \
 			or (spot - from).dot(attack_dir) < SHORTEST * 0.5 \
 			or AIBrain.pass_lane_blocked(from.lerp(spot, LinkPlay.DROPS_FROM), spot, enemy_positions):
 		return false

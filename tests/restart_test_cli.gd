@@ -173,8 +173,17 @@ func _check_arc() -> void:
 	_match._award_kickout(HUMAN_TEAM)
 	taker = _match._sp_taker
 	taker.aim_dir = Vector2.RIGHT
-	taker._human_shoot(AIPlayer.POINT_MIN_POWER, false, 1.0)
-	_check("the shoot button is a long one, not a shot", ball.shooter == null
+	taker._shot = &"shoot"
+	taker._shoot_held_t = KickPower.FULL_CHARGE_TIME
+	var held := taker.next_kick()
+	taker._shot = &""
+	taker._pass_held = true
+	taker._pass_held_t = KickPower.FULL_CHARGE_TIME
+	_check("either button kicks it the same way, as far as the 45 at the other end", held == taker.next_kick()
+			and held["kind"] == KickForecast.KICK_PASS and BallPhysics.kick_pass_distance(held["power"]) > 950.0)
+	taker._pass_held = false
+	taker._human_kick_pass(0.0)
+	_check("and it is nobody's shot", ball.shooter == null
 			and KickoutRules.is_out(HUMAN_TEAM, ball.predicted_landing_point()))
 	_check("a mark is caught on or past the 45", KickoutRules.is_mark(HUMAN_TEAM, Vector2(-Referee.FORTY_FIVE_X, 100.0))
 			and not KickoutRules.is_mark(HUMAN_TEAM, Vector2(-Referee.FORTY_FIVE_X - 15.0, 100.0))
