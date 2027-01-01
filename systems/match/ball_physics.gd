@@ -39,7 +39,9 @@ const HAND_PASS_SPEED_MAX := 620.0
 const HAND_PASS_V0        := 12.0   # tiny loft so it reads as airborne
 const HAND_PASS_H0        := 6.0
 
-# Kicked pass — flatter than a shot but far more range; a full-power one rakes downfield.
+# Kicked pass — the longest kick there is, so that nobody needs the shoot button for distance. Flat and
+# quick up to KICK_PASS_LOFT_FROM, which is where the amber begins to bite, and from there it is hoisted higher
+# and farther, to hang over midfield from a kickout.
 # Its minimum profile overlaps the end of a hand-pass range, so target-aware AI can
 # choose any ordinary passing distance without a dead zone that always overshoots.
 const KICK_PASS_SPEED_MIN := 240.0
@@ -47,6 +49,9 @@ const KICK_PASS_SPEED_MAX := 675.0
 const KICK_PASS_V0_MIN    := 75.0
 const KICK_PASS_V0_MAX    := 150.0
 const KICK_PASS_H0        := 5.0
+const KICK_PASS_LOFT_FROM := 0.8     # power
+const KICK_PASS_LONG_SPEED := 540.0  # at full power
+const KICK_PASS_LONG_V0    := 290.0
 
 # Point attempt — lofted so it clears the bar and can't be charged down low.
 const POINT_SPEED_MIN := 270.0
@@ -100,9 +105,19 @@ static func hand_pass_power_for_distance(distance: float) -> float:
 ## The horizontal range of a kick pass at `power`.
 static func kick_pass_distance(power: float) -> float:
 	var p := clampf(power, 0.0, 1.0)
-	var speed := lerpf(KICK_PASS_SPEED_MIN, KICK_PASS_SPEED_MAX, p)
-	var v0 := lerpf(KICK_PASS_V0_MIN, KICK_PASS_V0_MAX, p)
-	return speed * time_of_flight(KICK_PASS_H0, v0)
+	return _kick_pass_speed(p) * time_of_flight(KICK_PASS_H0, _kick_pass_v0(p))
+
+
+static func _kick_pass_speed(power: float) -> float:
+	if power <= KICK_PASS_LOFT_FROM:
+		return lerpf(KICK_PASS_SPEED_MIN, KICK_PASS_SPEED_MAX, power / KICK_PASS_LOFT_FROM)
+	return lerpf(KICK_PASS_SPEED_MAX, KICK_PASS_LONG_SPEED, inverse_lerp(KICK_PASS_LOFT_FROM, 1.0, power))
+
+
+static func _kick_pass_v0(power: float) -> float:
+	if power <= KICK_PASS_LOFT_FROM:
+		return lerpf(KICK_PASS_V0_MIN, KICK_PASS_V0_MAX, power / KICK_PASS_LOFT_FROM)
+	return lerpf(KICK_PASS_V0_MAX, KICK_PASS_LONG_V0, inverse_lerp(KICK_PASS_LOFT_FROM, 1.0, power))
 
 
 ## Choose a kick-pass power by solving its range curve. It is monotonic, so a
@@ -123,15 +138,14 @@ static func kick_pass_power_for_distance(distance: float) -> float:
 static func pass_time(distance: float) -> float:
 	if distance <= hand_pass_distance(1.0):
 		return time_of_flight(HAND_PASS_H0, HAND_PASS_V0)
-	return time_of_flight(KICK_PASS_H0,
-			lerpf(KICK_PASS_V0_MIN, KICK_PASS_V0_MAX, kick_pass_power_for_distance(distance)))
+	return time_of_flight(KICK_PASS_H0, _kick_pass_v0(kick_pass_power_for_distance(distance)))
 
 
 ## Launch values for a kicked pass along `direction` (unit) at `power` (0..1).
 static func kick_pass(direction: Vector2, power: float) -> Dictionary:
 	return {
-		"velocity":       direction * lerpf(KICK_PASS_SPEED_MIN, KICK_PASS_SPEED_MAX, power),
-		"vertical_speed": lerpf(KICK_PASS_V0_MIN, KICK_PASS_V0_MAX, power),
+		"velocity":       direction * _kick_pass_speed(power),
+		"vertical_speed": _kick_pass_v0(power),
 		"height":         KICK_PASS_H0,
 	}
 
