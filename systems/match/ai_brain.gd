@@ -70,6 +70,7 @@ const KICK_BIAS         := 320.0   # what TacticsData.kick_bias is worth to a ki
 # A pass is worked short by choice. A kick loses score for every px past a hand pass, and a long one,
 # which goes high enough to be fought for, needs a receiver in plenty of space.
 const KICK_COST_PER_PX  := 1.5
+const LONGEST_PASS      := 575.0   # px, the farthest an AI looks for somebody to kick to
 const LONG_KICK         := 300.0   # px from which a kick goes high (see HighBall.MIN_PEAK)
 const LONG_KICK_COST    := 400.0
 const LONG_KICK_OPEN    := 160.0   # px of space round the receiver; half as much for a team told to kick it long
@@ -337,7 +338,7 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	var kick_cost := 0.0
 	var dist := from.distance_to(candidate)
 	if dist > AIPlayer.HAND_PASS_RANGE:
-		if dist > BallPhysics.kick_pass_distance(KickPower.WILD_FROM):
+		if dist > LONGEST_PASS:
 			return -INF   # needs a charge into the red
 		var pressure := nearest_distance(from, enemy_positions)
 		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - pressure / CROWDED_RANGE) \
@@ -398,7 +399,7 @@ static func can_change_to(from: Vector2, spot: Vector2, planned: Vector2, attack
 ## True if a kickout can go to a team-mate the ball would meet at `candidate`. They must be
 ## clearly free: losing a short kickout gives away a chance at goal.
 static func is_kickout_option(candidate: Vector2, from: Vector2, enemy_positions: Array) -> bool:
-	return from.distance_to(candidate) <= BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
+	return from.distance_to(candidate) <= LONGEST_PASS \
 			and nearest_distance(candidate, enemy_positions) >= KICKOUT_OPEN \
 			and not pass_lane_blocked(from, candidate, enemy_positions)
 

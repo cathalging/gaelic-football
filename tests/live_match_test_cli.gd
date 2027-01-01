@@ -90,6 +90,7 @@ func _be_host() -> void:
 	# He is given the ball, holds a shot and lets it go.
 	var shooter: AIPlayer = ben.controlled
 	_give_ball(scene, shooter)
+	shooter.global_position = Vector2(shooter._goal_centre.x - signf(shooter._goal_centre.x) * 450.0, 300.0)   # in range
 	_leave_note("shoot", "")
 	_check("they can kick", await _until(func() -> bool: return scene._ball.shooter == shooter))
 	_leave_note("shot-power", str(scene._ball.velocity.length()))

@@ -51,10 +51,13 @@ func _run() -> void:
 	var shooter := _known_for(PlayerStyle.Kind.SHARPSHOOTER)
 	var passer := _known_for(PlayerStyle.Kind.PLAYMAKER)
 	shooter._shot = KickForecast.POINT
+	var stood := shooter.global_position
+	shooter.global_position = Vector2(shooter._goal_centre.x * 0.6, 0.0)   # near enough for a shot
 	print("the green ends at %.2f, for a sharpshooter's shot %.2f and a playmaker's pass %.2f"
 			% [plain.green_ends(), shooter.green_ends(), passer.green_ends()])
 	_check("a sharpshooter has more green for a shot", shooter.green_ends() > plain.green_ends() + 0.04)
 	shooter._shot = &""
+	shooter.global_position = stood
 	_check("but not for a pass", shooter.green_ends() < plain.green_ends() + 0.04)
 	_check("a playmaker has more green for a pass", passer.green_ends() > plain.green_ends() + 0.04)
 	_check("the HUD says what your player is known for",

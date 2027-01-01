@@ -862,6 +862,11 @@ tunables, with their home file:
   costs a little in a dash. Passing and shooting move the end of the green (`KickPower.risky_from()`). A difference has to
   be big enough to feel: under about 5% of anybody's speed nobody can tell. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/player_style_test_cli.gd`, which prints how big each one is.
+- **The kick pass is the longest kick.** A person's `shoot` and `goal` buttons are a kick pass wherever no shot is on
+  (`AIPlayer._is_long_kick()`: over `LINE_UP_RANGE` from the end line, or a kickout), so a shot is never the better way to send the
+  ball far. It is decided afresh each step, so running into range turns it into a shot. Green reaches 575 px, which is also
+  `AIBrain.LONGEST_PASS`, and above `BallPhysics.KICK_PASS_LOFT_FROM` it is hoisted, up to 1000 px. Computer teams' long kickouts still have a
+  shot's flight, which is much like that.
 - **Kicks are charged, hand passes are not.** `KickPower` (`systems/match/kick_power.gd`) holds
   the fill time, the stages of the power bar and the aim error past the green, for shots, kick
   passes, the HUD bar and the preview alike. `ShotRules` has a shot's own difficulty. While
@@ -1127,6 +1132,8 @@ tunables, with their home file:
 - **Kick preview.** `KickForecast` (`systems/match/kick_forecast.gd`) steps the ball ahead
   with `BallPhysics`, and `KickPreview` (`scenes/match/kick_preview.gd`) draws it. The kick
   comes from `AIPlayer.next_kick()`, so a new or changed human kick must go through it.
+  Width and distance are a cone on the grass, and height is the dots in the air: across the goal and up are almost the same
+  way on screen, so never mark both in one place. The aim error is even across it, so the share of a shot's cone that isn't red is its chance.
   Neither holds ball numbers, so retuning `BallPhysics` needs no change here. Turn a mouse
   position into a spot on the pitch with `PitchProjection.unproject()`.
 - **Drawing order.** Depth in the broadcast view is the flat `y`, so the players, referee,

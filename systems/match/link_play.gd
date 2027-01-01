@@ -13,6 +13,7 @@ enum Kind { NONE, ONE_TWO, CALLED }
 const RETURN_TIME  := 1.7    # seconds a passer runs on for the return
 const ASKED_TIME   := 2.4    # …and when a person asked for it, before they get the receiver instead
 const RETURN_DELAY := 0.12   # seconds the receiver has it before giving it back
+const RETURN_KICK  := 460.0  # px, the longest kick that gives it back
 const RETURN_GAIN  := 40.0   # px nearer goal than the receiver the passer has to be
 const RETURN_ROOM  := 64.0   # px clear of opponents an AI passer has to be
 const ASKED_ROOM   := 24.0   # …and a person, who asked for it and can look after themselves
@@ -130,7 +131,7 @@ static func is_return_on(from: Vector2, to: Vector2, goal: Vector2, enemy_positi
 	var room := AIBrain.nearest_distance(to, enemy_positions)
 	if not asked and room < AIBrain.nearest_distance(from, enemy_positions):
 		return false   # the receiver is better off keeping it
-	return not (is_kick and not asked) and from.distance_to(to) <= BallPhysics.kick_pass_distance(KickPower.RISKY_FROM) \
+	return not (is_kick and not asked) and from.distance_to(to) <= RETURN_KICK \
 			and from.distance_to(goal) - to.distance_to(goal) >= RETURN_GAIN \
 			and room >= (ASKED_ROOM if asked else RETURN_ROOM) \
 			and not AIBrain.pass_lane_blocked(from.lerp(to, DROPS_FROM) if is_kick else from, to, enemy_positions) \
@@ -163,7 +164,7 @@ static func run_into_space(pos: Vector2, goal: Vector2, attack_dir: Vector2, ene
 ## has the most space.
 static func call_score(from: Vector2, pos: Vector2, to: Vector2, goal: Vector2, enemy_positions: Array,
 		aim: Vector2) -> float:
-	if not to.is_finite() or from.distance_to(to) > BallPhysics.kick_pass_distance(KickPower.WILD_FROM):
+	if not to.is_finite() or from.distance_to(to) > AIBrain.LONGEST_PASS:
 		return -INF
 	if aim != Vector2.ZERO:
 		var along := aim.normalized().dot(from.direction_to(pos))
@@ -188,7 +189,7 @@ static func charge_time(from: Vector2, to: Vector2) -> float:
 ## Whether an AI at `from` kicks to a runner it would come down to at `to`. It goes over heads
 ## until it drops.
 static func is_ball_on(from: Vector2, to: Vector2, enemy_positions: Array) -> bool:
-	return from.distance_to(to) <= BallPhysics.kick_pass_distance(KickPower.WILD_FROM) \
+	return from.distance_to(to) <= AIBrain.LONGEST_PASS \
 			and AIBrain.nearest_distance(to, enemy_positions) >= BALL_ROOM \
 			and not AIBrain.pass_lane_blocked(from.lerp(to, DROPS_FROM), to, enemy_positions)
 

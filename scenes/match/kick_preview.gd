@@ -7,6 +7,10 @@ extends Node2D
 ## where the ball will come down. match_scene hands it a KickForecast, so nothing here
 ## knows how far a kick goes.
 ##
+## Width and distance are on the grass and height is in the air, so that neither hides the other. The cone on
+## the grass covers everywhere the kick can go: as far as it flies, and as wide as its aim error. For a shot, what
+## would miss the posts is red, so how much is not red is the chance of a score. The dots over it are the height.
+##
 ## Marks on the grass are drawn here, under the players. The path through the air is drawn
 ## by a child, over them.
 
@@ -23,6 +27,12 @@ const DOT_SPACING := 26.0   # world px between dots, so more dots means farther
 const DOT_SIZE    := 3      # art px
 const ROLL_DOT    := 2      # art px
 const DROP_SPACING := 9.0   # world px between the dots below a shot's ring
+const CONE_STEPS  := 14     # slices along the cone, as a curler bends it
+const CONE_SLICE  := 0.06   # radians across at most, so that its end is round
+const CONE_LEAST  := 5.0    # px either side at the end: a kick that can't stray still has a line on the grass
+const CONE_NEAR   := 0.10   # alpha at the kicker's feet …
+const CONE_FAR    := 0.42   # … and at the far end
+const CONE_EDGE   := 1.8    # times that along its sides
 const TWO_ABOVE   := 44.0   # screen px the 2 stands above a two-pointer's ring
 const AIR_Z       := 5      # over the players and goals
 
@@ -99,6 +109,7 @@ var _spread := 0.0
 var _lost := false
 var _is_two := false
 var _show_path := false
+var _shows_cone := false
 var _is_high := false
 var _favour := 0
 var _air: Node2D = null
@@ -124,6 +135,7 @@ func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: 
 	_set_marks(forecast, C_LOST if lost else colour, receiver, lost, spread, is_two)
 	position = PitchProjection.ground(kicker.drawn_spot()) - PitchProjection.ground(kicker.global_position)
 	_show_path = true
+	_shows_cone = committed
 	modulate.a = 1.0 if committed else IDLE_ALPHA
 
 
@@ -177,9 +189,9 @@ func _draw() -> void:
 	if _forecast == null:
 		return
 	if _show_path:
+		if _shows_cone:
+			_draw_cone()
 		_draw_roll()
-		if _spread > 0.0:
-			_draw_spread()
 	if _forecast.landing_height <= 0.0 or _lost:
 		var is_drop := _is_high and not _lost
 		_stamp(self, &"cross" if _lost else &"drop" if is_drop else &"landing", _forecast.landing, 0.0,
@@ -197,17 +209,70 @@ func _draw_roll() -> void:
 			_dot(self, PitchProjection.ground(p), PitchProjection.scale_at(p.y), ROLL_DOT)
 
 
-## Dots either side of where a kick ends, covering where its aim error can put it.
-func _draw_spread() -> void:
-	var start := _forecast.flight[0]
-	var from := Vector2(start.x, start.y)
-	var line := _forecast.landing - from
-	var steps := int(line.length() * _spread / DOT_SPACING) + 1
-	for i in range(-steps, steps + 1):
-		if i != 0:
-			var p := from + line.rotated(_spread * i / steps)
-			_dot(self, PitchProjection.at_height(p, _forecast.landing_height),
-					PitchProjection.scale_at(p.y), DOT_SIZE)
+## The ground the kick can go over, from the kicker's feet to where it comes down, or to the end line for a
+## shot that gets there.
+func _draw_cone() -> void:
+	var from := Vector2(_forecast.flight[0].x, _forecast.flight[0].y)
+	var line := _path_on_grass(from)
+	var length := line[-1].length()
+	if length < DOT_SPACING:
+		return
+	var half := maxf(_spread, CONE_LEAST / length)
+	var at_posts := _forecast.goes_out and _forecast.result != &"" and absf(from.x + line[-1].x) >= PitchGeometry.HALF_LENGTH
+	var cuts: Array[float] = [-half, half]
+	if at_posts:
+		for side: float in [-1.0, 1.0]:
+			var post := Vector2(signf(line[-1].x) * PitchGeometry.HALF_LENGTH, side * (PitchGeometry.GOAL_HW + Referee.SCORE_MARGIN))
+			var turn := line[-1].angle_to(post - from)
+			if absf(turn) < half:
+				cuts.append(turn)
+		cuts.sort()
+	for i in cuts.size() - 1:
+		var middle := line[-1].rotated((cuts[i] + cuts[i + 1]) * 0.5)
+		var misses := at_posts and absf(from.y + middle.y * line[-1].x / middle.x) > PitchGeometry.GOAL_HW + Referee.SCORE_MARGIN
+		_draw_sector(from, line, cuts[i], cuts[i + 1], at_posts, C_LOST if misses else _colour)
+
+
+## The way the ball goes over the grass, as steps away from `from`.
+func _path_on_grass(from: Vector2) -> PackedVector2Array:
+	var all := PackedVector2Array()
+	for p in _forecast.flight:
+		all.append(Vector2(p.x, p.y) - from)
+	if _forecast.result != &"":   # a low shot rolls the last of the way
+		for p in _forecast.roll:
+			all.append(p - from)
+		all.append(_forecast.end - from)
+	var out := PackedVector2Array()
+	for i in CONE_STEPS + 1:
+		out.append(all[(all.size() - 1) * i / CONE_STEPS])
+	return out
+
+
+## The part of the cone between two angles off the aim. `to_line` is for one that stops at the end line.
+func _draw_sector(from: Vector2, line: PackedVector2Array, left: float, right: float, to_line: bool, colour: Color) -> void:
+	var across := ceili((right - left) / CONE_SLICE)
+	var points := PackedVector2Array()
+	var colours := PackedColorArray()
+	var corners := PackedInt32Array()
+	for j in across + 1:
+		var turn := lerpf(left, right, float(j) / across)
+		var reach := line[-1].x / line[-1].rotated(turn).x if to_line else 1.0
+		for i in line.size():
+			points.append(PitchProjection.ground(from + line[i].rotated(turn) * reach))
+			colours.append(Color(colour, lerpf(CONE_NEAR, CONE_FAR, float(i) / CONE_STEPS)))
+			if i > 0 and j > 0:
+				var here := j * line.size() + i
+				var beside := here - line.size()
+				corners.append_array([here, here - 1, beside, here - 1, beside - 1, beside])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), corners, points, colours)
+	if (right - left) * line[-1].length() < CONE_LEAST * 3.0:
+		return   # a line already
+	for j: int in [0, across]:
+		var at := j * line.size()
+		var edge := colours.slice(at, at + line.size())
+		for i in edge.size():
+			edge[i].a *= CONE_EDGE
+		draw_polyline_colors(points.slice(at, at + line.size()), edge, PIXEL)
 
 
 func _draw_air() -> void:
