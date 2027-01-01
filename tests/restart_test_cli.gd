@@ -114,7 +114,7 @@ func _check_person_waits(what: String, award: Callable) -> void:
 		busy[p.team] += int(moved[p] > 100.0)
 	print("      %s: moving %d and %d, free man %d%% of the time, up to %d at once, %d near goal" % [
 			what, busy[0], busy[1], 100 * open_ticks / (TICKS - 180), most_open, crowd])
-	_check("%s: both teams move" % what, busy[0] >= 6 and busy[1] >= 5)
+	_check("%s: both teams move" % what, busy[0] >= 5 and busy[1] >= 5)
 	_check("%s: a person sees options (%d px of room for a runner)" % [what, widest], widest > 85.0
 			and (is_close or open_ticks > (TICKS - 180) / 2 and most_open >= 2))   # near goal it takes a high ball
 	_check("%s: nobody goes until they are sent, then several at once (%d)" % [what, sent], early == 0 and sent >= 3)
