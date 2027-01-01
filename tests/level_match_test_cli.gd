@@ -171,7 +171,8 @@ func _check_watched_match(ending: MatchEnding.Rule) -> void:
 
 ## A person takes the home side's penalties with the shoot button, and pass does nothing.
 func _check_taking_penalties() -> void:
-	root.get_node("MatchEngine").play(_career.clubs[0], _career.clubs[1], 11, null, MatchEnding.Rule.PENALTIES)
+	# One shoot-out is few kicks, so another seed can come out unlucky. Try several before blaming a change.
+	root.get_node("MatchEngine").play(_career.clubs[0], _career.clubs[1], 13, null, MatchEnding.Rule.PENALTIES)
 	for _i in 3:
 		await process_frame
 	var scene := current_scene

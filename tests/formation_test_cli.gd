@@ -89,7 +89,7 @@ func _check_plays(what: String, tactics: TacticsData) -> void:
 		passes += s.passes if s.team == 0 else 0
 	var fine := true
 	for p in runner._st.players:
-		fine = fine and p.pos.is_finite() and absf(p.pos.x) < 1000.0 and absf(p.pos.y) < 700.0
+		fine = fine and p.pos.is_finite() and absf(p.pos.x) < PitchGeometry.HALF_LENGTH + 100.0 and absf(p.pos.y) < 700.0
 	_check("%s can be played with (%d passes)" % [what, passes], fine and passes > 5)
 
 
