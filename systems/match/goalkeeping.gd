@@ -17,7 +17,8 @@ const GUARD_FAR    := 400.0   # … and from which they stay back
 const GUARD_MIN_X  := 14.0    # … but never nearer their own line than this
 const GUARD_MAX_Y  := 46.0    # … nor further across than this, just inside the post
 const SPEED        := 171.0   # running for a shot
-const GUARD_SPEED  := 105.0   # keeping between the ball and the goal: a ball moved across quickly beats it
+const GUARD_SPEED  := 105.0   # keeping between the ball and the goal: a ball moved across quickly beats it …
+const GUARD_LOST   := 60.0    # … unless they are farther than this from where they should be, when they run
 const LINE_SPEED   := 60.0    # a person edging along their line before a penalty
 const REACTION     := 0.15    # seconds after the kick before they move for it
 const DIVE_LEAD    := 0.32    # they leave their feet this long before the ball arrives
@@ -77,6 +78,11 @@ static func guard_spot(ball_pos: Vector2, goal_x: float) -> Vector2:
 	var infield := -signf(goal_x)
 	return Vector2(goal_x + infield * maxf(spot.x * infield, GUARD_MIN_X),
 			clampf(centre.y + spot.y, -GUARD_MAX_Y, GUARD_MAX_Y))
+
+
+## How fast they go to where they should stand, `gap` px away.
+static func guard_speed(gap: float) -> float:
+	return GUARD_SPEED if gap <= GUARD_LOST else SPEED
 
 
 ## True if a ball in the air will cross the goal line at `goal_x` between the posts,

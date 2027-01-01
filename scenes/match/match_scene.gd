@@ -3696,6 +3696,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 ## Set up a penalty during the match, once everybody is where they should be. It is seen from behind the taker, and
 ## somebody on the other team goes in goal.
 func _start_penalty(taker: AIPlayer) -> void:
+	_save_rolled = false   # a shot just before it had its own chance
 	var keeper := (_team_b if taker.team == 0 else _team_a)[0] as AIPlayer
 	keeper.get_up()   # they may have dived just before it was given
 	keeper.velocity = Vector2.ZERO

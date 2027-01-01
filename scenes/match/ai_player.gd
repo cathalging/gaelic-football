@@ -1123,7 +1123,8 @@ func _run_keeper(delta: float) -> void:
 			and global_position.distance_to(ball.global_position) < KEEPER_CLAIM_DIST:
 		_move_toward(ball.global_position, CHASE_SPEED, delta)
 		return
-	_move_toward(_guard_spot(), Goalkeeping.GUARD_SPEED, delta)
+	var spot := _guard_spot()
+	_move_toward(spot, Goalkeeping.guard_speed(global_position.distance_to(spot)), delta)
 
 
 ## Where a keeper stands for the ball as it is now.

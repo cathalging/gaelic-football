@@ -542,7 +542,8 @@ func _run_keeper(p: SimPlayer, dt: float) -> void:
 		_move_toward(p, Vector2(-p.goal_centre.x + signf(p.goal_centre.x) * Goalkeeping.GUARD_MIN_X, 0.0),
 				Goalkeeping.GUARD_SPEED, dt)
 		return
-	_move_toward(p, Goalkeeping.guard_spot(_st.ball.pos, -p.goal_centre.x), Goalkeeping.GUARD_SPEED, dt)
+	var spot := Goalkeeping.guard_spot(_st.ball.pos, -p.goal_centre.x)
+	_move_toward(p, spot, Goalkeeping.guard_speed(p.pos.distance_to(spot)), dt)
 
 
 ## React to a shot, run for its line, then dive (mirrors AIPlayer._go_for_shot).

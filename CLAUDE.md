@@ -831,7 +831,7 @@ tunables, with their home file:
   in place is never lobbed, and one off their line can be. `GUARD_SPEED` is slow on purpose: a ball moved across the goal beats them.
   At a penalty an AI guesses a side as it is kicked (`guards_penalty`). A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`,
   `DIVE_SPEED` and `ARMS` are the difficulty settings for goals, `ShotRules.LOW_SHOT` how little a low shot strays, and `AIBrain.PLACING` how
-  badly an AI places one: between AI teams it alone sets the goals, at 4.3 a match, and doesn't touch a person's. A square ball is only
+  badly an AI places one: between AI teams it alone sets the goals, at about 4.5 a match, and doesn't touch a person's. A square ball is only
   given from a set piece. A save is held (`smother()`), turned round the post for a 45, or spilled in front of goal, and the shooter is
   told why (`why_saved()`). Check with `godot --headless --fixed-fps 60 --path . -s tests/keeper_test_cli.gd`; add `-- map` to print what
   happens to shots from all over.

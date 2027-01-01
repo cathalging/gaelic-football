@@ -50,7 +50,7 @@ const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close ru
 const SHOT_COMPOSURE      := 0.5   # … but stand up to it for at least this many seconds before taking a point
 const SHOT_SETTLE         := 3.2   # … and take this many times longer to settle on the ball
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
-const PLACING             := 42.0  # px up to which an AI on the run puts it nearer the keeper than that. Fewer makes more goals
+const PLACING             := 35.0  # px up to which an AI on the run puts it nearer the keeper than that. Fewer makes more goals
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 const BRAVE_SHOT_CHANCE := 0.5     # how often a shooter goes low at goal with somebody in the way
 

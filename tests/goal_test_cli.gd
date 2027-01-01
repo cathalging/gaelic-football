@@ -199,11 +199,11 @@ func _check_keeper() -> void:
 		from_behind += int(await _keeper_stops(Vector2(line - 12.0, 0.0), Vector2(line - 40.0, 0.0), 0.0))
 		corners += int(await _keeper_stops(Vector2(line - 160.0, 0.0), Vector2(line - 44.0, 0.0), 44.0 if i % 2 == 0 else -44.0))
 		middles += int(await _keeper_stops(Vector2(line - 250.0, 0.0), Vector2(line - 44.0, 0.0), 0.0))
-	_check("shots straight at the keeper are nearly all saved (%d of 40)" % at_them, at_them >= 32)
-	_check("shots from distance too (%d of 40)" % middles, middles >= 28)
+	_check("shots straight at the keeper are all saved (%d of 40)" % at_them, at_them == 40)
+	_check("shots from distance too (%d of 40)" % middles, middles == 40)
 	_check("a keeper at the other side saves none (%d of 40)" % out_of_reach, out_of_reach == 0)
 	_check("nor one who has been rounded (%d of 40)" % from_behind, from_behind == 0)
-	_check("a corner from 12 m beats them sometimes (%d of 40 saved)" % corners, corners >= 5 and corners <= 30)
+	_check("a low one just inside the post from 12 m beats them (%d of 40 saved)" % corners, corners == 0)
 	_check("the keeper is back on their feet", not keeper.is_down() or keeper.is_diving())
 
 
