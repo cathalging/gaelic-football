@@ -389,9 +389,8 @@ func _test_delegation() -> void:
 		_check(not _decide(career, DecisionRules.LEAVE_TO_ASSISTANT, [9, 1]), "only what there is")
 		for i in 12:
 			var plays := ManManagement.rival_of(career) != null
-			var team := career.managed_club.squad.slice(0, SquadRules.STARTERS)
-			SquadRules.pick_best(career.managed_club)
-			_check(team == career.managed_club.squad.slice(0, SquadRules.STARTERS), "%s, the best team is picked" % world)
+			# The talk comes after the team is picked, and can put two who are as good as level the other way round.
+			_check(SquadRules.best_change(career.managed_club) == 0, "%s, the best team is picked" % world)
 			_check(manager.interview == null and manager.press >= 50, "%s, no interviews, and no harm" % world)
 			_check(manager.team_talk_did == int(plays) and not ManManagement.can_talk_to_team(career), "%s, the talk is given" % world)
 			_check(not career.inbox.any(func(m: InboxMessage) -> bool:
@@ -418,11 +417,13 @@ func _test_derbies() -> void:
 		_check(without <= 1, "nearly everybody has one (%d)" % without)
 		while not LeagueRules.is_season_over(career):
 			WeekRules.finish_week(career)
-		var derbies := career.fixtures.filter(func(f: FixtureData) -> bool:
-			return f.played and career.managed_club in [f.home, f.away] and Derbies.are_rivals(f.home, f.away)).size()
+		var played := career.fixtures.filter(func(f: FixtureData) -> bool:
+			return f.played and career.managed_club in [f.home, f.away] and Derbies.are_rivals(f.home, f.away))
+		var derbies := played.size()
 		var record := career.managers[0].derbies
 		_check((record.is_empty() and derbies == 0) or record[0] + record[1] + record[2] == derbies, "%s, %d derbies" % [world, derbies])
-		_check(world == Career.COUNTY or derbies == 2, "two a season")
+		_check(world == Career.COUNTY or played.filter(func(f: FixtureData) -> bool:
+			return f.division > 0).size() == 2, "two a season in the league, and any more are in the cup")
 
 
 ## The paper names every team once, tells the manager, and is remembered with the season.
