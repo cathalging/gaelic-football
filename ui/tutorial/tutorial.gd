@@ -68,7 +68,7 @@ const MECHANICS := [
 	],
 	[
 		"Beating the keeper",
-		"The keeper shades across to where you aim a shot for goal, a moment behind you. So aim at one corner, then switch to the other just before you let go. Keepers dive at full stretch and can turn a shot round the post for a 45, or spill it in front of goal, so follow it in.",
+		"The keeper stands between you and the goal and covers the middle, so a good shot goes low, just inside a post. What they can reach they stop, and there is no luck in it. From close in there is plenty to aim at, and from 16 metres only the very corner. [b]Run across the goal, or pass across it,[/b] and they are still on their way over when you shoot. A ball dropping under the bar only beats a keeper who is off their line. They can turn a shot round the post for a 45, or spill it in front of goal, so follow it in.",
 	],
 	[
 		"Sprint & switching on defence",

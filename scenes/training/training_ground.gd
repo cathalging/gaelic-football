@@ -367,6 +367,7 @@ func _leave_penalty() -> void:
 		ai.goals_only = false
 		ai.aims_at_goal = false
 		ai.keeps_line = false
+		ai.guards_penalty = false
 		ai.cancel_windup()
 		ai.attack_end(1.0 if ai.team == 0 else -1.0)
 

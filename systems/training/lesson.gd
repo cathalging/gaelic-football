@@ -45,7 +45,7 @@ static func all() -> Array[Lesson]:
 				"Your team-mates have taken up places to suit this kick, and wait for you. {switch_player} sends them all running at once, with blue arrows over them. Then kick it to whoever gets free.",
 				"Press {switch_player} to send them", "Press {switch_player} to send your team-mates running, then kick it to one", [M.FREE, M.SOLO_FREE, M.KICKOUT], true),
 		_of(&"goal", "Go for a goal", "goal",
-				"You are close enough. {goal} keeps the ball low, at the net, and a goal is worth three points. Hold it and aim for a corner. The keeper leans that way a moment behind you, so a late switch can beat them.",
+				"You are close enough. {goal} keeps the ball low, at the net, and a goal is worth three points. Hold it and aim just inside a post. The keeper covers the middle, and the closer you are, the less they can reach.",
 				"Hold {goal} to shoot", "Close to goal, hold {goal} and aim for a corner", [M.ON_BALL, M.SHOOTING]),
 		_of(&"point", "Kick a point", "shoot",
 				"You are in range. Run at the posts and hold {shoot}. {line_up}. Let go in the green, when the ring between the posts is white. Defenders tackle quicker while you hold it.",

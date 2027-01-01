@@ -334,9 +334,16 @@ back and you are in front of them, a ring closes on **your player**. Press **Tac
 - AI players try to block your kicks. If one goes too early, hold on and then shoot past them.
 
 ### Beating the keeper
-Keepers shade across to where you are aiming a shot at goal, about a third of a second behind you. Aim
-at one corner and switch late to the other. They dive at full stretch, hold what is near them, turn
-shots near the post round it for a 45, and spill the rest in front of goal, so follow your shot in.
+Keepers stand between the ball and the goal, covering as much on one side as the other. They don't go by where
+you aim. What they can reach they stop, and there is no luck in it, so the same shot always ends the same way.
+
+- Go low, just inside a post. Down the middle is always saved.
+- Get close. From 7 m the outer half of each side is open, from 16 m only the very corner, and past 20 m nothing.
+- Move the ball across the goal, on the run or with a pass, and they are still on their way over when you shoot.
+- A ball dropping in under the bar only beats a keeper who is off their line.
+- At a penalty they guess a side as you kick, or stay. Close to the post beats even the right guess.
+- They hold what is near them, turn shots near the post round it for a 45, and spill the rest in front of goal,
+  so follow your shot in.
 
 ### Cutting out passes
 Get in the way of a hand pass or a low kick (up to about 25 m) and you cut it out. There is no

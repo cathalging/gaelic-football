@@ -54,7 +54,7 @@ const ALL: Array[Array] = [
 		["Hand pass", "pass", "tap", "Short and quick, and always goes where you aim"],
 		["Kick pass", "pass", "hold", "The longest kick. Let go in the green to keep it straight"],
 		["Shoot for a point", "shoot", "hold", "Over the bar, within 50 m. Steer to move your aim"],
-		["Shoot for a goal", "goal", "hold", "Low, at the net. Switch corners late to fool the keeper"],
+		["Shoot for a goal", "goal", "hold", "Low, at the net. Get close and go just inside a post"],
 		["Hop / solo", "solo", "", "Do it by the time the four dots over you are red"],
 		["Dash", "sprint", "", "Breaks a tackle, when a defender glows red with a !"],
 		["One-two", "sprint", "", "After a hand pass. Run on, and they give it back"],

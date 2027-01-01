@@ -2389,26 +2389,25 @@ func _check_keeper_save() -> void:
 	if _ball.ball_state != Ball.State.FLYING or _ball.shooter == null:
 		_save_rolled = false
 		return
-	if _save_rolled or _ball.height > Ball.CROSSBAR_HEIGHT:
+	if _save_rolled:
 		return
 	var goal_x := signf(_ball.velocity.x) * HALF_LENGTH
 	var keeper := (_team_a if goal_x < 0.0 else _team_b)[0] as AIPlayer
 	if _play_state == Play.SHOOTOUT:   # both teams kick at the same goal
 		keeper = _penalty_keeper()
-	if keeper.team == (_ball.shooter as AIPlayer).team \
-			or not Goalkeeping.is_on_target(_prev_ball_pos, _ball.velocity, _ball.height,
-					_ball.vertical_speed, _ball.drift(), goal_x, false):
+	if keeper.team == (_ball.shooter as AIPlayer).team or not _is_ball_going_in(goal_x, false) \
+			or not Goalkeeping.is_in_reach_up(_ball.height, _is_ball_going_in(goal_x, true)):
 		return
 	var gap := Goalkeeping.passing_gap(keeper.global_position, _prev_ball_pos, _ball.global_position)
 	if gap == INF:
 		return
 	_save_rolled = true
 	var skill := keeper.data.tackling * keeper.ability if keeper.data != null else 50.0
-	var is_saved := gap <= Goalkeeping.hand_reach(skill, keeper.down_time_spent()) + _late_dive(keeper) \
-			+ Trademarks.reach(keeper.data) \
+	var spent := keeper.down_time_spent() if keeper.is_diving() else -1.0
+	var reach := Goalkeeping.hand_reach(skill, spent) + _late_dive(keeper) + Trademarks.reach(keeper.data) \
 			if keeper.saves_by_hand() and keeper.is_diving() \
-			else _rng.randf() < Goalkeeping.save_chance(gap, skill, keeper.is_diving())
-	if not is_saved:
+			else Goalkeeping.reach(skill, spent, Goalkeeping.is_behind(keeper.global_position, _prev_ball_pos, keeper.velocity))
+	if gap > reach:
 		return   # beaten — the ball runs on to _check_scoring for the goal
 	if _play_state != Play.SHOOTOUT:
 		keeper.stats.saves += 1
@@ -2421,21 +2420,29 @@ func _check_keeper_save() -> void:
 		_crowd.stir(keeper.team, 0.5 if keeper.is_diving() else 0.3)
 	_camera.add_shake(FOUL_SHAKE)
 	_ball.is_goal_attempt = false
+	var why := Goalkeeping.why_saved(_ball.struck_from.distance_to(Vector2(goal_x, 0.0)), keeper.is_diving(), _ball.height)
 	if Goalkeeping.is_held(gap, keeper.is_diving()):
-		_hud.show_event("Great save!" if keeper.is_diving() else "Save!", 1.0)
+		_hud.show_event_to(1 - keeper.team, why, "Great save!" if keeper.is_diving() else "Save!", 1.2)
 		if keeper.is_diving():
 			keeper.smother()
 		else:
 			keeper.pick_up_ball()
 		return
-	_hud.show_event("Tipped round the post!" if Goalkeeping.is_round_post(spot, keeper.is_diving())
-			else "Saved! Loose ball!", 1.0)
+	_hud.show_event_to(1 - keeper.team, why, "Tipped round the post!" if Goalkeeping.is_round_post(spot, keeper.is_diving())
+			else "Saved! Loose ball!", 1.2)
 	_ball.global_position = spot
 	_ball.velocity        = Goalkeeping.parry(keeper.global_position, spot, goal_x, keeper.is_diving())
 	_ball.shooter         = null
 	_ball.last_touch_team = keeper.team
 	_ball.height          = 0.0
 	_ball.vertical_speed  = 0.0
+
+
+## True if the shot in the air will cross the goal line at `goal_x` between the posts, and under the bar if
+## `under_bar`.
+func _is_ball_going_in(goal_x: float, under_bar: bool) -> bool:
+	return Goalkeeping.is_on_target(_prev_ball_pos, _ball.velocity, _ball.height, _ball.vertical_speed,
+			_ball.drift(), goal_x, under_bar)
 
 
 ## How much farther a keeper at another computer had got on their own screen. Only against a person's shot:
@@ -2976,6 +2983,7 @@ func _place_penalty() -> void:
 		ai.is_set_piece_taker = false
 		ai.goals_only         = false
 		ai.keeps_line         = false
+		ai.guards_penalty     = false
 		ai.frozen             = ai != keeper
 		ai.velocity           = Vector2.ZERO
 		ai.global_position    = Vector2(SHOOTOUT_END * 230.0, side * (24.0 + 24.0 * ai.jersey))
@@ -2983,7 +2991,6 @@ func _place_penalty() -> void:
 	_camera.move_in(PENALTY_ZOOM, SHOOTOUT_END * HALF_LENGTH, PENALTY_VIEW)
 	_look_from_behind(taker, keeper)
 	var spot := Vector2(SHOOTOUT_END * (HALF_LENGTH - Referee.PENALTY_DIST), 0.0)
-	keeper.global_position = Goalkeeping.guard_spot(spot, SHOOTOUT_END * HALF_LENGTH)
 	(_team_a if keeper.team == 1 else _team_b)[0].global_position = Vector2(
 			SHOOTOUT_END * (HALF_LENGTH - 30.0), 330.0)   # the other keeper waits by the end line
 	taker.global_position    = spot
@@ -2996,8 +3003,7 @@ func _place_penalty() -> void:
 	taker.facing = Vector2(SHOOTOUT_END, 0.0)
 	_set_set_piece_controller(taker)
 	_man_the_goal(taker, keeper)
-	if keeper.keeps_line:   # on the line, where there is time to see it
-		keeper.global_position = Vector2(SHOOTOUT_END * (HALF_LENGTH - Goalkeeping.GUARD_MIN_X), 0.0)
+	keeper.global_position = Vector2(SHOOTOUT_END * (HALF_LENGTH - Goalkeeping.GUARD_MIN_X), 0.0)
 	_save_rolled    = false
 	_penalty_time   = 0.0
 	_penalty_struck = false
@@ -3018,6 +3024,7 @@ func _place_penalty() -> void:
 func _man_the_goal(taker: AIPlayer, keeper: AIPlayer) -> void:
 	_set_set_piece_controller(keeper)
 	keeper.keeps_line = keeper.is_human_controlled
+	keeper.guards_penalty = not keeper.keeps_line
 	_penalty_duel = PenaltyDuel.new(_rng, taker.difficulty, keeper.input.lag) \
 			if keeper.keeps_line and not taker.is_human_controlled else null
 
@@ -3689,6 +3696,7 @@ func _award_set_piece(label: String, spot: Vector2, taker: AIPlayer, reset_home:
 ## Set up a penalty during the match, once everybody is where they should be. It is seen from behind the taker, and
 ## somebody on the other team goes in goal.
 func _start_penalty(taker: AIPlayer) -> void:
+	_save_rolled = false   # a shot just before it had its own chance
 	var keeper := (_team_b if taker.team == 0 else _team_a)[0] as AIPlayer
 	keeper.get_up()   # they may have dived just before it was given
 	keeper.velocity = Vector2.ZERO
@@ -3727,6 +3735,7 @@ func _end_penalty() -> void:
 	var keeper := _penalty_view.keeper
 	_penalty_view.taker.aims_at_goal = false
 	keeper.keeps_line = false
+	keeper.guards_penalty = false
 	var slot := _slot_controlling(keeper)
 	if slot != null and slot.player_id == 0 and not keeper.is_carrying and _play_state == Play.LIVE:
 		slot.switch_timer = 0.0

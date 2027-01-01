@@ -13,7 +13,7 @@ static func taking() -> PenaltyDrill:
 	d.hint = "Aim for a corner, hold {shoot} and let go before the red"
 	d.how = [
 		"{aim}, inside one of the posts. Hold {shoot} and let go.",
-		"The keeper leans towards where you are aiming, a moment behind you, so switch corners late.",
+		"The keeper guesses a side as you kick, or stays. Close to the post you can beat them even when they guess right.",
 		"More power gives the keeper less time, but past the green the kick can stray wide.",
 	]
 	return d

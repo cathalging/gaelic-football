@@ -5,7 +5,8 @@ extends SceneTree
 ## Exits with code 1 if any check fails.
 
 const TRIES := 12
-const REACTS := 0.22   # seconds after the taker turns that the person dives
+const REACTS := 0.30   # seconds after the taker turns that a quick person dives
+const SLOW   := 0.50   # … and one who is too late
 
 var _match: Node = null
 var _view: PenaltyView = null
@@ -22,7 +23,8 @@ func _run() -> void:
 	await _open()
 	await _check_taking()
 	await _check_mouse()
-	await _check_saving()
+	await _check_saving(REACTS)
+	await _check_saving(SLOW)
 	await _check_shootout()
 	print("Penalty checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
@@ -92,7 +94,7 @@ func _check_mouse() -> void:
 
 
 ## Penalties for the other side: the person is in goal, and gets there by watching the taker.
-func _check_saving() -> void:
+func _check_saving(reacts: float) -> void:
 	var saved := 0
 	var got_back := true
 	var in_goal := true
@@ -106,7 +108,7 @@ func _check_saving() -> void:
 		var went := false
 		var steps := 0
 		while _view.is_open and steps < 600:
-			var reads: bool = duel.has_turned and _match._penalty_time > duel.turns_at + REACTS
+			var reads: bool = duel.has_turned and _match._penalty_time > duel.turns_at + reacts
 			_steer(duel.side * _view._view.end if reads else 0.0)
 			_seat._pressed["tackle"] = reads and duel.side != 0.0
 			await physics_frame
@@ -122,8 +124,10 @@ func _check_saving() -> void:
 		await _steps(5)
 	_check("the person is in goal for one against them", in_goal)
 	_check("…and dives the way they steer", right_way)
-	# A dive that gets there still has a roll to stop it: about half at this reaction. Standing still stops only the middle.
-	_check("…and saves some by watching (%d of %d)" % [saved, TRIES], saved * 4 >= TRIES)
+	if reacts == REACTS:
+		_check("…and saves them by watching (%d of %d)" % [saved, TRIES], saved * 4 >= TRIES * 3)
+	else:   # the ones down the middle
+		_check("…but not too late (%d of %d)" % [saved, TRIES], saved * 2 <= TRIES)
 	_check("…and is an outfield player again afterwards", got_back)
 
 
