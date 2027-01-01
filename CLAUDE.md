@@ -824,12 +824,17 @@ tunables, with their home file:
   Guide for 2026.
 - **Goals are solid to players.** `PitchGeometry.outside_goals()` keeps everyone out of the
   goal and net. In the match, move a player with `AIPlayer._slide()`, never `move_and_slide()`.
-- **The keeper has to get there.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their
-  position, reaction, dive, reach and save odds, for the played match and `MatchRunner`. No
-  ball out of reach is ever saved. A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`, `DIVE_SPEED`, `STRETCH` and `SAVE_STRETCH` are the
-  difficulty settings for goals. A square ball is only given from a set piece. A save is held (`smother()`), turned round the
-  post for a 45, or spilled in front of goal. While a person holds a shot at goal the keeper shades to where they aim, `READ_TIME`
-  behind (`read_aim()`), so switching corners late should score about twice as often as a steady aim: `tests/block_test_cli.gd` checks.
+- **The keeper has to get there, and there is no luck in it.** `Goalkeeping` (`systems/match/goalkeeping.gd`) holds their
+  position, reaction, dive and reach, for the played match and `MatchRunner`. What `reach()` gets to is always stopped and nothing
+  else ever is, so the same shot always ends the same way. Never add a roll to a save, and never let a keeper go by where
+  somebody is aiming: they halve the angle from the ball (`guard_spot()`). `meeting_point()` reads how a shot curls and drops, so a keeper
+  in place is never lobbed, and one off their line can be. `GUARD_SPEED` is slow on purpose: a ball moved across the goal beats them.
+  At a penalty an AI guesses a side as it is kicked (`guards_penalty`). A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`,
+  `DIVE_SPEED` and `ARMS` are the difficulty settings for goals, `ShotRules.LOW_SHOT` how little a low shot strays, and `AIBrain.PLACING` how
+  badly an AI places one: between AI teams it alone sets the goals, at 4.3 a match, and doesn't touch a person's. A square ball is only
+  given from a set piece. A save is held (`smother()`), turned round the post for a 45, or spilled in front of goal, and the shooter is
+  told why (`why_saved()`). Check with `godot --headless --fixed-fps 60 --path . -s tests/keeper_test_cli.gd`; add `-- map` to print what
+  happens to shots from all over.
 - **Dives are drawn slantwise.** Straight across the goal is straight away from the camera, where a dive hardly shows, so
   `AIPlayer.dive()` turns the figure to go out towards the play. The four `dive_*` animations are `Pose.roll` in `player_poses.py`.
 - **Blocking a kick** is `BlockRules` (`systems/match/block_rules.gd`), for the played match and `MatchRunner`. Standing in the way

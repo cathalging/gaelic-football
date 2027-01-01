@@ -64,7 +64,7 @@ static func of(wanted: Level) -> Difficulty:
 	match wanted:
 		Level.EASY:        d._set_all(1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 1.45, 1.6, 4.0, 8.0, 1.6, 1.7, 0.5)
 		Level.HARD:        d._set_all(0.6, 0.9, 0.8, 1.1, 0.8, 0.75, 0.87, 0.85, 0.9, 1.0, 0.8, 0.8, 1.3)
-		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.5, 1.3, 0.4, 0.4, 0.65, 0.5, 0.7, 1.0, 0.4, 0.45, 1.7)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.5, 1.3, 0.4, 0.4, 0.65, 0.5, 0.7, 1.0, 0.6, 0.45, 1.7)
 	return d
 
 

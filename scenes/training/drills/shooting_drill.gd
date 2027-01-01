@@ -63,7 +63,8 @@ static func goals() -> ShootingDrill:
 	d.aim = "Beat the keeper"
 	d.how = [
 		"Hold {goal} to go for a goal. It keeps the ball low, where {shoot} lifts it over the bar.",
-		"The keeper leans towards where you are aiming, a moment behind you. Aim at one corner, then switch to the other just before you let go.",
+		"The keeper covers the middle and stops whatever they can reach. Aim just inside a post. The closer you are, the more of the goal is open.",
+		"Run across the goal before you shoot, and they are still on their way over: go for the side they are leaving open.",
 		"More power gives them less time, but stay out of the red.",
 	]
 	return d

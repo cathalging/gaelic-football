@@ -52,6 +52,8 @@ var _sp_is_mark := false        # mirrors match_scene._sp_is_mark
 var _sp_goes := false           # a free that will be taken as a solo and go
 var _sp_is_45 := false          # mirrors Ball.is_45
 var _sp_is_penalty := false
+var _is_penalty_shot := false  # the last shot was a penalty …
+var _penalty_guess := 0.0      # … and the way the keeper went for it
 var _sp_time := 0.0            # seconds since the set piece was given
 var _sp_taker: SimPlayer = null
 
@@ -536,7 +538,11 @@ func _run_keeper(p: SimPlayer, dt: float) -> void:
 			and p.pos.distance_to(_st.ball.pos) < AIPlayer.KEEPER_CLAIM_DIST:
 		_move_toward(p, _st.ball.pos, AIPlayer.CHASE_SPEED, dt)
 		return
-	_move_toward(p, Goalkeeping.guard_spot(_st.ball.pos, -p.goal_centre.x), Goalkeeping.SPEED, dt)
+	if _play == Play.SET_PIECE and _sp_is_penalty and p.team != _sp_taker.team:   # on the line
+		_move_toward(p, Vector2(-p.goal_centre.x + signf(p.goal_centre.x) * Goalkeeping.GUARD_MIN_X, 0.0),
+				Goalkeeping.GUARD_SPEED, dt)
+		return
+	_move_toward(p, Goalkeeping.guard_spot(_st.ball.pos, -p.goal_centre.x), Goalkeeping.GUARD_SPEED, dt)
 
 
 ## React to a shot, run for its line, then dive (mirrors AIPlayer._go_for_shot).
@@ -547,19 +553,30 @@ func _go_for_shot(p: SimPlayer, dt: float) -> bool:
 					-p.goal_centre.x, true, Goalkeeping.DIVE_WIDE):
 		p.shot_seen = 0.0
 		return false
+	if p.shot_seen == 0.0:
+		_penalty_guess = Goalkeeping.guess(_st.rng) if _is_penalty_shot else 0.0
 	p.shot_seen += dt
+	if _penalty_guess != 0.0:
+		if p.shot_seen >= Goalkeeping.GUESS_TIME:
+			_dive(p, Vector2(0.0, _penalty_guess * Goalkeeping.DIVE_SPEED))
+		return true
 	if p.shot_seen < Goalkeeping.REACTION:
 		_move_dir(p, Vector2.ZERO, 0.0, dt)
 		return true
-	var meeting := Goalkeeping.meeting_point(p.pos, b.pos, b.vel)
+	var meeting := Goalkeeping.meeting_point(p.pos, b.pos, b.vel, b.height, b.vertical_speed, b.drift(),
+			-p.goal_centre.x)
 	var dive_velocity := Goalkeeping.dive(p.pos, meeting)
 	if dive_velocity != Vector2.ZERO:
-		p.vel = dive_velocity
-		p.facing = dive_velocity.normalized()
-		p.down_time = Goalkeeping.DIVE_DOWN
+		_dive(p, dive_velocity)
 	elif meeting.z > 0.0:
 		_move_toward(p, Vector2(meeting.x, meeting.y), Goalkeeping.SPEED, dt)
 	return true
+
+
+func _dive(p: SimPlayer, dive_velocity: Vector2) -> void:
+	p.vel = dive_velocity
+	p.facing = dive_velocity.normalized()
+	p.down_time = Goalkeeping.DIVE_DOWN
 
 
 # ── Carrier decision-making (mirrors AIPlayer._run_with_ball) ─────────────────────--
@@ -735,6 +752,8 @@ func _carry_is_stuck(p: SimPlayer, dt: float) -> bool:
 
 func _ai_shoot(p: SimPlayer, go_for_goal: bool) -> void:
 	var aim := _goal_aim_point(p) if go_for_goal else p.goal_centre
+	if go_for_goal and _play != Play.SET_PIECE:
+		aim = AIBrain.placed(aim, _st.rng)
 	var dir := (aim - p.pos).normalized()
 	p.is_carrying = false
 	p.carry_timer = 0.0
@@ -753,16 +772,18 @@ func _shoot_ball(p: SimPlayer, dir: Vector2, power: float, is_goal: bool) -> voi
 	_st.ball.is_two = Referee.is_outside_arc(p.pos, p.goal_centre) \
 			and not (_play == Play.SET_PIECE and _sp_is_45)
 	_st.ball.last_touch_team = p.team
+	_is_penalty_shot = _play == Play.SET_PIECE and _sp_is_penalty
 	var bend := ShotRules.curl(p.vel, dir)
-	var spread := _shot_spread(p, dir, power, bend)
+	var spread := _shot_spread(p, dir, power, bend, is_goal)
 	var aimed := dir.rotated(_st.rng.randf_range(-spread, spread))
 	_launch_shot(aimed.normalized(), power, is_goal, bend)
 
 
-func _shot_spread(p: SimPlayer, dir: Vector2, power: float, bend: float) -> float:
+func _shot_spread(p: SimPlayer, dir: Vector2, power: float, bend: float, is_goal: bool) -> float:
 	var error := ShotRules.error(p.goal_centre - p.pos, dir, _nearest_enemy_distance(p), bend,
 			Trademarks.foot(p.data), power, _play == Play.SET_PIECE, Trademarks.far(p.data))
-	return (error + KickPower.spread(power, Trademarks.kicking(p.data, true) * p.ability if p.data != null else 50.0)) * _shot_accuracy(p)
+	return (error + KickPower.spread(power, Trademarks.kicking(p.data, true) * p.ability if p.data != null else 50.0)) * _shot_accuracy(p) \
+			* (ShotRules.LOW_SHOT if is_goal else 1.0)
 
 
 func _shot_accuracy(p: SimPlayer) -> float:
@@ -1713,20 +1734,23 @@ func _check_keeper_save(prev: Vector2) -> void:
 	if b.state != SimBall.State.FLYING or b.shooter == null:
 		_save_rolled = false
 		return
-	if _save_rolled or b.height > PitchGeometry.CROSSBAR_HEIGHT:
+	if _save_rolled:
 		return
 	var goal_x := signf(b.vel.x) * PitchGeometry.HALF_LENGTH
 	var keeper := _st.roster(0 if goal_x < 0.0 else 1)[0]
 	if keeper.team == b.shooter.team or not Goalkeeping.is_on_target(prev, b.vel, b.height,
-			b.vertical_speed, b.drift(), goal_x, false):
+			b.vertical_speed, b.drift(), goal_x, false) \
+			or not Goalkeeping.is_in_reach_up(b.height, Goalkeeping.is_on_target(prev, b.vel, b.height,
+					b.vertical_speed, b.drift(), goal_x, true)):
 		return
 	var gap := Goalkeeping.passing_gap(keeper.pos, prev, b.pos)
 	if gap == INF:
 		return
 	_save_rolled = true
 	var is_diving := keeper.down_time > 0.0
-	if _st.rng.randf() >= Goalkeeping.save_chance(gap,
-			keeper.data.tackling * keeper.ability if keeper.data != null else 50.0, is_diving):
+	if gap > Goalkeeping.reach(keeper.data.tackling * keeper.ability if keeper.data != null else 50.0,
+			Goalkeeping.DIVE_DOWN - keeper.down_time if is_diving else -1.0,
+			Goalkeeping.is_behind(keeper.pos, prev, keeper.vel)):
 		return   # beaten — runs on to scoring
 	keeper.stats.saves += 1
 	b.is_goal_attempt = false

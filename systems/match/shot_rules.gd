@@ -23,6 +23,7 @@ const WIDE_ERROR  := 0.14   # as the angle closes to nothing, from out by the en
 const RUSH_ERROR  := 0.20   # a kick with no time taken over it, none once charged to UNHURRIED
 const UNHURRIED   := 0.4    # power
 const PLACED      := 0.6    # times all of it for a free, with time to line it up
+const LOW_SHOT    := 0.6    # times all of it for a low one at goal: placing it has to be what beats the keeper
 
 # Times the error, for a full curl.
 const STRONG_FOOT := 0.8    # and nothing for being out wide

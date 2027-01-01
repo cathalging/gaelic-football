@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks blocking kicks, and a keeper reading a person's aim, in the played match.
+## Checks blocking kicks in the played match.
 ## Run: godot --headless --fixed-fps 60 --path . -s tests/block_test_cli.gd
 ## Exits with code 1 if any check fails.
 
@@ -34,7 +34,6 @@ func _run() -> void:
 	_ball = _match._ball
 	await _check_person_blocks()
 	await _check_ai_blocks()
-	await _check_reading()
 	print("Block checks: %s" % ("all passed" if _failures == 0 else "%d FAILED" % _failures))
 	quit(1 if _failures > 0 else 0)
 
@@ -156,49 +155,6 @@ func _check_ai_blocks() -> void:
 		blocked += mini(blocker.stats.interceptions - before, 1)
 	_check("AI players go for some blocks (%d of 120) and time some of them (%d)" % [went, blocked],
 			went >= 30 and went <= 100 and blocked >= 8 and blocked < went)
-
-
-## A person who switches corners late scores more than one who aims at the same one all along.
-func _check_reading() -> void:
-	var steady := await _goals(false)
-	var late := await _goals(true)
-	_check("switching corners late beats the keeper more often (%d of 60, against %d)" % [late, steady], late > steady + 5)
-	_check("and a steady corner is still worth a go", steady >= 12)
-
-
-func _goals(switches: bool) -> int:
-	var shooter: AIPlayer = _match._team_a[13]
-	var keeper: AIPlayer = _match._team_b[0]
-	var goal := shooter._goal_centre
-	var out := 0
-	for i in 60:
-		var spot := goal + Vector2(-150.0, -30.0 + (i % 7) * 10.0)
-		_stage(shooter, spot)
-		keeper.global_position = Goalkeeping.guard_spot(spot, goal.x)
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var goals: int = _match._home_goals
-		for step in 100:
-			_clear([shooter, keeper])
-			if step < 42:
-				var y := 34.0 * side * (-1.0 if switches and step < 34 else 1.0)
-				shooter.global_position = spot
-				shooter.velocity = Vector2.ZERO
-				shooter._shot = &"goal"
-				shooter._shoot_held_t = 0.0
-				_match._slots[0]._pressed["goal"] = true
-				shooter._run_line = Vector2.ZERO
-				shooter._aim_y = y
-			elif step == 42:
-				_match._slots[0]._pressed["goal"] = false
-				shooter._end_shot()
-				shooter.is_carrying = false
-				shooter._shoot_ball(spot.direction_to(goal + Vector2(0.0, 34.0 * side)), 0.65, true, 0.0)
-				shooter._stun_timer = 3.0
-			await physics_frame
-			if _match._home_goals > goals or (step > 45 and _ball.shooter == null):
-				break
-		out += _match._home_goals - goals
-	return out
 
 
 # ── Staging ───────────────────────────────────────────────────────────────────

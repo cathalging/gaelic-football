@@ -328,6 +328,8 @@ var aims_at_goal := false
 ## A person in goal for a penalty in a shoot-out: they keep to the line and dive when told to,
 ## where any other keeper goes for a shot by themselves.
 var keeps_line := false
+## An AI in goal for a penalty: they wait on the line, and guess which way to go as it is struck.
+var guards_penalty := false
 ## A person who dives for every shot themselves, as whoever plays as a goalkeeper does (see saves_by_hand).
 var learns_saving := false
 
@@ -373,7 +375,7 @@ var _diving          := false       # down because of a dive
 var _dives_high      := false       # … for a ball well off the ground
 var _dive_side       := 1           # … to their left (1) or right (-1)
 var _shot_seen       := 0.0  # keeper: seconds the current shot on target has been in flight
-var _aim_read        := 0.0  # keeper: where on the line they think a shot being lined up is going
+var _penalty_guess   := 0.0  # keeper: the side they go for a penalty, or 0 to wait and see
 
 ## Which way this player went down: true onto their face, false onto their back.
 var fell_forward := true
@@ -1121,25 +1123,20 @@ func _run_keeper(delta: float) -> void:
 			and global_position.distance_to(ball.global_position) < KEEPER_CLAIM_DIST:
 		_move_toward(ball.global_position, CHASE_SPEED, delta)
 		return
-	var spot := _guard_spot()
-	spot.y += _read_shooter(spot.y, delta)
-	_move_toward(spot, Goalkeeping.SPEED, delta)
+	_move_toward(_guard_spot(), Goalkeeping.GUARD_SPEED, delta)
 
 
 ## Where a keeper stands for the ball as it is now.
 func _guard_spot() -> Vector2:
+	if guards_penalty:   # on the line, as the rules say
+		return Vector2(-_goal_centre.x + signf(_goal_centre.x) * Goalkeeping.GUARD_MIN_X, 0.0)
 	return Goalkeeping.guard_spot(ball.global_position, -_goal_centre.x)
 
 
-## How far across to shade for a shot at goal that a person is lining up.
-func _read_shooter(stand_y: float, delta: float) -> float:
-	var shooter := ball.carrier as AIPlayer
-	if shooter == null or shooter.team == team or not shooter.is_aiming_for_goal() \
-			or shooter.global_position.distance_to(-_goal_centre) > Goalkeeping.READ_RANGE:
-		_aim_read = stand_y
-		return 0.0
-	_aim_read = Goalkeeping.read_aim(_aim_read, shooter.aim_on_line(), difficulty.keeper_reaction, delta)
-	return Goalkeeping.lean(_aim_read, stand_y)
+## Where this keeper can best meet the shot that is coming (see Goalkeeping.meeting_point).
+func _meet_shot() -> Vector3:
+	return Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity, ball.height,
+			ball.vertical_speed, ball.drift(), -_goal_centre.x)
 
 
 ## True while a shot by the other team is on its way into the goal this keeper minds, or just past a post.
@@ -1173,7 +1170,7 @@ func _dive_by_hand() -> bool:
 	var way := Goalkeeping.dive_by_hand(global_position, ball.global_position, input.move_vector())
 	if way == Vector2.ZERO:
 		return false
-	var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
+	var meeting := _meet_shot()
 	dive(way, Goalkeeping.is_high(ball.height, ball.vertical_speed, maxf(meeting.z, 0.0)))
 	return true
 
@@ -1184,11 +1181,17 @@ func _go_for_shot(delta: float) -> bool:
 	if not is_shot_coming():
 		_shot_seen = 0.0
 		return false
+	if _shot_seen == 0.0 and guards_penalty:
+		_penalty_guess = Goalkeeping.guess(_shot_rng)
 	_shot_seen += delta
+	if guards_penalty and _penalty_guess != 0.0:
+		if _shot_seen >= Goalkeeping.GUESS_TIME:
+			dive(Vector2(0.0, _penalty_guess * Goalkeeping.DIVE_SPEED))
+		return true
 	if _shot_seen < Goalkeeping.REACTION * difficulty.keeper_reaction:
 		_move_dir(Vector2.ZERO, 0.0, delta)
 		return true
-	var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
+	var meeting := _meet_shot()
 	var dive_velocity := Goalkeeping.dive(global_position, meeting)
 	if dive_velocity != Vector2.ZERO:
 		dive(dive_velocity, Goalkeeping.is_high(ball.height, ball.vertical_speed, meeting.z))
@@ -1729,6 +1732,8 @@ func _ai_shoot(go_for_goal: bool) -> void:
 	# A goal attempt is placed to the corner away from the keeper; a point is aimed
 	# at the centre of the posts (height, not placement, clears the bar).
 	var aim := _goal_aim_point() if go_for_goal else _goal_centre
+	if go_for_goal and not is_set_piece_taker:
+		aim = AIBrain.placed(aim, _shot_rng)
 	var dir := (aim - global_position).normalized()
 	is_carrying  = false
 	_carry_timer = 0.0
@@ -1744,7 +1749,7 @@ func _ai_shot_power(go_for_goal: bool) -> float:
 func _shoot_ball(dir: Vector2, power: float, is_goal: bool, bend: float, effort := 1.0) -> void:
 	ball.shooter         = self
 	ball.last_touch_team = team
-	var spread := _shot_spread(dir, power, bend, effort)
+	var spread := _shot_spread(dir, power, bend, is_goal, effort)
 	var aimed := dir.rotated(_shot_rng.randf_range(-spread, spread))
 	ball.release_kick(aimed.normalized(), power, is_goal, bend)
 
@@ -1755,10 +1760,10 @@ func _bend(dir: Vector2) -> float:
 
 
 ## The aim error in radians of a shot along `dir`.
-func _shot_spread(dir: Vector2, power: float, bend: float, effort := 1.0) -> float:
+func _shot_spread(dir: Vector2, power: float, bend: float, is_goal: bool, effort := 1.0) -> float:
 	var error := ShotRules.error(_goal_centre - global_position, dir, _nearest_enemy_distance(), bend,
 			Trademarks.foot(data), effort, is_set_piece_taker, Trademarks.far(data))
-	return (error + KickPower.spread(power, _kicking(true))) * _shot_accuracy()
+	return (error + KickPower.spread(power, _kicking(true))) * _shot_accuracy() * (ShotRules.LOW_SHOT if is_goal else 1.0)
 
 
 ## Multiplier on this player's aim error: a better shooter sprays less.
@@ -2247,7 +2252,7 @@ func _follow_by_themselves(delta: float) -> bool:
 ## they are there because they were left alone, or have the ball or one on its way.
 func place_to_be() -> Vector2:
 	if has_to_save() and is_shot_coming():   # where to be to stop it
-		var meeting := Goalkeeping.meeting_point(global_position, ball.global_position, ball.velocity)
+		var meeting := _meet_shot()
 		return Vector2(meeting.x, meeting.y) if meeting.z > 0.0 else Vector2.INF
 	if has_to_save():
 		var shooter := ball.carrier as AIPlayer
@@ -2682,7 +2687,7 @@ func _kick(kind: StringName, power: float) -> Dictionary:
 		KickForecast.KICK_PASS: spread = _pass_spread(power)
 		KickForecast.POINT, KickForecast.GOAL:
 			bend = 0.0 if _shot == &"" and not goals_only and not aims_at_goal else _bend(aim_dir)
-			spread = _shot_spread(aim_dir, power, bend,
+			spread = _shot_spread(aim_dir, power, bend, kind == KickForecast.GOAL,
 					_held_power(_shoot_held_t, 0.0) if _shot != &"" else 1.0)
 	if is_taking_kickout() and kind != KickForecast.KICK_PASS:
 		spread = 0.0   # not a shot, so it doesn't stray like one
