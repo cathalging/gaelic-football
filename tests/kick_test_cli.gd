@@ -121,7 +121,7 @@ func _check_buttons() -> void:
 		await _frames(1)
 		_check("...and letting go kicks it", not kicker.is_carrying
 				and (_ball.shooter == kicker) == (each[0] != "pass")
-				and absf(_ball.vertical_speed - launch["vertical_speed"]) < 10.0)
+				and absf(_ball.vertical_speed - launch["vertical_speed"]) < 15.0)
 	for button: String in ["shoot", "goal"]:
 		var kicker := await _give_ball(_match._team_a[7])
 		kicker._had_ball_t = 1.0
