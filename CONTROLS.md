@@ -14,7 +14,7 @@
 | Action       | Keyboard          | Controller                  | Notes                                        |
 |--------------|-------------------|-----------------------------|----------------------------------------------|
 | Move         | WASD              | Left stick                  |                                              |
-| Dash         | Shift             | Right trigger               | Short burst for any player you control; weaker when their stamina bar is low |
+| Dash         | Shift             | Right trigger               | Short burst for any player you control; uses a block of their stamina bar |
 | Aim          | Mouse position    | Player's facing direction   | No named action — read directly              |
 | Pass (hand)  | Left click (tap)  | A (tap)                     | Quick punch pass in aim direction            |
 | Pass (kick)  | Left click (hold) | A (hold)                    | The longest kick; longer hold = farther      |
@@ -258,11 +258,12 @@ You take every kickout. While the ball is in the other half, hold **Switch playe
 along until it comes back. A keeper with 45 shooting or better comes up for the 45s and the long frees.
 
 ### Dash
-Any player you control can always dash, with or without the ball. The **stamina bar** at
-their feet has two blocks, and a dash uses one. A **green** block is a full dash and an
-**amber** one is still refilling. With no green block left you can still dash, but the burst
-is shorter and slower. Only dashing uses stamina, and the bar refills by itself, even while
-you run. A player you switch to, or pass to, always has at least one full dash.
+Any player you control can dash, with or without the ball. The **stamina bar** at their feet
+has two blocks, and a dash needs one and uses it. A **green** block is a dash and an **amber**
+one is still refilling. With no green block there is no dash, and the bar flashes red if you ask
+for one. Only dashing and shielding the ball use stamina. The bar refills all the rest of the
+time, a block about every two seconds, also for teammates you aren't controlling. A player you
+switch to, or pass to, always has at least one dash. Dashes they made by themselves don't count.
 
 ### High balls
 When a long kick is in the air, **four yellow arrows on the grass** point at the spot where it will land. As it

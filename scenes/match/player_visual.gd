@@ -26,7 +26,8 @@ const C_CHEVRON    := Color(1.0, 1.0, 1.0, 0.5)      # ground facing chevron
 const DASH_BAR     := Vector2(34.0, 5.0)             # stamina bar under the feet …
 const DASH_BAR_Y   := 14.0                           # … this far below them
 const C_DASH_READY := Color(0.36, 0.90, 0.40)        # a full dash
-const C_DASH_PART  := Color(1.00, 0.72, 0.10)        # part of one: a weaker dash
+const C_DASH_PART  := Color(1.00, 0.72, 0.10)        # part of one: not yet
+const C_DASH_NONE  := Color(1.00, 0.30, 0.25)        # round the bar, when they ask for a dash they don't have
 const C_DASH_EMPTY := Color(0.20, 0.22, 0.28)
 const C_STUN       := Color(1.0, 0.85, 0.2, 0.95)    # stun indicator
 const C_TACKLE_CD  := Color(0.55, 0.30, 0.28, 0.55)  # post-tackle recovery (can't yet)
@@ -328,10 +329,11 @@ func _draw_facing_chevron() -> void:
 
 
 ## The stamina bar at the feet of a controlled player, or an AI on the ball against a person, in one block per full dash. A block is green
-## once it holds a full dash, and amber while it refills.
+## once it holds a dash, and amber while it refills. The edge flashes red when a dash was asked for without one.
 func _draw_dash_bar() -> void:
 	var bar := Rect2(Vector2(-DASH_BAR.x * 0.5, DASH_BAR_Y), DASH_BAR)
-	draw_rect(bar.grow(1.5), MatchSprites.OUTLINE)
+	var was_refused := Engine.get_physics_frames() - _p.dash_refused_at < DashRules.REFUSED_TIME * Engine.physics_ticks_per_second
+	draw_rect(bar.grow(3.0 if was_refused else 1.5), C_DASH_NONE if was_refused else MatchSprites.OUTLINE)
 	var width := (DASH_BAR.x - (DashRules.DASHES - 1.0) * 1.5) / DashRules.DASHES
 	for i in int(DashRules.DASHES):
 		var block := Rect2(bar.position + Vector2(i * (width + 1.5), 0.0), Vector2(width, DASH_BAR.y))

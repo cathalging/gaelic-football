@@ -76,7 +76,7 @@ const MECHANICS := [
 	],
 	[
 		"Sprint & switching on defence",
-		"[b]Sprint[/b] is a dash burst that uses one block of the stamina bar at your player's feet. The bar refills by itself, even while you run. You can always dash, but with no [color=#5CE666]green[/color] block left it is shorter and slower. A player you switch to or pass to always has a full dash ready. On defence, [b]switch player[/b] hands you whoever is nearest the ball, so you can chase down the play without micromanaging the whole team.",
+		"[b]Sprint[/b] is a dash burst that uses one block of the stamina bar at your player's feet. You need a [color=#5CE666]green[/color] block to dash. The bar refills by itself all the time, even while you run and for teammates you aren't controlling. A player you switch to or pass to always has a dash ready. On defence, [b]switch player[/b] hands you whoever is nearest the ball, so you can chase down the play without micromanaging the whole team.",
 	],
 	[
 		"Players who stand out",

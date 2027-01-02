@@ -39,7 +39,6 @@ class Seat:
 	var velocity := Vector2.ZERO
 	var facing := Vector2.RIGHT
 	var dash_time := 0.0
-	var dash_wait := 0.0
 	var dash_speed := 0.0
 	var dash_dir := Vector2.RIGHT
 	var solo_slow := 0.0
@@ -142,7 +141,6 @@ func to_bytes() -> PackedByteArray:
 			b.put_float(v.y)
 		b.put_half(s.facing.angle())
 		b.put_half(s.dash_time)
-		b.put_half(s.dash_wait)
 		b.put_half(s.dash_speed)
 		b.put_half(s.solo_slow)
 		_put_spot(b, s.place if s.place.is_finite() else Vector2.ZERO)
@@ -158,7 +156,7 @@ func to_bytes() -> PackedByteArray:
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	const HEAD := 45
 	const EACH := 9
-	const SEAT := 58
+	const SEAT := 56
 	var seats_at := HEAD + PLAYERS * EACH
 	if data.size() <= seats_at or data[seats_at] > MatchConfig.MAX_SEATS \
 			or data.size() != seats_at + 1 + data[seats_at] * SEAT:
@@ -217,7 +215,6 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 		seat.dash_dir = Vector2(_number(b.get_float()), _number(b.get_float()))
 		seat.facing = Vector2.from_angle(_number(b.get_half()))
 		seat.dash_time = _number(b.get_half())
-		seat.dash_wait = _number(b.get_half())
 		seat.dash_speed = _number(b.get_half())
 		seat.solo_slow = _number(b.get_half())
 		var place := _get_spot(b)

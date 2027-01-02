@@ -730,7 +730,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `pass`      | Left click       | A button                       | Tap = hand pass, struck as it is let go; hold = kick pass (power from hold). Under a high ball it punches |
 | `shoot`     | Right click      | B button                       | Hold = point attempt (power from hold). The power bar has green, amber and red stages (`KickPower`): past the green a shot or kick pass strays. Score type is decided by the ball's actual arc height where it crosses the goal line (over the crossbar = point, under = goal), not by the attempt intent |
 | `goal`      | Space            | Right bumper                   | With the ball: hold = goal attempt. Shares its button with `tackle`, so it is ignored for `AIPlayer.GOAL_WAIT` after getting the ball |
-| `sprint`    | Shift            | Right trigger                  | Dash burst, always available to any controlled player. The bar at their feet holds two full dashes; with less than one left the burst is weaker. A player you take control of always has at least one. Numbers are in `DashRules` |
+| `sprint`    | Shift            | Right trigger                  | Dash burst, for a block of the stamina bar at their feet, which holds two. Without a whole block there is none, and the bar flashes red. A player you take control of always has at least one. Numbers are in `DashRules` |
 | `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball; gold, late or from behind, knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Without the ball: shadow the carrier at a contain speed, staying square to set up a tackle. With it: shield it (`ShieldRules`) |
@@ -1053,9 +1053,10 @@ tunables, with their home file:
   presentation only, no physics body, and nothing in the match may read it. `Referee` is the
   rules. Their animations are the `ref_*` sheets.
 - **Dash and stamina.** `DashRules` (`systems/match/dash_rules.gd`) holds the numbers for people,
-  the AI and `MatchRunner`. Never refuse a person a dash: a tired one is weaker instead. Only
-  dashing and shielding use stamina. Tapping dash non-stop must never gain ground on waiting for a full one, or
-  keep tacklers off for ever. The bar is drawn at the player's feet (`PlayerVisual`), nowhere else.
+  the AI and `MatchRunner`. A dash needs a whole block of the bar, as Cathal asked: weaker dashes on
+  part of one made the bar look wrong. Only dashing and shielding use stamina, and it refills all the rest of the time, for everybody,
+  on the ground or waiting for a free too. Team-mates dash by themselves, but that never counts against a person who takes them over
+  (`AIPlayer._rested`), and nobody dashes by themselves while a person has them. The bar is drawn at the player's feet (`PlayerVisual`), nowhere else.
   Check with `godot --headless --fixed-fps 60 --path . -s tests/dash_test_cli.gd`.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry
   step counter fills (lower = fills faster, forcing a solo/bounce sooner). All four of

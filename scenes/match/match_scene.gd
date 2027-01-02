@@ -1278,7 +1278,7 @@ func _slot_controlling(player: AIPlayer) -> PlayerInput:
 
 
 ## Hand `slot` control of `target`: release the seat's previous player back to AI,
-## take the target off any other seat, and wire the new one. They always get a full dash, so a
+## take the target off any other seat, and wire the new one. They always get a dash, so a
 ## switched-to player can immediately make a decisive break after winning the ball.
 func _assign(slot: PlayerInput, target: AIPlayer) -> void:
 	if target == null or slot.controlled == target:
@@ -4279,7 +4279,6 @@ func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
 	out.velocity   = ai.velocity
 	out.facing     = ai.facing
 	out.dash_time  = ai._dash_time
-	out.dash_wait  = ai._dash_cd
 	out.dash_speed = ai._dash_speed
 	out.dash_dir   = ai._dash_dir
 	out.solo_slow  = ai._solo_slow

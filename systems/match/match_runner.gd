@@ -393,6 +393,7 @@ func _assign_press_pair(team: Array, carrier: SimPlayer) -> void:
 # ── Per-player tick (the AI branch of AIPlayer._physics_process) ──────────────────--
 
 func _player_tick(p: SimPlayer, dt: float) -> void:
+	_update_stamina(p, dt)
 	p.tackle_immunity = maxf(0.0, p.tackle_immunity - dt)
 	p.tackle_cd       = maxf(0.0, p.tackle_cd - dt)
 	p.stun_timer      = maxf(0.0, p.stun_timer - dt)
@@ -431,7 +432,6 @@ func _player_tick(p: SimPlayer, dt: float) -> void:
 	if p.is_carrying:
 		_process_carry(p, dt)
 	_update_tackle_engagement(p, dt)
-	_update_stamina(p, dt)
 	p.pos += p.vel * dt
 
 
@@ -526,10 +526,9 @@ func _update_tackle_engagement(p: SimPlayer, dt: float) -> void:
 
 
 func _update_stamina(p: SimPlayer, dt: float) -> void:
-	if p.dash_cd <= 0.0:
-		p.stamina = DashRules.refill(p.stamina, dt,
-				_attr_mult(p.data.stamina * p.ability if p.data != null else 50.0, AIPlayer.STAMINA_SPREAD) \
-				* Trademarks.refill(p.data))
+	p.stamina = DashRules.refill(p.stamina, dt,
+			_attr_mult(p.data.stamina * p.ability if p.data != null else 50.0, AIPlayer.STAMINA_SPREAD) \
+			* Trademarks.refill(p.data))
 
 
 # ── Goalkeeper movement (mirrors AIPlayer._run_keeper) ────────────────────────────--
@@ -1255,9 +1254,9 @@ func _hurried_pass_target(p: SimPlayer) -> SimPlayer:
 func _maybe_dash(p: SimPlayer, dir: Vector2) -> void:
 	if p.dash_cd > 0.0 or p.dash_time > 0.0 or p.solo_slow > 0.0:
 		return
-	if p.stamina < DashRules.COST or dir.length() < 0.01:
+	if not DashRules.has_dash(p.stamina) or dir.length() < 0.01:
 		return
-	p.dash_time = DashRules.DURATION   # the AI only makes full dashes
+	p.dash_time = DashRules.DURATION
 	p.dash_cd   = DashRules.GAP
 	p.dash_dir  = dir.normalized()
 	p.dash_mult = _pace_mult(p) * DashRules.build_speed(PlayerStyle.strength_of(Appearance.look_of(p.data))) \

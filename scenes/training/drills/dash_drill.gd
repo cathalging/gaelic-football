@@ -16,7 +16,7 @@ func _init() -> void:
 	how = [
 		"Run at them with {move}. When they glow red with a !, their tackle is coming.",
 		"Press {sprint} then, and you dash around them before it lands.",
-		"A dash uses one block of the bar at your feet, which refills by itself. With no green block left the dash is weaker.",
+		"A dash needs a green block in the bar at your feet, and uses it. The bar refills by itself all the time.",
 	]
 
 
