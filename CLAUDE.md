@@ -870,6 +870,14 @@ tunables, with their home file:
 - **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
   difficulty, with a person near too, and settles for longer (`SHOT_SETTLE`): no difficulty may shorten either there. Without that, anything that makes AI players release the ball
   sooner leaves them tapping over every chance of a goal. About four goals a match is usual, and 13 points a team.
+- **Finishing an attack.** An AI with nobody but the keeper in front (`AIBrain.is_through()`) runs at goal, draws back on the way so that
+  it strikes from about `BEST_LOOK`, and goes for goal `GOES_FOR_IT` of the time, times `Difficulty.ambition`; otherwise it takes the point.
+  Any AI passes to somebody that would put through (`sets_up()`), pressed or not. They never stand still to shoot, as Cathal found that made
+  them easy to tackle: `_way_to_strike()`, and across the arc for two. With a tackle coming they get a shot away early (`snatch_shot()`). Away from
+  trouble a pass has to gain ground (`is_worth_passing()`), and against a team with a person in it they look sooner (`_wariness()`). That last is what
+  All-Ireland gains most from. `LateGame` has a team that only needs a point take it (`wants_point`). `MatchRunner` mirrors all of it. Running across
+  the goal beats a keeper nearly every time, so `PLACING` is what keeps goals down. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/attack_test_cli.gd`.
 - **Players who stand out.** `PlayerFactory.give_standout()` makes most players better at one thing and worse at another
   for the same rating, and `give_side()` does it for the made-up sides of Quick Play, which all have the same players in
   other places. `PlayerStyle` (`systems/match/player_style.gd`) says what somebody is known for, always worked out and

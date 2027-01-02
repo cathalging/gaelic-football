@@ -25,7 +25,8 @@ func _run() -> void:
 func _check_stances() -> void:
 	_check("nobody minds the score early on", range(-20, 21).all(func(margin: int) -> bool:
 		return LateGame.stance(margin, LateGame.FROM + 1) == Stance.USUAL))
-	_check("a level match changes nothing", LateGame.stance(0, 1) == Stance.USUAL)
+	_check("a level match changes nothing", LateGame.stance(0, LateGame.POINT_FROM + 1) == Stance.USUAL)
+	_check("until a point would win it", LateGame.stance(0, 2) == Stance.POINT and LateGame.stance(-1, 2) == Stance.POINT)
 	_check("two down with ten to go, they push up", LateGame.stance(-2, 10) == Stance.CHASE)
 	_check("two down near the end, they want a two-pointer", LateGame.stance(-2, 3) == Stance.TWOS)
 	_check("three down near the end, they want a goal", LateGame.stance(-3, 3) == Stance.GOALS)
@@ -42,7 +43,7 @@ func _check_stances() -> void:
 	_check("one the computer runs does", squad.read_score(-3, 58) and squad.tactics_now().goal_appetite == 1.0)
 	_check("… once", not squad.read_score(-3, 58))
 	_check("its own tactics are left alone", squad.tactics.goal_appetite == 0.0 and club.tactics.double_up == 0.0)
-	_check("level again, it goes back to them", squad.read_score(0, 59) and squad.tactics_now() == squad.tactics)
+	_check("level again, it goes back to them", squad.read_score(0, 50) and squad.tactics_now() == squad.tactics)
 
 
 func _check_who_reacts() -> void:

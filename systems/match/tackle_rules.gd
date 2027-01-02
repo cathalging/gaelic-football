@@ -86,7 +86,7 @@ const AI_WINDUP_TIME := 0.45
 const AI_NOTICE_TIME := 0.3
 
 ## Times Referee.AI_TACKLE_CHANCE for one on a person, who is shown it coming and can dash clear.
-const AI_EAGERNESS := 1.75
+const AI_EAGERNESS := 1.1
 
 ## An AI's tackle on a person wins the ball cleanly from within this many degrees of dead ahead, and knocks it
 ## loose from anywhere else. It always lands on somebody still in reach.

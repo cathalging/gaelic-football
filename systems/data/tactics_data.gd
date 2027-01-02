@@ -85,6 +85,8 @@ class_name TacticsData
 @export var two_appetite: float = 1.0
 ## 0 is the usual; at 1 they pass up every simple point to go for goal.
 @export_range(0.0, 1.0, 0.05) var goal_appetite: float = 0.0
+## A point is all they need, so they take it even with a goal on. Only LateGame sets it.
+@export var wants_point: bool = false
 ## How often they kick it in on top of their target man when that is on (see LongBall), and his jersey.
 ## Only TeamStyle sets these two.
 @export_range(0.0, 1.0, 0.05) var long_ball: float = 0.0

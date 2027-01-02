@@ -53,17 +53,40 @@ const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close ru
 const SHOT_COMPOSURE      := 0.5   # … but stand up to it for at least this many seconds before taking a point
 const SHOT_SETTLE         := 3.2   # … and take this many times longer to settle on the ball
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
-const PLACING             := 22.0  # px up to which an AI on the run puts it nearer the keeper than that. Fewer makes more goals
+const PLACING             := 26.0  # an AI on the run puts it up to this much more than what it has to spare nearer the keeper. Fewer makes more goals
+const MOST_SPARE          := 30.0
 const GOAL_ON             := 0.0   # px to spare past the keeper that make a goal worth going for (see goal_chance)
 const CLOSE_IN            := 90.0  # px from goal as near as they run for a better look …
 const FINISH_ROOM         := 50.0  # … with nobody this close to them
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
+# Clean through, they run at goal and draw back on the way, to strike it from where the keeper is easiest to beat.
+const THROUGH_RANGE := 480.0       # px from goal that it counts from
+const THROUGH_WIDTH := 30.0        # an opponent this near the way to goal is in it …
+const THROUGH_CONE  := 0.45        # … and this much farther for each px ahead, as they can come across
+const BEST_LOOK     := 145.0       # px from goal the keeper covers least from
+const GOOD_LOOK     := 8.0         # px to spare that are worth striking it for sooner
+const LAST_LOOK     := 1.0         # … and that are still worth a go, from where they can't do any better
+const GOES_FOR_IT   := 0.4         # how often they go for goal there, and don't take the sure point (times Difficulty.ambition)
+const SURE_POINT    := 230.0       # px from goal that they take that from
+const SNATCHED      := 0.72        # share of its charge that a shot needs to be got away early, with a tackle coming
+const CUT_IN        := 60.0        # px either side of the middle that they run for the front of goal, from out wide
+const CHASED        := 170.0       # px to somebody chasing that has them dash
+const LAST_MOMENT   := 60.0        # … and that makes them settle for what there is
+# A pass that puts somebody clean through is worth giving at any time.
+const SET_UP_GAIN   := 50.0        # px nearer goal than the passer …
+const SET_UP_LONGEST := 300.0      # … and the longest pass for it
+# Out of reach of a tackle, a pass has to get them somewhere.
+const IN_TROUBLE    := 62.0        # px to an opponent that makes any pass a good one
+const WORTH_PASSING := 40.0        # px nearer goal that one has to go otherwise
 const BRAVE_SHOT_CHANCE := 0.5     # how often a shooter goes low at goal with somebody in the way
 
 ## With a person the nearest to them, times how near they have to be to make an AI on the ball look for a pass, and
 ## times how long it holds on first.
 const PERSON_WARY      := 1.3
 const PERSON_COMPOSURE := 0.6
+## Times CROWDED_RANGE (and then Difficulty.awareness) and IN_TROUBLE, against a team with a person in it: their ring
+## starts to fill from farther out than an AI's tackle, and they can take over whoever is nearest.
+const PERSON_REACH     := 1.25
 
 # Off-ball positioning — the zonal block's slide toward the ball. Forwards' holding
 # spots and runs live in TeamPlanner.
@@ -230,9 +253,58 @@ static func finish(spare: float, dist_goal: float, is_clear: bool, room: float, 
 	return Choice.GOAL if all_in else Choice.POINT
 
 
+## True if nobody but the keeper is between `pos` and the goal, or could get across in time. Somebody chasing doesn't count.
+static func is_through(pos: Vector2, goal_centre: Vector2, outfield_enemy_positions: Array) -> bool:
+	var dist := pos.distance_to(goal_centre)
+	if dist > THROUGH_RANGE or dist < 1.0:
+		return false
+	var dir := (goal_centre - pos) / dist
+	for ep in outfield_enemy_positions:
+		var rel: Vector2 = ep - pos
+		var along := rel.dot(dir)
+		if along > 0.0 and along < dist and (rel - dir * along).length() < THROUGH_WIDTH + along * THROUGH_CONE:
+			return false
+	return true
+
+
+## The way somebody clean through at `pos` runs: in front of goal, where there is most to aim at.
+static func way_through(pos: Vector2, goal_centre: Vector2) -> Vector2:
+	var front := Vector2(goal_centre.x - signf(goal_centre.x) * BEST_LOOK * 0.75, clampf(pos.y, -CUT_IN, CUT_IN))
+	return pos.direction_to(front if absf(goal_centre.x - pos.x) > BEST_LOOK * 0.75 else goal_centre)
+
+
+## px to spare past the keeper for a goal attempt from `at`, once the keeper has moved to cover it.
+static func look_from(at: Vector2, goal_centre: Vector2) -> float:
+	var keeper := Goalkeeping.guard_spot(at, goal_centre.x)
+	return goal_chance(at, goal_aim_point(at, goal_centre, keeper), keeper)
+
+
+## True if somebody clean through goes for goal rather than a point. `roll` is 0 to 1, made once in each run with the
+## ball. A team that only needs a point takes one, and one that needs a goal always goes for it.
+static func goes_for_goal(roll: float, tactics: TacticsData, ambition := 1.0) -> bool:
+	return not tactics.wants_point and roll < lerpf(GOES_FOR_IT * ambition, 1.0, tactics.goal_appetite)
+
+
+## px from goal that somebody running at `speed` draws back from to take the sure point.
+static func sure_point_from(speed: float) -> float:
+	return SURE_POINT + speed * KickPower.charge_time(point_power(SURE_POINT))
+
+
+## The way a player lining up a shot for two runs: across the front of the arc, towards the side of the `foot` they like,
+## which curls it well and keeps them outside.
+static func way_across(pos: Vector2, goal_centre: Vector2, foot: PlayerData.Foot) -> Vector2:
+	var left := pos.direction_to(goal_centre).orthogonal()
+	return left if foot == PlayerData.Foot.LEFT else -left
+
+
+## Whether somebody clean through should draw back now, if that has them strike the ball at `at`.
+static func is_time_to_strike(at: Vector2, goal_centre: Vector2) -> bool:
+	return at.distance_to(goal_centre) <= BEST_LOOK or look_from(at, goal_centre) >= GOOD_LOOK
+
+
 ## Where an AI on the run really goes for, having picked `aim`: not always as near the post as they would like.
-static func placed(aim: Vector2, rng: RandomNumberGenerator) -> Vector2:
-	return Vector2(aim.x, aim.y - signf(aim.y) * rng.randf() * PLACING)
+static func placed(aim: Vector2, spare: float, rng: RandomNumberGenerator, care := 1.0) -> Vector2:
+	return Vector2(aim.x, aim.y - signf(aim.y) * rng.randf() * (clampf(spare, 0.0, MOST_SPARE) + PLACING) * care)
 
 
 ## True if the lane from `pos` to `aim` is clear enough to drive a goal shot through —
@@ -357,7 +429,7 @@ static func tactical_position(home_position: Vector2, ball_pos: Vector2, width: 
 ## `expected_read` seconds, scores badly (see should_wait_to_pass).
 static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Vector2,
 		attack_dir: Vector2, enemy_positions: Array, kick_bias: float = 0.0,
-		expected_read: float = PassCut.EXPECTED_READ) -> float:
+		expected_read: float = PassCut.EXPECTED_READ, crowded := CROWDED_RANGE) -> float:
 	var advance := (candidate - from).dot(attack_dir)
 	if advance < -60.0:
 		return -INF   # don't pass deep backwards into our own danger zone
@@ -372,7 +444,7 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 		if dist > LONGEST_PASS:
 			return -INF   # needs a charge into the red
 		var pressure := nearest_distance(from, enemy_positions)
-		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - pressure / CROWDED_RANGE) \
+		kick_cost = CROWDED_KICK_COST * maxf(0.0, 1.0 - pressure / crowded) \
 				- kick_bias * KICK_BIAS + (dist - AIPlayer.HAND_PASS_RANGE) * KICK_COST_PER_PX
 		if dist > LONG_KICK:
 			kick_cost += LONG_KICK_COST
@@ -383,6 +455,23 @@ static func pass_target_score(candidate: Vector2, from: Vector2, goal_centre: Ve
 	var goal_gain := from.distance_to(goal_centre) - candidate.distance_to(goal_centre)
 	var risk := RISKY_PASS_COST if PassCut.is_risky(from, candidate, enemy_positions, expected_read) else 0.0
 	return advance + openness * 0.4 + maxf(0.0, goal_gain) * 0.5 - kick_cost - risk
+
+
+## True if a pass from `from` to `spot` puts somebody clean through.
+static func sets_up(from: Vector2, spot: Vector2, goal_centre: Vector2, outfield_enemy_positions: Array,
+		expected_read: float = PassCut.EXPECTED_READ) -> bool:
+	return from.distance_to(spot) <= SET_UP_LONGEST \
+			and from.distance_to(goal_centre) - spot.distance_to(goal_centre) >= SET_UP_GAIN \
+			and is_through(spot, goal_centre, outfield_enemy_positions) \
+			and nearest_distance(spot, outfield_enemy_positions) > MARKED_RADIUS \
+			and is_lane_safe(from, spot, outfield_enemy_positions, expected_read)
+
+
+## True if a carrier at `from` should give a pass to `spot` with the nearest opponent `nearest` px away: to get out of
+## trouble, or to get somewhere.
+static func is_worth_passing(from: Vector2, spot: Vector2, goal_centre: Vector2, nearest: float,
+		trouble := IN_TROUBLE) -> bool:
+	return nearest <= trouble or from.distance_to(goal_centre) - spot.distance_to(goal_centre) >= WORTH_PASSING
 
 
 ## Score a team-mate at `candidate` for a hand pass by a carrier at `from` who is about to be tackled and has

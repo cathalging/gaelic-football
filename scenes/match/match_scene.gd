@@ -1841,7 +1841,7 @@ func _ai_breaks(delta: float) -> void:
 	if carrier.break_tackle():
 		_break_in = INF
 		_hud.show_event("They dashed clear!", 0.8)
-	elif carrier.pass_out_of_tackle():
+	elif carrier.pass_out_of_tackle() or carrier.snatch_shot():
 		_break_in = INF
 
 
