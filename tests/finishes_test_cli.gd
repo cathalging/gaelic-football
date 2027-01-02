@@ -88,8 +88,7 @@ func _check_starts() -> void:
 		_check("%s: whoever was sent off is" % f.id, scene._team_a.size() == (14 if f.we_lack != -1 else 15)
 				and scene._team_b.size() == (14 if f.they_lack != -1 else 15))
 		_check("%s: only the other side changes with the score" % f.id, not scene._squads[0].reacts and scene._squads[1].reacts
-				and (scene._squads[1].stance != LateGame.Stance.USUAL) == (f.lead() != 0
-				and LateGame.stance(-f.lead(), LateGame.minutes_left(scene._recorder.minute)) != LateGame.Stance.USUAL))
+				and scene._squads[1].stance == LateGame.stance(-f.lead(), LateGame.minutes_left(scene._recorder.minute)))
 		var is_apart := true
 		for a: AIPlayer in scene._all_players():
 			is_apart = is_apart and absf(a.global_position.x) <= PitchGeometry.HALF_LENGTH + 1.0

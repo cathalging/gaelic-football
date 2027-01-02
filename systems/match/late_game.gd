@@ -12,6 +12,7 @@ enum Stance {
 	TWOS,    ## … and points won't do, so look for two-pointers
 	GOALS,   ## … and only goals will do
 	PROTECT, ## ahead: keep the ball
+	POINT,   ## level or one behind, with no time for more: any point will do
 }
 
 ## Minutes from the end that a team starts to think of the score.
@@ -20,6 +21,8 @@ const FROM := 12
 const CHASE_NEED := 0.12
 const TWOS_NEED := 0.35
 const GOALS_NEED := 0.6
+## Minutes from the end that a team who are level, or one behind, play for a point.
+const POINT_FROM := 3
 ## Further ahead than this, it is won.
 const SAFE_LEAD := 9
 
@@ -39,6 +42,8 @@ const KEEP_OUTSIDE := 430.0
 
 ## What a team `margin` points ahead does with this many minutes to go.
 static func stance(margin: int, minutes_left: int) -> Stance:
+	if minutes_left <= POINT_FROM and (margin == 0 or margin == -1):
+		return Stance.POINT
 	if minutes_left > FROM or margin == 0 or margin > SAFE_LEAD:
 		return Stance.USUAL
 	var need := absf(margin) / maxf(minutes_left, 1.0)
@@ -67,6 +72,7 @@ static func apply(t: TacticsData, now: Stance) -> void:
 		t.two_appetite = 0.3
 		t.track_back   = maxf(t.track_back, 200.0)
 		return
+	t.wants_point      = now == Stance.POINT
 	t.hold_ball        = 0.0
 	t.press_patience   = minf(t.press_patience, 0.9)
 	t.contain_distance = minf(t.contain_distance, 65.0)
@@ -86,6 +92,7 @@ static func words(now: Stance) -> String:
 		Stance.CHASE:   return "Pushing up"
 		Stance.TWOS:    return "Looking for two-pointers"
 		Stance.GOALS:   return "Going for a goal"
+		Stance.POINT:   return "Looking for a point"
 		Stance.PROTECT: return "Keeping the ball"
 	return ""
 

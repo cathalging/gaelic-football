@@ -21,8 +21,8 @@ extends RefCounted
 
 # ── Match shape ────────────────────────────────────────────────────────────────--
 ## Attacks each team mounts across the match. Drives the scoreline's overall volume;
-## 24 gives even teams about 13 points each, as the played match does.
-const ATTACKS_PER_TEAM := 24
+## 28 gives even teams about 16 points each, as the played match does.
+const ATTACKS_PER_TEAM := 28
 ## Game-minutes the match spans, for stamping events on a timeline (two halves of 30).
 const MATCH_MINUTES := 60
 

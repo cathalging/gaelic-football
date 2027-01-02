@@ -595,6 +595,12 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if _give_it_back(p):
 		return
 	var dist_goal := p.pos.distance_to(p.goal_centre)
+	if p.carry_timer >= AIPlayer.DECISION_DELAY:
+		if AIBrain.is_through(p.pos, p.goal_centre, _st.outfield_enemy_positions(p)):
+			_go_through(p, dt)
+			return
+		if p.pass_cd <= 0.0 and not p.is_keeper and _set_somebody_up(p):
+			return
 	if p.carry_timer < AIBrain.settle_time(dist_goal):
 		p.in_close = false
 		_move_dir(p, _carry_steer_dir(p), _carry_speed(p), dt)
@@ -629,7 +635,8 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if (p.pressured_for >= AIBrain.composure_at(dist_goal, _tactics(p).composure) or stuck) and p.pass_cd <= 0.0:
 		var target := _best_pass_target(p)
 		if target != null and not AIBrain.should_wait_to_pass(p.pos, _pass_spot(p, target), _st.enemy_positions(p),
-				_tactics(p).kick_bias):
+				_tactics(p).kick_bias) \
+				and AIBrain.is_worth_passing(p.pos, _pass_spot(p, target), p.goal_centre, _nearest_enemy_distance(p)):
 			_begin_pass(p, target)
 			return
 		if dist_goal < AIBrain.hurried_point_range(_tactics(p)):
@@ -647,6 +654,44 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 	if pressured or AIBrain.drives_on(_tactics(p), _possession_age, p.stamina, p.pos, steer, _st.enemy_positions(p)):
 		_maybe_dash(p, steer)
 	_move_dir(p, steer, _carry_speed(p), dt)
+
+
+## Mirrors AIPlayer._go_through.
+func _go_through(p: SimPlayer, dt: float) -> void:
+	p.in_close = false
+	p.pressured_for = 0.0
+	if p.bold < 0.0:
+		p.bold = _st.rng.randf()
+	var dist := p.pos.distance_to(p.goal_centre)
+	if not AIBrain.goes_for_goal(p.bold, _tactics(p)) and dist < AIBrain.sure_point_from(_carry_speed(p)):
+		_begin_shot(p, false)
+		return
+	var way := AIBrain.way_through(p.pos, p.goal_centre)
+	var strike_at := p.pos + way * _carry_speed(p) * KickPower.charge_time(AIPlayer.AI_GOAL_POWER)
+	if p.dash_time <= 0.0 and AIBrain.is_time_to_strike(strike_at, p.goal_centre):
+		var is_on := AIBrain.look_from(strike_at, p.goal_centre) >= AIBrain.LAST_LOOK
+		if is_on or _nearest_enemy_distance(p) < AIBrain.LAST_MOMENT or dist < AIBrain.CLOSE_IN:
+			_begin_shot(p, is_on)
+			p.is_through = true
+			return
+	if _solo(p):
+		return
+	if _nearest_enemy_distance(p) < AIBrain.CHASED and dist > AIBrain.BEST_LOOK * 2.0:
+		_maybe_dash(p, way)
+	_move_dir(p, way, _carry_speed(p), dt)
+
+
+## Mirrors AIPlayer._set_somebody_up.
+func _set_somebody_up(p: SimPlayer) -> bool:
+	if p.pos.distance_to(p.goal_centre) > AIBrain.THROUGH_RANGE + AIBrain.SET_UP_LONGEST:
+		return false
+	var opponents := _st.outfield_enemy_positions(p)
+	for t in _st.teammates_of(p):
+		if t != p and not t.is_keeper and t.down_time <= 0.0 \
+				and AIBrain.sets_up(p.pos, _pass_spot(p, t), p.goal_centre, opponents):
+			_begin_pass(p, t)
+			return true
+	return false
 
 
 ## Mirrors AIPlayer._keep_ball.
@@ -710,15 +755,14 @@ func _begin_kick(p: SimPlayer, kind: StringName, power: float) -> void:
 	p.kick       = kind
 	p.kick_power = power
 	p.kick_time  = 0.0
+	p.is_through = false
 
 
 func _charge_kick(p: SimPlayer, dt: float) -> void:
 	p.kick_time += dt
 	if p.kick_time < KickPower.charge_time(p.kick_power):
 		_solo(p)
-		var settled := p.pos.distance_to(p.goal_centre) < AIPlayer.AI_SETTLE_RANGE \
-				or (p.kick == KickForecast.POINT and Referee.is_outside_arc(p.pos, p.goal_centre))
-		_move_dir(p, _carry_steer_dir(p), 0.0 if settled else _carry_speed(p), dt)
+		_move_dir(p, _way_to_strike(p), _carry_speed(p), dt)
 		return
 	var kind := p.kick
 	var target := p.kick_target
@@ -730,7 +774,21 @@ func _charge_kick(p: SimPlayer, dt: float) -> void:
 			return
 		_ai_pass_to(p, target)
 	else:
-		_ai_shoot(p, kind == KickForecast.GOAL and _finish(p) == AIBrain.Choice.GOAL)
+		_ai_shoot(p, kind == KickForecast.GOAL and _still_on(p))
+
+
+## Mirrors AIPlayer._way_to_strike.
+func _way_to_strike(p: SimPlayer) -> Vector2:
+	if p.kick == KickForecast.POINT and Referee.is_outside_arc(p.pos, p.goal_centre):
+		return AIBrain.way_across(p.pos, p.goal_centre, Trademarks.foot(p.data))
+	return AIBrain.way_through(p.pos, p.goal_centre) if p.is_through else _carry_steer_dir(p)
+
+
+## Mirrors AIPlayer._still_on.
+func _still_on(p: SimPlayer) -> bool:
+	if p.is_through:
+		return AIBrain.goal_chance(p.pos, _goal_aim_point(p), _enemy_keeper_spot(p)) >= AIBrain.LAST_LOOK and _goal_lane_clear(p)
+	return _finish(p) == AIBrain.Choice.GOAL
 
 
 ## Who a charged kick goes to in the end (mirrors AIPlayer._look_again).
@@ -761,7 +819,7 @@ func _carry_is_stuck(p: SimPlayer, dt: float) -> bool:
 func _ai_shoot(p: SimPlayer, go_for_goal: bool) -> void:
 	var aim := _goal_aim_point(p) if go_for_goal else p.goal_centre
 	if go_for_goal and _play != Play.SET_PIECE:
-		aim = AIBrain.placed(aim, _st.rng)
+		aim = AIBrain.placed(aim, AIBrain.goal_chance(p.pos, aim, _enemy_keeper_spot(p)), _st.rng)
 	var dir := (aim - p.pos).normalized()
 	p.is_carrying = false
 	p.carry_timer = 0.0
@@ -1208,6 +1266,8 @@ func _enemy_keeper_spot(p: SimPlayer) -> Vector2:
 
 
 func _finish(p: SimPlayer) -> AIBrain.Choice:
+	if _tactics(p).wants_point:
+		return AIBrain.Choice.POINT
 	return AIBrain.finish(AIBrain.goal_chance(p.pos, _goal_aim_point(p), _enemy_keeper_spot(p)),
 			p.pos.distance_to(p.goal_centre), p.shoots_through or _goal_lane_clear(p), _nearest_enemy_distance(p),
 			_tactics(p).goal_appetite >= 1.0)
@@ -1552,6 +1612,7 @@ func _pick_up(p: SimPlayer) -> void:
 	p.pressured_for    = 0.0
 	p.weighed_two      = false
 	p.weighed_long     = false
+	p.bold             = -1.0
 	p.cancel_kick()
 	p.tackle_immunity  = AIPlayer.TACKLE_IMMUNITY
 	p.stuck_timer      = 0.0

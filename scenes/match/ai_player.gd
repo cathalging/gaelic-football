@@ -152,7 +152,6 @@ const AIM_WAIT      := 0.15    # seconds before the stick stops meaning the way 
 
 # How far a shot can stray is in ShotRules, and what charging past the green adds in KickPower.
 const AI_GOAL_POWER    := KickPower.RISKY_FROM   # an AI's goal attempt: all the green allows
-const AI_SETTLE_RANGE  := 200.0  # an AI this close to goal stands still to charge its shot
 # Power a human kick is given at the least, however short the hold. Read both when the kick
 # is made and when it is previewed.
 const HAND_PASS_POWER      := 1.0   # a tap has no hold to charge it; less to a near team-mate
@@ -455,6 +454,9 @@ var _ai_shoots_through := false   # going low whoever is in the way (AIBrain.sho
 var _ai_kick_target: AIPlayer = null
 var _ai_kick_power := 0.0
 var _ai_kick_t     := 0.0
+var _bold          := -1.0    # this run's roll for goes_for_goal(), below 0 until it is needed
+var _snatched := 1.0          # times the power of a shot got away early (see snatch_shot)
+var _ai_is_through := false   # they began it with only the keeper to beat (see _go_through)
 
 # Dash timers — counted down each frame.
 var _dash_time := 0.0   # >0 while the dash burst is active
@@ -875,6 +877,16 @@ func pass_out_of_tackle() -> bool:
 		return false   # a kick takes too long
 	_ai_kick = &""
 	_begin_ai_pass(target)
+	return true
+
+
+## … or, in the middle of a shot, get it away sooner, with a little less on it. False if it isn't ready.
+func snatch_shot() -> bool:
+	if (_ai_kick != KickForecast.POINT and _ai_kick != KickForecast.GOAL) or is_set_piece_taker \
+			or _ai_kick_t < KickPower.charge_time(_ai_kick_power) * AIBrain.SNATCHED:
+		return false
+	_ai_kick_t = KickPower.charge_time(_ai_kick_power)
+	_snatched = AIBrain.SNATCHED
 	return true
 
 
@@ -1392,8 +1404,15 @@ func _run_with_ball(delta: float) -> void:
 	if _give_it_back(delta):
 		return
 
-	# Settle on the ball briefly before deciding anything.
 	var dist_goal := global_position.distance_to(_goal_centre)
+	if _carry_timer >= DECISION_DELAY * difficulty.settle and _is_through():
+		_go_through(delta)
+		return
+
+	if _carry_timer >= DECISION_DELAY * difficulty.settle and _pass_cd <= 0.0 and not is_keeper and _set_somebody_up():
+		return
+
+	# Settle on the ball briefly before deciding anything.
 	if _carry_timer < AIBrain.settle_time(dist_goal, difficulty.settle):
 		_in_close = false
 		_move_dir(_carry_steer_dir(), _carry_speed(), delta)
@@ -1442,7 +1461,9 @@ func _run_with_ball(delta: float) -> void:
 	if (_pressured_for >= AIBrain.composure_at(dist_goal, _tactics().composure * (AIBrain.PERSON_COMPOSURE if is_person else 1.0)) or stuck) and _pass_cd <= 0.0:
 		var target := _best_pass_target()
 		if target and not AIBrain.should_wait_to_pass(global_position, _pass_spot(target), _enemy_positions(),
-				_tactics().kick_bias, PassCut.EXPECTED_READ * difficulty.pass_reading):
+				_tactics().kick_bias, PassCut.EXPECTED_READ * difficulty.pass_reading) \
+				and AIBrain.is_worth_passing(global_position, _pass_spot(target), _goal_centre, _nearest_enemy_distance(),
+				AIBrain.IN_TROUBLE * AIBrain.PERSON_REACH if _faces_person() else AIBrain.IN_TROUBLE):
 			_begin_ai_pass(target)
 			return
 		# No pass on, but in range — take the point on rather than running into the
@@ -1465,6 +1486,52 @@ func _run_with_ball(delta: float) -> void:
 			or AIBrain.drives_on(_tactics(), possession_age, stamina, global_position, steer, _enemy_positions()):
 		_maybe_dash(steer)   # against a person they keep one to break the tackle
 	_move_dir(steer, _carry_speed(), delta)
+
+
+## Pass to a team-mate it would put clean through. Returns true if there is one.
+func _set_somebody_up() -> bool:
+	if global_position.distance_to(_goal_centre) > AIBrain.THROUGH_RANGE + AIBrain.SET_UP_LONGEST:
+		return false
+	var opponents := _outfield_enemy_positions()
+	for t in teammates:
+		var tm := t as AIPlayer
+		if tm == self or tm.is_keeper or tm.is_down() or (tm.is_human_controlled and not tm.is_own_player):
+			continue
+		if AIBrain.sets_up(global_position, _pass_spot(tm), _goal_centre, opponents, PassCut.EXPECTED_READ * difficulty.pass_reading):
+			_begin_ai_pass(tm)
+			return true
+	return false
+
+
+## Nobody between them and the keeper.
+func _is_through() -> bool:
+	return AIBrain.is_through(global_position, _goal_centre, _outfield_enemy_positions())
+
+
+## Clean through: run at goal, away from whoever is chasing, and go for it.
+func _go_through(delta: float) -> void:
+	_in_close = false
+	_pressured_for = 0.0
+	if _bold < 0.0:
+		_bold = _shot_rng.randf()
+	if not AIBrain.goes_for_goal(_bold, _tactics(), difficulty.ambition) \
+			and global_position.distance_to(_goal_centre) < AIBrain.sure_point_from(_carry_speed()):
+		_begin_ai_shot(false)
+		return
+	var way := AIBrain.way_through(global_position, _goal_centre)
+	var strike_at := global_position + way * _carry_speed() * KickPower.charge_time(AI_GOAL_POWER)
+	if _dash_time <= 0.0 and AIBrain.is_time_to_strike(strike_at, _goal_centre):
+		var is_on := AIBrain.look_from(strike_at, _goal_centre) >= AIBrain.LAST_LOOK
+		if is_on or _nearest_enemy_distance() < AIBrain.LAST_MOMENT \
+				or global_position.distance_to(_goal_centre) < AIBrain.CLOSE_IN:
+			_begin_ai_shot(is_on)
+			_ai_is_through = true
+			return
+	if _ai_solo():
+		return
+	if _nearest_enemy_distance() < AIBrain.CHASED and global_position.distance_to(_goal_centre) > AIBrain.BEST_LOOK * 2.0:
+		_maybe_dash(way)
+	_move_dir(way, _carry_speed(), delta)
 
 
 ## Ahead near the end: take it slowly, and give the ball to somebody free when an opponent comes.
@@ -1530,6 +1597,8 @@ func _begin_ai_kick(kind: StringName, power: float) -> void:
 	_ai_kick       = kind
 	_ai_kick_power = power
 	_ai_kick_t     = 0.0
+	_ai_is_through = false
+	_snatched      = 1.0
 
 
 ## Run on while charging a kick, then make it, aimed afresh from where that leaves them.
@@ -1537,9 +1606,7 @@ func _charge_ai_kick(delta: float) -> void:
 	_ai_kick_t += delta
 	if _ai_kick_t < KickPower.charge_time(_ai_kick_power):
 		_ai_solo()
-		var settled := global_position.distance_to(_goal_centre) < AI_SETTLE_RANGE \
-				or (_ai_kick == KickForecast.POINT and Referee.is_outside_arc(global_position, _goal_centre))
-		_move_dir(_carry_steer_dir(), 0.0 if settled else _carry_speed(), delta)
+		_move_dir(_way_to_strike(), _carry_speed(), delta)
 		return
 	var kind := _ai_kick
 	_ai_kick = &""
@@ -1550,7 +1617,25 @@ func _charge_ai_kick(delta: float) -> void:
 			return
 		_ai_pass_to(target)
 	else:
-		_ai_shoot(kind == KickForecast.GOAL and _finish() == AIBrain.Choice.GOAL)   # else tap it over
+		_ai_shoot(kind == KickForecast.GOAL and _still_on())   # else tap it over
+
+
+## Where somebody charging a kick runs meanwhile. They never stop for it: a shot for two goes across the front of the
+## arc, on the foot they like, which keeps them outside it.
+func _way_to_strike() -> Vector2:
+	if _ai_kick == KickForecast.POINT and Referee.is_outside_arc(global_position, _goal_centre):
+		return AIBrain.way_across(global_position, _goal_centre, Trademarks.foot(data))
+	if _ai_is_through:
+		return AIBrain.way_through(global_position, _goal_centre)
+	return _carry_steer_dir()
+
+
+## Whether a goal attempt is still worth it as they strike it.
+func _still_on() -> bool:
+	var spare := AIBrain.goal_chance(global_position, _goal_aim_point(), _enemy_keeper_spot())
+	if _ai_is_through:
+		return spare >= AIBrain.LAST_LOOK and _goal_lane_clear()
+	return _finish() == AIBrain.Choice.GOAL
 
 
 ## Who a charged kick goes to in the end. Defenders move while it is charged, so if one can now cut it
@@ -1780,11 +1865,14 @@ func _ai_shoot(go_for_goal: bool, into_corner := false) -> void:
 	# at the centre of the posts (height, not placement, clears the bar).
 	var aim := _goal_aim_point() if go_for_goal else _goal_centre
 	if go_for_goal and not is_set_piece_taker and not into_corner:
-		aim = AIBrain.placed(aim, _shot_rng)
+		aim = AIBrain.placed(aim, AIBrain.goal_chance(global_position, aim, _enemy_keeper_spot()), _shot_rng, difficulty.placing)
 	var dir := (aim - global_position).normalized()
 	is_carrying  = false
 	_carry_timer = 0.0
-	_shoot_ball(dir, _ai_shot_power(go_for_goal), go_for_goal, _bend(dir))
+	# A point keeps enough to clear the bar: what it loses is accuracy.
+	var power := _ai_shot_power(go_for_goal)
+	_shoot_ball(dir, power * _snatched if go_for_goal else power, go_for_goal, _bend(dir), power * _snatched)
+	_snatched = 1.0
 
 
 func _ai_shot_power(go_for_goal: bool) -> float:
@@ -1870,6 +1958,8 @@ func _enemy_keeper_spot() -> Vector2:
 
 ## What to do with a chance from here (see AIBrain.finish).
 func _finish() -> AIBrain.Choice:
+	if _tactics().wants_point:
+		return AIBrain.Choice.POINT
 	return AIBrain.finish(AIBrain.goal_chance(global_position, _goal_aim_point(), _enemy_keeper_spot()),
 			global_position.distance_to(_goal_centre), _ai_shoots_through or _goal_lane_clear(), _nearest_enemy_distance(),
 			_tactics().goal_appetite >= 1.0)
@@ -2010,6 +2100,7 @@ func _free_kickout_target() -> AIPlayer:
 ## carrier pinned in its own half can find a safe outlet rather than a marked man.
 ## Returns null when there is no safe pass — the carrier then keeps it or clears.
 func _best_pass_target() -> AIPlayer:
+	var crowded := AIBrain.CROWDED_RANGE * _wariness()
 	var best: AIPlayer = null
 	var best_score := -INF
 	var enemy_pos := _enemy_positions()
@@ -2019,7 +2110,7 @@ func _best_pass_target() -> AIPlayer:
 			continue   # node-state eligibility stays here; the geometry is in AIBrain
 		var score := AIBrain.pass_target_score(_pass_spot(tm), global_position,
 				_goal_centre, _attack_dir, enemy_pos, _tactics().kick_bias,
-				PassCut.EXPECTED_READ * difficulty.pass_reading)
+				PassCut.EXPECTED_READ * difficulty.pass_reading, crowded)
 		if tm.is_own_player and tm.calling > 0.0:
 			score += CALLED_FOR
 		elif tm.is_own_player and not tm.is_keeper:   # who would otherwise be played back to all day
@@ -2028,6 +2119,15 @@ func _best_pass_target() -> AIPlayer:
 			best_score = score
 			best       = tm
 	return best
+
+
+## How much farther off than usual an opponent puts them off a kick.
+func _wariness() -> float:
+	return AIBrain.PERSON_REACH * difficulty.awareness if _faces_person() else 1.0
+
+
+func _faces_person() -> bool:
+	return enemies.any(func(e: AIPlayer) -> bool: return e.is_human_controlled)
 
 
 ## Who to throw a hand pass to in hope, with a tackler on top of them and no better pass on, or null.
@@ -3048,6 +3148,7 @@ func pick_up_ball() -> void:
 	_pressured_for   = 0.0
 	_weighed_two     = false
 	_weighed_long    = false
+	_bold            = -1.0
 	is_carrying      = true
 	steps_taken      = 0.0
 	has_bounced      = false

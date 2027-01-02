@@ -5,8 +5,9 @@ extends RefCounted
 ## It changes only decisions and reactions: how soon defenders press, how closely they mark,
 ## how fast they line up a tackle on a person, how soon an AI on the ball sees a tackler
 ## coming, how long it holds on under pressure, how careless its kicks are, how quickly it breaks a tackle or reads a pass,
-## how well players time a catch under a high ball, how often they go for a block, and how fast keepers react.
-## Nobody runs faster, shoots straighter or gets luckier rolls.
+## how well players time a catch under a high ball, how often they go for a block, how fast keepers react, and how
+## often they go for goal and how near the post they pick their spot.
+## Nobody runs faster, kicks straighter or gets luckier rolls.
 ##
 ## It is for the other side. With people on one team only, their own team-mates play at Normal
 ## (MatchConfig.level_of): when they shared it, they won All-Ireland matches for a person and slept through Easy ones.
@@ -56,21 +57,27 @@ var keeper_reaction := 1.0
 var catch_timing := 1.0
 ## Times how often an AI in front of a kick goes for a block.
 var block_rate := 1.0
+## Times how far from the post an AI puts it when it goes for goal. Lower is a cooler finisher.
+var placing := 1.0
+
+## Times how often an AI clean through goes for goal, rather than taking the point.
+var ambition := 1.0
 
 
 static func of(wanted: Level) -> Difficulty:
 	var d := Difficulty.new()
 	d.level = wanted
 	match wanted:
-		Level.EASY:        d._set_all(1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 1.45, 1.6, 4.0, 8.0, 1.6, 1.7, 0.5)
-		Level.HARD:        d._set_all(0.6, 0.9, 0.8, 1.1, 0.8, 0.75, 0.87, 0.85, 0.9, 1.0, 0.8, 0.8, 1.3)
-		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.5, 1.3, 0.4, 0.4, 0.65, 0.5, 0.7, 1.0, 0.6, 0.45, 1.7)
+		Level.EASY:        d._set_all(1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 1.45, 1.6, 4.0, 8.0, 1.6, 1.7, 0.5, 1.2, 0.6)
+		Level.HARD:        d._set_all(0.6, 0.9, 0.9, 1.0, 0.9, 0.75, 0.87, 0.85, 0.9, 1.0, 0.8, 0.8, 1.3, 1.0, 1.15)
+		Level.ALL_IRELAND: d._set_all(0.0, 0.6, 0.5, 1.3, 0.4, 0.4, 0.65, 0.5, 0.7, 1.0, 0.6, 0.45, 1.7, 0.75, 1.75)
 	return d
 
 
 func _set_all(p_patience: float, p_space: float, p_composure: float, p_awareness: float,
 		p_settle: float, p_tackle_time: float, p_tackle_warning: float, p_break_time: float,
-		p_pass_reading: float, p_haste: float, p_keeper_reaction: float, p_catch_timing: float, p_block_rate: float) -> void:
+		p_pass_reading: float, p_haste: float, p_keeper_reaction: float, p_catch_timing: float, p_block_rate: float,
+		p_placing: float, p_ambition: float) -> void:
 	patience        = p_patience
 	space           = p_space
 	composure       = p_composure
@@ -84,6 +91,8 @@ func _set_all(p_patience: float, p_space: float, p_composure: float, p_awareness
 	keeper_reaction = p_keeper_reaction
 	catch_timing    = p_catch_timing
 	block_rate      = p_block_rate
+	placing         = p_placing
+	ambition        = p_ambition
 
 
 ## A copy of a team's tactics as they play them at this level. The original belongs to the
