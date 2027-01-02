@@ -361,6 +361,10 @@ var _stuck_anchor := Vector2.ZERO  # position at the last stuck check
 # Human defender is holding the contain (jockey) button this frame.
 var _jockeying := false
 
+# A person with the ball is holding the same button to shield it (see ShieldRules), and for how long they have.
+var _shielding := false
+var _shield_time := 0.0
+
 # Tackle / stun timers — counted down each frame.
 var _stun_timer      := 0.0  # >0 while stunned (can't move, act, pick up or tackle)
 var _tackle_cd       := 0.0  # >0 while this player can't start another tackle
@@ -744,7 +748,9 @@ func _update_tackle_engagement(delta: float) -> void:
 		var rate := (1.0 if is_behind else carrier.tackle_rate()) * Referee.tackle_speed(data, carrier.data, ability, carrier.ability)
 		if _tackle_ring <= 1.0:
 			_ring_degrees = tackle_degrees(carrier)
-		if is_human_controlled:
+		if _tackle_ring <= 1.0 and carrier.holds_off(self):   # white is a promise, so it stays
+			_tackle_ring = 0.0
+		elif is_human_controlled:
 			_tackle_ring = TackleRules.advance(_tackle_ring, delta, distance, _ring_degrees, tackle_skill(), rate)
 		else:
 			_tackle_ring = TackleRules.advance_ai(_tackle_ring, delta, distance,
@@ -761,7 +767,10 @@ func _update_tackle_engagement(delta: float) -> void:
 
 ## Refill the stamina bar, except just after a dash. Fitter players refill faster.
 func _update_stamina(delta: float) -> void:
-	if _dash_cd <= 0.0:
+	if is_shielding():
+		stamina = maxf(0.0, stamina - ShieldRules.drain(PlayerStyle.strength_of(look)) * delta)
+		_dash_cd = maxf(_dash_cd, DashRules.GAP)   # so it doesn't refill between one go and the next
+	elif _dash_cd <= 0.0:
 		stamina = DashRules.refill(stamina, delta,
 				_attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD) * Trademarks.refill(data))
 
@@ -805,6 +814,27 @@ func is_ready_to_tackle() -> bool:
 ## protection for only winning it.
 func is_shielded() -> bool:
 	return _tackle_immunity > 0.0 and (is_human_controlled or _broke_tackle)
+
+
+## True while they shield the ball. is_shielded() is something else: a moment when nobody can tackle them at all.
+func is_shielding() -> bool:
+	return _shielding and is_carrying
+
+
+## Whether their back is between `tackler` and the ball, so that no tackle from there can land.
+func holds_off(tackler: AIPlayer) -> bool:
+	return is_shielding() and ShieldRules.covers(tackler.tackle_degrees(self))
+
+
+## A tackle by `tackler` that was already coming has met the shield.
+func hold_off(tackler: AIPlayer) -> void:
+	stamina = maxf(0.0, stamina - ShieldRules.HOLD_OFF_COST)
+	tackler.begin_tackle_cooldown(ShieldRules.HOLD_OFF_WAIT)
+
+
+## Seconds they have been shielding the ball for, 0 when they aren't.
+func shielded_for() -> float:
+	return _shield_time if is_shielding() else 0.0
 
 
 ## An AI carrier's answer to a person's ring filling: drop what they were doing and dash clear, just
@@ -1609,6 +1639,8 @@ func _pressure_cover_target() -> Vector2:
 	var carrier := _current_enemy_carrier()
 	if carrier == null:
 		return _tactical_position()
+	if carrier.shielded_for() > ShieldRules.SECOND_MAN_AFTER:
+		return carrier.global_position + carrier.facing * ShieldRules.SECOND_MAN_AT   # there is no way through their back
 	var own_goal := Vector2(-_goal_centre.x, 0.0)
 	# Leaves room for the carrier to choose a line and spend their dash. This defender closes
 	# the exit after that move; it should not be a second instant tackle.
@@ -2183,6 +2215,10 @@ func _update_aim() -> void:
 	if input != null and not input.is_keyboard and is_lining_up():
 		aim_dir = global_position.direction_to(Vector2(_goal_centre.x, _aim_y))
 		return
+	if input != null and not input.is_keyboard and is_shielding():   # the stick aims, as their back is to somebody
+		if input.move_vector() != Vector2.ZERO:
+			aim_dir = input.move_vector().normalized()
+		return
 	if input == null or not input.is_keyboard:
 		aim_dir = facing
 		return
@@ -2286,12 +2322,16 @@ func _process_human_movement(delta: float) -> void:
 	# without the ball, keeping square to them so the next tackle commits from the
 	# front. Defending is then about positioning, not raw pace.
 	_jockeying = input != null and input.pressed("jockey") and not is_carrying
+	_update_shield(delta)
 
 	if _dash_time > 0.0:
 		facing   = _dash_dir
 		velocity = velocity.lerp(_dash_dir * _dash_speed, DashRules.ACCEL * delta)
 	elif is_lining_up():
 		velocity = velocity.lerp(_run_line * _carry_speed() * LINE_UP_SPEED, ACCEL * delta)
+	elif _shielding:
+		velocity = velocity.lerp(dir * minf(ShieldRules.SPEED * _pace_mult(), _carry_speed()), ACCEL * delta)
+		facing   = ShieldRules.turn(facing, _way_to_shield(dir), delta)
 	elif dir != Vector2.ZERO:
 		var spd := _run_speed()
 		if is_carrying:
@@ -2306,6 +2346,27 @@ func _process_human_movement(delta: float) -> void:
 		velocity = velocity.lerp(Vector2.ZERO, DECEL * delta)
 		if _jockeying:
 			facing = _contain_facing(facing)
+
+
+## With the ball, the same button shields it, until they let go, run out of stamina, dash or charge a kick. It has to be
+## pressed again after that. It can be held for a pass to arrive, but not from winning the ball, when they were jockeying.
+func _update_shield(delta: float) -> void:
+	var is_held := input != null and input.pressed("jockey") and is_carrying and stamina > 0.0 \
+			and _dash_time <= 0.0 and not is_charging_kick()
+	if not is_held:
+		_shielding = false
+	elif not _shielding and stamina >= ShieldRules.LEAST:
+		_shielding = input.just_pressed("jockey") or (_had_ball_t < ShieldRules.ALREADY_HELD and _tackle_cd <= 0.0)
+	_shield_time = _shield_time + delta if _shielding else 0.0
+
+
+## The way to face to keep the ball from whoever is on them. With nobody near it is where they `steer`.
+func _way_to_shield(steer: Vector2) -> Vector2:
+	var spots := enemies.map(func(e: AIPlayer) -> Vector2: return e.global_position)
+	var i := ShieldRules.shields_from(global_position, facing, spots)
+	if i != -1:
+		return (spots[i] as Vector2).direction_to(global_position) if spots[i] != global_position else facing
+	return steer.normalized() if steer != Vector2.ZERO else facing
 
 
 ## Sidestep: a dash with the ball kinks the burst laterally around the nearest
@@ -2733,6 +2794,7 @@ func cancel_windup() -> void:
 	_shoot_held_t = 0.0
 	_had_ball_t   = 0.0
 	_jockeying    = false
+	_shielding    = false
 
 
 ## Go up for a high ball. match_scene decides who gets it.
@@ -3035,7 +3097,7 @@ func rock(push: Vector2, strength: float, staggers: bool) -> void:
 func marks() -> int:
 	var out := roundi(clampf(leap_left / LEAP_TIME, 0.0, 1.0) * MatchSnapshot.LEAP_STEPS) * MatchSnapshot.Mark.LEAP
 	out |= ring_phase * MatchSnapshot.Mark.RING
-	for mark: Array in [[MatchSnapshot.Mark.STUNNED, _stun_timer > 0.0], [MatchSnapshot.Mark.JOCKEYING, _jockeying],
+	for mark: Array in [[MatchSnapshot.Mark.STUNNED, _stun_timer > 0.0], [MatchSnapshot.Mark.JOCKEYING, _jockeying or is_shielding()],
 			[MatchSnapshot.Mark.TACKLE_SPENT, _tackle_cd > 0.0], [MatchSnapshot.Mark.WINDING_UP, tackle_windup > 0.0],
 			[MatchSnapshot.Mark.CATCH_ON, catch_on], [MatchSnapshot.Mark.CALLING, calling > 0.0],
 			[MatchSnapshot.Mark.OPEN, is_open], [MatchSnapshot.Mark.DOWN, is_down()],
@@ -3048,7 +3110,8 @@ func marks() -> int:
 ## Look as the marks say. For a puppet.
 func show_marks(bits: int) -> void:
 	_stun_timer   = float(bits & MatchSnapshot.Mark.STUNNED != 0)
-	_jockeying    = bits & MatchSnapshot.Mark.JOCKEYING != 0
+	_jockeying    = bits & MatchSnapshot.Mark.JOCKEYING != 0 and not is_carrying
+	_shielding    = bits & MatchSnapshot.Mark.JOCKEYING != 0 and is_carrying
 	_tackle_cd    = float(bits & MatchSnapshot.Mark.TACKLE_SPENT != 0)
 	tackle_windup = float(bits & MatchSnapshot.Mark.WINDING_UP != 0)
 	catch_on      = bits & MatchSnapshot.Mark.CATCH_ON != 0

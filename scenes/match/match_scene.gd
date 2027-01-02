@@ -150,6 +150,7 @@ var _lunge_phase := TackleRules.Phase.NONE
 var _windup_defender: AIPlayer = null
 var _windup_victim: AIPlayer = null
 var _break_in := INF      # seconds until the AI on the ball tries to break a person's tackle
+var _shielder: AIPlayer = null   # who was shielding the ball a step ago
 var _break_hints := 3     # times left this match to tell people how to break one
 
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
@@ -696,6 +697,7 @@ func _physics_process(delta: float) -> void:
 	_tick_lunge()
 	_ai_tackles(delta)
 	_ai_breaks(delta)
+	_watch_shield()
 	_update_blocks(delta)
 	_update_tackle_ring()
 	_check_shot_block(delta)
@@ -1757,7 +1759,7 @@ func _ai_tackles(delta: float) -> void:
 	var defenders: Array = _team_b if victim.team == 0 else _team_a
 	for t in defenders:
 		var d := t as AIPlayer
-		if d.is_human_controlled or not d.can_tackle(victim):
+		if d.is_human_controlled or not d.can_tackle(victim) or victim.holds_off(d):
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
@@ -1793,6 +1795,10 @@ func _tick_windup(delta: float) -> void:
 		defender.miss_tackle()
 		_impacts.strike(MatchImpacts.Kind.STUMBLE, defender)
 		_hud.show_event("Tackle broken!", 0.8)
+	elif victim.holds_off(defender):
+		victim.hold_off(defender)
+		_impacts.strike(MatchImpacts.Kind.SHOULDER, victim, defender)
+		_hud.show_event("Held off!", 0.8)
 	else:
 		_land_ai_tackle(defender, victim)
 
@@ -1831,6 +1837,14 @@ func _ai_breaks(delta: float) -> void:
 		_hud.show_event("They dashed clear!", 0.8)
 	elif carrier.pass_out_of_tackle():
 		_break_in = INF
+
+
+## Tell a person who has run out of stamina why their shield is gone.
+func _watch_shield() -> void:
+	var carrier := _current_carrier()
+	if carrier != null and carrier == _shielder and not carrier.is_shielding() and carrier.stamina <= 0.0:
+		_hud.show_event("No strength left to shield!", 0.9)
+	_shielder = carrier if carrier != null and carrier.is_shielding() else null
 
 
 ## An AI's tackle on a person lands. Where it came from says what it does, with no luck in it but the

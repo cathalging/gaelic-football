@@ -261,7 +261,7 @@ func _play_match() -> void:
 	_check("the match is played to the end", _match._full_time)
 	_check("no card comes up more than it should", Lesson.all().all(func(l: Lesson) -> bool:
 		return _seen.count(l.id) <= (1 if not l.is_timed else 1 + int(_match._shown.get(l.id, 0) / 4))))
-	for id: StringName in [&"hand_pass", &"switch", &"team_press", &"quick", &"dash", &"runner"]:
+	for id: StringName in [&"hand_pass", &"switch", &"team_press", &"quick", &"dash", &"runner", &"shield"]:
 		_check("%s comes up and can be done" % id, id in _seen and id in ids)
 	_check("what they do before being told counts too", &"tackle" in ids and &"kick_pass" in ids and &"solo" in ids and &"point" in ids)
 	var frames := 0
@@ -293,6 +293,11 @@ func _answer_card() -> void:
 		_dash(true)
 		await _frames(3)
 		_dash(false)
+		return
+	if lesson.action == "jockey":   # the other trigger, held for long enough to count
+		_move_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+		await _frames(40)
+		_move_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 		return
 	_press(PAD[lesson.action], true)
 	_held = PAD[lesson.action]

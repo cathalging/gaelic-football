@@ -105,6 +105,7 @@ func _check_mistakes() -> void:
 	_check("nor does standing in the way", await _attempt(&"block", func(d: RefCounted) -> void:
 		var gap: Vector2 = d._foe.global_position + d._foe.facing * 38.0 - _ground.trainee.global_position
 		_steer(gap if gap.length() > 6.0 else Vector2.ZERO)) == 0)
+	_check("without the shield they lose it", await _attempt(&"shield", func(_d: RefCounted) -> void: pass) == 0)
 	_check("they have to be sent", await _attempt(&"team_press", func(_d: RefCounted) -> void: pass) == 0)
 	_check("mashing doesn't win a tackle", await _attempt(&"tackle", func(_d: RefCounted) -> void:
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, _frame % 8 < 4)) == 0)
@@ -236,6 +237,12 @@ func _play(d: RefCounted) -> void:
 			_steer(Vector2.RIGHT)
 			_trigger(JOY_AXIS_TRIGGER_RIGHT, _ground._windup_defender != null)
 			_hold(JOY_BUTTON_X, me.steps_taken > 3.0)
+		&"shield":   # until they are close, and then aim at them for a moment
+			_trigger(JOY_AXIS_TRIGGER_LEFT, t > 3 and me.is_carrying)
+			var is_near: bool = d._mate.global_position.distance_to(me.global_position) < 110.0
+			_steer(me.global_position.direction_to(d._mate.global_position) if is_near else Vector2.ZERO)
+			_kick_from = t if is_near and _kick_from < 0 else _kick_from
+			_hold(JOY_BUTTON_A, is_near and t > _kick_from + 6 and t < _kick_from + 10)
 		&"tackle":
 			var gap: Vector2 = d._foe.global_position - me.global_position
 			if d._foe.is_carrying and gap.x > 0.0:   # stay in their way and let them come
@@ -343,6 +350,7 @@ func _let_go() -> void:
 		_hold(button, false)
 	_steer(Vector2.ZERO)
 	_trigger(JOY_AXIS_TRIGGER_RIGHT, false)
+	_trigger(JOY_AXIS_TRIGGER_LEFT, false)
 
 
 func _tap(button: JoyButton) -> void:

@@ -16,7 +16,9 @@ const RESTART_WAIT := 0.6    # seconds into a free or kickout, when the camera h
 const STOPS_AGAIN := 4       # a timed lesson stops the match every so many chances, until it is done
 const TRY_TIME := 1.5        # seconds the press that carried on has to come to something
 const PRESS_TIME := 0.5       # seconds a team-mate has to be sent for
+const SHIELD_TIME := 0.5     # seconds of holding off somebody near
 const PRAISE_TIME := 3.0
+const COMPANY := 70.0        # px within which an opponent is worth shielding it from
 const NEAR_MATE := 170.0     # px within which a hand pass finds a team-mate
 const GOAL_RANGE := 235.0    # px from goal
 const GOAL_WIDTH := 150.0    # px either side of the middle
@@ -139,6 +141,7 @@ func _comes_up(id: StringName) -> bool:
 		&"solo": return me.steps_taken >= 2.0
 		&"hand_pass": return _mate_near(me)
 		&"kick_pass": return done.has(&"hand_pass")
+		&"shield": return _shown.has(&"kick_pass") and _has_company(me) and me.stamina >= ShieldRules.LEAST
 		&"one_two": return done.has(&"kick_pass") and done.has(&"solo") and _mate_near(me)
 		&"runner": return _shown.has(&"one_two") and me.global_position.x < 100.0
 	return false
@@ -147,6 +150,11 @@ func _comes_up(id: StringName) -> bool:
 func _mate_near(me: AIPlayer) -> bool:
 	return me.teammates.any(func(t: AIPlayer) -> bool:
 		return t != me and not t.is_keeper and t.global_position.distance_to(me.global_position) < NEAR_MATE)
+
+
+## Whether an opponent is close enough to shield the ball from.
+func _has_company(me: AIPlayer) -> bool:
+	return me._nearest_enemy_distance() < COMPANY
 
 
 ## Whether a team-mate is a good deal nearer to the ball than `me`.
@@ -189,6 +197,8 @@ func _watch(delta: float) -> void:
 	_carrier = carrier
 	_steps = me.steps_taken if is_on_ball else 0.0
 	_watch_dash(me, is_on_ball)
+	if is_on_ball and me.shielded_for() >= SHIELD_TIME and _has_company(me):
+		_did(&"shield")
 	if not _seat.pressed("team_press"):
 		_pressed_for = 0.0
 	elif _presses[_seat.team].sent != null:   # it goes on through a pass

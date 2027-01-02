@@ -17,7 +17,7 @@ const TO_WIN_THE_BALL: Array[String] = ["{tackle} tackle on the white flash", "{
 const AT: Dictionary[Moment, Array] = {
 	Moment.NONE: [],
 	Moment.ON_BALL: ["{pass} pass, hold to kick", "{shoot} hold for a point", "{goal} hold for a goal", "{solo} hop / solo",
-			"{sprint} dash", "{switch_player} runner"],
+			"{sprint} dash", "{jockey} hold to shield", "{switch_player} runner"],
 	Moment.SHOOTING: ["Let go in the green to shoot", "{sprint} pull out"],
 	Moment.KICKING: ["Let go in the green to kick", "{sprint} pull out"],
 	Moment.TEAM_BALL: ["{sprint} dash", "{quick_attack} team attacks", "{quick_press} team presses", "{quick_sit_back} team sits back"],
@@ -57,6 +57,7 @@ const ALL: Array[Array] = [
 		["Shoot for a goal", "goal", "hold", "Low, at the net. Get close and go just inside a post"],
 		["Hop / solo", "solo", "", "Do it by the time the four dots over you are red"],
 		["Dash", "sprint", "", "Breaks a tackle, when a defender glows red with a !"],
+		["Shield the ball", "jockey", "hold", "Your back to a tackler keeps them off. Uses stamina"],
 		["One-two", "sprint", "", "After a hand pass. Run on, and they give it back"],
 		["Send a runner", "switch_player", "", "Whoever you aim at runs on for a long ball"],
 		["Send the runs", "switch_player", "", "At your free or kickout: they wait for you, then all go"],

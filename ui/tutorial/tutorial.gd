@@ -48,7 +48,11 @@ const MECHANICS := [
 	],
 	[
 		"Beating a tackle",
-		"AI players fill a slower ring to tackle you, so turning your back shields the ball. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] and break the tackle, which leaves them behind, or to pass or shoot. Leave it and you lose the ball. AI players dash out of your tackles too while the ring is still filling, but not once it is full. The bar at their feet shows if they have a dash left. Get in front of them, or stay with them until it has run out.",
+		"AI players fill a slower ring to tackle you, so turning your back buys you time. A defender about to tackle you glows [color=#FF4040]red[/color] with a [b]![/b] above them. You have about half a second to [b]dash[/b] and break the tackle, which leaves them behind, or to pass or shoot. Leave it and you lose the ball. AI players dash out of your tackles too while the ring is still filling, but not once it is full. The bar at their feet shows if they have a dash left. Get in front of them, or stay with them until it has run out.",
+	],
+	[
+		"Shielding the ball",
+		"Hold [b]jockey[/b] while you have the ball and you turn your back on whoever is closest. Nobody can tackle you through the thick blue arc, so you can wait for a teammate to get free, and hand pass to them any way you like. It uses the same bar as a dash, and a full one lasts about two and a half seconds. After a second or so another defender comes round to the front, where the arc isn't, so don't stay too long. Charging a kick drops it. Stronger players hold out longer.",
 	],
 	[
 		"Cutting out passes",
