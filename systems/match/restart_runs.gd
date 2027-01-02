@@ -28,6 +28,7 @@ const BURST_MIN_DISTANCE := 60.0   # dash only with this far left to run
 const SHORT_RANGE := 150.0   # a run that ends this near the ball is a short option, which needs no call
 const CALLED_STAGGER := 0.35   # called runs start closer together than ones that repeat, by this much
 const SET_OFF := 0.05          # seconds into a run that make sure of it
+const PICK_NEAR := 110.0         # px from the crosshair to a player, or to where they will run, that picks them
 const PICK_WITHIN := 0.3       # radians off the aim that still point at somebody
 const DEEP_FROM  := 1.15     # a free is DEEP this far from the end line being attacked, in halves of the pitch
 const RANGE_PAST_ARC := 80.0   # and IN_RANGE up to this far outside the arc
@@ -212,9 +213,18 @@ func is_waiting(jersey: int) -> bool:
 
 
 ## Jersey of the player waiting whom somebody at the ball is pointing at with `aim`, or 0. `positions` are
-## the team's, in jersey order.
-func aimed_at(aim: Vector2, positions: Array[Vector2]) -> int:
+## the team's, in jersey order. Somebody near `crosshair`, or who would run to near it, comes first.
+func aimed_at(aim: Vector2, positions: Array[Vector2], crosshair := Vector2.INF) -> int:
 	var best := 0
+	var closest := PICK_NEAR
+	for jersey in range(1, _SQUAD + 1) if crosshair.is_finite() else []:
+		if is_waiting(jersey):
+			var gap := minf(positions[jersey - 1].distance_to(crosshair), end_of(jersey).distance_to(crosshair))
+			if gap < closest:
+				closest = gap
+				best = jersey
+	if best != 0:
+		return best
 	var nearest := PICK_WITHIN
 	for jersey in range(1, _SQUAD + 1):
 		var off := absf(aim.angle_to(positions[jersey - 1] - spot))

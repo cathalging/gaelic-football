@@ -65,6 +65,7 @@ var _goal_banner := GoalBanner.new()
 const OCCASION_TIME := 6.0   # seconds the ground and the attendance are shown
 
 var _green_ends := KickPower.RISKY_FROM
+var _power_target := -1.0    # the power that reaches the crosshair, at a free or a kickout
 var _is_pause_shown := false
 var _status_before := ""
 
@@ -269,6 +270,10 @@ func _draw_power_stages() -> void:
 			_power_bar.draw_rect(Rect2(inner.position.x + inner.size.x * to - 1.5, inner.position.y,
 					3.0, inner.size.y), MatchSprites.OUTLINE)
 		from = to
+	if _power_target >= 0.0:
+		var at := inner.position.x + inner.size.x * _power_target
+		_power_bar.draw_rect(Rect2(at - 5.0, 0.0, 10.0, _power_bar.size.y), MatchSprites.OUTLINE)
+		_power_bar.draw_rect(Rect2(at - 2.0, 0.0, 4.0, _power_bar.size.y), Color.WHITE)
 
 
 func _draw_power_span(inner: Rect2, from: float, to: float, colour: Color) -> void:
@@ -289,9 +294,11 @@ func _setup_power_words() -> void:
 
 
 ## Show the power bar filled 0..1, with `words` over it. The green goes as far as `green_ends`, which is
-## further for a better kicker. Called every frame while a button is held.
-func set_power(value: float, words := "", green_ends := KickPower.RISKY_FROM) -> void:
+## further for a better kicker, and `target` is the power that reaches the crosshair, or -1 for none. Called every frame while a button is held.
+func set_power(value: float, words := "", green_ends := KickPower.RISKY_FROM, target := -1.0) -> void:
 	_green_ends = green_ends
+	_power_target = target
+	_power_bar.queue_redraw()
 	_power_words.text = words
 	_power_words.visible = words != ""
 	_power_bar.visible = true

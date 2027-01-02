@@ -301,15 +301,15 @@ func _play_kickout(keeper: AIPlayer, ball: Ball) -> void:
 		_steer(to - on.global_position if to.distance_to(on.global_position) > 8.0 else Vector2.ZERO)
 		_hold(JOY_BUTTON_RIGHT_SHOULDER, contest != null and on.catch_left <= 0.0)
 		return
-	if _kick_from < 0 or _frame > _kick_from + 100:
+	if _kick_from < 0 or _frame > _kick_from + 220:
 		_target = keeper._free_kickout_target()
 		_kick_from = _frame if _target != null else -1
 	if _target == null:
 		return
 	var spot := keeper._pass_spot(_target)
-	_steer(keeper.global_position.direction_to(spot))
-	_hold_for(JOY_BUTTON_A, BallPhysics.kick_pass_power_for_distance(keeper.global_position.distance_to(spot)),
-			_frame - _kick_from + 18)
+	var is_held := _frame - _kick_from > 45   # time for the crosshair to get there
+	_steer((spot - keeper.crosshair) / 60.0 if keeper.is_placing_kick() and not is_held else Vector2.ZERO)
+	_hold(JOY_BUTTON_A, is_held and not keeper.is_on_crosshair() and _frame - _kick_from < 200)
 
 
 ## Hold `button` for `power`.

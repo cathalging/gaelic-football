@@ -30,6 +30,7 @@ func _run() -> void:
 		_match._award_free(1, FREE_SPOTS[randi() % 3] * Vector2(-1.0, 1.0)), 12)
 	await _check_one_runner()
 	await _check_kick_unsent()
+	await _check_crosshair()
 	await _check_arc()
 	await _check_ground()
 	await _check_penalty_places()
@@ -136,7 +137,7 @@ func _check_one_runner() -> void:
 	_check("several wait to be picked (%d)" % waiting.size(), waiting.size() >= 2)
 	for n in 2:
 		var mate: AIPlayer = waiting[n]
-		taker.facing = taker.global_position.direction_to(mate.global_position)
+		taker.crosshair = mate.global_position
 		await _frames(2)
 		_check("aiming at %d picks them" % mate.jersey, _match._aimed_runner() == mate)
 		var spot: Vector2 = _match._run_picked_by(seat)[1]
@@ -144,7 +145,7 @@ func _check_one_runner() -> void:
 		await _tap(seat, "switch_player")
 		_check("…and a press sends them", mate.run_is_shown() and runs.target(mate.jersey) == spot)
 		_check("…and nobody else", _match._team_a.filter(func(p: AIPlayer) -> bool: return p.run_is_shown()).size() == n + 1)
-	taker.facing = Vector2.LEFT
+	taker.crosshair = taker.global_position + Vector2(-300.0, 0.0)
 	await _frames(2)
 	_check("nobody is picked with nobody in line", _match._aimed_runner() == null)
 	await _tap(seat, "switch_player")
@@ -165,6 +166,80 @@ func _check_kick_unsent() -> void:
 	_check("kicked without sending them, nobody is kept waiting", held.is_empty() and not runs.can_call())
 	_match._award_free(1, Vector2(100.0, 0.0))
 	_check("the computer's runs need no sending", not _match._restart_runs.can_call())
+
+
+## A kick pass from a restart lands on the crosshair if it is let go as it gets there, short of it before, and past
+## it after. A shot takes no notice of it.
+func _check_crosshair() -> void:
+	var seat: PlayerInput = _match._slots[0]
+	var ball: Ball = _match._ball
+	seat.is_keyboard = false
+	var awards := {
+		"a kickout": func() -> void: _match._award_kickout(HUMAN_TEAM),
+		"a free": func() -> void: _match._award_free(HUMAN_TEAM, Vector2(-100.0, 80.0)),
+		"a 45": func() -> void: _match._award_45(HUMAN_TEAM, 1.0, 100.0),
+		"a sideline ball": func() -> void: _match._award_sideline(HUMAN_TEAM, Vector2(0.0, PitchGeometry.HALF_WIDTH)),
+	}
+	for what: String in awards:
+		for when: String in ["early", "on it", "late"]:
+			for button: String in ["pass", "shoot"] if when == "on it" and what in ["a kickout", "a free"] else ["pass"]:
+				awards[what].call()
+				await _frames(3)
+				var taker: AIPlayer = _match._sp_taker
+				var from := taker.global_position
+				_check("%s has a crosshair" % what, taker.is_placing_kick() and taker.input == seat)
+				taker.crosshair = from + Vector2(-440.0 if what == "a 45" else 440.0, -150.0)
+				await _frames(2)
+				var spot := taker.crosshair_shown()
+				seat._pressed[button] = true
+				var waited := 0
+				while waited < 200 and not (taker.is_on_crosshair() if when != "early" else waited >= 14):
+					await physics_frame
+					waited += 1
+				_check("…whose place shows on the power bar", _match._hud._power_target > 0.0) if when == "on it" else null
+				if when == "late":
+					await _frames(25)
+				seat._pressed[button] = false
+				await _frames(1)
+				while ball.ball_state != Ball.State.FLYING and waited < 300:
+					await physics_frame
+					waited += 1
+				var landing := BallPhysics.landing_point(ball.global_position, ball.velocity, ball.wind, ball.height, ball.vertical_speed)
+				var off := (landing - from).length() - (spot - from).length()
+				var is_right := off < -60.0 if when == "early" else off > 60.0 if when == "late" else landing.distance_to(spot) < 30.0
+				_check("%s let go %s with %s: %d px from the crosshair after %d steps" % [what, when, button, off, waited], is_right)
+				_check("…and it is a pass", ball.shooter == null and ball.is_kicked)
+	_match._award_free(HUMAN_TEAM, Vector2(-100.0, 80.0))
+	await _frames(3)
+	var taker: AIPlayer = _match._sp_taker
+	taker.crosshair = taker.global_position + Vector2(300.0, 0.0)
+	seat._pressed["pass"] = true
+	await _frames(40)
+	_check("a kick can be held", taker.windup_power() > 0.0)
+	await _tap(seat, "sprint")
+	_check("…and pulled out of", taker.windup_power() < 0.0 and taker.is_carrying)
+	seat._pressed["pass"] = false
+	_match._award_free(HUMAN_TEAM, Vector2(PitchGeometry.HALF_LENGTH - 350.0, 60.0))
+	await _frames(3)
+	taker = _match._sp_taker
+	seat._pressed["shoot"] = true
+	await _frames(30)
+	_check("a shot has no crosshair, and starts at the goal", taker.is_lining_up()
+			and taker.next_kick()["kind"] == KickForecast.POINT and absf(taker._aim_y) < 5.0
+			and not _match._kick_preview._crosshair.is_finite())
+	seat._pressed["shoot"] = false
+	await _frames(2)
+	for way: Vector2 in [Vector2(1.0, 0.0), Vector2(1.0, 0.5), Vector2(1.0, -0.5)]:
+		_match._award_kickout(HUMAN_TEAM)
+		await _frames(2)
+		taker = _match._sp_taker
+		taker.crosshair = taker.global_position + way.normalized() * PlacedKick.longest()
+		await _frames(90)
+		var seen := root.get_canvas_transform() * PitchProjection.ground(taker.crosshair_shown()) - root.get_visible_rect().get_center()
+		_check("the farthest crosshair is on screen (%s from the middle)" % seen.round(), absf(seen.x) < 930.0 and absf(seen.y) < 510.0)
+	_match._award_free(1, Vector2(100.0, 0.0))
+	await _frames(3)
+	_check("the computer has none", not _match._sp_taker.crosshair.is_finite() and not taker.crosshair.is_finite())
 
 
 ## A kickout has to leave the arc before the kicker's team can play it.

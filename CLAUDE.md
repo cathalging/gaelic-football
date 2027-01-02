@@ -1064,6 +1064,12 @@ tunables, with their home file:
 - **Set pieces & kickouts.** No countdown for a human taker — the set piece arms
   immediately. The AI waits `AI_SET_PIECE_DELAY` (`match_scene.gd`) before kicking
   so the player gets a beat to react.
+- **The crosshair.** A person's kick pass from a free, 45, sideline ball or kickout is a `PlacedKick` (`systems/match/placed_kick.gd`), as Cathal
+  asked for, like a corner in FIFA: `AIPlayer.crosshair` is where they want it, and the kick reaches `REACH_SPEED` farther each second until they let
+  go, past the crosshair too. Within `FORGIVES` of it counts as on it. It allows for the wind, and keeps the stages of `KickPower`. Shots, penalties and open play
+  have none of it, which is also how they asked for it. It stays put while a button is held, and follows from the input alone, so that guests see it at once
+  (`Seat.crosshair` puts them right). Ask `is_placing_kick()` and `crosshair_shown()`. `RestartRuns.aimed_at()` picks the runner nearest to it first, by where
+  they are or would run to. Check with `tests/restart_test_cli.gd`.
 - **Off the ground.** Kickouts, 45s and penalties are (`match_scene.OFF_THE_GROUND`), and frees and sideline balls are from the hands.
   `Ball.on_ground` says so until the kick: no hand pass, and the taker is *drawn* behind the ball (`PlayerVisual._stand_to_ball()`),
   though they and the ball are at the same spot for every rule. It goes to replays and guests in the packed pose (`ball_is_down`).

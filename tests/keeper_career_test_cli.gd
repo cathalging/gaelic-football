@@ -83,11 +83,13 @@ func _check_kickouts() -> void:
 			scene._call_restart_runs()   # does nothing while they are still going
 			to = own._free_kickout_target()
 			await _physics(5)
-		own.facing = own.global_position.direction_to(own._pass_spot(to))
 		scene._slots[0].is_keyboard = false
+		own.crosshair = own._pass_spot(to)
 		scene._slots[0]._pressed["pass"] = true
-		await _physics(1 + roundi(60.0 * KickPower.FULL_CHARGE_TIME * BallPhysics.kick_pass_power_for_distance(
-				own.global_position.distance_to(own._pass_spot(to)))))
+		for step in 120:
+			await _physics(1)
+			if own.is_on_crosshair():
+				break
 		scene._slots[0]._pressed["pass"] = false
 		await _physics(200)
 		kept = own.stats.kickouts_kept

@@ -60,6 +60,11 @@ func _be_host() -> void:
 	scene._award_kickout(ben.team)
 	_check("the kickout is his", scene._sp_taker == ben)
 	_leave_note("kickout", "")
+	await _until(func() -> bool: return _has_note("crosshair"))
+	var his := str_to_var(_read_note("crosshair")) as Vector2
+	_check("his crosshair, moved with a stick, is where he sees it (%.1f px off)" % ben.crosshair.distance_to(his),
+			ben.crosshair.distance_to(his) < 2.0 and ben.crosshair.distance_to(PlacedKick.start(ben.global_position, ben._goal_centre)) > 60.0)
+	_leave_note("compared", "")
 	_check("and he takes it", await _until(func() -> bool: return not ben.is_carrying))
 	_leave_note("kicked", str(scene._ball.velocity.length()))
 	await _until(func() -> bool: return _has_note("ben-done"))
@@ -147,12 +152,25 @@ func _be_ben() -> void:
 
 	await _until(func() -> bool: return _has_note("kickout") and own.is_carrying and scene._play_state == scene.Play.SET_PIECE)
 	await create_timer(0.3).timeout
+	_stick(0.9)
+	await create_timer(0.3).timeout
+	_stick(0.0)
+	await create_timer(0.6).timeout
+	_leave_note("crosshair", var_to_str(own.crosshair))
+	await _until(func() -> bool: return _has_note("compared"))
 	_mouse(MOUSE_BUTTON_LEFT, true)
 	await create_timer(0.7).timeout
 	var shown: float = scene.get_node("HUD")._power_bar.value / 100.0
 	_check("the power bar shows his kick (%.2f)" % shown, scene.get_node("HUD")._power_bar.visible and shown > 0.4)
 	_mouse(MOUSE_BUTTON_LEFT, false)
 	await _until(func() -> bool: return _has_note("kicked"))
+
+
+func _stick(up: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_Y
+	event.axis_value = -up
+	Input.parse_input_event(event)
 
 
 ## Go the way of each shot, REACTION after seeing it.

@@ -39,6 +39,7 @@ const AIR_Z       := 5      # over the players and goals
 # Rings on the grass, in art pixels.
 const LANDING_RING  := Vector2i(31, 17)
 const RECEIVER_RING := Vector2i(27, 15)
+const CROSSHAIR     := Vector2i(41, 25)
 
 # Marks as art pixels: # is tinted, o is the dark outline.
 const _CROSS: Array[String] = [
@@ -112,6 +113,8 @@ var _show_path := false
 var _shows_cone := false
 var _is_high := false
 var _favour := 0
+var _crosshair := Vector2.INF
+var _is_on_it := false
 var _air: Node2D = null
 
 
@@ -137,6 +140,13 @@ func show_kick(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost: 
 	_show_path = true
 	_shows_cone = committed
 	modulate.a = 1.0 if committed else IDLE_ALPHA
+
+
+## Show where the kicker wants a free or a kickout to land, after show_kick(). `is_on_it` is while the kick being held
+## would land there.
+func show_crosshair(spot: Vector2, is_on_it: bool) -> void:
+	_crosshair = spot
+	_is_on_it = is_on_it
 
 
 ## Show where a ball already in the air will come down. Red if it is a shot going wide.
@@ -180,6 +190,7 @@ func _set_marks(forecast: KickForecast, colour: Color, receiver: AIPlayer, lost:
 	_lost     = lost
 	_spread   = spread
 	_is_high = false
+	_crosshair = Vector2.INF
 	position = Vector2.ZERO
 	queue_redraw()
 	_air.queue_redraw()
@@ -192,7 +203,8 @@ func _draw() -> void:
 		if _shows_cone:
 			_draw_cone()
 		_draw_roll()
-	if _forecast.landing_height <= 0.0 or _lost:
+	# Until the button is held, the crosshair itself says where it lands.
+	if (_forecast.landing_height <= 0.0 or _lost) and (_shows_cone or not _crosshair.is_finite()):
 		var is_drop := _is_high and not _lost
 		_stamp(self, &"cross" if _lost else &"drop" if is_drop else &"landing", _forecast.landing, 0.0,
 				_colour if not is_drop else C_DROP if _favour == 0 else C_OURS if _favour > 0 else C_LOST)
@@ -298,6 +310,8 @@ func _draw_air() -> void:
 		_stamp(_air, &"landing", _forecast.landing, up, C_TWO if _is_two else _colour)
 		if _is_two:
 			_stamp(_air, &"two", _forecast.landing, up + TWO_ABOVE, C_TWO)
+	if _crosshair.is_finite():
+		_stamp(_air, &"crosshair", _crosshair, 0.0, Color(C_OURS if _is_on_it else _colour, 1.0 / modulate.a), position)
 	if _receiver != null:
 		_stamp(_air, &"arrow", _receiver.drawn_spot(), PlayerVisual.SPRITE_HEIGHT + 10.0, _colour, position)
 
@@ -329,6 +343,7 @@ static func _texture(mark: StringName) -> ImageTexture:
 			&"receiver": img = _ring(RECEIVER_RING, false)
 			&"cross":    img = _from_rows(_CROSS)
 			&"drop":     img = _from_rows(_DROP)
+			&"crosshair": img = _sight()
 			&"two":
 				img = _from_rows(_TWO)
 				img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
@@ -353,6 +368,23 @@ static func _ring(size: Vector2i, spot: bool) -> Image:
 				img.set_pixel(x, y, Color.WHITE)
 			elif ring:
 				img.set_pixel(x, y, MatchSprites.OUTLINE)
+	return img
+
+
+## A crosshair lying on the grass: a ring with a stroke through each side of it, and a spot in the middle.
+static func _sight() -> Image:
+	var img := Image.create_empty(CROSSHAIR.x, CROSSHAIR.y, false, Image.FORMAT_RGBA8)
+	var half := Vector2(CROSSHAIR) * 0.5
+	var ring := half - Vector2(6.0, 4.0)
+	for grown: float in [1.0, 0.0]:   # the outline, and then what is tinted inside it
+		for y in CROSSHAIR.y:
+			for x in CROSSHAIR.x:
+				var p := Vector2(x + 0.5, y + 0.5) - half
+				var on_ring := _in_ellipse(p, ring + Vector2.ONE * grown) and not _in_ellipse(p, ring - Vector2.ONE * (2.0 + grown))
+				var across := absf(p.y) < 1.0 + grown and absf(p.x) > half.x * 0.5 - grown and absf(p.x) < half.x - 1.0 + grown
+				var up := absf(p.x) < 1.0 + grown and absf(p.y) > half.y * 0.5 - grown and absf(p.y) < half.y - 1.0 + grown
+				if on_ring or across or up or _in_ellipse(p, Vector2(2.0, 1.5) + Vector2.ONE * grown):
+					img.set_pixel(x, y, MatchSprites.OUTLINE if grown > 0.0 else Color.WHITE)
 	return img
 
 

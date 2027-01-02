@@ -93,7 +93,8 @@ pass has to go.
 
 ### Tap and hold
 Let go of `pass` within **0.18 s** and it is a hand pass, which goes at once. Hold it longer and it
-is a kick. Power reaches full after a **1.1 s** hold, for kick passes and shots.
+is a kick. Power reaches full after a **1.1 s** hold, for kick passes and shots. From a free or a kickout a kick pass
+has a [crosshair](#the-crosshair-at-frees-and-kickouts) instead.
 
 Going for goal and tackling are the same button on a controller. For the first 0.4 s after you get
 the ball it does nothing, so a late tackle press never kicks the ball away.
@@ -199,15 +200,29 @@ Kickouts, 45s and penalties are kicked off the ground, so there is no hand pass 
 kick. A free or a sideline ball is from the hands. At a penalty everybody but the taker and the goalkeeper stands
 outside the 20 metre line and the **D**, the half circle on it.
 
+### The crosshair at frees and kickouts
+At your own free, 45, sideline ball or kickout you kick a pass at a crosshair.
+
+1. **Put it where you want the ball**, with the left stick or the mouse. A stick pushed a little moves it slowly. It can go
+   as far as you can kick.
+2. **Hold Pass.** The crosshair stays where it is, and the landing ring runs out towards it at a steady pace.
+3. **Let go as the ring reaches it**, when the crosshair turns green. A little early or late still lands on it. Let go sooner
+   to drop the ball short, or hold on and it goes past. The white line on the power bar is the crosshair.
+
+- **Dash** pulls out of the kick, so that you can aim again.
+- The wind is allowed for. A kick past the green still strays, as the cone shows.
+- A tap of **pass** is still a hand pass from a free, and the shortest kick from a kickout or a 45.
+- Shots at goal and penalties have no crosshair, and work as they always have.
+
 ### Sending the runs
-At your own free, 45, sideline ball or kickout, your teammates take up their places and wait for you. Aim at one, and
-blue dots show where they would run.
+At your own free, 45, sideline ball or kickout, your teammates take up their places and wait for you. Put the crosshair
+near one, or where they would run to, or just aim their way, and blue dots show the run.
 
 - **Press Switch player** (**Q / left bumper**) to send just them. Aim at another and press again to send them as well.
 - **Hold it** to send everybody who is still waiting. If you aren't aiming at anybody, a press does that too.
 
 Whoever is running has two blue arrows over them. After about three seconds they go back, and you can send them again. You can
-do all of it while you hold a kick.
+do all of it while you hold a kick, though the crosshair doesn't move then.
 
 For a free, the places depend on where it is:
 
@@ -223,7 +238,7 @@ manager's own free runs, from the tactics screen, are used wherever the free is.
 A kickout is taken from the 20 metre line and has to leave the arc before your own team can play it.
 
 - **Pass**, tapped or held, is a kick pass. The shortest one drops just outside the arc whichever way you
-  aim, and holding sends it further: up to 44 m in the green, 64 m in the amber, and 77 m, high and wild, in the
+  aim, and holding sends it on towards the crosshair, and past it: up to 44 m in the green, 64 m in the amber, and 77 m, high and wild, in the
   red. **Shoot** does the same.
 - Until it is out, only the other team can play it.
 - A team-mate who gathers it on or past the 45 has a **mark**: a free from there.
