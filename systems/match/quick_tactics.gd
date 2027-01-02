@@ -5,8 +5,8 @@ extends RefCounted
 ## (see MatchSquad.ask_for), so whatever a manager has set up is still there underneath.
 ##
 ## Each has to cost as much as it gives, or there would be one right answer. Measured with
-## tools/tactics/measure.gd over 64 to 96 matches each, as "quick 1" to "quick 3", all are within 1 point a match of
-## level: attacking and pressing bring about 2 more points at each end, and sitting back 1 fewer.
+## tools/tactics/measure.gd over 72 matches each, as "quick 1" to "quick 3", all are within about 2.5 points a match
+## of level (error 0.9): attacking +1.8, pressing -2.0 and sitting back +2.6.
 
 enum Kind { NONE, ATTACK, PRESS, SIT_BACK }
 
