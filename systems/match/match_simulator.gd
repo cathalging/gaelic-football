@@ -21,7 +21,7 @@ extends RefCounted
 
 # ── Match shape ────────────────────────────────────────────────────────────────--
 ## Attacks each team mounts across the match. Drives the scoreline's overall volume;
-## 24 gives even teams about 13 points each. Lower it with MatchRunner's scores.
+## 24 gives even teams about 13 points each, as the played match does.
 const ATTACKS_PER_TEAM := 24
 ## Game-minutes the match spans, for stamping events on a timeline (two halves of 30).
 const MATCH_MINUTES := 60
@@ -43,7 +43,7 @@ const STRAIGHT_REDS := 0.02
 const DOM_CONVERSION_SWING := 0.9
 
 ## What the rest of a player's game adds to their rating, on average, and how much it varies.
-const OTHER_PLAY := {"GK": 1.39, "DEF": 0.43, "MID": 0.45, "FWD": 0.28}
+const OTHER_PLAY := {"GK": 1.15, "DEF": 0.43, "MID": 0.45, "FWD": 0.28}
 const OTHER_PLAY_SPREAD := 0.55   # a keeper's saves are in there, and only counted afterwards
 
 # ── Attribute weighting (how PlayerData rolls up into team ratings) ───────────────

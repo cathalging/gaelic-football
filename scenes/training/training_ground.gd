@@ -251,7 +251,7 @@ func shoot_low(player: AIPlayer, charged: float) -> void:
 	player.wind_up(charged)
 	if charged >= KickPower.charge_time(AIPlayer.AI_GOAL_POWER):
 		player._ai_kick = &""
-		player._ai_shoot(true)
+		player._ai_shoot(true, true)   # one straight at a keeper needs no save, and teaches nothing
 
 
 ## Ring a spot on the grass.
