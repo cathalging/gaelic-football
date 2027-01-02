@@ -2,7 +2,7 @@ class_name PlaceGuide
 extends Node2D
 ## PlaceGuide — for a person who plays as one player: a ring on the grass where their team needs
 ## them, with dots leading to it. It is where their player would go if left alone, so it is a
-## suggestion and nothing more. PRESENTATION ONLY.
+## suggestion and nothing more. At a restart it shows the run that a team-mate would be sent on. PRESENTATION ONLY.
 
 const EASE := 5.0             # how quickly the ring slides when the place changes
 const NEAR := 55.0            # world px: this close they are there, and nothing shows
@@ -17,6 +17,7 @@ const DOT_SIZE := 4.0
 var _from := Vector2.ZERO
 var _to := Vector2.INF
 var _colour := Color.WHITE
+var _rings_both := false     # one under `_from` as well
 
 
 func _ready() -> void:
@@ -41,6 +42,13 @@ func show_now(from: Vector2, to: Vector2) -> void:
 	queue_redraw()
 
 
+## Show the run from a player at `from` to `to`, with a ring under them too.
+func show_run(from: Vector2, to: Vector2) -> void:
+	show_now(from, to)
+	_colour = PlayerVisual.C_RUN
+	_rings_both = true
+
+
 func clear() -> void:
 	if _to.is_finite():
 		_to = Vector2.INF
@@ -58,8 +66,14 @@ func _draw() -> void:
 		draw_rect(Rect2(PitchProjection.ground(p) - size, size * 2.0), MatchSprites.OUTLINE)
 		draw_rect(Rect2(PitchProjection.ground(p) - size * 0.5, size), _colour)
 		at += DOT_SPACING
-	var depth := PitchProjection.scale_at(_to.y)
-	draw_set_transform(PitchProjection.ground(_to), 0.0, Vector2(depth, depth * FLATNESS))
+	_draw_ring(_to)
+	if _rings_both:
+		_draw_ring(_from)
+
+
+func _draw_ring(at: Vector2) -> void:
+	var depth := PitchProjection.scale_at(at.y)
+	draw_set_transform(PitchProjection.ground(at), 0.0, Vector2(depth, depth * FLATNESS))
 	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 32, MatchSprites.OUTLINE, 7.0)
 	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 32, _colour, 4.0)
 	draw_set_transform(Vector2.ZERO)

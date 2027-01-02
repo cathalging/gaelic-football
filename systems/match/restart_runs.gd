@@ -8,7 +8,7 @@ extends RefCounted
 ## markers follow the runners, a step behind.
 ##
 ## For the computer the runs repeat until it kicks. For a person they are held: everybody takes up
-## their place and waits for call_runs(), and only the short options show for the ball by themselves.
+## their place and waits for call_runs(), or call_run() for one of them, and only the short options show for the ball by themselves.
 
 ## Where a free is, which decides what is worth running for.
 enum Where {
@@ -27,6 +27,8 @@ const SHOT_RANGE  := 200.0   # this near the goal it is a shot, so nobody runs
 const BURST_MIN_DISTANCE := 60.0   # dash only with this far left to run
 const SHORT_RANGE := 150.0   # a run that ends this near the ball is a short option, which needs no call
 const CALLED_STAGGER := 0.35   # called runs start closer together than ones that repeat, by this much
+const SET_OFF := 0.05          # seconds into a run that make sure of it
+const PICK_WITHIN := 0.3       # radians off the aim that still point at somebody
 const DEEP_FROM  := 1.15     # a free is DEEP this far from the end line being attacked, in halves of the pitch
 const RANGE_PAST_ARC := 80.0   # and IN_RANGE up to this far outside the arc
 const TIGHT_ANGLE := 0.95    # and in a CORNER when it is this much farther out to the side than from the end line
@@ -44,7 +46,7 @@ var _clock := 0.0
 var _kicked_for := 0.0
 var _depth := GOAL_DEPTH
 var _is_held := false        # waiting for somebody to call the runs
-var _called_for := INF       # seconds since they did; INF when nobody has
+var _called_for: Array[float] = []   # by jersey - 1: seconds since they set off, or INF if nobody has sent them
 
 
 ## Out to either corner, a half back checking back, and midfield moving for the long one. Every run
@@ -147,6 +149,8 @@ static func begin(is_kickout: bool, tactics: TacticsData, taking_team: int, ball
 	out._attack_x = signf(Referee.attack_goal_x(taking_team))
 	out._open_y = -1.0 if ball_spot.y > 0.0 else 1.0
 	out._runs.resize(_SQUAD)
+	out._called_for.resize(_SQUAD)
+	out._called_for.fill(INF)
 	if ball_spot.distance_to(Vector2(Referee.attack_goal_x(taking_team), 0.0)) < SHOT_RANGE:
 		return out
 	var plan := tactics.kickout_runs if is_kickout else tactics.free_runs
@@ -170,31 +174,59 @@ static func begin(is_kickout: bool, tactics: TacticsData, taking_team: int, ball
 ## are over.
 func advance(delta: float, in_hand: bool) -> bool:
 	_clock += delta
-	if in_hand or _called_for < _last_start():   # nobody turns back once it is kicked
-		_called_for += delta
+	for i in _SQUAD:
+		if in_hand or _called_for[i] < SET_OFF:   # nobody turns back once it is kicked
+			_called_for[i] += delta
 	if not in_hand:
 		_kicked_for += delta
 	return _kicked_for < RUN_ON
 
 
-## Send everybody who is waiting, all together. Returns false if there is nobody to send, or they are still going.
+## Send everybody who is waiting, all but together. Returns false if there is nobody to send.
 func call_runs() -> bool:
-	if not can_call():
+	var is_on := false
+	for jersey in range(1, _SQUAD + 1):
+		if is_waiting(jersey):
+			_called_for[jersey - 1] = -_runs[jersey - 1].start * CALLED_STAGGER
+			is_on = true
+	return is_on
+
+
+## Send only the player in `jersey`, at once. Returns false if they aren't waiting.
+func call_run(jersey: int) -> bool:
+	if not is_waiting(jersey):
 		return false
-	_called_for = 0.0
+	_called_for[jersey - 1] = 0.0
 	return true
 
 
 func can_call() -> bool:
-	if not _is_held or _kicked_for > 0.0:
-		return false
-	var waiting := false
-	for run in _runs:
-		if run != null and not _is_short(run):
-			waiting = true
-			if _called_for < run.start * CALLED_STAGGER + run.stay:
-				return false
-	return waiting
+	return range(1, _SQUAD + 1).any(is_waiting)
+
+
+## True for a player who is waiting to be sent, or on their way back to wait again.
+func is_waiting(jersey: int) -> bool:
+	var run := _runs[jersey - 1]
+	return _is_held and _kicked_for == 0.0 and run != null and not _is_short(run) \
+			and (_called_for[jersey - 1] == INF or _called_for[jersey - 1] >= run.stay)
+
+
+## Jersey of the player waiting whom somebody at the ball is pointing at with `aim`, or 0. `positions` are
+## the team's, in jersey order.
+func aimed_at(aim: Vector2, positions: Array[Vector2]) -> int:
+	var best := 0
+	var nearest := PICK_WITHIN
+	for jersey in range(1, _SQUAD + 1):
+		var off := absf(aim.angle_to(positions[jersey - 1] - spot))
+		if off < nearest and is_waiting(jersey):
+			nearest = off
+			best = jersey
+	return best
+
+
+## Where a player who is waiting will run to.
+func end_of(jersey: int) -> Vector2:
+	return _place(_runs[jersey - 1].run_to)
 
 
 ## True for somebody running because a person called for it.
@@ -210,14 +242,6 @@ func stop_holding() -> void:
 
 func _is_short(run: RestartRun) -> bool:
 	return not _is_kickout and run.run_to.length() <= SHORT_RANGE
-
-
-func _last_start() -> float:
-	var last := 0.0
-	for run in _runs:
-		if run != null:
-			last = maxf(last, run.start * CALLED_STAGGER + 0.05)
-	return last
 
 
 ## True for a player with a run to make. Once a ball that was held is kicked, whoever wasn't running plays on as usual.
@@ -241,8 +265,7 @@ func target(jersey: int) -> Vector2:
 func is_running(jersey: int) -> bool:
 	var run := _runs[jersey - 1]
 	if _is_held and not _is_short(run):
-		var called := _called_for - run.start * CALLED_STAGGER
-		return called >= 0.0 and called < run.stay
+		return _called_for[jersey - 1] >= 0.0 and _called_for[jersey - 1] < run.stay
 	var since := _clock - run.start
 	return since >= 0.0 and fmod(since, run.stay + REST) < run.stay
 

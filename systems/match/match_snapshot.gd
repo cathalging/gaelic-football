@@ -53,6 +53,9 @@ class Seat:
 	## (AIPlayer.has_to_save()).
 	var is_shot_at := false
 	var has_to_save := false
+	## At their own restart: the player they would send on a run now, in the list of all players, or NOBODY, and where to.
+	var runner := NOBODY
+	var run_to := Vector2.ZERO
 
 
 var step := 0
@@ -142,6 +145,8 @@ func to_bytes() -> PackedByteArray:
 		_put_spot(b, s.place if s.place.is_finite() else Vector2.ZERO)
 		b.put_u8(mini(s.target_done, 255))
 		b.put_half(clampf(s.block_left, -1.0, NO_BLOCK))
+		b.put_u8(s.runner)
+		_put_spot(b, s.run_to)
 	return b.data_array
 
 
@@ -149,7 +154,7 @@ func to_bytes() -> PackedByteArray:
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	const HEAD := 45
 	const EACH := 9
-	const SEAT := 49
+	const SEAT := 54
 	var seats_at := HEAD + PLAYERS * EACH
 	if data.size() <= seats_at or data[seats_at] > MatchConfig.MAX_SEATS \
 			or data.size() != seats_at + 1 + data[seats_at] * SEAT:
@@ -216,6 +221,8 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 		seat.target_done = b.get_u8()
 		var block_left := _number(b.get_half())
 		seat.block_left = block_left if block_left < NO_BLOCK else INF
+		seat.runner = _player_number(b.get_u8())
+		seat.run_to = _get_spot(b)
 		s.seats.append(seat)
 	return s
 

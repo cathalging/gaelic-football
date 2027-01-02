@@ -726,7 +726,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball; gold, late or from behind, knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
 | `team_press` | Space (hold)    | Y button (hold)                | Without the ball: the nearest team-mate goes straight at the carrier (`TeamPress`). Shares its key with `goal`, which needs the ball |
-| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball, or the next one out from it while the other side have a restart to take (`_switch_at_restart()`). With the ball: send a team-mate on a run (`LinkPlay`). With a restart of your own to take: send everybody on their runs (`RestartRuns.call_runs()`) |
+| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball, or the next one out from it while the other side have a restart to take (`_switch_at_restart()`). With the ball: send a team-mate on a run (`LinkPlay`). With a restart of your own to take: send whoever they aim at on their run, or everybody when held (`_poll_restart_runs()`) |
 | `quick_attack`, `quick_press`, `quick_sit_back` | 1, 2, 3 | D-pad up, right, down | The whole team, as play goes on. The same again stops it (`QuickTactics`) |
 | `pause`     | Esc              | Start                          |                                            |
 | aim dir     | Mouse position   | Player's facing direction      | No named action — read directly. Gamepad aims where the player faces; mouse aims at the cursor. |
@@ -1060,7 +1060,7 @@ tunables, with their home file:
   kickout or free is taken, for the played match and `MatchRunner`. The runs are data: lists of
   `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,
   empty for the standard ones, and edited on the tactics screen. For the computer, runs repeat until the kick. A person's are held:
-  everybody waits in place until `switch_player` calls them (`call_runs()`), but for the short options. The standard free runs depend on where
+  everybody waits in place until `switch_player` sends the one aimed at (`call_run()`, shown by `_run_guide`) or, held, all of them (`call_runs()`), but for the short options. The standard free runs depend on where
   the free is (`RestartRuns.where_is()`), measured from the goal, so they fit any size of pitch. Each
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
   are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with
