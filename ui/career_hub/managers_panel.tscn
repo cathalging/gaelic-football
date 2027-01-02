@@ -79,9 +79,16 @@ size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 60)
 
 [node name="Add" type="Button" parent="AddRow"]
+unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(200, 60)
 text = "Add"
+
+[node name="Switch" type="Button" parent="AddRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 60)
 
 [node name="Sharing" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -107,3 +114,4 @@ autowrap_mode = 2
 [connection signal="pressed" from="PickedRow/Remove" to="." method="_on_remove_pressed"]
 [connection signal="item_selected" from="AddRow/League" to="." method="_on_league_selected"]
 [connection signal="pressed" from="AddRow/Add" to="." method="_on_add_pressed"]
+[connection signal="pressed" from="AddRow/Switch" to="." method="_on_switch_pressed"]

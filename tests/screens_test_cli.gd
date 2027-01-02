@@ -121,6 +121,21 @@ func _check_championship() -> void:
 			if not LeagueRules.is_season_over(_careers.active_career):
 				WeekRules.finish_week(_careers.active_career)
 		current_scene._on_round_completed()
+	_careers.gather_championship("Fermanagh", 5, "Aoife Fitzmaurice")
+	_careers.add_manager("Ben", _careers.active_career.clubs[3].id)
+	_game.open_career_hub()
+	await _check_screen("championship with friends")
+	_careers.start_sharing(24711)
+	await _check_screen("championship shared")
+	_careers.begin_championship()
+	for title: String in ["Ulster", "Friends"]:
+		current_scene._tabs[title].pressed.emit()
+		await _check_screen("championship with friends under way, %s" % title)
+	_careers.stop_sharing()
+	_game.open_championship_start()
+	await _frames(2)
+	current_scene.get_node("%Join").pressed.emit()
+	await _check_screen("join a championship")
 	_careers.delete_save(path)
 	if not kept.is_empty():
 		FileAccess.open(path, FileAccess.WRITE).store_buffer(kept)

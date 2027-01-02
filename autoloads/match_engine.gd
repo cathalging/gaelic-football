@@ -79,16 +79,18 @@ func watch(home: ClubData, away: ClubData, seed: int, managed_team: int,
 
 
 ## Hand off to the lobby for two managers' own match, where whoever is playing joins a side. A
-## side nobody joins is played by the AI. The result arrives as it does for play().
+## side nobody joins is played by the AI. The result arrives as it does for play(). For one manager's match,
+## which friends at the same computer can play in, `managed_team` is their side.
 func play_together(home: ClubData, away: ClubData, seed: int,
-		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, occasion: MatchOccasion = null) -> void:
+		ending: MatchEnding.Rule = MatchEnding.Rule.DRAW, occasion: MatchOccasion = null,
+		managed_team: int = -1) -> void:
 	var cfg := MatchConfig.new()
 	cfg.home_club  = home
 	cfg.away_club  = away
 	cfg.match_seed = seed
 	cfg.occasion = occasion
-	cfg.managed_team = 0
-	cfg.both_managed = true
+	cfg.managed_team = maxi(managed_team, 0)
+	cfg.both_managed = managed_team == -1
 	cfg.ending = ending
 	GameManager.open_match_lobby(cfg)
 

@@ -5,6 +5,8 @@ extends Control
 ## Counties under each other in a column.
 const ROWS := 6
 const START_TEXT := "Pick a county"
+const FRIENDS_TEXT := "With friends"
+const GIVE_UP := "Give it up?"
 const HELP := "Win your province, then the All-Ireland. Every county starts with its own strength."
 
 var _picked := ""
@@ -13,7 +15,7 @@ var _all: Array[ClubData] = CountyWorld.clubs()
 
 
 func _ready() -> void:
-	%Difficulty.set_options(Difficulty.NAMES)
+	%Difficulty.set_options(Difficulty.NAMES, true)
 	%Difficulty.selected = GameManager.settings.difficulty
 	%Start.text = START_TEXT
 	%Help.text = HELP
@@ -31,6 +33,11 @@ func _ready() -> void:
 		%Continue.grab_focus()
 	else:
 		(%Counties.find_children("*", "Button", true, false)[0] as Button).grab_focus()
+	CareerManager.joined.connect(_on_joined)
+	var why := CareerManager.parting_words()
+	if why != "":
+		_on_join_pressed()
+		%JoinView.show_problem(why)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -85,22 +92,52 @@ func _on_county_pressed(county: ClubData) -> void:
 	_picked = county.club_name
 	_describe(county)
 	%Start.disabled = false
+	%WithFriends.disabled = false
 	%Start.text = "Start with %s" % _picked
 	%Start.grab_focus()
 
 
 func _on_start_pressed() -> void:
-	var question := "Really give up on %s?" % (_saved.club if _saved != null else "")
-	if _saved != null and _saved.is_readable and not _saved.is_over and %Start.text != question:
-		%Start.text = question
-		return
-	CareerManager.new_championship(_picked, randi())
-	GameManager.open_career_hub()
+	if _may_replace(%Start):
+		CareerManager.new_championship(_picked, randi())
+		GameManager.open_career_hub()
+
+
+func _on_with_friends_pressed() -> void:
+	if _may_replace(%WithFriends):
+		CareerManager.gather_championship(_picked, randi(), GameManager.settings.manager_name)
+		GameManager.open_career_hub()
+
+
+## Whether a new championship can take the place of the saved one. The button asks first.
+func _may_replace(button: Button) -> bool:
+	if _saved == null or not _saved.is_readable or _saved.is_over or button.text == GIVE_UP:
+		return true
+	button.text = GIVE_UP
+	%Help.text = "%s would be lost. Press again if you are sure." % _saved.club
+	return false
 
 
 func _on_start_focus_exited() -> void:
 	if _picked != "":
 		%Start.text = "Start with %s" % _picked
+
+
+func _on_with_friends_focus_exited() -> void:
+	%WithFriends.text = FRIENDS_TEXT
+
+
+func _on_joined() -> void:
+	GameManager.open_career_hub()
+
+
+func _on_join_pressed() -> void:
+	%Counties.visible = false
+	%Continue.visible = false
+	%Help.visible = false
+	%Choices.visible = false
+	%Back.text = "Back"
+	%JoinView.open()
 
 
 func _on_continue_pressed() -> void:
@@ -119,4 +156,8 @@ func _on_difficulty_changed(index: int) -> void:
 
 
 func _on_back_pressed() -> void:
+	if %JoinView.visible:
+		CareerManager.stop_sharing()
+		GameManager.open_championship_start()
+		return
 	GameManager.return_to_main_menu()

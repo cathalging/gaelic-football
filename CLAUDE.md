@@ -18,7 +18,7 @@ sit on top of one shared simulation core.
    Press **Esc** for the match menu. Remove or hide this button once
    career modes are implemented.
    **First Match** — a match on Easy that teaches each control as it comes up. See "The guided first match".
-   **Championship** — the All-Ireland on its own with one county. See "The championship on its own".
+   **Championship** — the All-Ireland on its own with one county, or with friends. See "The championship on its own".
    **Classic Finishes** — the last minutes of famous matches, for medals. See "Classic finishes".
    **Training Ground** — drills for each control, on the match itself. See "Training ground".
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
@@ -509,8 +509,8 @@ Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/baini
 
 ## The championship on its own
 
-`GameManager.open_championship_start()`, *Championship* on the main menu, plays the summer with one county outside the
-careers. It is a county `Career` with `is_championship_only` set, so `ChampionshipRules`, `CareerManager`, the match and
+`GameManager.open_championship_start()`, *Championship* on the main menu, plays the summer outside the careers, with one
+county or with friends who each have one. It is a county `Career` with `is_championship_only` set, so `ChampionshipRules`, `CareerManager`, the match and
 saving work as they do there.
 
 - **What differs** is in `QuickChampionship`: the league is over before it starts, with instant results, as it decides the
@@ -518,8 +518,17 @@ saving work as they do there.
 - **One save**, `CareerManager.CHAMPIONSHIP_PATH`, never in the lists of careers. A new one replaces it.
 - **Brackets.** `ChampionshipBracket` lays a competition out from the fixtures, and `bracket_view.gd` draws it. If the format in
   `ChampionshipRules` changes, change the sizes of the rounds there.
+- **Friends** are `Managers`, here or at other computers, as in a shared career, with these differences. They gather first
+  (`Career.is_gathering`), when they can change county, and play from the first round of the provinces. After that
+  `QuickChampionship.rest_those_without_a_match()` sets `is_ready` for everybody a round needn't wait for, so nobody ends a week. When
+  nobody has a match, it goes on once each has pressed on (`go_on()`), to the next match any of them have. Either of two who meet can start
+  it, as there is nothing else to finish. There is no `Handover`, as there is nothing to hide.
+- **Coming along.** Somebody without a match can play on a friend's team against the computer (`Meetings.TOGETHER`), or watch two friends
+  who meet (`Meetings.COME`). They are `Meeting.guests`: they have no say in the team, and a match between friends never waits for
+  them. At one computer, the lobby before the match lets anybody join either side.
 
-Check with `godot --headless --fixed-fps 60 --path . -s tests/championship_test_cli.gd`.
+Check with `godot --headless --fixed-fps 60 --path . -s tests/championship_test_cli.gd`, and
+`godot --headless --path . -s tests/championship_friends_test_cli.gd`, *without* `--fixed-fps`, which runs three copies of the game.
 
 ---
 

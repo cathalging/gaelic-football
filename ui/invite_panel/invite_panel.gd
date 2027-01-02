@@ -14,16 +14,18 @@ const HOW_TEXT: Dictionary[String, String] = {
 @onready var _buttons: Array[Button] = [%Play, %Watch, %Start, %Close]
 
 
-func show_invite(invite: MatchInvite) -> void:
+func show_invite(invite: MatchInvite, is_championship: bool = false) -> void:
 	visible = invite != null
 	if invite == null:
 		return
 	var is_question := invite.kind == MatchInvite.Kind.ASKED
 	var can_sit_out := invite.can_sit_out()
 	var is_still_on := invite.kind == MatchInvite.Kind.STILL_ON
-	%Play.visible = is_question or is_still_on
+	var is_guest := invite.how in [Meetings.TOGETHER, Meetings.COME]
+	%Play.visible = (is_question and invite.how != Meetings.COME) or is_still_on
 	%Play.text = "Go back" if is_still_on else "Play"
-	%Watch.visible = is_question and not can_sit_out
+	%Watch.visible = is_question and (is_guest or not can_sit_out)
+	%Watch.text = "Watch" if is_guest else "Manage"
 	%Start.visible = invite.kind == MatchInvite.Kind.WAITING and can_sit_out
 	match invite.kind:
 		MatchInvite.Kind.ASKED:
@@ -31,7 +33,14 @@ func show_invite(invite: MatchInvite) -> void:
 			%Detail.text = "%s, how will you take part?\n%s" % [invite.whom.manager_name,
 					HOW_TEXT.get(invite.how, "%s will take part.") % invite.by]
 			%Close.text = "Not live"
-			if can_sit_out:
+			if is_guest:
+				var is_together := invite.how == Meetings.TOGETHER
+				%Heading.text = "%s %s" % [invite.by, "wants you on the pitch" if is_together
+						else "is about to play another of you"]
+				%Detail.text = "%s, you have no match of your own. %s" % [Managers.called(invite.whom),
+						"Play on %s's team, or watch?" % invite.by if is_together else "Do you want to watch?"]
+				%Close.text = "Not now"
+			elif can_sit_out:
 				%Heading.text = "%s is starting your match" % invite.by
 				%Detail.text = "%s, do you want to play in it?\nIf not, the computer plays for you." \
 						% Managers.names_text(invite.everyone().map(Managers.called))
@@ -43,8 +52,9 @@ func show_invite(invite: MatchInvite) -> void:
 			%Close.text = "Never mind"
 		MatchInvite.Kind.OFF:
 			%Heading.text = "No live match"
-			%Detail.text = invite.why if can_sit_out \
-					else "%s\nFinish your week to have it simulated, or ask again." % invite.why
+			%Detail.text = invite.why if can_sit_out or is_championship and not invite.is_needed \
+					else "%s\n%s, or ask again." % [invite.why, "Simulate it" if is_championship
+							else "Finish your week to have it simulated"]
 			%Close.text = "OK"
 		MatchInvite.Kind.STILL_ON:
 			%Heading.text = "Your match is still on"

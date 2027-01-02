@@ -40,7 +40,11 @@ static func is_shared(career: Career) -> bool:
 ## What to call a manager in front of the others.
 static func name_of(career: Career, seat: int) -> String:
 	var given := called(career.managers[seat])
-	return given if given != "" else "Manager %d" % (seat + 1)
+	return given if given != "" else _number_name(career, seat + 1)
+
+
+static func _number_name(career: Career, number: int) -> String:
+	return "%s %d" % ["Player" if career.is_championship_only else "Manager", number]
 
 
 ## The name of a person, which one who is alone in their career may not have given.
@@ -128,12 +132,13 @@ static func playing_in(career: Career, f: FixtureData) -> Array[int]:
 ## Why somebody can't take over a club, or "" if they can.
 static func problem(career: Career, club: ClubData) -> String:
 	if career.managers.size() >= MOST:
-		return "This career has as many managers as it can take."
+		return "This %s." % ("championship is full" if career.is_championship_only \
+				else "career has as many managers as it can take")
 	if club == null:
 		return "There is no such club."
 	if is_run_by_a_person(career, club):
 		return "%s already have a manager." % club.club_name
-	return ""
+	return QuickChampionship.problem(career, club) if career.is_championship_only else ""
 
 
 ## Put another person in charge of a club the computer runs. Returns their seat, or -1, having
@@ -145,6 +150,9 @@ static func join(career: Career, manager_name: String, club: ClubData) -> int:
 	m.manager_name = tidy_name(career, manager_name)
 	m.club = club
 	career.managers.append(m)
+	if career.is_championship_only:
+		QuickChampionship.take_over(career, club)
+		return career.managers.size() - 1
 	club.board_confidence = Finance.START_CONFIDENCE
 	CountyClubs.ensure(career)
 	var seat := career.managers.size() - 1
@@ -176,7 +184,7 @@ static func rename(career: Career, seat: int, to: String) -> void:
 static func tidy_name(career: Career, wanted: String) -> String:
 	wanted = wanted.strip_edges().strip_escapes().left(LONGEST_NAME)
 	if wanted == "":
-		wanted = "Manager %d" % (career.managers.size() + 1)
+		wanted = _number_name(career, career.managers.size() + 1)
 	var out := wanted
 	var number := 2
 	while career.managers.any(func(m: ManagerData) -> bool: return m.manager_name == out):

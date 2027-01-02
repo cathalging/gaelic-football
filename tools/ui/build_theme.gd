@@ -10,6 +10,7 @@ const INK       := Color8(255, 250, 232)
 const INK_DIM   := Color8(170, 176, 198)
 const INK_OFF   := Color8(112, 116, 138)
 const GOLD      := Color8(255, 200, 60)
+const FRIEND    := Color8(140, 205, 255)
 const OUTLINE   := Color8(22, 20, 30)
 const SELECTION := Color8(50, 136, 58)
 
@@ -75,6 +76,11 @@ func _labels(title_font: Font) -> void:
 	# Small too, but meant to be noticed (ui/career_guide).
 	_variation("TipLabel", "Label")
 	_theme.set_font_size("font_size", "TipLabel", SMALL)
+
+	# The county of somebody else who plays, in the brackets of a championship.
+	_variation("FriendLabel", "Label")
+	_theme.set_font_size("font_size", "FriendLabel", SMALL)
+	_theme.set_color("font_color", "FriendLabel", FRIEND)
 
 
 func _buttons() -> void:

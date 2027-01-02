@@ -16,6 +16,8 @@ const PRO := "pro"
 @export var current_day: int = 0
 ## Only the summer's championship is played, one county all the way through (see QuickChampionship).
 @export var is_championship_only: bool = false
+## Such a championship, before it starts: friends can still join and change their county.
+@export var is_gathering: bool = false
 ## The year being played, e.g. 2027.
 @export var season: int = 0
 ## Week to play next, 1-based. Past LeagueRules.last_round() the season is over.

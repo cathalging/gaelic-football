@@ -12,10 +12,13 @@ const REPLAY_GAP := 32.0
 
 var _rounds: Array[ChampionshipBracket.Round] = []
 var _own: ClubData = null
+var _friends: Array = []   # the counties of other people
 var _at: Array[Array] = []   # the middle of each match, by column
 
 
-func show_rounds(rounds: Array[ChampionshipBracket.Round], own: ClubData) -> void:
+## `friends` are the counties of the others, if several people play.
+func show_rounds(rounds: Array[ChampionshipBracket.Round], own: ClubData, friends: Array = []) -> void:
+	_friends = friends
 	_rounds = rounds
 	_own = own
 	queue_redraw()
@@ -88,7 +91,7 @@ func _draw_lines(column: int, x: float) -> void:
 
 ## A match, or with null one that hasn't been drawn.
 func _draw_match(f: FixtureData, box: Rect2) -> void:
-	var is_own := f != null and _own in [f.home, f.away]
+	var is_own := f != null and (_own in [f.home, f.away] or f.home in _friends or f.away in _friends)
 	draw_style_box(get_theme_stylebox(&"panel", &"HighlightPanel" if is_own else &"WellPanel"), box)
 	if f == null:
 		_write("To be drawn", box.position + Vector2(0, BOX / 2.0 + 8.0), box.size.x,
@@ -102,6 +105,8 @@ func _draw_match(f: FixtureData, box: Rect2) -> void:
 		var look := &"SmallLabel" if winner != null and winner != club else &"Label"
 		if club == _own:
 			look = &"HeadingLabel"
+		elif club in _friends:
+			look = &"FriendLabel"
 		var score := _score(f, side)
 		var score_width := _width_of(score)
 		room -= score_width + 6.0
