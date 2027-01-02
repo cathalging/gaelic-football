@@ -22,7 +22,7 @@
 | Go for goal  | Space (hold)      | Right bumper (hold)         | **With the ball** — a low drive at the net; longer hold = more power |
 | One-two      | Shift, straight after a hand pass | Right trigger, straight after a hand pass | Keep running, and your teammate gives it back (see below) |
 | Send a runner | Q                | Left bumper                 | **With the ball** — sends the teammate you are aiming at on a run (see below) |
-| Send the runs | Q                | Left bumper                 | **At your own free, 45, sideline ball or kickout** — everybody who is waiting runs at once (see below) |
+| Send the runs | Q                | Left bumper                 | **At your own free, 45, sideline ball or kickout** — a press sends the teammate you are aiming at, and holding it sends everybody (see below) |
 | Hop / solo   | C                 | X                           | Starts your four steps again; a hop and a solo in turn (see below) |
 | Tackle       | F                 | Right bumper                | Press when the carrier glows (see below) |
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press while the ring on you is white (see below) |
@@ -184,9 +184,14 @@ kick. A free or a sideline ball is from the hands. At a penalty everybody but th
 outside the 20 metre line and the **D**, the half circle on it.
 
 ### Sending the runs
-At your own free, 45, sideline ball or kickout, your teammates take up their places and wait for you. Press **Switch
-player** (**Q / left bumper**) and they all go at once, with two blue arrows over them. After about three seconds they go
-back, and you can send them again. You can press it while you hold a kick.
+At your own free, 45, sideline ball or kickout, your teammates take up their places and wait for you. Aim at one, and
+blue dots show where they would run.
+
+- **Press Switch player** (**Q / left bumper**) to send just them. Aim at another and press again to send them as well.
+- **Hold it** to send everybody who is still waiting. If you aren't aiming at anybody, a press does that too.
+
+Whoever is running has two blue arrows over them. After about three seconds they go back, and you can send them again. You can
+do all of it while you hold a kick.
 
 For a free, the places depend on where it is:
 

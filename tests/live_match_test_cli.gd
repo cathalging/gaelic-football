@@ -403,10 +403,13 @@ func _check_packets() -> void:
 		shot.marks.append(MatchSnapshot.Mark.DOWN)
 	shot.seats = [MatchSnapshot.Seat.new(), MatchSnapshot.Seat.new()]
 	shot.seats[1].place = Vector2(10.0, -20.0)
+	shot.seats[1].runner = 12
+	shot.seats[1].run_to = Vector2(300.0, 40.0)
 	var bytes := shot.to_bytes()
 	var back := MatchSnapshot.from_bytes(bytes)
 	_check("a snapshot survives the trip (%d bytes)" % bytes.size(), back != null
-			and back.to_bytes() == bytes and back.seats[1].place == Vector2(10.0, -20.0))
+			and back.to_bytes() == bytes and back.seats[1].place == Vector2(10.0, -20.0)
+			and back.seats[1].runner == 12 and back.seats[1].run_to == Vector2(300.0, 40.0) and back.seats[0].runner == MatchSnapshot.NOBODY)
 	_check("and fits in one piece", bytes.size() < CareerLink.FAST_LIMIT)
 	for i in 300:
 		var junk := PackedByteArray()

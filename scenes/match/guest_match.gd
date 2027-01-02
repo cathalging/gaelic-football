@@ -331,6 +331,7 @@ func _process(delta: float) -> void:
 	_update_kick_preview()
 	_update_view()
 	_update_place_guides(delta)
+	_update_run_guide()
 	_update_control_bar(delta)
 	_update_power_bar_shown(now)
 	_update_hud_indicators()
@@ -511,6 +512,12 @@ func _free_seats() -> void:
 
 func _place_wanted(own: AIPlayer) -> Vector2:
 	return _seat_of(own).place if own != null and _snapshots[0].is_live else Vector2.INF
+
+
+func _run_picked_by(slot: PlayerInput) -> Array:
+	var seat := _seat_of(slot.controlled)
+	return [] if slot.controlled == null or seat.runner == MatchSnapshot.NOBODY \
+			else [_all_thirty()[seat.runner], seat.run_to]
 
 
 func _is_shot_at(keeper: AIPlayer) -> bool:
