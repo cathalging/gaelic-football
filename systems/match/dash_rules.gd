@@ -2,7 +2,7 @@ class_name DashRules
 extends RefCounted
 ## The dash and the stamina it uses, for people, the AI and the simulator alike.
 ##
-## The stamina bar (0..1) holds DASHES full dashes, only goes down when a player dashes, and
+## The stamina bar (0..1) holds DASHES full dashes, only goes down when a player dashes or shields the ball (ShieldRules), and
 ## refills whatever else they do. A player can always dash: with less than a dash left in the
 ## bar, the burst is slower and shorter. The bar doesn't refill during GAP, so dashing
 ## non-stop never gets anyone further than waiting for a full dash.

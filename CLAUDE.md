@@ -733,7 +733,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `sprint`    | Shift            | Right trigger                  | Dash burst, always available to any controlled player. The bar at their feet holds two full dashes; with less than one left the burst is weaker. A player you take control of always has at least one. Numbers are in `DashRules` |
 | `solo`      | C                | X button                       | Hop and solo in turn; both reset the carry step counter, and a solo slows the player for a moment |
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball; gold, late or from behind, knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
-| `jockey`    | E (hold)         | Left trigger (hold)            | Defender only: shadow the carrier at a contain speed, staying square to set up a tackle |
+| `jockey`    | E (hold)         | Left trigger (hold)            | Without the ball: shadow the carrier at a contain speed, staying square to set up a tackle. With it: shield it (`ShieldRules`) |
 | `team_press` | Space (hold)    | Y button (hold)                | Without the ball: the nearest team-mate goes straight at the carrier (`TeamPress`). Shares its key with `goal`, which needs the ball |
 | `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball, or the next one out from it while the other side have a restart to take (`_switch_at_restart()`). With the ball: send a team-mate on a run (`LinkPlay`). With a restart of your own to take: send whoever they aim at on their run, or everybody when held (`_poll_restart_runs()`) |
 | `quick_attack`, `quick_press`, `quick_sit_back` | 1, 2, 3 | D-pad up, right, down | The whole team, as play goes on. The same again stops it (`QuickTactics`) |
@@ -974,6 +974,16 @@ tunables, with their home file:
   (`AI_EAGERNESS`, and sooner still where `Difficulty.tackle_time` is short). After: +2.1 a half on Normal (0.9 before) and -0.7 on All-Ireland (-0.5), each about 1.5 either way. One who kicks long
   does better on All-Ireland (+3), so measure with `LONG=1` too. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/tackle_test_cli.gd`.
+- **Shielding.** `ShieldRules` (`systems/match/shield_rules.gd`) is a person holding `jockey` with the ball: they turn their back on the
+  nearest opponent, and no tackle from behind lands (`AIPlayer.holds_off()`), with no luck in it. "Behind" is
+  `TackleRules.LOOSE_ONLY_DEGREES`, which is also the arc that is drawn, so keep them the same. What stops it lasting is stamina, shared with the dash; a
+  second defender who comes round to the front (`SECOND_MAN_AFTER`, in `_pressure_cover_target()`); and that a kick can't be charged. A white
+  already showing to a person stays good. Not to be confused with `is_shielded()`, which is the moment after a dash. Only people do it, so
+  `MatchRunner` has none of it. The nearest team-mate comes for a hand pass (`match_scene._assign_helper()`, `help_spot()`); without that nobody was ever
+  free, and waiting in it lost the ball ten times a half. It should save the ball and not win matches: a scripted person who shields when there is no pass on,
+  and passes as soon as there is, was tackled 0.3 times a half on Normal and 2.1 on All-Ireland, against 3.3 and 7.3 without, for about the same margin
+  (5.5 against 5.7, and 1.5 against 2.6, over 12 to 20 halves each, error about 0.8). One who shielded whenever anybody was near did 5 worse. Check with
+  `godot --headless --fixed-fps 60 --path . -s tests/shield_test_cli.gd`.
 - **Sending a team-mate to press.** `TeamPress` (`systems/match/team_press.gd`) is who goes, how fast and what it costs, while a person
   holds `team_press`; the match scene has one for each team. They become the ball chaser with `AIPlayer.is_sent_to_press`, which only
   takes away the standing off: their tackles have the same odds as any. It must cost something, or people would hold it all the
@@ -1042,7 +1052,7 @@ tunables, with their home file:
   rules. Their animations are the `ref_*` sheets.
 - **Dash and stamina.** `DashRules` (`systems/match/dash_rules.gd`) holds the numbers for people,
   the AI and `MatchRunner`. Never refuse a person a dash: a tired one is weaker instead. Only
-  dashing uses stamina. Tapping dash non-stop must never gain ground on waiting for a full one, or
+  dashing and shielding use stamina. Tapping dash non-stop must never gain ground on waiting for a full one, or
   keep tacklers off for ever. The bar is drawn at the player's feet (`PlayerVisual`), nowhere else.
   Check with `godot --headless --fixed-fps 60 --path . -s tests/dash_test_cli.gd`.
 - **Carry steps.** `STEP_DISTANCE` in `ai_player.gd` controls how fast the carry

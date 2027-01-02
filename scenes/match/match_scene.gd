@@ -152,11 +152,14 @@ var _lunge_phase := TackleRules.Phase.NONE
 var _windup_defender: AIPlayer = null
 var _windup_victim: AIPlayer = null
 var _break_in := INF      # seconds until the AI on the ball tries to break a person's tackle
+var _helper: AIPlayer = null     # who comes for the ball while it is shielded
+var _shielder: AIPlayer = null   # who was shielding the ball a step ago
 var _break_hints := 3     # times left this match to tell people how to break one
 
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
 const CLOCK_SPEED   := 8.0
+const MARKED := 70.0   # px within which an opponent makes shielding the ball worth a reminder
 const SHOT_DEFENDER_NEAR := 130.0   # px within which a person could stop a shot (see _update_pace)
 const PHYSICS_RATE  := 60   # physics steps per second of match, as in project.godot
 
@@ -700,6 +703,7 @@ func _physics_process(delta: float) -> void:
 	_tick_lunge()
 	_ai_tackles(delta)
 	_ai_breaks(delta)
+	_watch_shield()
 	_update_blocks(delta)
 	_update_tackle_ring()
 	_check_shot_block(delta)
@@ -1761,7 +1765,7 @@ func _ai_tackles(delta: float) -> void:
 	var defenders: Array = _team_b if victim.team == 0 else _team_a
 	for t in defenders:
 		var d := t as AIPlayer
-		if d.is_human_controlled or not d.can_tackle(victim):
+		if d.is_human_controlled or not d.can_tackle(victim) or victim.holds_off(d):
 			continue
 		if d.global_position.distance_to(victim.global_position) > TACKLE_REACH:
 			continue
@@ -1797,6 +1801,10 @@ func _tick_windup(delta: float) -> void:
 		defender.miss_tackle()
 		_impacts.strike(MatchImpacts.Kind.STUMBLE, defender)
 		_hud.show_event("Tackle broken!", 0.8)
+	elif victim.holds_off(defender):
+		victim.hold_off(defender)
+		_impacts.strike(MatchImpacts.Kind.SHOULDER, victim, defender)
+		_hud.show_event("Held off!", 0.8)
 	else:
 		_land_ai_tackle(defender, victim)
 
@@ -1835,6 +1843,14 @@ func _ai_breaks(delta: float) -> void:
 		_hud.show_event("They dashed clear!", 0.8)
 	elif carrier.pass_out_of_tackle():
 		_break_in = INF
+
+
+## Tell a person who has run out of stamina why their shield is gone.
+func _watch_shield() -> void:
+	var carrier := _current_carrier()
+	if carrier != null and carrier == _shielder and not carrier.is_shielding() and carrier.stamina <= 0.0:
+		_hud.show_event("No strength left to shield!", 0.9)
+	_shielder = carrier if carrier != null and carrier.is_shielding() else null
 
 
 ## An AI's tackle on a person lands. Where it came from says what it does, with no luck in it but the
@@ -2222,6 +2238,31 @@ func _update_ball_chasers(delta: float) -> void:
 			_hud.show_event("Out of breath!", 0.8)
 	_assign_chaser(_team_a)
 	_assign_chaser(_team_b)
+	_assign_helper()
+
+
+## Have the nearest free team-mate come for the ball while a person shields it. The same one all the time.
+func _assign_helper() -> void:
+	var carrier := _current_carrier()
+	if carrier == null or carrier.shielded_for() < ShieldRules.HELP_AFTER:
+		if _helper != null:
+			_helper.is_helping = false
+		_helper = null
+		return
+	if _helper != null and _helper in carrier.teammates and not _helper.is_human_controlled and not _helper.is_down():
+		return
+	if _helper != null:
+		_helper.is_helping = false
+	_helper = null
+	var least := INF
+	for t in carrier.teammates:
+		var ai := t as AIPlayer
+		var gap := ai.global_position.distance_to(carrier.global_position)
+		if ai != carrier and not ai.is_keeper and not ai.is_human_controlled and not ai.is_down() and not ai.link.is_on() and gap < least:
+			least = gap
+			_helper = ai
+	if _helper != null:
+		_helper.is_helping = true
 
 
 ## Give one AI on `team` the job of going for the ball. Human-controlled players are never
@@ -3195,7 +3236,11 @@ func _update_control_bar(delta: float) -> void:
 	var seat := here[0] as PlayerInput
 	var is_keyboard := _is_at_keyboard(seat)
 	_hud.control_bar.watch(seat, settings.hints, is_keyboard, delta)
-	_hud.control_bar.follow(_moment_of(seat.controlled as AIPlayer), is_keyboard, delta,
+	var player := seat.controlled as AIPlayer
+	var moment := _moment_of(player)
+	if moment == ControlGuide.Moment.ON_BALL and player._nearest_enemy_distance() < MARKED:
+		moment = ControlGuide.Moment.MARKED_ON_BALL
+	_hud.control_bar.follow(moment, is_keyboard, delta,
 			settings.hints if settings.reminders == GameSettings.Reminders.UNTIL_LEARNT else null)
 
 

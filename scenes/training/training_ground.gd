@@ -20,7 +20,7 @@ var drills: Array[Drill] = [
 	PassDrill.hand_pass(), PassDrill.kick_pass(), ShootingDrill.points(), ShootingDrill.curler(), ShootingDrill.goals(),
 	ShootingDrill.two_points(), SetPieceDrill.free_kick(), SoloGoDrill.new(),
 	PenaltyDrill.taking(),
-	CarryDrill.new(), DashDrill.new(), TackleDrill.new(), PressDrill.new(), BlockDrill.new(),
+	CarryDrill.new(), DashDrill.new(), ShieldDrill.new(), TackleDrill.new(), PressDrill.new(), BlockDrill.new(),
 	HighBallDrill.catching(), HighBallDrill.contest(), HighBallDrill.punching(), SaveDrill.new(), PenaltyDrill.saving(), SetPieceDrill.kickout(),
 	LinkDrill.one_two(), LinkDrill.called_run(),
 	GameDrill.attack(), GameDrill.defend(),

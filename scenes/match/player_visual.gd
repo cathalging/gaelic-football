@@ -50,6 +50,7 @@ const AT_BALL      := 12.0                           # … and is from it as the
 const STEP_UP      := 110.0                          # px/s between the two
 const STEPS_UP_IN  := 1.0                            # seconds an AI waits before going up to it
 const C_JOCKEY     := Color(0.30, 0.80, 1.00, 0.85)  # contain arc
+const SHIELD_RING  := AIPlayer.PLAYER_RADIUS + 12.0      # px out that the shield is drawn
 
 ## The player this renders. Set by AIPlayer right after add_child; also resolved from
 ## the parent as a fallback so the node still works if added without explicit wiring.
@@ -198,6 +199,8 @@ func _draw() -> void:
 				_draw_jockey()
 			if _p._tackle_cd > 0.0:
 				draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 10.0, 0.0, TAU, 32, C_TACKLE_CD, 2.0, true)
+	if _p.is_shielding() and not _p.replay:
+		_draw_shield()
 	var glow := _glow_color()
 	if _p.ring_phase in [TackleRules.Phase.FILLING, TackleRules.Phase.FILLING_LOOSE] and not _p.replay:
 		var ring := AIPlayer.PLAYER_RADIUS + 8.0
@@ -398,6 +401,14 @@ func _draw_call() -> void:
 func _draw_jockey() -> void:
 	var a := _p.facing.angle()
 	draw_arc(Vector2.ZERO, AIPlayer.PLAYER_RADIUS + 6.0, a - 0.7, a + 0.7, 16, C_JOCKEY, 2.5, true)
+
+
+## A thick arc behind somebody shielding the ball, all the way round that no tackle can come from.
+func _draw_shield() -> void:
+	var back := _p.facing.angle() + PI
+	var half := PI - deg_to_rad(TackleRules.LOOSE_ONLY_DEGREES)
+	draw_arc(Vector2.ZERO, SHIELD_RING, back - half, back + half, 24, MatchSprites.OUTLINE, 9.0)
+	draw_arc(Vector2.ZERO, SHIELD_RING, back - half, back + half, 24, Color(C_JOCKEY, 1.0), 5.0)
 
 
 ## One dot for each step allowed. They grow once all four are used, when the next is a foul.

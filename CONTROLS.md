@@ -28,6 +28,7 @@
 | Catch a high ball | F            | Right bumper                | Same button as tackle: press while the ring on you is white (see below) |
 | Punch a high ball | Left click   | A                           | Same button as pass: easier to time, but only sends the ball away |
 | Jockey       | E (hold)          | Left trigger (hold)         | **Defender only** — shadow the carrier at a controlled speed to line up a tackle |
+| Shield the ball | E (hold)       | Left trigger (hold)         | **With the ball** — turn your back on a tackler to keep them off (see below) |
 | Send a team-mate | Space (hold)  | Y (hold)                    | **Without the ball** — the nearest teammate goes for the ball while you cover the pass (see below) |
 | Team: attack | 1                 | D-pad up                    | Your whole team, while play goes on (see below) |
 | Team: press  | 2                 | D-pad right                 |                                              |
@@ -62,6 +63,21 @@ at a slower, controlled speed while automatically staying **square to the carrie
 short blue arc shows who you're containing. Shepherd them away from goal and onto their
 weak side, then press **Tackle** when they glow. Only a tackle from the front or side can win
 the ball cleanly. Defending is about position, not pace.
+
+### Shielding the ball
+**Hold Jockey** (**E / left trigger**) while you have the ball. Your player turns their back on whoever is closest, and a
+thick blue arc shows where nobody can tackle from. There is no luck in it: a tackle from behind never lands while the arc
+is there, and one from the front lands as it always does.
+
+- It uses the stamina bar at your feet, the same one as a dash, so it is one or the other. A full bar lasts about two and a half
+  seconds. A strong player holds out longer, and a light one less.
+- You can still walk slowly, which uses no steps, and hand pass any way you like. With a controller the stick aims.
+- The nearest teammate comes over for a hand pass, with two blue arrows over them.
+- After a second or so another defender comes round to the front, where the arc isn't. Be gone by then.
+- Charging a kick or a shot drops it, and so does a dash.
+- Turning takes a moment. If a defender in front of you already glows red, you have to be quick, and a dash is safer.
+- Hold it as a pass comes to you and it starts when you get the ball. Once the bar is empty, or you let go, press it again.
+- Computer players don't do it.
 
 ### Pressing together
 **Hold Send a team-mate** (**Space / Y**) while the other side has the ball. The nearest teammate you don't control goes
