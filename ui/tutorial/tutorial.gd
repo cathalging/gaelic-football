@@ -52,7 +52,7 @@ const MECHANICS := [
 	],
 	[
 		"Shielding the ball",
-		"Hold [b]jockey[/b] while you have the ball and you turn your back on whoever is closest. Nobody can tackle you through the thick blue arc, so you can wait for a teammate to get free, and hand pass to them any way you like. It uses the same bar as a dash, and a full one lasts about two and a half seconds. After a second or so another defender comes round to the front, where the arc isn't, so don't stay too long. Charging a kick drops it. Stronger players hold out longer.",
+		"Hold [b]jockey[/b] while you have the ball and you turn your back on whoever is closest. Nobody can tackle you through the thick blue arc, and your nearest teammate comes over for a hand pass, with blue arrows over them. It uses the same bar as a dash, and a full one lasts about two and a half seconds. After a second or so another defender comes round to the front, where the arc isn't, so don't stay too long. Charging a kick drops it. Stronger players hold out longer.",
 	],
 	[
 		"Cutting out passes",

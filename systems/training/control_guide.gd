@@ -8,7 +8,7 @@ extends RefCounted
 ## calls for the ball and never changes player.
 enum Moment { NONE, ON_BALL, SHOOTING, KICKING, TEAM_BALL, DEFENDING, BLOCKING, LOOSE_BALL, HIGH_BALL, FREE, SOLO_FREE,
 		KICKOUT, PENALTY, IN_GOAL, OWN_TEAM_BALL, OWN_DEFENDING, OWN_LOOSE_BALL, KEEPER, KEEPER_WAITING, RESTART_AGAINST,
-		PENALTY_AGAINST, PENALTY_IN_PLAY }
+		PENALTY_AGAINST, PENALTY_IN_PLAY, MARKED_ON_BALL }
 
 ## Pressing these isn't doing them: it only counts once it wins the ball (see HintProgress).
 const TO_WIN_THE_BALL: Array[String] = ["{tackle} tackle on the white flash", "{tackle} catch on the white ring"]
@@ -17,7 +17,8 @@ const TO_WIN_THE_BALL: Array[String] = ["{tackle} tackle on the white flash", "{
 const AT: Dictionary[Moment, Array] = {
 	Moment.NONE: [],
 	Moment.ON_BALL: ["{pass} pass, hold to kick", "{shoot} hold for a point", "{goal} hold for a goal", "{solo} hop / solo",
-			"{sprint} dash", "{jockey} hold to shield", "{switch_player} runner"],
+			"{sprint} dash", "{switch_player} runner"],
+	Moment.MARKED_ON_BALL: ["{jockey} hold to shield", "{sprint} dash", "{pass} pass, hold to kick", "{solo} hop / solo"],
 	Moment.SHOOTING: ["Let go in the green to shoot", "{sprint} pull out"],
 	Moment.KICKING: ["Let go in the green to kick", "{sprint} pull out"],
 	Moment.TEAM_BALL: ["{sprint} dash", "{quick_attack} team attacks", "{quick_press} team presses", "{quick_sit_back} team sits back"],

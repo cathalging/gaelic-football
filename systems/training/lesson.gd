@@ -60,7 +60,7 @@ static func all() -> Array[Lesson]:
 				"This time, find somebody farther away. {aim}, hold {pass} and let go when the ring is on them. In the green it goes where you aim.",
 				"Hold {pass} to kick", "{aim_at} a team-mate farther off, hold {pass}, and let go when the ring is on them", [M.ON_BALL, M.KICKING]),
 		_of(&"shield", "Shield the ball", "jockey",
-				"There is a defender on you. Hold {jockey} and you turn your back on them, and nobody can tackle you through the blue arc. It uses the bar at your feet, as a dash does, and a second defender will come round to the front. So hold them off for a moment, then tap {pass} to whoever gets free.",
+				"There is a defender on you. Hold {jockey} and you turn your back on them, and nobody can tackle you through the blue arc. It uses the bar at your feet, as a dash does, and a second defender will come round to the front. Your nearest team-mate comes over, with blue arrows over them, so tap {pass} to them.",
 				"Hold {jockey} to shield the ball", "With a defender on you, hold {jockey} to keep your back to them", [M.ON_BALL]),
 		_of(&"one_two", "Play a one-two", "pass",
 				"Tap {pass} to a team-mate near you, then press {sprint} straight away and run on past your marker. They give it back once you are ahead of them and free.",

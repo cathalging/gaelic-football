@@ -72,6 +72,7 @@ is there, and one from the front lands as it always does.
 - It uses the stamina bar at your feet, the same one as a dash, so it is one or the other. A full bar lasts about two and a half
   seconds. A strong player holds out longer, and a light one less.
 - You can still walk slowly, which uses no steps, and hand pass any way you like. With a controller the stick aims.
+- The nearest teammate comes over for a hand pass, with two blue arrows over them.
 - After a second or so another defender comes round to the front, where the arc isn't. Be gone by then.
 - Charging a kick or a shot drops it, and so does a dash.
 - Turning takes a moment. If a defender in front of you already glows red, you have to be quick, and a dash is safer.

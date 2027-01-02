@@ -6,7 +6,8 @@ extends RefCounted
 ## There is no luck in it. What counts as behind is what it is for any tackle (TackleRules.LOOSE_ONLY_DEGREES), and a
 ## tackle from anywhere else lands as usual. Three things end it: stamina, which is also what a dash costs, so it is
 ## one or the other; a second defender, who comes round to the front after a moment; and charging a kick.
-## Turning takes time, so it has to be up before a tackler in front of them gets there. Only people do it, so
+## The nearest team-mate comes for a hand pass,
+## or there would be nothing to wait for. Turning takes time, so it has to be up before a tackler in front of them gets there. Only people do it, so
 ## MatchRunner has none of it.
 
 ## px/s. Under AIPlayer.STEP_MIN_SPEED, so it uses no steps.

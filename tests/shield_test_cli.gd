@@ -4,7 +4,7 @@ extends SceneTree
 ## Exits with code 1 if any check fails.
 
 const SPOT := Vector2(100.0, 40.0)
-const PARTS := 7
+const PARTS := 8
 
 var _match: Node = null
 var _seat: PlayerInput = null
@@ -38,6 +38,7 @@ func _run() -> void:
 	await _check_holding_off()
 	await _check_coming_late()
 	await _check_second_man()
+	await _check_helper()
 	await _check_what_ends_it()
 	await _check_starting()
 	await _check_on_show()
@@ -105,6 +106,23 @@ func _check_second_man() -> void:
 		steps += 1
 		await physics_frame
 	_check("a second defender gets it from the front (%.1f s)" % (steps / 60.0), steps > 75 and steps < 360)
+	_finished += 1
+
+
+## The nearest team-mate comes near enough for a hand pass, and goes back to what they were at afterwards.
+func _check_helper() -> void:
+	await _set_up(Vector2.LEFT * 50.0)
+	var mate: AIPlayer = _match._team_a[7]
+	mate.process_mode = Node.PROCESS_MODE_INHERIT
+	mate.global_position = SPOT + Vector2(-60.0, 260.0)
+	_hold(true)
+	await _frames(100)
+	_check("a team-mate comes for it (%d px)" % mate.global_position.distance_to(_me.global_position),
+			mate.is_helping and mate.run_is_shown() and mate.global_position.distance_to(_me.global_position) < AIPlayer.HAND_PASS_RANGE)
+	_check("only one", _match._team_a.filter(func(p: AIPlayer) -> bool: return p.is_helping).size() == 1)
+	_hold(false)
+	await _frames(2)
+	_check("and it ends with the shield", not mate.is_helping)
 	_finished += 1
 
 

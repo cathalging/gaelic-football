@@ -159,6 +159,7 @@ var _break_hints := 3     # times left this match to tell people how to break on
 ## Game-minutes elapsed per real second. 1.0 = real-time 30-minute halves;
 ## higher = faster. 8.0 → ~3m45s real per half (~7.5-minute match plus breaks).
 const CLOCK_SPEED   := 8.0
+const MARKED := 70.0   # px within which an opponent makes shielding the ball worth a reminder
 const SHOT_DEFENDER_NEAR := 130.0   # px within which a person could stop a shot (see _update_pace)
 const PHYSICS_RATE  := 60   # physics steps per second of match, as in project.godot
 
@@ -3235,7 +3236,11 @@ func _update_control_bar(delta: float) -> void:
 	var seat := here[0] as PlayerInput
 	var is_keyboard := _is_at_keyboard(seat)
 	_hud.control_bar.watch(seat, settings.hints, is_keyboard, delta)
-	_hud.control_bar.follow(_moment_of(seat.controlled as AIPlayer), is_keyboard, delta,
+	var player := seat.controlled as AIPlayer
+	var moment := _moment_of(player)
+	if moment == ControlGuide.Moment.ON_BALL and player._nearest_enemy_distance() < MARKED:
+		moment = ControlGuide.Moment.MARKED_ON_BALL
+	_hud.control_bar.follow(moment, is_keyboard, delta,
 			settings.hints if settings.reminders == GameSettings.Reminders.UNTIL_LEARNT else null)
 
 

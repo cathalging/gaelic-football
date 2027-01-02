@@ -979,7 +979,10 @@ tunables, with their home file:
   `TackleRules.LOOSE_ONLY_DEGREES`, which is also the arc that is drawn, so keep them the same. What stops it lasting is stamina, shared with the dash; a
   second defender who comes round to the front (`SECOND_MAN_AFTER`, in `_pressure_cover_target()`); and that a kick can't be charged. A white
   already showing to a person stays good. Not to be confused with `is_shielded()`, which is the moment after a dash. Only people do it, so
-  `MatchRunner` has none of it. MEASURED Check with
+  `MatchRunner` has none of it. The nearest team-mate comes for a hand pass (`match_scene._assign_helper()`, `help_spot()`); without that nobody was ever
+  free, and waiting in it lost the ball ten times a half. It should save the ball and not win matches: a scripted person who shields when there is no pass on,
+  and passes as soon as there is, was tackled 0.3 times a half on Normal and 2.1 on All-Ireland, against 3.3 and 7.3 without, for about the same margin
+  (5.5 against 5.7, and 1.5 against 2.6, over 12 to 20 halves each, error about 0.8). One who shielded whenever anybody was near did 5 worse. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/shield_test_cli.gd`.
 - **Sending a team-mate to press.** `TeamPress` (`systems/match/team_press.gd`) is who goes, how fast and what it costs, while a person
   holds `team_press`; the match scene has one for each team. They become the ball chaser with `AIPlayer.is_sent_to_press`, which only
