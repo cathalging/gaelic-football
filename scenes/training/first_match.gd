@@ -246,8 +246,8 @@ func _ask_team(team: int, kind: QuickTactics.Kind) -> void:
 		_did(&"quick")
 
 
-func _call_restart_runs() -> bool:
-	var is_on := super()
+func _call_restart_runs(only: AIPlayer = null) -> bool:
+	var is_on := super(only)
 	if is_on:
 		_did(&"restart_runs")
 	return is_on

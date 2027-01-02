@@ -8,6 +8,8 @@ signal new_player_wanted(lobby: SessionLobby)
 
 ## Join Player Careers, and not managers'.
 @export var of_players := false
+## Join championships on their own, and not careers.
+@export var of_championship := false
 
 var _lobby: SessionLobby = null
 var _choices: Array[SessionLobby.Club] = []   # in the order of %Club
@@ -25,7 +27,10 @@ func open() -> void:
 	_show_connecting(false)
 	%Lobby.visible = false
 	%Status.text = "Your friend finds both on their %s screen, once they let others join." \
-			% ("Friends" if of_players else "Managers")
+			% ("Friends" if of_players or of_championship else "Managers")
+	if of_championship:
+		%Heading.text = "Join a friend's championship"
+		%Take.text = "Play with them"
 	(%Address if %Address.text == "" else %Code if %Code.text == "" else %Connect).grab_focus()
 
 
@@ -61,6 +66,11 @@ func _on_failed(why: String) -> void:
 
 ## The host sends this again whenever what is left to choose from changes.
 func _on_lobby_opened(lobby: SessionLobby) -> void:
+	if lobby.is_championship != of_championship:
+		CareerManager.stop_sharing()
+		_on_failed("That is a championship. Join it from the Championship screen." if lobby.is_championship \
+				else "That is a career. Join it from its screen on the main menu.")
+		return
 	if lobby.is_of_players != of_players:
 		CareerManager.stop_sharing()
 		_on_failed("That is a %s Career. Join it from the %s Career screen." % (["Player", "Player"] \

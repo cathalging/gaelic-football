@@ -151,6 +151,39 @@ func new_championship(county: String, career_seed: int) -> void:
 	career_started.emit()
 
 
+## Gather friends for a championship, to be started with begin_championship().
+func gather_championship(county: String, career_seed: int, person: String) -> void:
+	pause_background()
+	save_path = CHAMPIONSHIP_PATH
+	_set_career(QuickChampionship.gather(county, career_seed, person))
+	save_career()
+	career_started.emit()
+
+
+## Everybody is here, so the first round can be played.
+func begin_championship() -> void:
+	if is_guest() or not active_career.is_gathering:
+		return
+	QuickChampionship.begin(active_career)
+	_first_turn()
+	_prepare_round()
+	_start_week()
+
+
+## Gather again after a championship with friends. Those at other computers stay connected.
+func gather_again(career_seed: int) -> void:
+	if is_guest() or not LeagueRules.is_season_over(active_career):
+		return
+	pause_background()
+	var old := active_career
+	active_career = QuickChampionship.gather_again(old, career_seed)
+	active_career.seat = old.seat
+	if _session != null:
+		_session.follow(old.managers, active_career.managers)
+	_prepare_round()
+	_start_week()
+
+
 ## The championship that can be carried on with, or null.
 func saved_championship() -> SaveSummary:
 	return CareerStore.summary(CHAMPIONSHIP_PATH) if FileAccess.file_exists(CHAMPIONSHIP_PATH) else null
@@ -245,16 +278,17 @@ func _fixture_of(person: ManagerData) -> FixtureData:
 
 ## Whether the managed match can be played or watched now. Two managers who meet can choose to
 ## once both have finished everything else, so it is the second of them who gets the choice. If they
-## are at different computers, the other is asked first.
+## are at different computers, the other is asked first. In a championship on its own there is nothing
+## else to finish, so either can.
 func can_kick_off() -> bool:
 	var fixture := managed_fixture()
-	if fixture == null or fixture.played or _closing or _must_choose_club():
+	if fixture == null or fixture.played or _closing or _must_choose_club() or active_career.is_gathering:
 		return false
 	if active_career.is_player_career():   # the last of the people in it to finish starts it
 		return Managers.playing_in(active_career, fixture).all(func(seat: int) -> bool:
 			return seat == active_career.seat or active_career.managers[seat].is_ready)
 	var opponent := Managers.opponent_in(active_career, fixture, active_career.managed_club)
-	return opponent == null or opponent.is_ready
+	return opponent == null or opponent.is_ready or active_career.is_championship_only
 
 
 ## Play the managed match by hand from `seat`. Its team is filled in here, and in a Player Career
@@ -268,12 +302,45 @@ func play_match(seat: MatchPlayerSlot) -> void:
 		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed,
 				ChampionshipRules.ending_of(_playing), _occasion())
 		return
+	if active_career.is_championship_only and managers_here().size() > 1:   # the others can join in
+		MatchEngine.play_together(_playing.home, _playing.away, _playing.match_seed,
+				ChampionshipRules.ending_of(_playing), _occasion(), _managed_side())
+		return
 	seat.team = _managed_side()
 	seat.player_id = active_career.controlled_player.id if active_career.is_player_career() else 0
 	if seat.player_id != 0:
 		MatchTargets.fill_in(active_career, seat)
 	MatchEngine.play(_playing.home, _playing.away, _playing.match_seed, seat,
 			ChampionshipRules.ending_of(_playing), _occasion())
+
+
+## In a championship with friends, ask those at other computers who have no match now to join in this one,
+## on the same team.
+func play_with_help() -> void:
+	_propose(Meetings.TOGETHER)
+
+
+## Whether there is anybody to ask. A guest doesn't know who is at their computer.
+func can_ask_for_help() -> bool:
+	return _session != null and active_career.is_championship_only and can_kick_off() \
+			and not _is_between_managers(managed_fixture()) \
+			and not _free_to_join(managed_fixture(), active_career.managers[active_career.seat]).is_empty()
+
+
+## Those without a match of their own now who could come along to somebody else's in a championship, and
+## are at another computer than they are. Only one from each computer.
+func _free_to_join(fixture: FixtureData, person: ManagerData) -> Array[ManagerData]:
+	var out: Array[ManagerData] = []
+	if not active_career.is_championship_only:
+		return out
+	for m in active_career.managers:
+		var own := LeagueRules.club_fixture(active_career, m.club, active_career.current_round)
+		if m == person or (own != null and (own == fixture or not own.played)):
+			continue
+		if is_guest() or (_session.peer_of(m) != _session.peer_of(person) and _meetings.of(m) == null \
+				and not (is_here(m) and (_playing != null or out.any(is_here)))):
+			out.append(m)
+	return out
 
 
 ## Play the match with several people's own players in it. Each slot has its player_id, and its team
@@ -356,6 +423,29 @@ func skip_to_match() -> void:
 	_start_week()
 
 
+## Another county for whoever's turn it is, before a championship with friends starts.
+func change_county(club_id: int) -> void:
+	decide(ManagerDecision.make(DecisionRules.CHANGE_COUNTY, active_career.managed_club, [club_id]))
+
+
+## In a championship with friends where nobody has a match this round, everybody at this computer has seen
+## where they stand. It goes on when all have.
+func go_on() -> void:
+	if is_guest():
+		finish_turn()
+		return
+	var waiting := managers_here().filter(func(m: ManagerData) -> bool: return not m.is_ready)
+	for m: ManagerData in waiting:
+		_carry_out(active_career.managers.find(m), ManagerDecision.make(DecisionRules.READY, m.club, [1]))
+
+
+## Show the championship of somebody else at this computer, who can then play their match.
+func show_person(seat: int) -> void:
+	if not is_guest() and not _closing and seat != active_career.seat and is_here(active_career.managers[seat]):
+		active_career.seat = seat
+		turn_changed.emit()
+
+
 ## In a championship on its own, go through the rounds without a match for the county, until it has one
 ## or the championship is over.
 func go_to_next_match() -> void:
@@ -431,8 +521,9 @@ func reopen_turn() -> void:
 
 
 func _after_turn() -> void:
-	if _meetings != null and _meetings.is_any_on():
-		save_career()   # the week waits for the match
+	if (_meetings != null and _meetings.is_any_on()) \
+			or (active_career.is_championship_only and LeagueRules.is_season_over(active_career)):
+		save_career()   # the week waits for the match, or there is none to come
 	elif not Managers.everyone_is_ready(active_career):
 		_pass_turn()
 	elif LeagueRules.is_season_over(active_career):
@@ -484,6 +575,9 @@ func remove_manager(seat: int) -> void:
 	if not is_shared():
 		Managers.new_week(active_career)
 	_changed_managers()
+	if active_career.is_championship_only and not is_shared() and managed_fixture() != null \
+			and managed_fixture().played:
+		simulate_round()   # it was only waiting for them
 	if is_shared() and Managers.everyone_is_ready(active_career):
 		_after_turn()
 	elif is_shared() and seat == now:
@@ -793,10 +887,13 @@ func _start_week() -> void:
 	round_completed.emit()
 
 
-## Seat the first manager at this computer for a new week.
+## Seat the first manager at this computer who has something to do in a new week, or leave it as it is.
 func _first_turn() -> void:
 	var here := managers_here().filter(func(m: ManagerData) -> bool: return not m.is_ready)
-	active_career.seat = active_career.managers.find(here[0]) if not here.is_empty() else 0
+	if here.is_empty() and not is_here(active_career.managers[active_career.seat]):
+		here = managers_here()
+	if not here.is_empty():
+		active_career.seat = active_career.managers.find(here[0])
 
 
 func _on_match_finished(result: Dictionary) -> void:
@@ -837,7 +934,11 @@ func _complete_round() -> void:
 	_simulator.apply()
 	_closing = false
 	var career := active_career
+	# With nobody in it, a championship goes straight to the next match any of them have.
+	var is_skipping := career.is_championship_only and not QuickChampionship.has_match(career)
 	WeekRules.finish_week(career)
+	while is_skipping and not QuickChampionship.has_match(career) and not LeagueRules.is_season_over(career):
+		WeekRules.finish_week(career)
 	_first_turn()
 	_prepare_round()
 	_start_week()
@@ -943,7 +1044,7 @@ func join_career(address: String, code: String) -> void:
 	_session.asked_to_meet.connect(func(by: String, how: String) -> void:
 		_invite(MatchInvite.question(active_career.managers[active_career.seat], by, how)))
 	_session.meeting_off.connect(func(why: String) -> void:
-		_invite(MatchInvite.off(active_career.managers[active_career.seat], why)))
+		_tell_off(active_career.managers[active_career.seat], why))
 	_session.match_still_on.connect(func() -> void:
 		_invite(MatchInvite.still_on(active_career.managers[active_career.seat])))
 	_session.match_started.connect(_on_match_started)
@@ -980,9 +1081,9 @@ func parting_words() -> String:
 func _propose(how: String) -> bool:
 	var fixture := managed_fixture()
 	if _session == null or fixture == null or not can_kick_off() \
-			or _others_in(fixture, active_career.seat).all(is_here):
+			or (how != Meetings.TOGETHER and _others_in(fixture, active_career.seat).all(is_here)):
 		return false
-	_invite(MatchInvite.waiting(active_career.managers[active_career.seat]))
+	_invite(MatchInvite.waiting(active_career.managers[active_career.seat], how))
 	if is_guest():
 		_session.say_to_meet(how)
 	else:
@@ -1024,7 +1125,7 @@ func _seat_here(person: ManagerData) -> MatchPlayerSlot:
 
 ## A match at another computer is over before its time, and why.
 func match_ended_early(why: String) -> void:
-	_invite(MatchInvite.off(active_career.managers[active_career.seat], why))
+	_tell_off(active_career.managers[active_career.seat], why)
 
 
 func _invite(to: MatchInvite) -> void:
@@ -1080,8 +1181,13 @@ func _on_meeting_said(person: ManagerData, how: String) -> void:
 		return
 	var fixture := _fixture_of(person)
 	var others := _others_in(fixture, active_career.managers.find(person)) if fixture != null else []
-	if fixture == null or fixture.played or _closing or others.is_empty() \
-			or not others.all(func(m: ManagerData) -> bool: return m.is_ready):
+	var guests := _free_to_join(fixture, person) if fixture != null else ([] as Array[ManagerData])
+	if how == Meetings.TOGETHER and others.is_empty() and guests.is_empty() and active_career.is_championship_only:
+		_on_called_off(person, "Nobody is free to join in.")
+	elif fixture == null or fixture.played or _closing or (others.is_empty() and how != Meetings.TOGETHER) \
+			or active_career.is_gathering or (how == Meetings.TOGETHER and not active_career.is_championship_only) \
+			or not (active_career.is_championship_only
+				or others.all(func(m: ManagerData) -> bool: return m.is_ready)):
 		_on_called_off(person, "That match can't be played live now.")
 	elif _meetings.about(fixture) != null:
 		_on_called_off(person, Meetings.WAIT_FOR_THEM)
@@ -1094,7 +1200,7 @@ func _on_meeting_said(person: ManagerData, how: String) -> void:
 				known[other] = _how_here(other)
 			if not _seats_here.is_empty() and _seat_here(person) == null:
 				how = Meetings.WATCH
-		_meetings.propose(person, how, fixture, others, active_career.is_player_career(), known)
+		_meetings.propose(person, how, fixture, others, active_career.is_player_career(), known, guests)
 
 
 func _on_asked(whom: ManagerData, by: ManagerData, how: String) -> void:
@@ -1112,9 +1218,17 @@ func _on_asked(whom: ManagerData, by: ManagerData, how: String) -> void:
 
 func _on_called_off(whom: ManagerData, why: String) -> void:
 	if is_here(whom):
-		_invite(MatchInvite.off(whom, why))
+		_tell_off(whom, why)
 	else:
 		_session.tell_off(whom, why)
+
+
+func _tell_off(whom: ManagerData, why: String) -> void:
+	var news := MatchInvite.off(whom, why)
+	if active_career.is_championship_only:
+		var own := LeagueRules.club_fixture(active_career, whom.club, active_career.current_round)
+		news.is_needed = own != null and not own.played
+	_invite(news)
 
 
 ## Everybody has agreed. The match runs at this computer if anybody in it is here, or else at that of
@@ -1143,8 +1257,9 @@ func _start_meeting(m: Meetings.Meeting) -> void:
 		config.manager_peers = [-1, -1]
 	for person in people:
 		var number := peers.find(_session.peer_of(person))
-		var team := int(_team_of(person) == m.fixture.away)
-		if not active_career.is_player_career():
+		var is_guest_of := person in m.guests   # who has no say in the team they play for
+		var team := int(_team_of(m.by if is_guest_of else person) == m.fixture.away)
+		if not is_guest_of and not active_career.is_player_career():
 			config.manager_peers[team] = number
 		# Anybody there is no seat for watches.
 		if m.hows[person] == Meetings.PLAY and config.slots.size() < MatchConfig.MAX_SEATS:
@@ -1367,6 +1482,8 @@ func _on_session_ended(why: String) -> void:
 		get_tree().paused = false
 		if GameManager.career_mode == GameManager.CareerMode.PLAYER:
 			GameManager.start_player_career()
+		elif GameManager.career_mode == GameManager.CareerMode.CHAMPIONSHIP:
+			GameManager.open_championship_start()
 		else:
 			GameManager.start_manager_career()
 	else:

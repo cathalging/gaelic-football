@@ -18,7 +18,7 @@ sit on top of one shared simulation core.
    Press **Esc** for the match menu. Remove or hide this button once
    career modes are implemented.
    **First Match** — a match on Easy that teaches each control as it comes up. See "The guided first match".
-   **Championship** — the All-Ireland on its own with one county. See "The championship on its own".
+   **Championship** — the All-Ireland on its own with one county, or with friends. See "The championship on its own".
    **Classic Finishes** — the last minutes of famous matches, for medals. See "Classic finishes".
    **Training Ground** — drills for each control, on the match itself. See "Training ground".
 1. **Manager Career** — Football-Manager-style. Run a club or county team:
@@ -509,8 +509,8 @@ Check with `godot --headless --path . -s tests/career_test_cli.gd`, `tests/baini
 
 ## The championship on its own
 
-`GameManager.open_championship_start()`, *Championship* on the main menu, plays the summer with one county outside the
-careers. It is a county `Career` with `is_championship_only` set, so `ChampionshipRules`, `CareerManager`, the match and
+`GameManager.open_championship_start()`, *Championship* on the main menu, plays the summer outside the careers, with one
+county or with friends who each have one. It is a county `Career` with `is_championship_only` set, so `ChampionshipRules`, `CareerManager`, the match and
 saving work as they do there.
 
 - **What differs** is in `QuickChampionship`: the league is over before it starts, with instant results, as it decides the
@@ -518,8 +518,17 @@ saving work as they do there.
 - **One save**, `CareerManager.CHAMPIONSHIP_PATH`, never in the lists of careers. A new one replaces it.
 - **Brackets.** `ChampionshipBracket` lays a competition out from the fixtures, and `bracket_view.gd` draws it. If the format in
   `ChampionshipRules` changes, change the sizes of the rounds there.
+- **Friends** are `Managers`, here or at other computers, as in a shared career, with these differences. They gather first
+  (`Career.is_gathering`), when they can change county, and play from the first round of the provinces. After that
+  `QuickChampionship.rest_those_without_a_match()` sets `is_ready` for everybody a round needn't wait for, so nobody ends a week. When
+  nobody has a match, it goes on once each has pressed on (`go_on()`), to the next match any of them have. Either of two who meet can start
+  it, as there is nothing else to finish. There is no `Handover`, as there is nothing to hide.
+- **Coming along.** Somebody without a match can play on a friend's team against the computer (`Meetings.TOGETHER`), or watch two friends
+  who meet (`Meetings.COME`). They are `Meeting.guests`: they have no say in the team, and a match between friends never waits for
+  them. At one computer, the lobby before the match lets anybody join either side.
 
-Check with `godot --headless --fixed-fps 60 --path . -s tests/championship_test_cli.gd`.
+Check with `godot --headless --fixed-fps 60 --path . -s tests/championship_test_cli.gd`, and
+`godot --headless --path . -s tests/championship_friends_test_cli.gd`, *without* `--fixed-fps`, which runs three copies of the game.
 
 ---
 
@@ -726,7 +735,7 @@ Map*. Gameplay must reference these names, never raw keys/buttons.
 | `tackle`    | F                | Right bumper                   | Near the opposing carrier a ring on them fills, fastest from dead ahead and slower with every degree round to behind. Press when they flash white to win the ball; gold, late or from behind, knocks it loose; early is a stumble that empties the ring. Play never stops. In front of somebody charging a kick, with no tackle on, it blocks (see Blocking a kick). Under a high ball it catches instead (see High balls) |
 | `jockey`    | E (hold)         | Left trigger (hold)            | Without the ball: shadow the carrier at a contain speed, staying square to set up a tackle. With it: shield it (`ShieldRules`) |
 | `team_press` | Space (hold)    | Y button (hold)                | Without the ball: the nearest team-mate goes straight at the carrier (`TeamPress`). Shares its key with `goal`, which needs the ball |
-| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball, or the next one out from it while the other side have a restart to take (`_switch_at_restart()`). With the ball: send a team-mate on a run (`LinkPlay`). With a restart of your own to take: send everybody on their runs (`RestartRuns.call_runs()`) |
+| `switch_player` | Q            | Button 9                       | On defence: take the player nearest the ball, or the next one out from it while the other side have a restart to take (`_switch_at_restart()`). With the ball: send a team-mate on a run (`LinkPlay`). With a restart of your own to take: send whoever they aim at on their run, or everybody when held (`_poll_restart_runs()`) |
 | `quick_attack`, `quick_press`, `quick_sit_back` | 1, 2, 3 | D-pad up, right, down | The whole team, as play goes on. The same again stops it (`QuickTactics`) |
 | `pause`     | Esc              | Start                          |                                            |
 | aim dir     | Mouse position   | Player's facing direction      | No named action — read directly. Gamepad aims where the player faces; mouse aims at the cursor. |
@@ -1067,7 +1076,7 @@ tunables, with their home file:
   kickout or free is taken, for the played match and `MatchRunner`. The runs are data: lists of
   `RestartRun` (who, where from and to, when) in `TacticsData.kickout_runs` and `free_runs`,
   empty for the standard ones, and edited on the tactics screen. For the computer, runs repeat until the kick. A person's are held:
-  everybody waits in place until `switch_player` calls them (`call_runs()`), but for the short options. The standard free runs depend on where
+  everybody waits in place until `switch_player` sends the one aimed at (`call_run()`, shown by `_run_guide`) or, held, all of them (`call_runs()`), but for the short options. The standard free runs depend on where
   the free is (`RestartRuns.where_is()`), measured from the goal, so they fit any size of pitch. Each
   runner is followed by their usual opponent. Kickouts must stay a contest: about two in three
   are kept, set by `TacticsData.long_kickouts` and `KICKOUT_OPEN` in `AIBrain`. Check with

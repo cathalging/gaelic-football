@@ -240,6 +240,8 @@ var is_ball_chaser      := false
 var is_press_support    := false
 ## The ball chaser goes straight in, because a person on their team holds `team_press` (see TeamPress).
 var is_sent_to_press    := false
+## They come to offer a hand pass to a person on their team who is shielding the ball.
+var is_helping          := false
 ## Assigned centrally by MatchScene from TeamPlanner. The phase turns a formation
 ## into a starting shape: players can counter or recover together after a turnover.
 var team_phase := TeamPlanner.Phase.SETTLED_DEFENCE
@@ -1615,6 +1617,9 @@ func _off_ball_target() -> Vector2:
 func _free_off_ball_target() -> Vector2:
 	if is_press_support:
 		return _pressure_cover_target()
+	if is_helping and ball.carrier != null:
+		var carrier := ball.carrier as AIPlayer
+		return ShieldRules.help_spot(carrier.global_position, carrier.facing, global_position, _enemy_positions())
 	if link.is_on() and _is_team_attacking():
 		return _link_target()
 	if restart_runs != null and not is_keeper:
@@ -2200,7 +2205,7 @@ func run_is_shown() -> bool:
 	if is_puppet:
 		return _shows_run
 	var carrier := ball.carrier as AIPlayer
-	if is_sent_to_press and is_ball_chaser:
+	if is_helping or (is_sent_to_press and is_ball_chaser):
 		return true
 	if restart_runs != null and restart_runs.is_called(team, jersey):
 		return true
@@ -2868,6 +2873,7 @@ func reset_for_restart(pos: Vector2) -> void:
 	is_carrying      = false
 	is_press_support  = false
 	is_sent_to_press  = false
+	is_helping        = false
 	steps_taken      = 0.0
 	has_bounced      = false
 	_carry_timer     = 0.0

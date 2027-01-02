@@ -22,6 +22,8 @@ const ANSWER := "answer"
 ## 1 when the manager has finished with this week, or 0 to go back to it. The week is played, or
 ## the next season started, once everyone has.
 const READY := "ready"
+## The id of another county, before a championship with friends starts (see QuickChampionship).
+const CHANGE_COUNTY := "change_county"
 ## Who the manager is: a ManagerForm.
 const SET_PROFILE := "set_profile"
 ## A place in Bainisteoir.SKILLS, to spend a point on.
@@ -153,12 +155,14 @@ static func _apply(career: Career, club: ClubData, d: ManagerDecision) -> bool:
 			return d.numbers.size() == 1 and BoardFavours.ask(career, CountyClubs.own_county(career), d.numbers[0])
 		READY:
 			return d.numbers.size() == 1 and set_ready(career, d.numbers[0] == 1)
+		CHANGE_COUNTY:
+			return d.numbers.size() == 1 and QuickChampionship.change_county(career, club_by_id(career, d.numbers[0]))
 	return career.world == Career.PRO and _deal(career, club, d)
 
 
 static func set_ready(career: Career, is_ready: bool) -> bool:
 	var m := career.managers[career.seat]
-	if is_ready and Managers.not_ready_because(m) != "":
+	if is_ready and (Managers.not_ready_because(m) != "" or career.is_gathering):
 		return false
 	m.is_ready = is_ready
 	return true

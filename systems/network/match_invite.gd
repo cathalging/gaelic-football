@@ -15,11 +15,12 @@ var kind := Kind.ASKED
 var whom: ManagerData = null
 ## Others at this computer who are asked the same, in a Player Career.
 var and_whom: Array[ManagerData] = []
-## For ASKED, who proposes it, and one of the things Meetings has them say.
+## For ASKED, who proposes it. And one of the things Meetings has them say, or this person did.
 var by := ""
 var how := ""
-## For OFF.
+## For OFF. The person's own match is still to be played, unless they were only asked along.
 var why := ""
+var is_needed := true
 
 
 ## Everybody here it is for.
@@ -31,7 +32,7 @@ func everyone() -> Array[ManagerData]:
 
 ## In a Player Career nobody has to be in it: the computer plays for those who aren't.
 func can_sit_out() -> bool:
-	return whom.player != null
+	return whom.player != null or how in [Meetings.TOGETHER, Meetings.COME]
 
 
 static func question(for_whom: ManagerData, from: String, their_how: String) -> MatchInvite:
@@ -42,8 +43,9 @@ static func question(for_whom: ManagerData, from: String, their_how: String) -> 
 	return out
 
 
-static func waiting(for_whom: ManagerData) -> MatchInvite:
+static func waiting(for_whom: ManagerData, my_how: String) -> MatchInvite:
 	var out := MatchInvite.new()
+	out.how = my_how
 	out.kind = Kind.WAITING
 	out.whom = for_whom
 	return out

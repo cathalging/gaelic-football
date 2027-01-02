@@ -24,9 +24,11 @@ func _run() -> void:
 	var all := CountyWorld.clubs()
 	for i in range(0, all.size(), 3):
 		_play_through(all[i].club_name, 100 + i, i == 0)
+	_play_with_friends()
 	_check("every final but the Tailteann Cup's was replayed (%d)" % _replays, _replays >= 5)
 	var kept: PackedByteArray = FileAccess.get_file_as_bytes(_careers.CHAMPIONSHIP_PATH)
 	await _test_screens()
+	await _test_friends_here()
 	if kept.is_empty():
 		_careers.delete_save(_careers.CHAMPIONSHIP_PATH)
 	else:
@@ -74,6 +76,116 @@ func _check_brackets(career: Career, is_over: bool) -> void:
 					column.matches.size() == column.size or (column.matches.is_empty() and not is_over))
 		_check("every %s match is shown" % cup, shown == career.fixtures.filter(
 				func(f: FixtureData) -> bool: return f.cup == cup).size())
+
+
+## Four people to the end, by the rules alone: each round waits for those with a match and nobody else.
+func _play_with_friends() -> void:
+	var career := QuickChampionship.gather("Kerry", 5, "Ann")
+	_check("friends gather before the first match", career.is_gathering and career.current_round == QuickChampionship.first_week(career)
+			and not DecisionRules.set_ready(career, true))
+	for county: String in ["Wicklow", "Antrim", "Dublin"]:
+		_check("%s can be taken" % county, Managers.join(career, "", _county(career, county)) != -1)
+	_check("but not twice", Managers.join(career, "", _county(career, "Dublin")) == -1)
+	career.seat = 1
+	_check("a county can be changed", QuickChampionship.change_county(career, _county(career, "Cork"))
+			and career.managers[1].club.club_name == "Cork" and not QuickChampionship.change_county(career, _county(career, "Kerry")))
+	career.seat = 0
+	QuickChampionship.begin(career)
+	_check("nor after the start", not QuickChampionship.change_county(career, _county(career, "Mayo")))
+	while not LeagueRules.is_season_over(career):
+		var playing := career.managers.filter(func(m: ManagerData) -> bool:
+			return LeagueRules.club_fixture(career, m.club, career.current_round) != null)
+		_check("the round waits for those who play", career.managers.all(func(m: ManagerData) -> bool:
+			return m.is_ready == (not playing.is_empty() and m not in playing)))
+		WeekRules.finish_week(career)
+	_check("nobody is ready at the end", not career.managers.any(func(m: ManagerData) -> bool: return m.is_ready))
+	_check("no county that is out can be taken", Managers.problem(career, _county(career, "Mayo")) != "")
+	var again := QuickChampionship.gather_again(career, 9)
+	_check("they can play another together", again.is_gathering and again.managers.map(Managers.called) == career.managers.map(Managers.called)
+			and range(4).all(func(i: int) -> bool: return again.managers[i].club.club_name == career.managers[i].club.club_name))
+
+
+func _county(career: Career, named: String) -> ClubData:
+	return career.clubs.filter(func(c: ClubData) -> bool: return c.club_name == named)[0]
+
+
+## Two people at one computer, through the screens, to the end.
+func _test_friends_here() -> void:
+	_game.open_championship_start()
+	await _frames(4)
+	await _pick("Kerry")
+	current_scene.get_node("%WithFriends").pressed.emit()
+	await _frames(4)
+	if _careers.active_career == null or not _careers.active_career.is_gathering:   # asked twice
+		current_scene.get_node("%WithFriends").pressed.emit()
+		await _frames(4)
+	var career: Career = _careers.active_career
+	var page := current_scene
+	var friends: Node = page.get_node("%Friends")
+	_check("friends gather on their page", career.is_gathering and friends.visible and page.get_node("%Onward").visible
+			and not page.get_node("%Play").visible)
+	friends.get_node("%NewName").text = "Ben"
+	friends.get_node("%Add").pressed.emit()
+	await _frames(2)
+	_check("a friend is added", career.managers.size() == 2 and career.managers[1].manager_name == "Ben")
+	_careers.show_person(1)
+	_careers.change_county(_county(career, "Cork").id)
+	await _frames(2)
+	_check("and changes county", page.get_node("%County").text == "Cork")
+	page.get_node("%Onward").pressed.emit()
+	await _settle()
+	_check("the championship starts", not career.is_gathering and _careers.can_kick_off())
+	var presses := 0
+	var has_met := false
+	var has_shared := false
+	while not LeagueRules.is_season_over(career) and presses < 60:
+		presses += 1
+		var f: FixtureData = _careers.managed_fixture()
+		if f == null:
+			_check("with no match, somebody can go on", page.get_node("%Onward").visible and not page.get_node("%Play").visible)
+			page.get_node("%Onward").pressed.emit()
+			await _settle()
+			continue
+		_check("whoever has a match is shown", not f.played and page.get_node("%Play").visible
+				and page.get_node("%County").text == career.managed_club.club_name)
+		var is_meeting := Managers.opponent_in(career, f, career.managed_club) != null
+		if (is_meeting and has_met) or (not is_meeting and has_shared):
+			_careers._kick_off()
+			root.get_node("MatchEngine").report_play_result(MatchSimulator.simulate(f.home, f.away, f.match_seed, ChampionshipRules.ending_of(f)))
+			_careers.resume_background()
+			await _settle()
+			continue
+		has_met = has_met or is_meeting
+		has_shared = has_shared or not is_meeting
+		page.get_node("%Play").pressed.emit()
+		await _frames(4)
+		_check("everybody here can join in", current_scene.name == "MatchSetup")
+		current_scene._join_seat(true, 0)
+		_check("on their side", is_meeting or current_scene._seats[0].team == int(f.away == career.managed_club))
+		current_scene._join_seat(false, 0)
+		current_scene._start_multi()
+		await _frames(20)
+		var config: MatchConfig = _game.match_config
+		_check("the match has both", config.slots.size() == 2 and config.both_managed == is_meeting)
+		root.get_node("MatchEngine").report_play_result(MatchSimulator.simulate(f.home, f.away, 4, config.ending))
+		_game.leave_match()
+		await _settle()
+		page = current_scene
+		_check("it counts", f.played and f.report != null)
+	_check("friends get to the end", LeagueRules.is_season_over(career) and page.get_node("%Again").visible)
+	_check("having met each other", has_met and has_shared)
+	page.get_node("%Again").pressed.emit()
+	await _settle()
+	career = _careers.active_career
+	_check("and gather again", career.is_gathering and career.managers.size() == 2 and page.get_node("%Friends").visible)
+	var saved: SaveSummary = _careers.saved_championship()
+	_check("the save names both counties", saved.club == "Kerry and Cork" and saved.progress == "ready to start")
+	_careers.remove_manager(1)
+	_careers.begin_championship()
+	await _settle()
+	_check("one can go on alone", not _careers.is_shared() and page.get_node("%Play").visible)
+	_game.return_to_main_menu()
+	await _frames(4)
 
 
 func _test_screens() -> void:

@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://ui/menu_backdrop/menu_backdrop.tscn" id="2"]
 [ext_resource type="Script" path="res://ui/focus_keeper/focus_keeper.gd" id="4"]
 [ext_resource type="Script" path="res://ui/choice_row/choice_row.gd" id="8"]
+[ext_resource type="PackedScene" path="res://ui/career_start/join_view.tscn" id="9"]
 
 [node name="ChampionshipStart" type="Control"]
 layout_mode = 3
@@ -55,6 +56,13 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 32
 
+[node name="JoinView" parent="Margin/Page" instance=ExtResource("9")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+of_championship = true
+
 [node name="Help" type="Label" parent="Margin/Page"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -65,30 +73,53 @@ layout_mode = 2
 theme_override_constants/separation = 24
 
 [node name="Back" type="Button" parent="Margin/Page/Row"]
+unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(260, 76)
+custom_minimum_size = Vector2(200, 76)
 text = "Main menu"
 
-[node name="DifficultyHeading" type="Label" parent="Margin/Page/Row"]
+[node name="Choices" type="HBoxContainer" parent="Margin/Page/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="Join" type="Button" parent="Margin/Page/Row/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(230, 76)
+text = "Join a friend"
+
+[node name="DifficultyHeading" type="Label" parent="Margin/Page/Row/Choices"]
 layout_mode = 2
 size_flags_horizontal = 10
 horizontal_alignment = 2
 text = "Difficulty"
 
-[node name="Difficulty" type="HBoxContainer" parent="Margin/Page/Row"]
+[node name="Difficulty" type="HBoxContainer" parent="Margin/Page/Row/Choices"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 script = ExtResource("8")
 
-[node name="Start" type="Button" parent="Margin/Page/Row"]
+[node name="WithFriends" type="Button" parent="Margin/Page/Row/Choices"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(540, 76)
+custom_minimum_size = Vector2(260, 76)
+disabled = true
+text = "With friends"
+
+[node name="Start" type="Button" parent="Margin/Page/Row/Choices"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(360, 76)
 disabled = true
 
 [connection signal="pressed" from="Margin/Page/Continue" to="." method="_on_continue_pressed"]
 [connection signal="pressed" from="Margin/Page/Row/Back" to="." method="_on_back_pressed"]
-[connection signal="chosen" from="Margin/Page/Row/Difficulty" to="." method="_on_difficulty_changed"]
-[connection signal="pressed" from="Margin/Page/Row/Start" to="." method="_on_start_pressed"]
-[connection signal="focus_exited" from="Margin/Page/Row/Start" to="." method="_on_start_focus_exited"]
+[connection signal="chosen" from="Margin/Page/Row/Choices/Difficulty" to="." method="_on_difficulty_changed"]
+[connection signal="pressed" from="Margin/Page/Row/Choices/Start" to="." method="_on_start_pressed"]
+[connection signal="focus_exited" from="Margin/Page/Row/Choices/Start" to="." method="_on_start_focus_exited"]
+[connection signal="pressed" from="Margin/Page/Row/Choices/Join" to="." method="_on_join_pressed"]
+[connection signal="pressed" from="Margin/Page/Row/Choices/WithFriends" to="." method="_on_with_friends_pressed"]
+[connection signal="focus_exited" from="Margin/Page/Row/Choices/WithFriends" to="." method="_on_with_friends_focus_exited"]

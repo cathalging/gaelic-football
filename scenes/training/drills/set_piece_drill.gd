@@ -28,10 +28,10 @@ static func kickout() -> SetPieceDrill:
 	d.id = &"kickout"
 	d.title = "Kickout"
 	d.aim = "Find a team-mate with the kickout"
-	d.hint = "{switch_player} sends your team-mates running. Hold {pass} and let go when the ring is on one"
+	d.hint = "{switch_player} sends whoever you aim at, and held it sends everybody. Hold {pass} and let go when the ring is on one"
 	d.how = [
 		"Hold {pass}, as for any kick pass. The ball has to leave the arc before your team can play it, so even a tap goes that far.",
-		"Your team-mates take up their places and wait. {switch_player} sends them all running, and again once they are back. Frees work the same way.",
+		"Your team-mates take up their places and wait. Aim at one and press {switch_player} to send them along the blue dots, or hold it to send everybody. Once they are back you can send them again. Frees work the same way.",
 		"Kick to where they are running, to one who has lost their marker. A long one is a high ball, so be ready to catch it with {tackle}.",
 	]
 	return d

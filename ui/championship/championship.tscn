@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://ui/career_hub/stats_panel.tscn" id="6"]
 [ext_resource type="Script" path="res://ui/championship/bracket_view.gd" id="7"]
 [ext_resource type="Script" path="res://ui/choice_row/choice_row.gd" id="8"]
+[ext_resource type="PackedScene" path="res://ui/career_hub/managers_panel.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://ui/invite_panel/invite_panel.tscn" id="10"]
 
 [node name="Championship" type="Control"]
 layout_mode = 3
@@ -86,6 +88,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Play"
 
+[node name="Together" type="Button" parent="Margin/Page/Left/Next/Box"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Play with a friend"
+
 [node name="Without" type="HBoxContainer" parent="Margin/Page/Left/Next/Box"]
 layout_mode = 2
 
@@ -141,8 +150,14 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 120)
 theme_type_variation = &"SmallTree"
 
-[node name="Menu" type="Button" parent="Margin/Page/Left"]
+[node name="Foot" type="HBoxContainer" parent="Margin/Page/Left"]
+unique_name_in_owner = true
 layout_mode = 2
+
+[node name="Menu" type="Button" parent="Margin/Page/Left/Foot"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 text = "Main menu"
 
 [node name="Right" type="VBoxContainer" parent="Margin/Page"]
@@ -197,6 +212,11 @@ unique_name_in_owner = true
 layout_mode = 2
 visible = false
 
+[node name="Friends" parent="Margin/Page/Right/Content/Inner" instance=ExtResource("9")]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
 [node name="Working" type="VBoxContainer" parent="Margin/Page/Right/Content/Inner"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -219,11 +239,17 @@ max_value = 1.0
 step = 0.001
 show_percentage = false
 
+[node name="InvitePanel" parent="." instance=ExtResource("10")]
+unique_name_in_owner = true
+layout_mode = 1
+visible = false
+
 [connection signal="pressed" from="Margin/Page/Left/Next/Box/Play" to="." method="_on_play_pressed"]
+[connection signal="pressed" from="Margin/Page/Left/Next/Box/Together" to="." method="_on_together_pressed"]
 [connection signal="pressed" from="Margin/Page/Left/Next/Box/Without/Watch" to="." method="_on_watch_pressed"]
 [connection signal="pressed" from="Margin/Page/Left/Next/Box/Without/Simulate" to="." method="_on_simulate_pressed"]
 [connection signal="pressed" from="Margin/Page/Left/Next/Box/Onward" to="." method="_on_onward_pressed"]
 [connection signal="pressed" from="Margin/Page/Left/Next/Box/Again" to="." method="_on_again_pressed"]
 [connection signal="pressed" from="Margin/Page/Left/Next/Box/Another" to="." method="_on_another_pressed"]
 [connection signal="chosen" from="Margin/Page/Left/Difficulty" to="." method="_on_difficulty_changed"]
-[connection signal="pressed" from="Margin/Page/Left/Menu" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="Margin/Page/Left/Foot/Menu" to="." method="_on_menu_pressed"]

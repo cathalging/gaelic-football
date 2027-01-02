@@ -34,6 +34,15 @@ const HOLD_OFF_WAIT := 0.8
 const SECOND_MAN_AFTER := 1.0
 const SECOND_MAN_AT := 26.0
 
+## Seconds before the nearest team-mate comes for a hand pass, how far off in px they stand for it, and the ways they
+## can come from, in degrees off dead ahead of the carrier.
+const HELP_AFTER := 0.2
+const HELP_AT := 95.0
+const HELP_FROM: Array[float] = [-100.0, -70.0, -40.0, 40.0, 70.0, 100.0]
+const ROOM := 80.0           # px of room there that is plenty
+const FAR_COST := 0.35       # … against each px they have to go for it
+const BLOCKED_COST := 60.0
+
 
 ## Whether a tackle from `degrees` off dead ahead (TackleRules.degrees_off) meets the shield.
 static func covers(degrees: float) -> bool:
@@ -58,6 +67,20 @@ static func shields_from(pos: Vector2, facing: Vector2, spots: Array) -> int:
 		if gap < least:
 			least = gap
 			best = i
+	return best
+
+
+## Where a team-mate at `from` goes to be free for a hand pass from somebody shielding the ball.
+static func help_spot(carrier: Vector2, facing: Vector2, from: Vector2, enemies: Array) -> Vector2:
+	var best := from
+	var most := -INF
+	for degrees in HELP_FROM:
+		var spot := carrier + facing.rotated(deg_to_rad(degrees)) * HELP_AT
+		var worth := minf(AIBrain.nearest_distance(spot, enemies), ROOM) - from.distance_to(spot) * FAR_COST \
+				- (BLOCKED_COST if AIBrain.pass_lane_blocked(carrier, spot, enemies) else 0.0)
+		if worth > most:
+			most = worth
+			best = spot
 	return best
 
 

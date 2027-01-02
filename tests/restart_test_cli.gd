@@ -28,6 +28,7 @@ func _run() -> void:
 	await _check_ai("kickouts", func() -> void: _match._award_kickout(1), 24)
 	await _check_ai("frees", func() -> void:
 		_match._award_free(1, FREE_SPOTS[randi() % 3] * Vector2(-1.0, 1.0)), 12)
+	await _check_one_runner()
 	await _check_kick_unsent()
 	await _check_arc()
 	await _check_ground()
@@ -84,9 +85,9 @@ func _check_person_waits(what: String, award: Callable) -> void:
 		sent = maxi(sent, called.size())
 		for p: AIPlayer in called:
 			widest = maxf(widest, taker._nearest_enemy_to(p.global_position))
-		if i in [180, 360]:   # time to get into place, or back to it
+		if i in [180, 400]:   # time to get into place, or back to it
 			_match._slots[0]._pressed["switch_player"] = true
-		elif i in [182, 362]:
+		elif i in [210, 430]:   # held, for everybody
 			_match._slots[0]._pressed["switch_player"] = false
 		for p: AIPlayer in _match._all_players():
 			before[p] = p.global_position
@@ -122,6 +123,33 @@ func _check_person_waits(what: String, award: Callable) -> void:
 	_check("%s: nobody is in the small square" % what, _match._team_a.all(func(p: AIPlayer) -> bool:
 		return not Referee.in_small_square(p.global_position, 1.0)))
 	_check("%s: the ball stays with the taker" % what, taker.is_carrying)
+
+
+## A press sends only the one they aim at, and then another.
+func _check_one_runner() -> void:
+	var seat: PlayerInput = _match._slots[0]
+	_match._award_free(HUMAN_TEAM, Vector2(100.0, 0.0))
+	await _frames(180)
+	var runs: RestartRuns = _match._restart_runs
+	var taker: AIPlayer = _match._sp_taker
+	var waiting: Array = _match._team_a.filter(func(p: AIPlayer) -> bool: return runs.is_waiting(p.jersey))
+	_check("several wait to be picked (%d)" % waiting.size(), waiting.size() >= 2)
+	for n in 2:
+		var mate: AIPlayer = waiting[n]
+		taker.facing = taker.global_position.direction_to(mate.global_position)
+		await _frames(2)
+		_check("aiming at %d picks them" % mate.jersey, _match._aimed_runner() == mate)
+		var spot: Vector2 = _match._run_picked_by(seat)[1]
+		_check("…and shows where they will run", mate.global_position.distance_to(spot) > 50.0 and spot != runs.target(mate.jersey))
+		await _tap(seat, "switch_player")
+		_check("…and a press sends them", mate.run_is_shown() and runs.target(mate.jersey) == spot)
+		_check("…and nobody else", _match._team_a.filter(func(p: AIPlayer) -> bool: return p.run_is_shown()).size() == n + 1)
+	taker.facing = Vector2.LEFT
+	await _frames(2)
+	_check("nobody is picked with nobody in line", _match._aimed_runner() == null)
+	await _tap(seat, "switch_player")
+	await _frames(45)
+	_check("…and then a press sends everybody", not runs.can_call())
 
 
 ## Kicked with nobody sent, play goes on and nobody stands waiting.
@@ -232,7 +260,7 @@ func _check_penalty_places() -> void:
 		_penalty(team)
 		var inside := 0
 		var keeper: AIPlayer = _match._everyone[1 - team][0]
-		await _frames(10)   # they start on top of each other, so there is some shoving
+		await _frames(20)   # they start on top of each other, so there is some shoving
 		for i in 50:
 			await physics_frame
 			for p: AIPlayer in _match._all_players():

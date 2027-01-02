@@ -63,6 +63,7 @@ const GOAL_SKIP_GUARD  := 0.9   # seconds from a goal until it can be skipped, s
 @onready var _penalty_view: PenaltyView = $PenaltyView
 @onready var _ceremony: MatchCeremony = $Ceremony
 var _kick_preview := KickPreview.new()
+var _run_guide := PlaceGuide.new()         # whom a person would send on a run at a restart
 var _place_guides: Array[PlaceGuide] = []   # one for each of _own_players_here()
 
 # The TV-style broadcast camera (follow + screen-shake) lives in its own node now —
@@ -124,6 +125,7 @@ var _sp_is_mark := false        # an advanced mark, which an AI always takes a p
 var _sp_is_free := false        # a free, which can be taken as a solo and go
 var _sp_ai_goes := false        # …and an AI is about to
 var _sp_goes_long := false      # an AI kickout that will be driven to midfield
+var _runs_held := INF   # seconds the button has been held since it sent one runner; INF when it hasn't
 var _restart_runs: RestartRuns = null   # the runs for the current kickout or free (see RestartRuns)
 var _kickout_pending := false   # a kickout has been taken; the first gather resolves it
 var _kickout_team    := 0       # the team that kicked it out
@@ -150,6 +152,7 @@ var _lunge_phase := TackleRules.Phase.NONE
 var _windup_defender: AIPlayer = null
 var _windup_victim: AIPlayer = null
 var _break_in := INF      # seconds until the AI on the ball tries to break a person's tackle
+var _helper: AIPlayer = null     # who comes for the ball while it is shielded
 var _shielder: AIPlayer = null   # who was shielding the ball a step ago
 var _break_hints := 3     # times left this match to tell people how to break one
 
@@ -243,6 +246,7 @@ const RS_FLICK_OFF := 0.3       # must fall below this before another flick fire
 
 ## A person in goal whose shooting is this good comes up to take the 45s and the long frees.
 const PLACE_KICKER := 45
+const HOLD_FOR_ALL := 0.35   # seconds to hold switch_player at a restart to send everybody
 ## Holding switch_player in goal runs the match this many times as fast while play is at the far end …
 const HURRY_SPEED := 3
 ## … which is this far past halfway, in px, and until the ball is back over it.
@@ -377,6 +381,7 @@ func _ready() -> void:
 	for seat in _own_players_here():
 		_place_guides.append(PlaceGuide.new())
 		add_child(_place_guides[-1])
+	add_child(_run_guide)
 	_penalty_view.set_up(_all_thirty(), _ball, _goals, _kick_preview, _crowd, _pitch,
 			cfg.occasion != null and cfg.occasion.is_evening)
 	_penalty_view.changed.connect(_turn_controls)
@@ -759,6 +764,7 @@ func _process(delta: float) -> void:
 		_tick_replay(delta)
 	_update_view()
 	_update_place_guides(delta)
+	_update_run_guide()
 	_update_control_bar(delta)
 	for s in _slots:
 		var slot := s as PlayerInput
@@ -1432,9 +1438,8 @@ func _poll_seat_actions() -> void:
 			_on_tackle_pressed(slot)
 	for s in _slots:
 		var slot := s as PlayerInput
-		if _play_state == Play.SET_PIECE and _sp_taker != null and slot.controlled == _sp_taker \
-				and slot.just_pressed("switch_player"):
-			_call_restart_runs()
+		if _play_state == Play.SET_PIECE and _sp_taker != null and slot.controlled == _sp_taker:
+			_poll_restart_runs(slot)
 		if _play_state != Play.LIVE and not _is_facing_restart(slot):
 			continue
 		var on := slot.controlled as AIPlayer
@@ -2232,6 +2237,31 @@ func _update_ball_chasers(delta: float) -> void:
 			_hud.show_event("Out of breath!", 0.8)
 	_assign_chaser(_team_a)
 	_assign_chaser(_team_b)
+	_assign_helper()
+
+
+## Have the nearest free team-mate come for the ball while a person shields it. The same one all the time.
+func _assign_helper() -> void:
+	var carrier := _current_carrier()
+	if carrier == null or carrier.shielded_for() < ShieldRules.HELP_AFTER:
+		if _helper != null:
+			_helper.is_helping = false
+		_helper = null
+		return
+	if _helper != null and _helper in carrier.teammates and not _helper.is_human_controlled and not _helper.is_down():
+		return
+	if _helper != null:
+		_helper.is_helping = false
+	_helper = null
+	var least := INF
+	for t in carrier.teammates:
+		var ai := t as AIPlayer
+		var gap := ai.global_position.distance_to(carrier.global_position)
+		if ai != carrier and not ai.is_keeper and not ai.is_human_controlled and not ai.is_down() and not ai.link.is_on() and gap < least:
+			least = gap
+			_helper = ai
+	if _helper != null:
+		_helper.is_helping = true
 
 
 ## Give one AI on `team` the job of going for the ball. Human-controlled players are never
@@ -3839,12 +3869,55 @@ func _begin_restart_runs(is_kickout: bool) -> void:
 			positions, busy, _sp_taker.is_human_controlled))
 
 
-## A person about to take a kickout, a free or the like sends the others on their runs.
-func _call_restart_runs() -> bool:
-	var is_on := _restart_runs != null and _restart_runs.call_runs()
+## A press sends whoever the taker is aiming at, and everybody else if it is held. With nobody in line they all
+## go at once.
+func _poll_restart_runs(slot: PlayerInput) -> void:
+	if slot.just_pressed("switch_player"):
+		var runner := _aimed_runner()
+		_call_restart_runs(runner)
+		_runs_held = 0.0 if runner != null else INF
+	elif not slot.pressed("switch_player"):
+		_runs_held = INF
+	elif _runs_held < HOLD_FOR_ALL:
+		_runs_held += 1.0 / PHYSICS_RATE
+		if _runs_held >= HOLD_FOR_ALL:
+			_call_restart_runs()
+
+
+## A person about to take a kickout, a free or the like sends `only` one on their run, or everybody who is waiting.
+func _call_restart_runs(only: AIPlayer = null) -> bool:
+	var is_on := _restart_runs != null \
+			and (_restart_runs.call_runs() if only == null else _restart_runs.call_run(only.jersey))
 	if is_on:
-		_hud.show_event("Go!", 0.6)
+		_hud.show_event("Everybody go!" if only == null else "Go!", 0.6)
 	return is_on
+
+
+## The team-mate waiting to run whom the person taking a restart is aiming at, or null.
+func _aimed_runner() -> AIPlayer:
+	if _play_state != Play.SET_PIECE or _restart_runs == null or _sp_taker == null or not _sp_taker.is_human_controlled:
+		return null
+	var positions: Array[Vector2] = []
+	for ai: AIPlayer in _everyone[_sp_taker.team]:
+		positions.append(ai.global_position)
+	var jersey := _restart_runs.aimed_at(_sp_taker.aim_dir, positions)
+	return null if jersey == 0 else _everyone[_sp_taker.team][jersey - 1]
+
+
+## Show a person here who is about to take a restart whom they would send, and where to.
+func _update_run_guide() -> void:
+	for slot: PlayerInput in _slots:
+		var run := [] if slot.is_away else _run_picked_by(slot)
+		if not run.is_empty():
+			_run_guide.show_run((run[0] as AIPlayer).drawn_spot(), run[1])
+			return
+	_run_guide.clear()
+
+
+## [who, where to] for the run that `slot` would send somebody on now, or nothing.
+func _run_picked_by(slot: PlayerInput) -> Array:
+	var runner := _aimed_runner() if slot.controlled != null and slot.controlled == _sp_taker else null
+	return [] if runner == null else [runner, _restart_runs.end_of(runner.jersey)]
 
 
 ## Keep the runs going until somebody gathers the kick.
@@ -4202,6 +4275,10 @@ func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
 		out.place = _place_wanted(ai)
 		out.is_shot_at  = _is_shot_at(ai)
 		out.has_to_save = ai.has_to_save() and _play_state == Play.LIVE
+	var run := _run_picked_by(slot) if slot.is_away else []
+	if not run.is_empty():
+		out.runner = players.find(run[0])
+		out.run_to = run[1]
 	if slot.target != MatchTargets.Kind.NONE:
 		out.target_done = _target_done(slot)
 	return out
