@@ -35,6 +35,7 @@ static func of(career: Career) -> SaveSummary:
 			"season over" if LeagueRules.is_season_over(career) \
 			else LeagueRules.round_name_in_text(career, career.current_round)]
 	if career.is_championship_only:
+		s.club = Managers.names_text(career.managers.map(func(m: ManagerData) -> String: return m.club.club_name))
 		s.progress = QuickChampionship.progress_text(career)
 		s.is_over = LeagueRules.is_season_over(career)
 	return s

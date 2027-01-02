@@ -28,7 +28,7 @@ address, with the number after it, instead of the one on the host's page, and th
 page. They install nothing but the game.
 Give the address and code only to people you trust, and close playit when you have finished.
 
-The same works for a shared career: the host lets friends join on the Managers or Friends page.
+The same works for a shared career or championship: the host lets friends join on the Managers or Friends page.
 If you would rather not use a tunnel, Tailscale (tailscale.com) is free too, but everybody has to
 install it. Friends then type the host's address in it, which starts with 100.
 

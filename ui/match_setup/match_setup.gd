@@ -228,12 +228,14 @@ func _find_seat(is_keyboard: bool, device: int) -> int:
 	return -1
 
 
-## Seat a device on Home, unless it has already joined or the lobby is full.
+## Seat a device on Home, or with the one team that is a person's, unless it has already joined or the lobby is full.
 func _join_seat(is_keyboard: bool, device: int) -> void:
 	if _seats.size() >= MatchConfig.MAX_SEATS or _find_seat(is_keyboard, device) != -1:
 		return
 	UiAudio.play(&"accept")
-	_seats.append(_make_slot(is_keyboard, device))
+	var config := GameManager.lobby_match
+	_seats.append(_make_slot(is_keyboard, device,
+			config.managed_team if config != null and not config.both_managed else 0))
 
 
 func _remove_seat(index: int) -> void:

@@ -5,6 +5,7 @@ extends RefCounted
 
 var career_name := ""
 var is_of_players := false
+var is_championship := false   ## the championship on its own
 var managers: Array[Seat] = []
 var leagues: Array[String] = []
 var clubs: Array[Club] = []
@@ -27,7 +28,9 @@ class Club:
 static func of(career: Career, is_taken: Callable) -> SessionLobby:
 	var lobby := SessionLobby.new()
 	lobby.is_of_players = career.is_player_career()
-	lobby.career_name = "%s, %d" % ["Pro World" if career.world == Career.PRO else "County", career.season]
+	lobby.is_championship = career.is_championship_only
+	lobby.career_name = "All-Ireland Championship, %d" % career.season if lobby.is_championship \
+			else "%s, %d" % ["Pro World" if career.world == Career.PRO else "County", career.season]
 	for i in career.managers.size():
 		var seat := Seat.new()
 		seat.manager_name = Managers.name_of(career, i)
@@ -40,7 +43,7 @@ static func of(career: Career, is_taken: Callable) -> SessionLobby:
 			else career.managers.size() < Managers.MOST:
 		for club in career.clubs:
 			if PlayerCareerFactory.has_room(club) if lobby.is_of_players \
-					else not Managers.is_run_by_a_person(career, club):
+					else Managers.problem(career, club) == "":
 				var row := Club.new()
 				row.id = club.id
 				row.club_name = club.club_name
@@ -51,7 +54,8 @@ static func of(career: Career, is_taken: Callable) -> SessionLobby:
 
 
 func to_data() -> Dictionary:
-	return {"name": career_name, "players": is_of_players, "leagues": leagues,
+	return {"name": career_name, "players": is_of_players, "championship": is_championship,
+			"leagues": leagues,
 			"managers": managers.map(func(s: Seat) -> Array:
 				return [s.manager_name, s.club_name, s.is_taken]),
 			"clubs": clubs.map(func(c: Club) -> Array:
@@ -62,6 +66,7 @@ static func from_data(data: Dictionary) -> SessionLobby:
 	var lobby := SessionLobby.new()
 	lobby.career_name = str(data.get("name", ""))
 	lobby.is_of_players = data.get("players") == true
+	lobby.is_championship = data.get("championship") == true
 	for league: Variant in _rows(data, "leagues"):
 		lobby.leagues.append(str(league))
 	for row: Variant in _rows(data, "managers"):

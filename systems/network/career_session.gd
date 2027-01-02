@@ -53,7 +53,7 @@ signal match_started(config: MatchConfig, with: MatchLine)
 signal ended(why: String)
 
 ## Raise this when a message changes, so that two versions of the game don't misunderstand each other.
-const PROTOCOL := 43
+const PROTOCOL := 44
 const CODE_LENGTH := 6
 const _CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # none that look alike
 const _LONGEST_LIST := 512
@@ -138,6 +138,13 @@ func choosing() -> Array[int]:
 func give_seat(peer: int, manager: ManagerData) -> void:
 	_players[peer] = manager
 	guests_changed.emit()
+
+
+## Another career takes the place of this one, with the same people in the same order. Send it next.
+func follow(old: Array[ManagerData], new: Array[ManagerData]) -> void:
+	for peer in _players:
+		if _players[peer] != null:
+			_players[peer] = new[old.find(_players[peer])]
 
 
 ## Send everyone the whole career, as a new week needs, and whenever it changes in a way that
