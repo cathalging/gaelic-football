@@ -319,7 +319,13 @@ var stamina := 1.0
 ## Set by match_scene on the player taking a free/45/sideline/kickout. While
 ## frozen, this player may still aim and pass/shoot (human) or be told to take
 ## the kick (AI) — but cannot run until play resumes.
-var is_set_piece_taker := false
+var is_set_piece_taker := false:
+	set(value):
+		is_set_piece_taker = value
+		if not value:
+			crosshair = Vector2.INF
+## Where a person taking a free or a kickout wants a kick pass to land (see PlacedKick), or Vector2.INF.
+var crosshair := Vector2.INF
 ## The half this player has to be in (see HalfwayRule): 1 the other side's, -1 their own, 0 either.
 var half_order := 0
 ## A person taking a set piece has pressed solo, to run on with the ball. match_scene says if they can.
@@ -2242,6 +2248,10 @@ func _update_aim() -> void:
 	if input != null and not input.is_keyboard and is_lining_up():
 		aim_dir = global_position.direction_to(Vector2(_goal_centre.x, _aim_y))
 		return
+	if is_placing_kick() and not is_lining_up():
+		if global_position.distance_to(crosshair) > 1.0:
+			aim_dir = global_position.direction_to(crosshair)
+		return
 	if input != null and not input.is_keyboard and is_shielding():   # the stick aims, as their back is to somebody
 		if input.move_vector() != Vector2.ZERO:
 			aim_dir = input.move_vector().normalized()
@@ -2257,12 +2267,15 @@ func _update_aim() -> void:
 		aim_dir = facing
 
 
-## A frozen set-piece taker can't run, but may spin on the spot to choose a
-## direction. On a joypad seat the movement input turns the player (aim follows
-## facing); the keyboard seat aims with the mouse, so this does nothing — the
-## cursor already steers the kick.
+## A frozen set-piece taker can't run, but moves the crosshair for a kick pass, with a stick or the mouse, and
+## with a stick turns to face it. At a penalty there is none, and the stick moves the aim along the goal line.
 func _aim_in_place(delta: float) -> void:
-	if input == null or input.is_keyboard or is_lining_up():
+	if input == null:
+		return
+	if not aims_at_goal and not goals_only:
+		_move_crosshair(delta)
+		return
+	if input.is_keyboard or is_lining_up():
 		return
 	var dir := input.move_vector()
 	if aims_at_goal:
@@ -2273,6 +2286,69 @@ func _aim_in_place(delta: float) -> void:
 		return
 	if dir != Vector2.ZERO:
 		facing = dir.normalized()
+
+
+## It stays where it is while a kick is held, which also lets the camera move without taking it along. This
+## follows from the input alone, so that a guest's computer can foretell it.
+func _move_crosshair(delta: float) -> void:
+	if not crosshair.is_finite():
+		crosshair = PlacedKick.start(global_position, _goal_centre)
+	if not (input.pressed("pass") or input.pressed("shoot") or input.pressed("goal")):
+		if input.is_keyboard:
+			crosshair = input.aim_spot(self)
+		else:
+			crosshair = PlacedKick.move(crosshair, input.move_vector(), delta)
+		var gap := crosshair - global_position
+		if gap.length() > PlacedKick.longest():
+			crosshair = global_position + gap.normalized() * PlacedKick.longest()
+	if not input.is_keyboard and not is_lining_up() and global_position.distance_to(crosshair) > 1.0:
+		facing = global_position.direction_to(crosshair)
+
+
+## True for a person about to take a free or a kickout, who has a crosshair for a kick pass.
+func is_placing_kick() -> bool:
+	return crosshair.is_finite() and is_carrying and is_human_controlled
+
+
+## Where the crosshair is shown. A kickout can't go back, or stay inside the arc.
+func crosshair_shown() -> Vector2:
+	return global_position + _placed_way() * _crosshair_reach() if is_taking_kickout() else crosshair
+
+
+## True while the kick being held would come down on the crosshair.
+func is_on_crosshair() -> bool:
+	return is_placing_kick() and _is_charging_placed() and _placed_reach() == _crosshair_reach()
+
+
+## The power it takes to reach the crosshair, for the power bar, or -1.
+func crosshair_power() -> float:
+	return _placed(_crosshair_reach())["power"] if is_placing_kick() and _is_charging_placed() else -1.0
+
+
+func _is_charging_placed() -> bool:
+	return _is_charging_pass() or _is_long_kick()
+
+
+func _placed_way() -> Vector2:
+	return KickoutRules.aim(team, aim_dir) if is_taking_kickout() else aim_dir.normalized()
+
+
+func _least_reach() -> float:
+	return BallPhysics.kick_pass_distance(_kickout_power(0.0)) if is_taking_kickout() else PlacedKick.shortest()
+
+
+func _crosshair_reach() -> float:
+	return clampf(global_position.distance_to(crosshair), _least_reach(), PlacedKick.longest())
+
+
+## How far the kick being held goes by now.
+func _placed_reach() -> float:
+	var held := _pass_held_t if _is_charging_pass() else _shoot_held_t
+	return PlacedKick.reach(held - TAP_THRESHOLD, _least_reach(), _crosshair_reach())
+
+
+func _placed(reach: float) -> Dictionary:
+	return PlacedKick.to_land(_placed_way(), reach, ball.wind)
 
 
 ## In a Player Career, somebody on the pitch who isn't on the ball has nothing to do for much
@@ -2602,13 +2678,24 @@ func _process_pass(delta: float) -> void:
 	_pass_held_t += delta
 	if not input.pressed("pass"):
 		var is_kick := _is_charging_pass()
+		var kick := _held_kick_pass()
 		_pass_held = false
 		if is_puppet:
 			return
 		if is_kick:
-			_human_kick_pass(_held_power(_pass_held_t, KICK_PASS_MIN_POWER))
+			aim_dir = kick["dir"]
+			_human_kick_pass(kick["power"])
 		else:
+			if is_placing_kick():
+				forecast_receiver = null   # whoever is at the crosshair, which is for a kick
 			_human_hand_pass()
+
+
+## The {dir, power} of the kick pass being held, with either button.
+func _held_kick_pass() -> Dictionary:
+	if is_placing_kick():
+		return _placed(_placed_reach())
+	return {"dir": aim_dir, "power": _held_power(_pass_held_t if _is_charging_pass() else _shoot_held_t, KICK_PASS_MIN_POWER)}
 
 
 ## Holding pass for long enough that it will be a kick.
@@ -2634,7 +2721,7 @@ func _process_shoot(delta: float) -> void:
 		if _shot != &"" and not _is_long_kick():
 			_line_up()
 		return
-	if input.just_pressed("sprint") and not frozen:
+	if input.just_pressed("sprint") and (not frozen or _is_long_kick()):
 		_end_shot()
 		return
 	_shoot_held_t += delta
@@ -2648,11 +2735,13 @@ func _process_shoot(delta: float) -> void:
 		var is_goal := _is_going_for_goal()
 		var effort := _held_power(_shoot_held_t, 0.0)
 		var is_long := _is_long_kick()
+		var kick := _held_kick_pass()
 		_end_shot()
 		if is_puppet:
 			return
 		if is_long:
-			_human_kick_pass(power)
+			aim_dir = kick["dir"]
+			_human_kick_pass(kick["power"])
 		else:
 			_human_shoot(power, is_goal, effort)
 
@@ -2702,7 +2791,7 @@ func _kickout_power(power: float) -> float:
 ## The power of the shot being charged.
 func _shot_power() -> float:
 	if _is_long_kick():
-		return _held_power(_shoot_held_t, KICK_PASS_MIN_POWER)
+		return _held_kick_pass()["power"]
 	return _held_power(_shoot_held_t, GOAL_MIN_POWER if _is_going_for_goal() else POINT_MIN_POWER)
 
 
@@ -2716,6 +2805,8 @@ func _held_power(seconds: float, least: float) -> float:
 func windup_power() -> float:
 	if _ai_kick != &"":
 		return _held_power(_ai_kick_t, 0.0)
+	if is_placing_kick() and _is_charging_placed():
+		return _held_kick_pass()["power"]
 	if _is_charging_pass():
 		return _held_power(_pass_held_t, 0.0)
 	if _shot != &"":
@@ -2776,6 +2867,8 @@ func is_winding_up() -> bool:
 ## curls (see ShotRules); `committed` is
 ## false while no button is down.
 func next_kick() -> Dictionary:
+	if is_placing_kick() and not is_lining_up():
+		return _next_placed_kick()
 	if is_taking_kickout():
 		return _kick(KickForecast.KICK_PASS, _kickout_power(maxf(windup_power(), 0.0)))
 	if _is_charging_pass():
@@ -2791,6 +2884,20 @@ func next_kick() -> Dictionary:
 	if ball.on_ground:
 		return _kick(KickForecast.KICK_PASS, 0.0)
 	return _kick(KickForecast.HAND_PASS, _hand_pass_power())
+
+
+## The same from a free or a kickout: until a button is held, the kick that lands on the crosshair, or a hand pass if
+## that is as near.
+func _next_placed_kick() -> Dictionary:
+	var is_held := _is_charging_placed()
+	if not is_held and not ball.on_ground \
+			and global_position.distance_to(crosshair) < BallPhysics.hand_pass_distance(1.0):
+		return _kick(KickForecast.HAND_PASS, _hand_pass_power())
+	var placed := _placed(_placed_reach() if is_held else _crosshair_reach())
+	var out := _kick(KickForecast.KICK_PASS, placed["power"])
+	out["dir"] = placed["dir"]
+	out["committed"] = is_held
+	return out
 
 
 func _kick(kind: StringName, power: float) -> Dictionary:
@@ -2822,6 +2929,7 @@ func cancel_windup() -> void:
 	_had_ball_t   = 0.0
 	_jockeying    = false
 	_shielding    = false
+	crosshair     = Vector2.INF
 
 
 ## Go up for a high ball. match_scene decides who gets it.

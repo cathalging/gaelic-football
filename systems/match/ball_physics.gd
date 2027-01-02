@@ -134,6 +134,11 @@ static func kick_pass_power_for_distance(distance: float) -> float:
 	return (low + high) * 0.5
 
 
+## Seconds a kick pass at `power` is in the air.
+static func kick_pass_time(power: float) -> float:
+	return time_of_flight(KICK_PASS_H0, _kick_pass_v0(power))
+
+
 ## Seconds an AI's pass takes to come down `distance` away: by hand if it can reach, else kicked.
 static func pass_time(distance: float) -> float:
 	if distance <= hand_pass_distance(1.0):

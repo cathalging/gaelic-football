@@ -56,6 +56,8 @@ class Seat:
 	## At their own restart: the player they would send on a run now, in the list of all players, or NOBODY, and where to.
 	var runner := NOBODY
 	var run_to := Vector2.ZERO
+	## Where they want a free or a kickout to land (AIPlayer.crosshair), or Vector2.INF.
+	var crosshair := Vector2.INF
 
 
 var step := 0
@@ -133,7 +135,8 @@ func to_bytes() -> PackedByteArray:
 		b.put_u8(roundi(clampf(s.stamina, 0.0, 1.0) * 255.0))
 		b.put_u8(roundi(clampf(s.steps, 0.0, 6.0) * 40.0))
 		b.put_u8(int(s.is_steered) | int(s.is_taker) << 1 | int(s.can_kick) << 2 | int(s.place.is_finite()) << 3
-				| int(s.is_shot_at) << 4 | int(s.has_to_save) << 5 | int(s.is_following) << 6)
+				| int(s.is_shot_at) << 4 | int(s.has_to_save) << 5 | int(s.is_following) << 6
+				| int(s.crosshair.is_finite()) << 7)
 		for v: Vector2 in [s.position, s.velocity, s.dash_dir]:
 			b.put_float(v.x)
 			b.put_float(v.y)
@@ -147,6 +150,7 @@ func to_bytes() -> PackedByteArray:
 		b.put_half(clampf(s.block_left, -1.0, NO_BLOCK))
 		b.put_u8(s.runner)
 		_put_spot(b, s.run_to)
+		_put_spot(b, s.crosshair if s.crosshair.is_finite() else Vector2.ZERO)
 	return b.data_array
 
 
@@ -154,7 +158,7 @@ func to_bytes() -> PackedByteArray:
 static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 	const HEAD := 45
 	const EACH := 9
-	const SEAT := 54
+	const SEAT := 58
 	var seats_at := HEAD + PLAYERS * EACH
 	if data.size() <= seats_at or data[seats_at] > MatchConfig.MAX_SEATS \
 			or data.size() != seats_at + 1 + data[seats_at] * SEAT:
@@ -223,6 +227,8 @@ static func from_bytes(data: PackedByteArray) -> MatchSnapshot:
 		seat.block_left = block_left if block_left < NO_BLOCK else INF
 		seat.runner = _player_number(b.get_u8())
 		seat.run_to = _get_spot(b)
+		var crosshair := _get_spot(b)
+		seat.crosshair = crosshair if bits >> 7 & 1 == 1 else Vector2.INF
 		s.seats.append(seat)
 	return s
 
