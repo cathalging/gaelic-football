@@ -260,6 +260,13 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 		if player != null and seat.is_taker and not _snapshots[-1].is_replay:
 			player.goals_only = _camera.is_close_up()   # a shoot-out
 			player.aims_at_goal = _penalty_view.is_open
+			if _is_news:   # where the host has the crosshair, and on with what it hasn't used yet
+				player.crosshair = seat.crosshair
+				for i in range(1, _sent.size() - 1):
+					if _sent[i].seq > seat.used:
+						slot.use(_sent[i], _sent[i - 1].buttons)
+						player._aim_in_place(delta)
+				slot.use(_sent[-1], _sent[-2].buttons if _sent.size() > 1 else 0)
 			player._aim_in_place(delta)
 			player._update_aim()
 			if seat.can_kick:
@@ -268,6 +275,7 @@ func _move_own_player(slot: FrameInput, delta: float) -> void:
 			player.cancel_windup()
 		_is_news = false
 		return
+	player.crosshair = Vector2.INF
 	_let_go = null
 	if player != _own or _is_news:
 		var shown_at := player.global_position if player != _own else _guess + _slip

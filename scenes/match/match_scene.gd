@@ -3212,7 +3212,7 @@ func _update_power_bar() -> void:
 			continue
 		var p := c.windup_power()
 		if p >= 0.0:
-			_hud.set_power(p, _foot_words(c), c.green_ends())
+			_hud.set_power(p, _foot_words(c), c.green_ends(), c.crosshair_power())
 			return
 	_hud.hide_power()
 
@@ -3261,6 +3261,8 @@ func _moment_of(player: AIPlayer) -> ControlGuide.Moment:
 	if _play_state == Play.SHOOTOUT:
 		return ControlGuide.Moment.NONE
 	if player.is_carrying and _play_state == Play.SET_PIECE:
+		if player.crosshair_power() >= 0.0:
+			return ControlGuide.Moment.PLACING
 		return ControlGuide.Moment.KICKOUT if _ball.kickout_team != -1 \
 				else ControlGuide.Moment.SOLO_FREE if _sp_is_free else ControlGuide.Moment.FREE
 	if _play_state == Play.SET_PIECE and not player.is_own_player and _sp_taker != null and _sp_taker.team != player.team:
@@ -3361,8 +3363,13 @@ func _update_kick_preview() -> void:
 		return
 	_kick_preview.show_kick(forecast, kicker.marker_color, null if lost else receiver, lost,
 			kick["spread"], kick["committed"], _is_two_from(kicker), kicker)
+	var is_placing := kicker.is_placing_kick() and not kicker.is_lining_up()
+	_kick_preview.show_crosshair(kicker.crosshair_shown() if is_placing else Vector2.INF, kicker.is_on_crosshair())
 	# A long kick lands off screen unless the camera looks ahead, from the charge until it lands.
-	if kicker.windup_power() >= 0.0:
+	if is_placing:
+		_camera.look_at_spot = kicker.crosshair_shown()
+		_camera.is_hurried   = true   # or the spot under a mouse goes on sliding
+	elif kicker.windup_power() >= 0.0:
 		_camera.look_at_spot = forecast.landing
 	if kicker.is_lining_up():
 		_camera.look_at_spot = kicker._goal_centre
@@ -3378,7 +3385,7 @@ func _update_view() -> void:
 	var landing := Vector2.INF
 	if _high_ball != null:
 		landing = _high_ball.spot
-	elif own.any(func(p: AIPlayer) -> bool: return p.windup_power() >= 0.0):
+	elif own.any(func(p: AIPlayer) -> bool: return p.windup_power() >= 0.0 or p.is_placing_kick()):
 		landing = _camera.look_at_spot
 	PlayView.show(_camera, _ball, own, _play_state == Play.SET_PIECE and _ball.kickout_team != -1, landing,
 			_play_state == Play.REPLAY)
@@ -3905,7 +3912,8 @@ func _aimed_runner() -> AIPlayer:
 	var positions: Array[Vector2] = []
 	for ai: AIPlayer in _everyone[_sp_taker.team]:
 		positions.append(ai.global_position)
-	var jersey := _restart_runs.aimed_at(_sp_taker.aim_dir, positions)
+	var jersey := _restart_runs.aimed_at(_sp_taker.aim_dir, positions,
+			_sp_taker.crosshair_shown() if _sp_taker.is_placing_kick() else Vector2.INF)
 	return null if jersey == 0 else _everyone[_sp_taker.team][jersey - 1]
 
 
@@ -4275,6 +4283,7 @@ func _seat_snapshot(slot: PlayerInput, players: Array) -> MatchSnapshot.Seat:
 	out.dash_dir   = ai._dash_dir
 	out.solo_slow  = ai._solo_slow
 	out.block_left = ai.block_left
+	out.crosshair  = ai.crosshair
 	if slot.player_id != 0 and slot.is_away:
 		out.place = _place_wanted(ai)
 		out.is_shot_at  = _is_shot_at(ai)
