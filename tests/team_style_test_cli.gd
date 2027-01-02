@@ -5,7 +5,7 @@ extends SceneTree
 ## Exits with code 1 if any check fails.
 
 const Kind := TeamStyle.Kind
-const MATCHES := 2
+const MATCHES := 6   # one match says little: hand passes vary by a fifth
 
 var _failures := 0
 
