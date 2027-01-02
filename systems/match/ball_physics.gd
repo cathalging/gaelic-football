@@ -150,12 +150,17 @@ static func kick_pass(direction: Vector2, power: float) -> Dictionary:
 	}
 
 
+## How fast a low shot at goal leaves the foot.
+static func goal_speed(power: float) -> float:
+	return lerpf(GOAL_SPEED_MIN, GOAL_SPEED_MAX, power)
+
+
 ## Launch values for a charged shot along `direction` (unit) at `power` (0..1).
 ## `is_goal` drives the flat/low goal arc; otherwise a lofted point attempt.
 static func shot(direction: Vector2, power: float, is_goal: bool) -> Dictionary:
 	if is_goal:
 		return {
-			"velocity":       direction * lerpf(GOAL_SPEED_MIN, GOAL_SPEED_MAX, power),
+			"velocity":       direction * goal_speed(power),
 			"vertical_speed": lerpf(GOAL_V0_MIN, GOAL_V0_MAX, power),
 			"height":         GOAL_H0,
 		}

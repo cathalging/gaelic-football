@@ -840,7 +840,9 @@ tunables, with their home file:
   in place is never lobbed, and one off their line can be. `GUARD_SPEED` is slow on purpose: a ball moved across the goal beats them.
   At a penalty an AI guesses a side as it is kicked (`guards_penalty`). A keeper's `tackling` is their hands (`SAVE_SKILL`). `REACTION`,
   `DIVE_SPEED` and `ARMS` are the difficulty settings for goals, `ShotRules.LOW_SHOT` how little a low shot strays, and `AIBrain.PLACING` how
-  badly an AI places one: between AI teams it alone sets the goals, at about 4.5 a match, and doesn't touch a person's. A square ball is only
+  badly an AI places one, which doesn't touch a person's. An AI goes for goal only when `goal_chance()` says the keeper can be beaten from there, runs on
+  for a better look if nobody is near, and otherwise takes the point (`finish()`). Before that they shot from angles a keeper always covers, and a
+  team scored 0.8 goals a match. Tune goals in the played match, never in `MatchRunner`, where keepers and bodies differ: `KEEPER_MARGIN` there brings it into line. A square ball is only
   given from a set piece. A save is held (`smother()`), turned round the post for a 45, or spilled in front of goal, and the shooter is
   told why (`why_saved()`). Check with `godot --headless --fixed-fps 60 --path . -s tests/keeper_test_cli.gd`; add `-- map` to print what
   happens to shots from all over.
@@ -866,8 +868,8 @@ tunables, with their home file:
   right answer all the time: measure `"quick 1"` to `"quick 3"` with `measure.gd`. The D-pad is for this, and doesn't move anybody. Check with
   `godot --headless --fixed-fps 60 --path . -s tests/quick_tactics_test_cli.gd`.
 - **Going for goal.** Within `POINT_RANGE` an AI carrier keeps their nerve for `AIBrain.SHOT_COMPOSURE` at every
-  difficulty, and settles for longer (`SHOT_SETTLE`). Without that, anything that makes AI players release the ball
-  sooner leaves them tapping over every chance of a goal. Four or five goals a match is usual.
+  difficulty, with a person near too, and settles for longer (`SHOT_SETTLE`): no difficulty may shorten either there. Without that, anything that makes AI players release the ball
+  sooner leaves them tapping over every chance of a goal. About four goals a match is usual, and 13 points a team.
 - **Players who stand out.** `PlayerFactory.give_standout()` makes most players better at one thing and worse at another
   for the same rating, and `give_side()` does it for the made-up sides of Quick Play, which all have the same players in
   other places. `PlayerStyle` (`systems/match/player_style.gd`) says what somebody is known for, always worked out and
@@ -946,8 +948,8 @@ tunables, with their home file:
   Normal is all 1.0, so tune the game itself first and the other levels follow. It must never
   change speed, skill or odds. It reaches the match in `MatchConfig.difficulty`, which
   `GameManager.start_match()` fills in, and doesn't affect simulated matches.
-  A scripted person who looks before passing and takes 0.3 s to react scores about 7, 6, 5.5 and 4 points a half from Easy to
-  All-Ireland, and the computer 2, 3, 4 and 5.5, over 24 halves or more each. A half's margin varies by about 3, so compare
+  A scripted person who looks before passing and takes 0.3 s to react scores about 13, 7, 6 and 6 points a half from Easy to
+  All-Ireland, and the computer 0.5, 2.5, 4 and 5.5, over 24 halves or more each. A half's margin varies by about 3, so compare
   levels over at least 24, and check a choice on other seeds than it was made on. How well the script passes matters more than
   any setting: a careless one lost 22 passes a half on Normal against 16, and made Easy look the hardest.
 - **Neither side goes first.** Anything both teams can contest, such as a loose ball, is

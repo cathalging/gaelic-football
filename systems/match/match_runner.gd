@@ -37,6 +37,9 @@ const TACKLE_REACH        := 45.0    # px from carrier needed to start a tackle
 const AI_SET_PIECE_DELAY  := 1.5     # seconds an AI taker waits before kicking
 const AI_SET_PIECE_VARIES := 1.2     # …plus up to this much, at random
 const AI_SET_PIECE_LIMIT  := 4.0     # …and the longest it waits for somebody to get free
+## px further that keepers reach here. Steps are twice as long as in the played match and nobody is solid, so shooters get
+## clearer looks at goal: without it a team scored 2.8 goals a match here and 1.8 there.
+const KEEPER_MARGIN       := 6.0
 const WIND_MAX            := 36.0    # px/s² lateral push at full strength
 
 enum Play { LIVE, SET_PIECE }
@@ -561,7 +564,7 @@ func _go_for_shot(p: SimPlayer, dt: float) -> bool:
 		if p.shot_seen >= Goalkeeping.GUESS_TIME:
 			_dive(p, Vector2(0.0, _penalty_guess * Goalkeeping.DIVE_SPEED))
 		return true
-	if p.shot_seen < Goalkeeping.REACTION:
+	if p.shot_seen + FIXED_DT * 0.5 < Goalkeeping.REACTION:   # halfway through a step, which are twice as long here
 		_move_dir(p, Vector2.ZERO, 0.0, dt)
 		return true
 	var meeting := Goalkeeping.meeting_point(p.pos, b.pos, b.vel, b.height, b.vertical_speed, b.drift(),
@@ -594,13 +597,18 @@ func _run_with_ball(p: SimPlayer, dt: float) -> void:
 		return
 	var dist_goal := p.pos.distance_to(p.goal_centre)
 	if p.carry_timer < AIBrain.settle_time(dist_goal):
+		p.in_close = false
 		_move_dir(p, _carry_steer_dir(p), _carry_speed(p), dt)
 		return
 
 	if dist_goal < AIPlayer.SHOOT_RANGE:
-		p.shoots_through = AIBrain.shoots_through(_st.rng.randf(), _tactics(p).goal_appetite)
-		_begin_shot(p, p.shoots_through or _goal_lane_clear(p))
-		return
+		if not p.in_close:
+			p.shoots_through = AIBrain.shoots_through(_st.rng.randf(), _tactics(p).goal_appetite)
+		p.in_close = true
+		var choice := _finish(p)
+		if choice != AIBrain.Choice.RUN_ON:
+			_begin_shot(p, choice == AIBrain.Choice.GOAL)
+			return
 	if dist_goal < AIBrain.easy_point_range(_tactics(p)) and not _goal_lane_clear(p):
 		_begin_shot(p, false)
 		return
@@ -723,7 +731,7 @@ func _charge_kick(p: SimPlayer, dt: float) -> void:
 			return
 		_ai_pass_to(p, target)
 	else:
-		_ai_shoot(p, kind == KickForecast.GOAL and (p.shoots_through or _goal_lane_clear(p)))
+		_ai_shoot(p, kind == KickForecast.GOAL and _finish(p) == AIBrain.Choice.GOAL)
 
 
 ## Who a charged kick goes to in the end (mirrors AIPlayer._look_again).
@@ -935,7 +943,8 @@ func _take_set_piece(p: SimPlayer, must_kick: bool) -> void:
 		_take_kickout(p, must_kick)
 		return
 	if p.pos.distance_to(p.goal_centre) < AIPlayer.SHOOT_RANGE:
-		_ai_shoot(p, true)
+		p.shoots_through = false
+		_ai_shoot(p, _sp_is_penalty or _finish(p) == AIBrain.Choice.GOAL)   # mirrors AIPlayer._ai_shoot_free
 		return
 	if not _sp_is_45 and ShotRules.is_placed_two_on(p.pos, p.goal_centre, _shot_accuracy(p)):
 		_ai_shoot(p, false)
@@ -1191,9 +1200,18 @@ func _nearest_enemy_distance(p: SimPlayer) -> float:
 
 
 func _goal_aim_point(p: SimPlayer) -> Vector2:
+	return AIBrain.goal_aim_point(p.pos, p.goal_centre, _enemy_keeper_spot(p))
+
+
+func _enemy_keeper_spot(p: SimPlayer) -> Vector2:
 	var keeper := _st.enemy_keeper(p)
-	var keeper_y := keeper.pos.y if keeper != null else NAN
-	return AIBrain.goal_aim_point(p.pos, p.goal_centre, keeper_y)
+	return keeper.pos if keeper != null else Vector2.INF
+
+
+func _finish(p: SimPlayer) -> AIBrain.Choice:
+	return AIBrain.finish(AIBrain.goal_chance(p.pos, _goal_aim_point(p), _enemy_keeper_spot(p)),
+			p.pos.distance_to(p.goal_centre), p.shoots_through or _goal_lane_clear(p), _nearest_enemy_distance(p),
+			_tactics(p).goal_appetite >= 1.0)
 
 
 func _goal_lane_clear(p: SimPlayer) -> bool:
@@ -1749,8 +1767,8 @@ func _check_keeper_save(prev: Vector2) -> void:
 		return
 	_save_rolled = true
 	var is_diving := keeper.down_time > 0.0
-	if gap > Goalkeeping.reach(keeper.data.tackling * keeper.ability if keeper.data != null else 50.0,
-			Goalkeeping.DIVE_DOWN - keeper.down_time if is_diving else -1.0,
+	if gap > KEEPER_MARGIN + Goalkeeping.reach(keeper.data.tackling * keeper.ability if keeper.data != null else 50.0,
+			Goalkeeping.DIVE_DOWN - keeper.down_time + FIXED_DT * 0.5 if is_diving else -1.0,
 			Goalkeeping.is_behind(keeper.pos, prev, keeper.vel)):
 		return   # beaten — runs on to scoring
 	keeper.stats.saves += 1

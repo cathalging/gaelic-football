@@ -21,10 +21,10 @@ const LEVEL_HELP: Array[String] = [
 ## Position → what the manager may ask for, and how much of it at each Level. Nobody is asked for
 ## CATCHES, as half of the players win none in a match, or for ASSISTS, as three in ten midfielders set up two.
 const _ASKS: Dictionary[String, Array] = {
-	"DEF": [[Kind.WIN_BALL, [2, 4, 6]], [Kind.PASSES, [6, 9, 12]], [Kind.CUT_OUT, [2, 3, 4]]],
-	"MID": [[Kind.HAND, [1, 2, 4]], [Kind.PASSES, [12, 15, 19]], [Kind.WIN_BALL, [3, 5, 7]], [Kind.CUT_OUT, [2, 4, 6]]],
-	"FWD": [[Kind.SCORE, [1, 3, 5]], [Kind.PASSES, [1, 3, 5]], [Kind.HAND, [1, 2, 4]], [Kind.SCORE, [1, 3, 5]],
-			[Kind.WIN_BALL, [1, 2, 4]]],
+	"DEF": [[Kind.WIN_BALL, [2, 3, 5]], [Kind.PASSES, [4, 7, 12]], [Kind.CUT_OUT, [1, 2, 4]]],
+	"MID": [[Kind.HAND, [1, 2, 3]], [Kind.PASSES, [12, 15, 19]], [Kind.WIN_BALL, [4, 7, 10]], [Kind.CUT_OUT, [3, 5, 7]]],
+	"FWD": [[Kind.SCORE, [1, 2, 4]], [Kind.PASSES, [1, 3, 6]], [Kind.HAND, [1, 3, 4]], [Kind.SCORE, [1, 2, 4]],
+			[Kind.WIN_BALL, [1, 2, 3]]],
 	"GK": [[Kind.SAVES, [1, 2, 4]], [Kind.KICKOUTS, [7, 9, 11]], [Kind.LET_IN, [3, 2, 1]]],
 }
 ## Kind → one of it, and several.

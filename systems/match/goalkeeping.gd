@@ -137,6 +137,18 @@ static func dive(keeper: Vector2, meeting: Vector3) -> Vector2:
 	return across.normalized() * minf(DIVE_SPEED, across.length() / slowed)
 
 
+## px by which a shot from `from` at `aim` on the goal line, at `speed`, would get past a keeper standing at `keeper`.
+## Below 0 they get there. For an AI to judge whether a goal is on.
+static func beaten_by(keeper: Vector2, from: Vector2, aim: Vector2, speed: float) -> float:
+	var dir := from.direction_to(aim)
+	var along := (keeper - from).dot(dir)
+	if along <= 0.0:
+		return INF   # they have gone round them
+	var spare := maxf(along / speed - REACTION, 0.0)
+	return (from + dir * along).distance_to(keeper) - reach(50.0, spare) \
+			- DIVE_SPEED * (1.0 - exp(-DIVE_DRAG * spare)) / DIVE_DRAG
+
+
 ## Which way a keeper goes for a penalty: -1 or 1 along the goal line, or 0 to wait and see.
 static func guess(rng: RandomNumberGenerator) -> float:
 	var roll := rng.randf()

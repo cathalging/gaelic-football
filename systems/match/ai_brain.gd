@@ -45,12 +45,18 @@ const COVER_WIDTH           := 50.0   # …and how far to one side
 const DANGER_START := 620.0   # px from our goal at which they start to close up
 const DANGER_FULL  := 380.0   # …and inside which they press at once
 
+## What to do with a chance (see finish()).
+enum Choice { POINT, GOAL, RUN_ON }
+
 # Shot geometry.
 const SHOT_PRESSURE       := 130.0 # in scoring range, an opponent this close rushes the shot
 const SHOT_COMPOSURE      := 0.5   # … but stand up to it for at least this many seconds before taking a point
 const SHOT_SETTLE         := 3.2   # … and take this many times longer to settle on the ball
 const POST_INSET          := 14.0  # keep a goal-attempt aim point just inside the posts
-const PLACING             := 35.0  # px up to which an AI on the run puts it nearer the keeper than that. Fewer makes more goals
+const PLACING             := 22.0  # px up to which an AI on the run puts it nearer the keeper than that. Fewer makes more goals
+const GOAL_ON             := 0.0   # px to spare past the keeper that make a goal worth going for (see goal_chance)
+const CLOSE_IN            := 90.0  # px from goal as near as they run for a better look …
+const FINISH_ROOM         := 50.0  # … with nobody this close to them
 const GOAL_LANE_CLEARANCE := 30.0  # an opponent nearer than this to the shot line blocks a goal
 const BRAVE_SHOT_CHANCE := 0.5     # how often a shooter goes low at goal with somebody in the way
 
@@ -197,14 +203,31 @@ static func separation(pos: Vector2, teammate_positions: Array) -> Vector2:
 	return push.limit_length(SEP_PUSH_MAX)
 
 
-## Aim point inside the goal for a goal attempt: a spot near the post on the side away
-## from the keeper, so a well-placed shot beats their reach. `keeper_y` is the enemy
-## keeper's y, or NAN when there is no keeper to read.
-static func goal_aim_point(pos: Vector2, goal_centre: Vector2, keeper_y: float) -> Vector2:
-	var side := 1.0 if pos.y <= 0.0 else -1.0
-	if not is_nan(keeper_y) and absf(keeper_y) > 1.0:
-		side = -signf(keeper_y)   # opposite side to the keeper
-	return Vector2(goal_centre.x, side * (PitchGeometry.GOAL_HW - POST_INSET))
+## Aim point inside the goal for a goal attempt: near whichever post the keeper, at `keeper`, is less able to cover.
+## INF when there is no keeper to read.
+static func goal_aim_point(pos: Vector2, goal_centre: Vector2, keeper: Vector2) -> Vector2:
+	var inside := Vector2(0.0, PitchGeometry.GOAL_HW - POST_INSET)
+	var first := goal_centre + (inside if pos.y <= 0.0 else -inside)
+	var other := goal_centre * 2.0 - first
+	if not keeper.is_finite():
+		return first
+	return first if goal_chance(pos, first, keeper) >= goal_chance(pos, other, keeper) else other
+
+
+## px to spare past the keeper with a goal attempt from `pos` at `aim`. Below 0 they get there.
+static func goal_chance(pos: Vector2, aim: Vector2, keeper: Vector2) -> float:
+	return Goalkeeping.beaten_by(keeper, pos, aim, BallPhysics.goal_speed(AIPlayer.AI_GOAL_POWER)) if keeper.is_finite() else INF
+
+
+## What a shooter close to goal does, with `spare` from goal_chance(): goes for it if the keeper can be beaten, runs on for
+## a better look if nobody is near, and otherwise taps over the point. `is_clear` is whether nobody is in the way, or they
+## don't mind (see shoots_through). `all_in` is for a team that needs a goal, who never settle for the point.
+static func finish(spare: float, dist_goal: float, is_clear: bool, room: float, all_in: bool) -> Choice:
+	if is_clear and spare >= GOAL_ON:
+		return Choice.GOAL
+	if is_clear and dist_goal > CLOSE_IN and room > FINISH_ROOM:
+		return Choice.RUN_ON
+	return Choice.GOAL if all_in else Choice.POINT
 
 
 ## Where an AI on the run really goes for, having picked `aim`: not always as near the post as they would like.
@@ -282,8 +305,10 @@ static func composure_at(dist_goal: float, composure: float) -> float:
 
 
 ## How long a player who has just got the ball `dist_goal` from goal takes to settle on it, for the same reason.
-static func settle_time(dist_goal: float) -> float:
-	return AIPlayer.DECISION_DELAY * (SHOT_SETTLE if dist_goal < AIPlayer.POINT_RANGE else 1.0)
+## `haste` is Difficulty.settle, which a better side has less of: but with goal in reach they take their time too. Hurrying
+## there as well left All-Ireland teams without one goal in 24 halves against a person.
+static func settle_time(dist_goal: float, haste := 1.0) -> float:
+	return AIPlayer.DECISION_DELAY * (SHOT_SETTLE * maxf(haste, 1.0) if dist_goal < AIPlayer.POINT_RANGE else haste)
 
 
 ## Where the presser goes: holding off goalside of the carrier at first, then onto the ball

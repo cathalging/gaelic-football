@@ -56,6 +56,7 @@ var engage_time := 0.0
 var pass_cd := 0.0
 ## This shot goes low whoever is in the way (AIBrain.shoots_through).
 var shoots_through := false
+var in_close := false        # mirrors AIPlayer._in_close
 
 var stuck_timer := 0.0
 var stuck_anchor := Vector2.ZERO
