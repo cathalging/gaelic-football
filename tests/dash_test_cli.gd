@@ -25,34 +25,52 @@ func _run() -> void:
 	var walk := await _distance(player, 1.0, 20, 0)
 	var full := await _distance(player, 1.0, 20, 20)
 	var second := await _distance(player, DashRules.COST, 20, 20)
-	var tired := await _distance(player, 0.0, 20, 20)
-	print("20 frames: walk %.0f px, tired dash %.0f, full dash %.0f" % [walk, tired, full])
-	_check("the bar holds two full dashes", absf(full - second) < 1.0)
-	_check("a tired player can still dash", tired > walk + 4.0)
-	_check("a tired dash is weaker", tired < full - 10.0)
+	_check("the bar holds two dashes", absf(full - second) < 1.0 and full > walk + 10.0)
+	_check("a dash empties a block", player.stamina < DashRules.COST)
+	var short := await _distance(player, DashRules.COST - 0.1, 20, 20)
+	print("20 frames: walk %.0f px, dash %.0f, asked for without a block %.0f" % [walk, full, short])
+	_check("there is no dash without a whole block", absf(short - walk) < 1.0)
+	_check("and it costs nothing", player.stamina > DashRules.COST - 0.1)
+	_check("but the bar flashes", Engine.get_physics_frames() - player.dash_refused_at <= 20)
 
 	var waiting := await _distance(player, DashRules.COST, RUN_FRAMES, -1)
 	var tapping := await _distance(player, DashRules.COST, RUN_FRAMES, 4)
 	print("13 seconds: waiting for full dashes %.0f px, tapping %.0f" % [waiting, tapping])
-	_check("tapping dash non-stop doesn't beat waiting", tapping <= waiting)
+	_check("tapping dash non-stop doesn't beat waiting", tapping <= waiting + 1.0)
 
 	await _distance(player, 0.0, 40, 0)
 	_check("the bar refills while running", player.stamina > 0.1)
+	for how: String in ["frozen", "down", "stunned"]:
+		player.stamina = 0.0
+		player.frozen = how == "frozen"
+		player._down_time = 1.0 if how == "down" else 0.0
+		player._stun_timer = 1.0 if how == "stunned" else 0.0
+		await _frames(30)
+		_check("and while %s" % how, player.stamina > 0.1)
+		player.frozen = false
+		player.get_up()
+		player._stun_timer = 0.0
+	player.stamina = 1.0
+	player._start_dash(Vector2.RIGHT)
+	await _frames(5)
+	_check("and straight after a dash", player.stamina > 1.0 - DashRules.COST)
 
 	var receiver: AIPlayer = _match._team_a[9]
-	receiver.stamina = 0.0
-	receiver._dash_cd = DashRules.GAP
+	receiver.stamina = 0.0   # as after dashes of their own
 	_match._assign(_seat, receiver)
-	_check("a player you take over has a full dash",
-			receiver.stamina >= DashRules.COST and receiver._dash_cd <= 0.0)
+	_check("dashes a team-mate made by themselves don't count", receiver.stamina >= 1.0)
+	receiver.stamina = 0.0
+	await _frames(2)
+	_match._assign(_seat, player)
+	_match._assign(_seat, receiver)
+	_check("those a person made do, but there is always one",
+			receiver.stamina >= DashRules.COST and receiver.stamina < 0.6 and receiver._dash_cd <= 0.0)
+	receiver._maybe_dash(Vector2.RIGHT)
+	_check("nobody dashes for a person", receiver._dash_time <= 0.0)
 
-	player._apply_sidestep(0.0)
+	player._apply_sidestep()
 	player.is_human_controlled = true
-	_check("a tired dash keeps a tackle off", player.is_shielded())
-	_check("but doesn't empty the tackle rings", not player.shakes_off_tacklers())
-	player._tackle_immunity = 0.0
-	player._apply_sidestep(1.0)
-	_check("a full dash does both", player.is_shielded() and player.shakes_off_tacklers())
+	_check("a dash keeps a tackle off", player.is_shielded())
 	player.is_human_controlled = false
 
 	if not OS.get_cmdline_user_args().is_empty():

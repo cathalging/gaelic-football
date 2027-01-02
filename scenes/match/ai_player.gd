@@ -107,7 +107,7 @@ const RECEIVE_RANGE := 200.0   # a team-mate this close to where a human's pass 
 # Off-the-ball runs — holding positions, whose turn it is to run and where to all live
 # in TeamPlanner (attack_target).
 # Sidestep — dashing while carrying beats a close defender: a lateral kink around
-# them plus a brief window where their tackle can't land (DashRules.shield).
+# them plus a brief window where their tackle can't land (DashRules.SHIELD).
 const SIDESTEP_RANGE    := 42.0
 
 # AI decision timing
@@ -315,6 +315,11 @@ var mark_target: AIPlayer = null
 
 ## 0..1 stamina bar, spent by dashing (see DashRules).
 var stamina := 1.0
+## What the bar would hold if only people used it. Team-mates dash by themselves too, and somebody taken over
+## shouldn't be short of a dash that the person never asked for. See refill_dash().
+var _rested := 1.0
+## The physics frame in which a person last asked for a dash they didn't have, for the bar to flash.
+var dash_refused_at := -1000
 
 ## Set by match_scene on the player taking a free/45/sideline/kickout. While
 ## frozen, this player may still aim and pass/shoot (human) or be told to take
@@ -447,9 +452,8 @@ var _ai_kick_t     := 0.0
 
 # Dash timers — counted down each frame.
 var _dash_time := 0.0   # >0 while the dash burst is active
-var _dash_cd   := 0.0   # >0 for DashRules.GAP after a dash starts: no refill, no tired dash
+var _dash_cd   := 0.0   # >0 for DashRules.GAP after a dash starts: an AI waits that long for another
 var _dash_speed := 0.0  # speed of the current dash
-var _tired_sidestep := false   # the current shield is from a tired dash (DashRules.SHAKE_OFF_STRENGTH)
 var _broke_tackle := false      # …or got clear of a tackle with a dash, as an AI
 var _dash_dir  := Vector2.RIGHT   # locked direction for the current dash
 
@@ -599,6 +603,7 @@ func _physics_process(delta: float) -> void:
 	if is_off:
 		_walk_off(delta)
 		return
+	_update_stamina(delta)
 	if frozen:
 		# Set-piece — stand still (a carried ball follows us in place). The taker
 		# may still aim and kick; everyone else just holds position. During the
@@ -614,7 +619,6 @@ func _physics_process(delta: float) -> void:
 		return
 	_tackle_immunity = maxf(0.0, _tackle_immunity - delta)
 	if _tackle_immunity <= 0.0:
-		_tired_sidestep = false
 		_broke_tackle = false
 	_tackle_cd       = maxf(0.0, _tackle_cd - delta)
 	_stun_timer      = maxf(0.0, _stun_timer - delta)
@@ -689,7 +693,6 @@ func _physics_process(delta: float) -> void:
 		if is_carrying:
 			_process_carry(delta)
 	_update_tackle_engagement(delta)
-	_update_stamina(delta)
 	_slide()
 	redraw()
 
@@ -720,11 +723,10 @@ func _be_steered(delta: float) -> void:
 ## will at the other end.
 func foretell(delta: float) -> void:
 	_solo_slow = maxf(0.0, _solo_slow - delta)
-	_dash_cd   = maxf(0.0, _dash_cd - delta)
 	_dash_time = maxf(0.0, _dash_time - delta)
+	_update_stamina(delta)
 	_update_aim()
 	_process_human_movement(delta)
-	_update_stamina(delta)
 	_slide()
 
 
@@ -745,7 +747,7 @@ func _update_tackle_engagement(delta: float) -> void:
 		_tackle_ring  = 0.0
 		return
 	var carrier := _current_enemy_carrier()
-	if carrier != null and not carrier.shakes_off_tacklers() and _tackle_cd <= 0.0:
+	if carrier != null and not carrier.is_shielded() and _tackle_cd <= 0.0:
 		var distance := global_position.distance_to(carrier.global_position)
 		var is_behind := TackleRules.is_from_behind(tackle_degrees(carrier))   # who can't see the leg go back
 		var rate := (1.0 if is_behind else carrier.tackle_rate()) * Referee.tackle_speed(data, carrier.data, ability, carrier.ability)
@@ -768,14 +770,14 @@ func _update_tackle_engagement(delta: float) -> void:
 		_engage_time = 0.0
 
 
-## Refill the stamina bar, except just after a dash. Fitter players refill faster.
+## Refill the stamina bar, which never stops but to shield the ball. Fitter players refill faster.
 func _update_stamina(delta: float) -> void:
+	var refill := _attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD) * Trademarks.refill(data)
 	if is_shielding():
 		stamina = maxf(0.0, stamina - ShieldRules.drain(PlayerStyle.strength_of(look)) * delta)
-		_dash_cd = maxf(_dash_cd, DashRules.GAP)   # so it doesn't refill between one go and the next
-	elif _dash_cd <= 0.0:
-		stamina = DashRules.refill(stamina, delta,
-				_attr_mult(data.stamina * ability if data != null else 50.0, STAMINA_SPREAD) * Trademarks.refill(data))
+	else:
+		stamina = DashRules.refill(stamina, delta, refill)
+	_rested = stamina if is_human_controlled else DashRules.refill(_rested, delta, refill)
 
 
 # ── Tackling outcomes ───────────────────────────────────────────────────────--
@@ -846,7 +848,7 @@ func shielded_for() -> float:
 func break_tackle() -> bool:
 	if not is_carrying or frozen or ordered_to.is_finite() or _stun_timer > 0.0 or _solo_slow > 0.0 \
 			or _ai_kick == KickForecast.POINT or _ai_kick == KickForecast.GOAL \
-			or _dash_time > 0.0 or _dash_cd > 0.0 or stamina < DashRules.COST:
+			or _dash_time > 0.0 or _dash_cd > 0.0 or not DashRules.has_dash(stamina):
 		return false
 	_ai_kick = &""
 	_start_dash(_carry_steer_dir())
@@ -868,11 +870,6 @@ func pass_out_of_tackle() -> bool:
 	_ai_kick = &""
 	_begin_ai_pass(target)
 	return true
-
-
-## Whether tackle rings on this player are emptied: shielded, and not just by a tired dash.
-func shakes_off_tacklers() -> bool:
-	return is_shielded() and not _tired_sidestep
 
 
 ## Commit to a tackle on `victim`: dart at them until match_scene lands it.
@@ -950,10 +947,10 @@ func begin_tackle_cooldown(t: float) -> void:
 	_tackle_cd = t
 
 
-## Make sure there is a full dash in the bar. Called when a player comes under human control,
-## because the dash is a person's reliable way out of pressure after a win or a pass.
+## Called when a player comes under human control. Dashes they made by themselves are forgotten, and there is always
+## one in the bar, because it is a person's reliable way out of pressure after a win or a pass.
 func refill_dash() -> void:
-	stamina    = maxf(stamina, DashRules.COST)
+	stamina    = maxf(_rested, DashRules.COST)
 	_dash_cd   = 0.0
 	_dash_time = 0.0
 
@@ -1330,26 +1327,24 @@ func _carry_speed() -> float:
 	return (SOLO_SLOW_SPEED if _solo_slow > 0.0 else WALK_SPEED) * _pace_mult()
 
 
-## Trigger a dash burst toward `dir` if a full one is available (not mid-solo). A person can
-## also dash when tired; the AI waits. Deterministic — no RNG — so the sim stays reproducible.
+## Trigger an AI's dash burst toward `dir` if there is one in the bar (not mid-solo). Never for somebody a person has,
+## even while they find their own way: those dashes are the person's. Deterministic — no RNG — so the sim stays reproducible.
 ## The burst itself is applied in _move_toward while _dash_time > 0.
 func _maybe_dash(dir: Vector2) -> void:
-	if _only_asking or _dash_cd > 0.0 or _dash_time > 0.0 or _solo_slow > 0.0:
+	if _only_asking or is_human_controlled or _dash_cd > 0.0 or _dash_time > 0.0 or _solo_slow > 0.0:
 		return
-	if stamina < DashRules.COST or dir.length() < 0.01:
+	if not DashRules.has_dash(stamina) or dir.length() < 0.01:
 		return
 	_start_dash(dir)
 
 
-## Dash toward `dir`, as strongly as the stamina bar allows. Returns the strength, 0..1.
-func _start_dash(dir: Vector2) -> float:
-	var strength := DashRules.strength(stamina)
-	_dash_time  = DashRules.duration(strength)
-	_dash_speed = DashRules.speed(strength) * _dash_mult()
+## Dash toward `dir`, for a block of the stamina bar.
+func _start_dash(dir: Vector2) -> void:
+	_dash_time  = DashRules.DURATION
+	_dash_speed = DashRules.SPEED * _dash_mult()
 	_dash_cd    = DashRules.GAP
 	_dash_dir   = dir.normalized()
 	stamina     = DashRules.spend(stamina)
-	return strength
 
 
 ## Off-ball dash decisions: explode onto a loose ball that's a short sprint away
@@ -2337,13 +2332,15 @@ func place_to_be() -> Vector2:
 func _process_human_movement(delta: float) -> void:
 	var dir := _steer_onto_ball(input.move_vector() if input != null else Vector2.ZERO)
 
-	# Any controlled player can always dash, with or without the ball. The stamina bar at
-	# their feet shows how strong it will be.
-	if input != null and input.just_pressed("sprint") \
-			and DashRules.can_dash(stamina, _dash_time, _dash_cd):
-		var strength := _start_dash(dir if dir != Vector2.ZERO else facing)
-		if is_carrying:
-			_apply_sidestep(strength)   # a dash with the ball is a beat-your-man sidestep
+	# Any controlled player can dash with a whole block in the bar at their feet, with or without the ball. A second
+	# dash can follow the first at once.
+	if input != null and input.just_pressed("sprint") and _dash_time <= 0.0:
+		if DashRules.has_dash(stamina):
+			_start_dash(dir if dir != Vector2.ZERO else facing)
+			if is_carrying:
+				_apply_sidestep()   # a dash with the ball is a beat-your-man sidestep
+		else:
+			dash_refused_at = Engine.get_physics_frames()
 
 	# Jockey / contain — hold to shadow the carrier at a controlled (slower) speed
 	# without the ball, keeping square to them so the next tackle commits from the
@@ -2399,10 +2396,8 @@ func _way_to_shield(steer: Vector2) -> Vector2:
 ## Sidestep: a dash with the ball kinks the burst laterally around the nearest
 ## defender ahead and grants a brief tackle-immunity window, so a well-timed dash
 ## beats your man in a 1v1 instead of running straight into the tackle.
-func _apply_sidestep(strength := 1.0) -> void:
-	if _tackle_immunity <= 0.0:
-		_tired_sidestep = strength < DashRules.SHAKE_OFF_STRENGTH
-	_tackle_immunity = maxf(_tackle_immunity, DashRules.shield(strength))
+func _apply_sidestep() -> void:
+	_tackle_immunity = maxf(_tackle_immunity, DashRules.SHIELD)
 	var foe := _nearest_enemy_node()
 	if foe == null:
 		return
@@ -2920,6 +2915,7 @@ func reset_for_restart(pos: Vector2) -> void:
 	_dash_cd         = 0.0
 	_pass_cd         = 0.0
 	stamina          = 1.0
+	_rested          = 1.0
 	cancel_windup()
 
 
@@ -3158,7 +3154,6 @@ func take_state(seat: MatchSnapshot.Seat) -> void:
 	facing      = seat.facing
 	stamina     = seat.stamina
 	_dash_time  = seat.dash_time
-	_dash_cd    = seat.dash_wait
 	_dash_speed = seat.dash_speed
 	_dash_dir   = seat.dash_dir
 	_solo_slow  = seat.solo_slow
